@@ -370,7 +370,7 @@ async def _start_connector_flow(slug: str) -> dict[str, Any]:
                         "Once you approve access, I'll immediately scan your inbox with Jev and lay out your numbered "
                         "Spatial Inbox cards right here."
                         if slug_norm == "gmail"
-                        else f"Once you approve {label}, Samantha can use it under your Connectors policy."
+                        else f"Once you approve {label}, Sonne can use it under your Connectors policy."
                     ),
                     "actions": [
                         {"label": "Open Connectors", "speakablePhrase": "Show connectors", "tone": "secondary"},

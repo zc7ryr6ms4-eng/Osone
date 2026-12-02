@@ -276,7 +276,7 @@ export function StartupSequence({ onDone }: { onDone: () => void }) {
       />
       <div
         ref={markRef}
-        aria-label="OS1"
+        aria-label="OSone"
         style={{
           position: "fixed",
           left: 0,

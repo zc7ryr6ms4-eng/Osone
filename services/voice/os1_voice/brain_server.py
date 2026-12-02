@@ -1,4 +1,4 @@
-"""live3 engine: Samantha's brain as an OpenAI-compatible endpoint for Fish Live 3.
+"""live3 engine: Sonne's brain as an OpenAI-compatible endpoint for Fish Live 3.
 
 Fish Live 3 owns listening, turn-taking, backchannels and the voice; on every reply it
 calls our `POST /v1/chat/completions` (verified 2026-11-22: greeting + every user turn).
@@ -208,7 +208,7 @@ async def chat_completions(request: Request, authorization: str = Header(default
             said += chunk
             yield chunk
         s.engine.heard_her(said)
-        if s.engine.first_meeting and "Samantha" in said:
+        if s.engine.first_meeting and "Sonne" in said:
             await s.ui.set_chips(load_script()["chips"]["naming"])
 
     return sse(_reply(words()))

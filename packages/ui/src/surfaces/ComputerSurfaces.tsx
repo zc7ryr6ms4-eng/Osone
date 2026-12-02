@@ -76,7 +76,7 @@ export function YourComputerSurface({
 
           {cua.recentActivity.length === 0 ? (
             <p style={{ margin: "12px 0", color: "var(--ink-dim)", font: "300 16px/1.5 var(--font-sans)" }}>
-              Samantha hasn't touched your Mac. She always prefers Composio and her own cloud computer first, and asks
+              Sonne hasn't touched your Mac. She always prefers Composio and her own cloud computer first, and asks
               before every action here.
             </p>
           ) : (
@@ -262,7 +262,7 @@ export function HerComputerSurface({
           <div className="os1-label" style={{ color: "var(--on-coral-dim)" }}>
             10 · Her own computer · Orgo cloud
           </div>
-          <h2 style={{ margin: "6px 0 0", font: "200 38px/1.1 var(--font-sans)" }}>Samantha's desktop</h2>
+          <h2 style={{ margin: "6px 0 0", font: "200 38px/1.1 var(--font-sans)" }}>Sonne's desktop</h2>
         </div>
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
           <button type="button" className="os1-pill" onClick={toggleControl}>

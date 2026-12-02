@@ -62,7 +62,7 @@ function previewFixtures(): { state: Os1State; bus: Os1BusState } | null {
       ? ["I love it", "Let's pick another"]
       : phase === "operator_q2"
         ? ["Female", "Male", "Surprise me"]
-        : ["Show me", "Hold on a sec", "Goodnight, Samantha"],
+        : ["Show me", "Hold on a sec", "Goodnight, Sonne"],
     work: [
       { id: "run_101", label: "Clean up inbox newsletters", status: "running" },
       { id: "run_102", label: "Compare ferries to Sausalito", status: "running" },
@@ -70,7 +70,7 @@ function previewFixtures(): { state: Os1State; bus: Os1BusState } | null {
     ],
     voice: "voice_1_warm",
     agentLine: naming
-      ? "Samantha. I just picked it. Do you like it?"
+      ? "Sonne. I just picked it. Do you like it?"
       : phase === "operator_q2"
         ? "Next. Which voice should yours have: female or male?"
         : "I already went through it. Most of it was newsletters you never open. I kept the ones that made me laugh.",

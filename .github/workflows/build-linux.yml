@@ -2,17 +2,39 @@ name: Build Linux packages
 
 on:
   push:
-    branches: [main, ubuntu]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  test-services:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Orchestrator tests
+        working-directory: services/orchestrator
+        run: uv run pytest -q
+      - name: Voice tests
+        working-directory: services/voice
+        run: uv run pytest -q
+
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
+    permissions:
+      contents: write   # publishes the rolling "latest" release on main
     steps:
       - uses: actions/checkout@v4
 
@@ -30,11 +52,67 @@ jobs:
       - name: Build .deb and AppImage
         run: scripts/build-linux.sh
 
+      - name: Build installer
+        run: scripts/make-installer.sh
+
+      - name: Run the installer on this Ubuntu runner
+        run: |
+          lsb_release -ds
+          bash apps/desktop/dist/osone-installer.run
+
+      - name: Verify installation
+        run: |
+          set -euxo pipefail
+          dpkg -s osone | grep -E '^(Package|Version|Status)'
+          command -v osone
+          ls /usr/share/applications | grep -i osone
+          test -s "$HOME/.config/osone/desktop.env"
+          prefix="$HOME/.local/share/osone"
+          # Runners may have no systemd user session; start the orchestrator the way the unit does.
+          if ! curl -fsS http://127.0.0.1:8787/health; then
+            (cd "$prefix/services/orchestrator" && nohup .venv/bin/uvicorn os1_orchestrator.app:app --host 127.0.0.1 --port 8787 >/tmp/orchestrator.log 2>&1 &)
+            for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:8787/health && break; sleep 1; done
+          fi
+          curl -fsS http://127.0.0.1:8787/health | grep '"ok":true'
+          . "$HOME/.config/osone/desktop.env"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/os1/state)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $OS1_CLIENT_TOKEN" http://127.0.0.1:8787/os1/state)" = 200
+          (cd "$prefix/services/voice" && .venv/bin/python -c "import os1_voice.worker")
+
+      - name: Launch the installed app (headless smoke test)
+        run: |
+          sudo apt-get install -y -qq xvfb
+          set +e
+          OS1_PREVIEW=home xvfb-run -a timeout 20 osone --disable-gpu >/tmp/osone.log 2>&1
+          code=$?
+          tail -n 30 /tmp/osone.log
+          # 124 = still running when the timeout stopped it, i.e. it started and stayed up.
+          test "$code" = 124
+
+      - name: Show orchestrator log on failure
+        if: failure()
+        run: cat /tmp/orchestrator.log 2>/dev/null || true
+
       - name: Upload packages
         uses: actions/upload-artifact@v4
         with:
-          name: os1-linux
+          name: osone-linux
           path: |
+            apps/desktop/dist/osone-installer.run
             apps/desktop/dist/*.deb
             apps/desktop/dist/*.AppImage
           if-no-files-found: error
+
+      - name: Publish rolling release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --cleanup-tag --yes || true
+          gh release create latest \
+            apps/desktop/dist/osone-installer.run \
+            apps/desktop/dist/osone_amd64.deb \
+            apps/desktop/dist/OSone-x86_64.AppImage \
+            --target "$GITHUB_SHA" --latest \
+            --title "OSone für Ubuntu (aktueller Build)" \
+            --notes "Automatischer Build von ${GITHUB_SHA::7}. Installation: \`osone-installer.run\` herunterladen und mit \`bash osone-installer.run\` starten."
