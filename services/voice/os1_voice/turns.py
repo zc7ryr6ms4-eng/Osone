@@ -32,8 +32,8 @@ ACTIVE_CHIPS = ["Zeig mal", "Warte kurz", "Gute Nacht, One"]
 ASSISTANT_NAME = "One"
 # "One" is also an ordinary word ("One second."), so only count it when she is plainly naming herself.
 _NAMES_HERSELF = re.compile(
-    r"(?:\b(?:I'm|I am|call me|name is|name's|name could be|go with|how about|about)\s+One\b(?!\s+(?:of|more|thing|second|sec|moment)\b))"
-    r"|(?:\b(?:ich bin|nenn mich|nennst mich|ich heiße|name ist|name wäre|wie wäre es mit|wie wär's mit|nehme ich)\s+One\b)"
+    r"(?:\b(?i:I'm|I am|call me|name is|name's|name could be|go with|how about|about)\s+One\b(?!\s+(?:of|more|thing|second|sec|moment)\b))"
+    r"|(?:\b(?i:ich bin|nenn mich|nennst mich|ich heiße|name ist|name wäre|wie wäre es mit|wie wär's mit|nehme ich)\s+One\b)"
     r"|(?:(?:^|[.!?…]\s+)One[.!?…])",
 )
 

@@ -14,7 +14,7 @@
     <a href="docs/architecture.md"><img src="https://img.shields.io/badge/docs-Architecture-d4bc9a.svg" alt="Architecture" /></a>
   </p>
   <br />
-  <img src="assets/screenshots/startup.png" width="820" alt="OS1 3D Infinity Startup Sequence" />
+  <img src="assets/screenshots/01-startup.png" width="820" alt="OS1 3D Infinity Startup Sequence" />
 </div>
 
 ---
@@ -34,9 +34,9 @@ Most AI assistants look like chat logs with a microphone bolted on. **OS¹** is 
 
 | Desktop Home (`06`) | Spatial Inbox (`07 / 08`) |
 | :---: | :---: |
-| <img src="assets/screenshots/home.png" width="420" alt="OS1 Desktop Home" /> | <img src="assets/screenshots/inbox.png" width="420" alt="OS1 Spatial Inbox" /> |
+| <img src="assets/screenshots/07-home.png" width="420" alt="OS1 Desktop Home" /> | <img src="assets/screenshots/08-inbox.png" width="420" alt="OS1 Spatial Inbox" /> |
 | **Made Just Now — Generative UI (`12`)** | **Memory Ledger (`15`)** |
-| <img src="assets/screenshots/canvas.png" width="420" alt="OS1 Generative UI Canvas" /> | <img src="assets/screenshots/memory.png" width="420" alt="OS1 Memory Ledger" /> |
+| <img src="assets/screenshots/12-canvas.png" width="420" alt="OS1 Generative UI Canvas" /> | <img src="assets/screenshots/15-memory.png" width="420" alt="OS1 Memory Ledger" /> |
 
 Also included in the desktop app:
 - **3D Infinity Startup & Waking Loop:** Continuous 260×10 Bishop-frame Three.js WebGL helix → circle morph with custom Fresnel/depth shaders, volumetric glow, gossamer echo filament, and live `AnalyserNode` audio reactivity.
