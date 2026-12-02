@@ -89,15 +89,18 @@ systemctl --user show-environment >/dev/null 2>&1 && HAVE_SYSTEMD=1
 
 # service <name> <description> <working dir> <command...>: a systemd user service that the app
 # starts and stops; without a user session (containers) the command is started directly instead.
+SERVICE_ENV=()   # KEY=value entries for the next service() call
 service() {
   local name="$1" desc="$2" dir="$3"; shift 3
+  local env_lines="" kv
+  for kv in "${SERVICE_ENV[@]}"; do env_lines+="Environment=$kv"$'\n'; done
   cat > "$UNIT_DIR/$name.service" <<UNIT
 [Unit]
 Description=$desc
 
 [Service]
 WorkingDirectory=$dir
-ExecStart=$*
+${env_lines}ExecStart=$*
 Restart=on-failure
 RestartSec=4
 
@@ -111,8 +114,9 @@ UNIT
     systemctl --user restart "$name.service"
   else
     pkill -f -- "$1 $2" >/dev/null 2>&1 || true
-    ( cd "$dir" && nohup "$@" > "$LOG_DIR/$name.log" 2>&1 & )
+    ( cd "$dir" && nohup env "${SERVICE_ENV[@]}" "$@" > "$LOG_DIR/$name.log" 2>&1 & )
   fi
+  SERVICE_ENV=()
 }
 
 wait_for() {  # wait_for <url> <seconds>
@@ -123,34 +127,47 @@ wait_for() {  # wait_for <url> <seconds>
 speech_ok=0; llm_ok=0; livekit_ok=0
 if [[ "$LOCAL_AI" == "1" ]]; then
   say "Lokales Sprachmodell: Ollama mit $LLM_MODEL (Download einige GB)"
-  # Use an Ollama that is already installed; otherwise put one into the user's home (no password).
-  OLLAMA_BIN="$(command -v ollama || true)"
-  if [[ -z "$OLLAMA_BIN" ]]; then
-    OLLAMA_DIR="$PREFIX/ollama"
-    OLLAMA_BIN="$OLLAMA_DIR/bin/ollama"
-    if [[ ! -x "$OLLAMA_BIN" ]]; then
-      note "OLLAMA_BY_OSONE=1"
-      [[ -d "$HOME/.ollama" ]] || note "OLLAMA_HOME_BY_OSONE=1"
-      mkdir -p "$OLLAMA_DIR"
-      echo "Lade Ollama …"
-      if curl -fsSL https://ollama.com/download/ollama-linux-amd64.tar.zst -o "$OLLAMA_DIR/ollama.tar.zst"; then
-        tar --zstd -xf "$OLLAMA_DIR/ollama.tar.zst" -C "$OLLAMA_DIR"
-      elif curl -fsSL https://ollama.com/download/ollama-linux-amd64.tgz -o "$OLLAMA_DIR/ollama.tgz"; then
-        tar -xzf "$OLLAMA_DIR/ollama.tgz" -C "$OLLAMA_DIR"
-      fi
-      rm -f "$OLLAMA_DIR"/ollama.tar.zst "$OLLAMA_DIR"/ollama.tgz
+  # OSone brings its own Ollama: in the user's home, on its own port, with its own model folder.
+  # An Ollama that is already on the computer is neither used nor touched.
+  OLLAMA_DIR="$PREFIX/ollama"
+  OLLAMA_BIN="$OLLAMA_DIR/bin/ollama"
+  OLLAMA_URL="http://127.0.0.1:11435"
+  export OLLAMA_HOST=127.0.0.1:11435
+  if [[ ! -x "$OLLAMA_BIN" || ! -e "$OLLAMA_DIR/lib/ollama" ]]; then
+    note "OLLAMA_BY_OSONE=1"
+    [[ -d "$HOME/.ollama" ]] || note "OLLAMA_HOME_BY_OSONE=1"
+    mkdir -p "$OLLAMA_DIR"
+    echo "Lade Ollama …"
+    if curl -fsSL https://ollama.com/download/ollama-linux-amd64.tar.zst -o "$OLLAMA_DIR/ollama.tar.zst"; then
+      tar --zstd -xf "$OLLAMA_DIR/ollama.tar.zst" -C "$OLLAMA_DIR" || true
+    elif curl -fsSL https://ollama.com/download/ollama-linux-amd64.tgz -o "$OLLAMA_DIR/ollama.tgz"; then
+      tar -xzf "$OLLAMA_DIR/ollama.tgz" -C "$OLLAMA_DIR" || true
     fi
+    rm -f "$OLLAMA_DIR"/ollama.tar.zst "$OLLAMA_DIR"/ollama.tgz
   fi
-  if [[ -x "$OLLAMA_BIN" ]] && ! wait_for http://127.0.0.1:11434/api/version 3; then
-    service osone-ollama "OSone language model server (Ollama on 127.0.0.1:11434)" "$PREFIX" "$OLLAMA_BIN" serve
+  if [[ -x "$OLLAMA_BIN" ]]; then
+    SERVICE_ENV=("OLLAMA_HOST=127.0.0.1:11435" "OLLAMA_MODELS=$OLLAMA_DIR/models")
+    service osone-ollama "OSone language model server (Ollama on 127.0.0.1:11435)" "$PREFIX" "$OLLAMA_BIN" serve
   fi
-  if [[ -x "$OLLAMA_BIN" ]] && wait_for http://127.0.0.1:11434/api/version 40; then
+  if [[ -x "$OLLAMA_BIN" ]] && wait_for "$OLLAMA_URL/api/version" 40; then
+    pulled=0
     if "$OLLAMA_BIN" pull "$LLM_MODEL"; then
-      llm_ok=1
+      pulled=1
     elif [[ "$LLM_MODEL" != "$LLM_FALLBACK" ]] && "$OLLAMA_BIN" pull "$LLM_FALLBACK"; then
       warn "$LLM_MODEL ließ sich nicht laden; stattdessen wird $LLM_FALLBACK verwendet."
       LLM_MODEL="$LLM_FALLBACK"
-      llm_ok=1
+      pulled=1
+    fi
+    # Loading is not enough: ask the model for one word, so a broken install shows up here and not later.
+    if [[ "$pulled" == 1 ]]; then
+      echo "Teste das Sprachmodell mit einer Anfrage …"
+      answer="$(curl -sS --max-time 300 "$OLLAMA_URL/api/generate" \
+        -d "{\"model\": \"$LLM_MODEL\", \"prompt\": \"Sag Hallo.\", \"stream\": false, \"think\": false, \"options\": {\"num_predict\": 8}}" || true)"
+      if python3 -c 'import json, sys; d = json.loads(sys.argv[1]); sys.exit(0 if "response" in d and not d.get("error") else 1)' "$answer" 2>/dev/null; then
+        llm_ok=1
+      else
+        warn "Das Sprachmodell antwortet nicht: ${answer:0:300}"
+      fi
     fi
   fi
   [[ "$llm_ok" == 1 ]] || warn "Das Sprachmodell $LLM_MODEL konnte nicht geladen werden."
@@ -224,7 +241,7 @@ print(new[0] if new else guess if guess in now else (now[0] if now else ""))
   # Point One at the local services. Cloud keys in the .env are left untouched but no longer used.
   if [[ "$llm_ok" == 1 ]]; then
     set_env OSONE_BRAIN_PROVIDER local
-    set_env OSONE_LOCAL_LLM_URL http://127.0.0.1:11434
+    set_env OSONE_LOCAL_LLM_URL "$OLLAMA_URL"
     set_env OSONE_LOCAL_LLM_MODEL "$LLM_MODEL"
   fi
   if [[ "$speech_ok" == 1 ]]; then

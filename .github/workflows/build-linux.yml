@@ -124,9 +124,11 @@ jobs:
           prefix="$HOME/.local/share/osone"
           grep -E '^(OSONE_BRAIN_PROVIDER|OSONE_SPEECH|OSONE_LOCAL_|OSONE_TURN|LIVEKIT_URL|JEV_TRANSPORT)' "$prefix/.env"
           grep -q '^OSONE_BRAIN_PROVIDER=local' "$prefix/.env"
+          grep -q '^OSONE_LOCAL_LLM_URL=http://127.0.0.1:11435' "$prefix/.env"
+          test -d "$prefix/ollama/models"
           grep -q '^OSONE_SPEECH=local' "$prefix/.env"
           grep -q '^OSONE_LOCAL_TTS_VOICE=ramona' "$prefix/.env"
-          curl -fsS http://127.0.0.1:11434/api/version
+          curl -fsS http://127.0.0.1:11435/api/version
           curl -fsS http://127.0.0.1:8000/health
           curl -fsS http://127.0.0.1:7880
           # One speaks, understands herself and answers, using only the installed local services.
@@ -213,7 +215,7 @@ jobs:
           test ! -e "$HOME/.cache/huggingface/hub/models--Systran--faster-whisper-small"
           if ls "$HOME"/.config/systemd/user/osone-*.service 2>/dev/null; then echo "units left behind"; exit 1; fi
           if dpkg -s osone 2>/dev/null | grep -q "Status: install ok installed"; then echo "package still installed"; exit 1; fi
-          if curl -fsS http://127.0.0.1:8787/health || curl -fsS http://127.0.0.1:11434/api/version || curl -fsS http://127.0.0.1:8000/health; then echo "a service still answers"; exit 1; fi
+          if curl -fsS http://127.0.0.1:8787/health || curl -fsS http://127.0.0.1:11435/api/version || curl -fsS http://127.0.0.1:8000/health; then echo "a service still answers"; exit 1; fi
 
       - name: Upload packages
         uses: actions/upload-artifact@v4
