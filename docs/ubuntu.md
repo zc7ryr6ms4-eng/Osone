@@ -7,25 +7,27 @@ Stimme laufen lokal. Hintergrundarbeit über den Hermes-Agenten (Stufe 3) fehlt 
 
 ## Installieren
 
-1. Auf der GitHub-Seite des Repos unter **Releases** die Datei `osone-installer.run` herunterladen.
-2. Im Terminal starten:
+1. Auf der GitHub-Seite des Repos unter **Releases** `osone_amd64.deb` herunterladen.
+2. Die Datei doppelklicken und installieren (oder `sudo apt install ./osone_amd64.deb`).
+3. **OSone** aus dem Anwendungsmenü starten. Beim ersten Start führt ein Fenster durch die
+   Einrichtung: „Einrichten" klicken, warten, „OSone starten".
 
-```bash
-bash ~/Downloads/osone-installer.run
-```
-
-Der Installer fragt einmal nach dem Passwort und erledigt dann alles:
+Das Passwort wird nur für Schritt 2 gebraucht. Die Einrichtung selbst läuft unter deinem Konto und
+legt alles in deinem Home-Verzeichnis ab:
 
 | Was | Wohin |
 |---|---|
 | Desktop-App (`osone`, Eintrag „OSone" im Anwendungsmenü) | `/opt/OSone` (Paket `osone`) |
-| Dienste (Orchestrator, Voice) samt Python-Umgebungen | `~/.local/share/osone` |
-| Einstellungen und Schlüssel | `~/.local/share/osone/.env` |
+| Dienste, Python-Umgebungen, Ollama, Sprachdienst, Audio-Server | `~/.local/share/osone` |
+| Einstellungen | `~/.local/share/osone/.env` |
 | Verbindung App ↔ Orchestrator (Token wird erzeugt) | `~/.config/osone/desktop.env` |
-| Autostart des Orchestrators | `systemctl --user status osone-orchestrator` |
+| Autostart der Dienste | `systemctl --user status 'osone-*'` |
 
-Voraussetzung: Ubuntu 22.04 oder neuer, 64 Bit, Internetverbindung. Ein erneuter Lauf aktualisiert
-alles und behält die `.env`.
+Voraussetzung: Ubuntu 22.04 oder neuer, 64 Bit, Internetverbindung bei der Einrichtung. Nach einem
+Update der App läuft die Einrichtung einmal erneut und behält die `.env`.
+
+Wer lieber alles im Terminal macht: `bash osone-installer.run` installiert das Paket und startet
+dieselbe Einrichtung ohne Fenster.
 
 ## Was der Installer zusätzlich einrichtet (lokale KI)
 
@@ -87,7 +89,7 @@ nur der angezeigte Satz.
 ## Entfernen
 
 ```bash
-systemctl --user disable --now osone-orchestrator osone-voice osone-speech osone-livekit
+systemctl --user disable --now osone-orchestrator osone-voice osone-speech osone-livekit osone-ollama
 rm ~/.config/systemd/user/osone-*.service
 sudo apt remove osone
 rm -rf ~/.local/share/osone ~/.config/osone     # löscht auch die .env mit den Schlüsseln

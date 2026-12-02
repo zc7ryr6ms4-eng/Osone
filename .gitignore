@@ -35,3 +35,6 @@ __pycache__/
 
 # os
 .DS_Store
+
+# staged by scripts/build-linux.sh for the package
+apps/desktop/setup-payload/

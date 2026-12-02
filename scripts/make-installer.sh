@@ -1,32 +1,30 @@
 #!/usr/bin/env bash
-# Build the self-extracting Ubuntu installer.
-# Usage: scripts/make-installer.sh [path/to/osone_amd64.deb] [output.run]
+# Build the self-extracting terminal installer: it installs the .deb and runs the same setup
+# the app's guided first start runs. Usage: scripts/make-installer.sh [osone_amd64.deb] [output.run]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 deb="${1:-apps/desktop/dist/osone_amd64.deb}"
 out="${2:-apps/desktop/dist/osone-installer.run}"
 [[ -f "$deb" ]] || { echo "missing $deb (run scripts/build-linux.sh deb first)" >&2; exit 1; }
 
-stage="$(mktemp -d)"
-trap 'rm -rf "$stage"' EXIT
-mkdir -p "$stage/app"
-cp "$deb" "$stage/osone_amd64.deb"
-cp installer/install.sh "$stage/install.sh"
-# Only what the services need at runtime; never .env or local state.
-git archive HEAD services hermes docs/ubuntu.md .env.example LICENSE | tar -x -C "$stage/app"
-
 cat > "$out" <<'HEADER'
 #!/usr/bin/env bash
 # OSone installer for Ubuntu. Run with:  bash osone-installer.run
 set -euo pipefail
+[[ "$(id -u)" -ne 0 ]] || { echo "Bitte als normaler Benutzer starten, nicht mit sudo." >&2; exit 1; }
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
+chmod 755 "$tmp"   # lets apt read the package
 start="$(awk '/^__OSONE_PAYLOAD__$/ { print NR + 1; exit }' "$0")"
-tail -n +"$start" "$0" | tar -xz -C "$tmp"
-bash "$tmp/install.sh" "$tmp"
+tail -n +"$start" "$0" > "$tmp/osone_amd64.deb"
+echo "==> OSone-Paket installieren (fragt nach dem Passwort)"
+sudo apt-get update -qq
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "$tmp/osone_amd64.deb"
+setup="$(dpkg -L osone | grep -m1 '/resources/setup/install.sh$')"
+bash "$setup"
 exit $?
 __OSONE_PAYLOAD__
 HEADER
-tar -czf - -C "$stage" . >> "$out"
+cat "$deb" >> "$out"
 chmod +x "$out"
 echo "Wrote $out ($(du -h "$out" | cut -f1))"

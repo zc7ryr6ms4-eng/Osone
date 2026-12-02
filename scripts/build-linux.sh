@@ -12,6 +12,15 @@ node -e "require('electron')" >/dev/null 2>&1 || node node_modules/electron/inst
 
 npm run build
 
+# The guided first start needs the services and the setup script inside the package.
+payload=apps/desktop/setup-payload
+rm -rf "$payload"
+mkdir -p "$payload/app"
+# Only what the services need at runtime; never .env or local state.
+git archive HEAD services hermes docs/ubuntu.md .env.example LICENSE | tar -x -C "$payload/app"
+cp installer/install.sh "$payload/install.sh"
+echo "$(git rev-parse --short HEAD) $(git log -1 --format=%cI)" > "$payload/VERSION"
+
 targets=("$@")
 (( ${#targets[@]} )) || targets=(deb AppImage)
 
