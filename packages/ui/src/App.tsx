@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChatSurface, MemoryGraph } from "./components/Insight";
-import { AppsSurface, BrowserPanel, browserAddress } from "./components/LocalApps";
+import { AppsSurface, BrowserPanel, DayView, browserAddress } from "./components/LocalApps";
 import { PhotoLibrary } from "./components/PhotoLibrary";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { AmbientDock, PendingActionModal, RememberedShimmerBadge, SurfaceBoundary, UndoToastBar } from "./components/Modals";
@@ -58,7 +58,7 @@ function previewFixtures(): { state: OsoneState; bus: OsoneBusState } | null {
   const key = m[1];
   const isSurface = ACTIVE_SURFACES.includes(key as ActiveSurface);
   const naming = key === "naming";
-  const phase = (isSurface || naming || key === "modal_forget" ? "active" : key) as OsoneState["phase"];
+  const phase = (isSurface || naming || key === "modal_forget" || key === "day" ? "active" : key) as OsoneState["phase"];
 
   const state: OsoneState = {
     connection: "connected",
@@ -477,6 +477,8 @@ export function App({ config }: { config: OsoneConfig }) {
   const [booted, setBooted] = useState(() => Boolean(preview) && !window.location.hash.includes("preview=startup"));
   const [toast, setToast] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // "Dein Tag": today's calendar, opened from the tab bar. `#preview=day` shows it with sample data.
+  const [dayOpen, setDayOpen] = useState(() => window.location.hash.includes("preview=day"));
   useSoundCues(state);
 
   const showToast = (msg: string) => {
@@ -621,12 +623,20 @@ export function App({ config }: { config: OsoneConfig }) {
           active={surface as ActiveSurface}
           onSelect={(next) => {
             live.setBrowserUrl(null);
+            setDayOpen(false);
             onSelectSurface(next);
           }}
           browserOpen={Boolean(live.browserUrl)}
           onBrowser={() => {
             sound.tap();
+            setDayOpen(false);
             live.setBrowserUrl(live.browserUrl ? null : BROWSER_HOME);
+          }}
+          dayOpen={dayOpen}
+          onDay={() => {
+            sound.tap();
+            live.setBrowserUrl(null);
+            setDayOpen((open) => !open);
           }}
         />
       )}
@@ -651,6 +661,8 @@ export function App({ config }: { config: OsoneConfig }) {
           }}
         />
       )}
+
+      {dayOpen && surface !== "startup" && <DayView api={live.localApi} preview={Boolean(preview)} onBack={() => setDayOpen(false)} />}
 
       {live.browserUrl && <BrowserPanel url={live.browserUrl} onNavigate={live.setBrowserUrl} onClose={() => live.setBrowserUrl(null)} />}
 
