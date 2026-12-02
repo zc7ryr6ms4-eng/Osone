@@ -106,7 +106,7 @@ keinen Zwischendienst.
 |---|---|---|
 | E-Mail (IONOS) | Posteingang lesen: Absender, Betreff, Datum, ungelesen. Nur lesen. | „Habe ich neue Mails?" |
 | Kalender | Termine aus der Ubuntu-App „Kalender" (auch dort eingebundene Online-Konten). Nur lesen. | „Was steht morgen an?" |
-| Musik (MMP-1) | Öffnen, Abspielen, Pause, nächstes und vorheriges Stück, was läuft. | „Spiel Musik", „Nächstes Lied", „Musik aus" |
+| Musik (thisismade MMP-1 Rust) | Öffnen, Abspielen, Pause, nächstes und vorheriges Stück, was läuft. | „Spiel Musik", „Nächstes Lied", „Musik aus" |
 | Nachrichten | Schlagzeilen immer von n-tv.de, One liest sie vor. | „Lies mir die Nachrichten vor" |
 | Spotify | Öffnet die Spotify-App von Ubuntu. | „Öffne Spotify" |
 | Browser | Zeigt eine Seite oder eine Websuche in OSone an. | „Such im Internet nach …", „Öffne n-tv.de" |

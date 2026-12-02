@@ -95,7 +95,8 @@ def test_news_feed_is_parsed_and_entities_are_refused():
 def test_player_metadata():
     text = "(<{'mpris:trackid': <objectpath '/t/1'>, 'xesam:title': <\"It's Fine\">, 'xesam:artist': <['Die Band']>}>,)"
     assert L.parse_metadata(text) == {"title": "It's Fine", "artist": "Die Band", "album": ""}
-    assert L.MMP1_BUS == "org.mpris.MediaPlayer2.mmp1" and L.MMP1_DESKTOP_ID == "io.github.thisismade.mmp1"
+    assert L.MMP1_BUS == "org.mpris.MediaPlayer2.mmp1r" and L.MMP1_DESKTOP_ID == "io.github.thisismade.mmp1r"
+    assert L.MMP1_COMMAND == "mmp-1r" and L.music_status()["player"] == "thisismade MMP-1 Rust"
 
 
 def test_browser_target_allows_only_web_addresses():
