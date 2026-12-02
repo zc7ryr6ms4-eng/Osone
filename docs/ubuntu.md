@@ -47,6 +47,19 @@ One kann Aufgaben an dein eigenes Claude Code auf diesem Rechner weitergeben (We
 - Voraussetzung: Claude Code ist installiert und angemeldet (`claude` im Terminal), und der
   Hermes-Agent läuft. Beides richtet der Installer noch nicht ein.
 
+## One und das Internet
+
+One kommt nur über das Werkzeug `os1_web` ins Internet: eine Seite lesen oder eine Websuche.
+
+- **Jede einzelne Anfrage braucht dein OK**, per Sprache oder Antippen, genau wie bei Claude.
+- Das OK gilt einmal und nur für genau die gezeigte Adresse bzw. Suche.
+- Nur lesend, nur öffentliche Adressen: dieser Rechner und das Heimnetz sind gesperrt.
+- Grenze: Der Hermes-Agent bringt eigene Browser- und Web-Werkzeuge mit, die diese Sperre umgehen
+  würden. Sie müssen in Hermes abgeschaltet werden, sobald er eingerichtet wird (Stufe 3). Bis
+  dahin steht die Regel nur in Ones Anweisungen, erzwungen ist sie erst danach.
+- Die KI-Dienste selbst (Sprachmodell, Stimme) gehen in Stufe 1 noch ohne Nachfrage in die Cloud;
+  das endet mit den lokalen Modellen in Stufe 2.
+
 ## Entfernen
 
 ```bash
