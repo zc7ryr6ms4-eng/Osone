@@ -1,0 +1,74 @@
+// Render every OSone surface from the built renderer (preview mode, no keys needed) to PNG.
+// Usage: npm run build && node scripts/screenshots.mjs [outDir]
+// Needs the `playwright` package and its Chromium (see .github/workflows/build-linux.yml).
+import { createServer } from "node:http";
+import { readFile, mkdir } from "node:fs/promises";
+import { extname, join, normalize, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+
+const root = resolve(fileURLToPath(new URL("..", import.meta.url)), "apps/desktop/out/renderer");
+const outDir = resolve(process.argv[2] ?? "assets/screenshots");
+const TYPES = {
+  ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png",
+  ".svg": "image/svg+xml", ".woff": "font/woff", ".woff2": "font/woff2", ".json": "application/json",
+};
+
+// [file name, preview key, settle time in ms]
+const SHOTS = [
+  ["01-startup", "startup&motion", 6500],
+  ["02-boot", "operator_welcome", 2500],
+  ["03-setup", "operator_q2", 2500],
+  ["04-waking", "initiating", 3500],
+  ["05-naming", "naming", 2500],
+  ["06-conversation", "active", 2500],
+  ["07-home", "home", 2500],
+  ["08-inbox", "inbox_cascade", 3000],
+  ["09-your-computer", "your_computer", 2500],
+  ["10-her-computer", "her_computer", 2500],
+  ["11-swarm", "swarm", 2500],
+  ["12-canvas", "made_just_now", 3000],
+  ["13-connectors", "connectors", 2500],
+  ["14-voice", "voice_picker", 2500],
+  ["15-memory", "memory", 2500],
+  ["16-confirm-forget", "modal_forget", 2500],
+];
+
+const server = createServer(async (req, res) => {
+  const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^([/\\])+/, "");
+  const file = join(root, path || "index.html");
+  if (!file.startsWith(root)) return res.writeHead(403).end();
+  try {
+    const body = await readFile(file);
+    res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(body);
+  } catch {
+    res.writeHead(404).end();
+  }
+});
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const base = `http://127.0.0.1:${server.address().port}/index.html`;
+
+await mkdir(outDir, { recursive: true });
+const browser = await chromium.launch({
+  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"],
+});
+const failed = [];
+for (const [name, key, wait] of SHOTS) {
+  // A fresh page per shot: the preview key is read once at load.
+  const page = await browser.newPage({ viewport: { width: 1440, height: 810 } });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.goto(`${base}#preview=${key}`, { waitUntil: "load" });
+  await page.waitForTimeout(wait);
+  await page.screenshot({ path: join(outDir, `${name}.png`) });
+  const text = (await page.locator("#root").innerText().catch(() => "")).trim();
+  console.log(`${name}: ${text.length} chars of text${errors.length ? `, page errors: ${errors.join(" | ")}` : ""}`);
+  if (errors.length) failed.push(name);
+  await page.close();
+}
+await browser.close();
+server.close();
+if (failed.length) {
+  console.error(`Page errors on: ${failed.join(", ")}`);
+  process.exit(1);
+}
