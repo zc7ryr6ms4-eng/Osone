@@ -35,6 +35,18 @@ alles und behält die `.env`.
 - **Nicht vom Installer eingerichtet:** der Hermes-Agent. Er ist ein eigenes Programm; Profil und
   Plugins liegen unter `~/.local/share/osone/hermes` (`install-profile.sh`).
 
+## One und dein Claude
+
+One kann Aufgaben an dein eigenes Claude Code auf diesem Rechner weitergeben (Werkzeug `os1_claude`).
+
+- **Jeder einzelne Lauf braucht dein OK.** One sagt, was Claude tun würde; du antwortest per Sprache
+  („Go ahead" / „Don't do it") oder tippst dieselbe Schaltfläche an.
+- Das OK gilt einmal, zwei Minuten lang und nur für genau die gezeigte Aufgabe im gezeigten Ordner.
+- Claude Code läuft ohne Umgehung seiner eigenen Berechtigungen und nur in Ordnern unter deinem
+  Home-Verzeichnis.
+- Voraussetzung: Claude Code ist installiert und angemeldet (`claude` im Terminal), und der
+  Hermes-Agent läuft. Beides richtet der Installer noch nicht ein.
+
 ## Entfernen
 
 ```bash

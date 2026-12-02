@@ -18,8 +18,10 @@ export function PendingActionModal({
       ? "Really gone · read-back confirmation"
       : action.stakes === "money"
         ? "Money · read-back confirmation"
-        : action.stakes === "computer"
-          ? "Your Mac · bounded action"
+        : action.source === "claude"
+          ? "Claude · needs your OK"
+          : action.stakes === "computer"
+            ? "Your Mac · bounded action"
           : action.source === "triage"
             ? "Urgent interruption"
             : "Checking with you first";
