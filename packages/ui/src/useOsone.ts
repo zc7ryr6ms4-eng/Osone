@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { ChatLine } from "./components/Insight";
 import {
   ConnectionState,
   type Participant,
@@ -103,6 +104,38 @@ export function useOsone(config: OsoneConfig) {
   // Microphone switch: the choice is remembered and applied to every connection.
   const [micOn, setMicOn] = useState<boolean>(() => readMicChoice());
   const micWanted = useRef(micOn);
+  // The conversation as text (Karten tab): spoken and typed lines, kept for this user in this app.
+  const [chat, setChat] = useState<ChatLine[]>(() => {
+    try {
+      return (JSON.parse(window.localStorage.getItem("osone.chat") ?? "[]") as ChatLine[]).slice(-300);
+    } catch {
+      return [];
+    }
+  });
+  const localModel = useRef("");
+  const addChat = useCallback((who: ChatLine["who"], text: string, ki?: string) => {
+    const line = text.trim();
+    if (!line) return;
+    setChat((all) => {
+      const last = all[all.length - 1];
+      if (last && last.who === who && last.text === line && Date.now() - last.at < 4000) return all;
+      const next = [...all, { id: `${Date.now()}-${all.length}`, who, text: line, at: Date.now(), ki }].slice(-300);
+      try {
+        window.localStorage.setItem("osone.chat", JSON.stringify(next));
+      } catch {
+        /* storage may be unavailable; the list still lives in memory */
+      }
+      return next;
+    });
+  }, []);
+  const clearChat = useCallback(() => {
+    setChat([]);
+    try {
+      window.localStorage.removeItem("osone.chat");
+    } catch {
+      /* ignore */
+    }
+  }, []);
   // The in-app browser: an address to show, or null when it is closed.
   const [browserUrl, setBrowserUrl] = useState<string | null>(null);
 
@@ -207,6 +240,22 @@ export function useOsone(config: OsoneConfig) {
     }
   }, []);
 
+  /** Which AI is answering right now: the local model or Claude online (as set in Einstellungen). */
+  const whichAi = useCallback(async (): Promise<string | undefined> => {
+    try {
+      if (!localModel.current) {
+        const st = await apiFetch("/osone/system/status");
+        if (st.ok) localModel.current = String(((await st.json()) as { model?: { name?: string } }).model?.name ?? "");
+      }
+      const r = await apiFetch("/osone/brain");
+      if (!r.ok) return undefined;
+      const b = (await r.json()) as { provider: string; claude_model: string };
+      return b.provider === "claude" ? `Claude online · ${b.claude_model}` : `Lokales Modell${localModel.current ? ` · ${localModel.current}` : ""}`;
+    } catch {
+      return undefined;
+    }
+  }, [apiFetch]);
+
   const connect = useCallback(
     async (name?: string) => {
       setState((s) => ({ ...s, connection: "connecting", error: undefined }));
@@ -242,6 +291,8 @@ export function useOsone(config: OsoneConfig) {
             const line = text.trim();
             setState((s) => (mine ? { ...s, userLine: line } : { ...s, agentLine: line }));
           }
+          if (mine) addChat("user", text);
+          else addChat("one", text, await whichAi());
         });
 
         await r.connect(url, token);
@@ -283,6 +334,7 @@ export function useOsone(config: OsoneConfig) {
   const say = useCallback(
     async (phrase: string) => {
       setState((s) => ({ ...s, userLine: phrase }));
+      addChat("user", phrase);
       if (room.current?.state === ConnectionState.Connected) {
         if (engine.current === "live3") await sendFish(phrase);
         else await room.current.localParticipant.sendText(phrase, { topic: "lk.chat" });
@@ -291,7 +343,7 @@ export function useOsone(config: OsoneConfig) {
         await apiFetch("/osone/actions", { method: "POST", body: JSON.stringify({ phrase, source: "tap" }) }).catch(() => undefined);
       }
     },
-    [apiFetch, sendFish],
+    [apiFetch, sendFish, addChat],
   );
 
   const dispatchAction = useCallback(
@@ -542,6 +594,8 @@ export function useOsone(config: OsoneConfig) {
     testBrain,
     localApi,
     localBlob,
+    chat,
+    clearChat,
     browserUrl,
     setBrowserUrl,
     connect,

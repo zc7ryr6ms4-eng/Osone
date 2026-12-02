@@ -10,7 +10,7 @@ interface MusicState { installed: boolean; running: boolean; state: string; titl
 interface NewsItem { title: string; summary: string; link: string; published: string }
 interface Overview {
   mail: MailState;
-  calendar: { available: boolean; sources: number };
+  calendar: { available: boolean; sources: number; app_installed?: boolean };
   music: MusicState;
   news: { source: string };
   spotify: { installed: boolean };
@@ -159,6 +159,12 @@ export function AppsSurface({
       say("news", r.ok ? "" : String(r.message ?? ""));
     });
 
+  const openCalendar = () =>
+    run("calendar", async () => {
+      const r = await api("POST", "calendar/open");
+      say("calendar", r ? String(r.message ?? "") : "OSone antwortet gerade nicht.");
+    });
+
   const spotify = () =>
     run("spotify", async () => {
       const r = await api("POST", "spotify");
@@ -240,11 +246,14 @@ export function AppsSurface({
             <p>{overview && !overview.calendar.available ? "Im Ubuntu-Kalender ist auf diesem Rechner noch nichts gespeichert." : "Keine Termine in den nächsten 7 Tagen."}</p>
           )}
           <div className="osone-app-row">
+            <button type="button" className="osone-pill-ink primary" disabled={busy === "calendar"} onClick={() => void openCalendar()}>
+              Kalender öffnen
+            </button>
             <button type="button" className="osone-pill-ink" onClick={() => void loadCalendar()}>
               Aktualisieren
             </button>
           </div>
-          <small className="osone-app-note">Liest, was die App „Kalender“ gespeichert hat, auch von dort eingebundenen Online-Konten. Nur lesen.</small>
+          <small className="osone-app-note">{note.calendar || "Liest, was die App „Kalender“ gespeichert hat, auch von dort eingebundenen Online-Konten. Nur lesen."}</small>
         </Card>
 
         <Card title="Musik" sub="thisismade MMP-1 Rust">

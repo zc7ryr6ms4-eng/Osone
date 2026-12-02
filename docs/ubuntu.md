@@ -105,7 +105,7 @@ keinen Zwischendienst.
 | App | Was geht | Per Sprache |
 |---|---|---|
 | E-Mail (IONOS) | Posteingang lesen: Absender, Betreff, Datum, ungelesen. Nur lesen. | „Habe ich neue Mails?" |
-| Kalender | Termine aus der Ubuntu-App „Kalender" (auch dort eingebundene Online-Konten). Nur lesen. | „Was steht morgen an?" |
+| Kalender | Termine aus der Ubuntu-App „Kalender" (auch dort eingebundene Online-Konten), nur lesen. Öffnet auf Wunsch die Kalender-App. | „Was steht morgen an?", „Öffne den Kalender" |
 | Musik (thisismade MMP-1 Rust) | Öffnen, Abspielen, Pause, nächstes und vorheriges Stück, was läuft. | „Spiel Musik", „Nächstes Lied", „Musik aus" |
 | Nachrichten | Schlagzeilen immer von n-tv.de, One liest sie vor. | „Lies mir die Nachrichten vor" |
 | Spotify | Öffnet die Spotify-App von Ubuntu. | „Öffne Spotify" |
@@ -127,6 +127,16 @@ Unterordnern als Bibliothek: Raster mit Vorschaubildern, Lupe mit Filmstreifen, 
 Blättern, Doppelklick oder Eingabe für die Lupe, Esc zurück zum Raster. Ein Klick auf den
 Ordnerpfad wählt einen anderen Ordner. Die Bilder werden nur gelesen; Vorschaubilder liegen in
 `~/.cache/osone/thumbs`. Per Sprache: „Zeig mir meine Bilder".
+
+**Reiter Schwarm:** Ones Gedächtnis als Graph: One in der Mitte, die KI-Modelle, die Bereiche,
+jede Erinnerung und Wörter, die Erinnerungen verbinden. Die Größe eines Knotens ist sein Gewicht
+(Zahl der Verbindungen). Ziehen, zoomen, anklicken. Die inneren Gewichte des Sprachmodells selbst
+lassen sich nicht sinnvoll darstellen und werden nicht gezeigt.
+
+**Reiter Karten:** das Gespräch als Text, mit der KI, die geantwortet hat (lokales Modell oder
+Claude online), und einem Feld zum Schreiben statt Sprechen. Der Verlauf bleibt auf diesem Rechner.
+
+**Reiter Browser:** öffnet den Browser in OSone direkt aus der Leiste.
 
 **Internet:** E-Mail, Nachrichten und Browser gehen online. Per Sprache fragt One jedes Mal vorher
 und wartet auf dein Ja; im Reiter Apps ist dein Klick die Erlaubnis. Kalender, Musik und Spotify

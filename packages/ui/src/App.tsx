@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ChatSurface, MemoryGraph } from "./components/Insight";
 import { AppsSurface, BrowserPanel, browserAddress } from "./components/LocalApps";
 import { PhotoLibrary } from "./components/PhotoLibrary";
 import { SettingsPanel } from "./components/SettingsPanel";
@@ -6,15 +7,17 @@ import { AmbientDock, PendingActionModal, RememberedShimmerBadge, UndoToastBar }
 import { Boot, Conversation, Naming, Preflight, Setup, Waking, presenceFor } from "./screens/Screens";
 import { StartupSequence } from "./screens/StartupSequence";
 import { sound } from "./sound";
-import { CanvasSurface } from "./surfaces/CanvasSurface";
 import { YourComputerSurface } from "./surfaces/ComputerSurfaces";
-import { HomeSurface, SwarmSurface } from "./surfaces/HomeAndSwarm";
+import { HomeSurface } from "./surfaces/HomeAndSwarm";
 import { InboxSurface } from "./surfaces/InboxSurface";
 import { MemorySurface, VoiceSurface } from "./surfaces/SettingsSurfaces";
 import type { ActiveSurface, OsoneBusState, OsoneConfig, OsoneState, Surface } from "./types";
 import { INITIAL_BUS, useOsone } from "./useOsone";
 
 export type { Surface };
+
+/** What the Browser tab shows first. */
+const BROWSER_HOME = "https://duckduckgo.com/";
 
 const ACTIVE_SURFACES: ActiveSurface[] = [
   "conversation",
@@ -545,7 +548,13 @@ export function App({ config }: { config: OsoneConfig }) {
             />
           )}
           {surface === "swarm" && (
-            <SwarmSurface runs={mergedRuns} onSay={onSay} onBack={() => onSelectSurface("conversation")} />
+            <MemoryGraph
+              memories={bus.memories}
+              assistantName={live.assistantName}
+              loadStatus={live.fetchSystemStatus}
+              preview={Boolean(preview)}
+              onBack={() => onSelectSurface("conversation")}
+            />
           )}
           {surface === "inbox_cascade" && (
             <InboxSurface
@@ -569,14 +578,12 @@ export function App({ config }: { config: OsoneConfig }) {
             <PhotoLibrary api={live.localApi} load={live.localBlob} preview={Boolean(preview)} onBack={() => onSelectSurface("conversation")} />
           )}
           {surface === "made_just_now" && (
-            <CanvasSurface
-              canvas={bus.canvas}
-              compact={bus.mood.compactMode}
-              onSay={(phrase) => {
-                sound.tap();
-                void live.dispatchAction({ phrase, target: "canvas", action: phrase });
-                void say(phrase);
-              }}
+            <ChatSurface
+              lines={live.chat}
+              assistantName={live.assistantName}
+              preview={Boolean(preview)}
+              onSend={onSay}
+              onClear={live.clearChat}
               onBack={() => onSelectSurface("conversation")}
             />
           )}
@@ -607,7 +614,20 @@ export function App({ config }: { config: OsoneConfig }) {
         </div>
       )}
 
-      {isPostOnboarding && <AmbientDock active={surface as ActiveSurface} onSelect={onSelectSurface} />}
+      {isPostOnboarding && (
+        <AmbientDock
+          active={surface as ActiveSurface}
+          onSelect={(next) => {
+            live.setBrowserUrl(null);
+            onSelectSurface(next);
+          }}
+          browserOpen={Boolean(live.browserUrl)}
+          onBrowser={() => {
+            sound.tap();
+            live.setBrowserUrl(live.browserUrl ? null : BROWSER_HOME);
+          }}
+        />
+      )}
 
       {bus.pendingAction && (
         <PendingActionModal
@@ -632,7 +652,7 @@ export function App({ config }: { config: OsoneConfig }) {
 
       {live.browserUrl && <BrowserPanel url={live.browserUrl} onNavigate={live.setBrowserUrl} onClose={() => live.setBrowserUrl(null)} />}
 
-      {surface !== "startup" && surface !== "preflight" && <InfoCorner showDate={surface !== "conversation"} version={config.version} />}
+      {surface !== "startup" && surface !== "preflight" && surface !== "her_computer" && surface !== "swarm" && <InfoCorner showDate={surface !== "conversation"} version={config.version} />}
 
       {surface !== "startup" && (
         <button

@@ -619,6 +619,19 @@ def open_files() -> dict[str, Any]:
     return {"ok": False, "message": "Der Dateimanager von Ubuntu wurde nicht gefunden."}
 
 
+CALENDAR_DESKTOP_IDS = ("org.gnome.Calendar", "gnome-calendar", "org.gnome.Calendar.Devel")
+
+
+def open_calendar() -> dict[str, Any]:
+    """Open Ubuntu's calendar app (Kalender)."""
+    if launch_app(find_desktop_id(CALENDAR_DESKTOP_IDS), "gnome-calendar"):
+        return {"ok": True, "message": "Der Kalender wird geöffnet."}
+    return {
+        "ok": False,
+        "message": "Die Kalender-App von Ubuntu ist nicht installiert. Im Terminal: sudo apt install gnome-calendar",
+    }
+
+
 # --------------------------------------------------------------------------- photos (a folder shown as a library)
 
 DEFAULT_PHOTO_FOLDER = "/run/media/tuxlux/Volume/bilder 2026"
@@ -784,7 +797,11 @@ def fetch_news(limit: int = 8) -> dict[str, Any]:
 def overview(mail_cfg: dict[str, Any]) -> dict[str, Any]:
     return {
         "mail": mail_public(mail_cfg),
-        "calendar": {"available": bool(calendar_sources()), "sources": len(calendar_sources())},
+        "calendar": {
+            "available": bool(calendar_sources()),
+            "sources": len(calendar_sources()),
+            "app_installed": bool(find_desktop_id(CALENDAR_DESKTOP_IDS) or shutil.which("gnome-calendar")),
+        },
         "music": music_status(),
         "news": {"source": NEWS_SOURCE},
         "spotify": spotify_status(),

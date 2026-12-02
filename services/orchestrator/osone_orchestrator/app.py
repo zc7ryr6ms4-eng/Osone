@@ -273,6 +273,12 @@ async def local_calendar(days: int = 7) -> dict[str, Any]:
     return await asyncio.to_thread(local_apps.read_calendar, days)
 
 
+@app.post("/osone/local/calendar/open", dependencies=authed)
+async def local_calendar_open() -> dict[str, Any]:
+    """Open Ubuntu's calendar app."""
+    return await asyncio.to_thread(local_apps.open_calendar)
+
+
 @app.get("/osone/local/music", dependencies=authed)
 async def local_music_status() -> dict[str, Any]:
     return await asyncio.to_thread(local_apps.music_status)

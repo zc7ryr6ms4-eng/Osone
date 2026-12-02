@@ -253,3 +253,15 @@ def test_photo_library_lists_serves_and_stays_inside_the_folder(client, tmp_path
 def test_missing_photo_drive_is_reported(tmp_path):
     out = L.list_photos(tmp_path / "nicht eingehängt")
     assert not out["ok"] and "eingehängt" in out["message"] and out["items"] == []
+
+
+def test_calendar_app_is_opened_or_its_absence_is_said(client, monkeypatch):
+    c, _ = client
+    started = []
+    monkeypatch.setattr(L, "launch_app", lambda desktop_id, command=None: started.append(command) or True)
+    assert c.post("/osone/local/calendar/open").json() == {"ok": True, "message": "Der Kalender wird geöffnet."}
+    assert started == ["gnome-calendar"]
+    monkeypatch.setattr(L, "launch_app", lambda desktop_id, command=None: False)
+    out = c.post("/osone/local/calendar/open").json()
+    assert not out["ok"] and "gnome-calendar" in out["message"]
+    assert "app_installed" in c.get("/osone/local/status").json()["calendar"]
