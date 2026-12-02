@@ -124,7 +124,15 @@ async def entrypoint(ctx: JobContext) -> None:
             active_phase=Phase.ACTIVE,
         )
         engines.append(engine)
-        return OneAgent(engine=engine, brain=brain, bus=bus, tts=make_tts(voice), voice_key=voice.key)
+        return OneAgent(
+            engine=engine,
+            brain=brain,
+            bus=bus,
+            tts=make_tts(voice),
+            voice_key=voice.key,
+            orch=orch,
+            user_name=profile.get("name", ""),
+        )
 
     async def onboarding_complete(dossier: Dossier) -> None:
         await profiles.patch(

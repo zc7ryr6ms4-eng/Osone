@@ -95,5 +95,25 @@ class OrchestratorClient:
         except Exception as exc:  # noqa: BLE001
             log.debug("log_activity skipped: %s", exc)
 
+    async def memories(self) -> list[dict[str, Any]] | None:
+        """The memory ledger (what the Gedächtnis screen shows). None when it cannot be read."""
+        try:
+            r = await self._http.get("/osone/memories")
+            if r.is_success:
+                return list(r.json().get("items") or [])
+        except Exception as exc:  # noqa: BLE001
+            log.debug("memories skipped: %s", exc)
+        return None
+
+    async def remember(self, summary: str, category: str) -> bool:
+        try:
+            r = await self._http.post(
+                "/osone/memories", json={"category": category, "summary": summary, "detail": "", "source": "voice"}
+            )
+            return r.is_success
+        except Exception as exc:  # noqa: BLE001
+            log.debug("remember skipped: %s", exc)
+            return False
+
     async def aclose(self) -> None:
         await self._http.aclose()

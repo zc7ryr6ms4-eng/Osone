@@ -103,11 +103,13 @@ class Brain:
         # Frozen per engine: any byte change here would invalidate the prompt cache.
         self._system = [{"type": "text", "text": persona(engine), "cache_control": {"type": "ephemeral"}}]
 
-    async def _stream_local(self, messages: list[dict[str, Any]], note: str | None) -> AsyncIterator[str]:
+    async def _stream_local(
+        self, messages: list[dict[str, Any]], note: str | None, memory: str | None = None
+    ) -> AsyncIterator[str]:
         """One streaming chat call to the Ollama server on this computer. Nothing leaves the machine."""
         if self._local_http is None:
             self._local_http = httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=3.0))
-        body = local_request(self.settings, self._persona, messages, note)
+        body = local_request(self.settings, self._persona, messages, note, memory)
         started = time.perf_counter()
         first = True
         try:
@@ -155,16 +157,22 @@ class Brain:
             return {"type": "disabled"}
         return {"type": "adaptive"}  # e.g. Opus 5.5: thinking can't be turned off; low effort keeps it short
 
-    async def stream(self, history: list[dict[str, str]], note: str | None = None) -> AsyncIterator[str]:
+    async def stream(
+        self, history: list[dict[str, str]], note: str | None = None, memory: str | None = None
+    ) -> AsyncIterator[str]:
         """history: alternating user/assistant turns ending with the user's turn.
-        note: per-turn operator instructions (routing, tone, first meeting)."""
+        note: per-turn operator instructions (routing, tone, first meeting).
+        memory: what One remembers about the user (see memory.py), given to the model every turn."""
         messages: list[dict[str, Any]] = _normalize(history)
         if not messages or messages[-1]["role"] != "user":
             messages.append({"role": "user", "content": "(silence)"})
         if self.settings.is_local:
-            async for text in self._stream_local(messages, note):
+            async for text in self._stream_local(messages, note, memory):
                 yield text
             return
+        if memory:
+            # After the cached persona, so the prompt cache holds while memories change.
+            note = f"{memory}\n\n{note}" if note else memory
         if note:
             messages.append({"role": "system", "content": note})
 
@@ -213,9 +221,15 @@ class Brain:
             yield "Ich kann gerade nicht klar denken, meine Verbindung ist weg."
 
 
-def local_request(settings: BrainSettings, system: str, messages: list[dict[str, Any]], note: str | None) -> dict[str, Any]:
-    """Body for Ollama's /api/chat: persona first, the per-turn note last, thinking off for speed."""
-    msgs = [{"role": "system", "content": system}, *messages]
+def local_request(
+    settings: BrainSettings,
+    system: str,
+    messages: list[dict[str, Any]],
+    note: str | None,
+    memory: str | None = None,
+) -> dict[str, Any]:
+    """Body for Ollama's /api/chat: persona and memory first, the per-turn note last, thinking off for speed."""
+    msgs = [{"role": "system", "content": f"{system}\n\n{memory}" if memory else system}, *messages]
     if note:
         msgs.append({"role": "system", "content": note})
     return {
