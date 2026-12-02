@@ -656,5 +656,10 @@ def browser_target(query: str = "", url: str = "") -> str | None:
         if "://" not in url:
             url = "https://" + url
         parts = urlsplit(url)
-        return url if parts.scheme in ("http", "https") and parts.hostname else None
+        try:
+            parts.port  # raises on something like "javascript:alert(1)"
+        except ValueError:
+            return None
+        named = re.fullmatch(r"[\w-]+(\.[\w-]+)+", parts.hostname or "")
+        return url if parts.scheme in ("http", "https") and named else None
     return SEARCH_URL + quote_plus(query) if query else None
