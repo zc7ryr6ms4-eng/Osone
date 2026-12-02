@@ -3,11 +3,11 @@ import { InfinityLoader } from "../components/InfinityLoader";
 import { Presence, type PresenceState } from "../components/Presence";
 import { SayChips } from "../components/SayChips";
 import { sound } from "../sound";
-import type { AgentState, Os1State, WorkItem } from "../useOs1";
+import type { AgentState, OsoneState, WorkItem } from "../useOsone";
 
 type Levels = { current: { agent: number; user: number } };
 
-export function presenceFor(agent: AgentState, phase: Os1State["phase"], work: WorkItem[]): PresenceState {
+export function presenceFor(agent: AgentState, phase: OsoneState["phase"], work: WorkItem[]): PresenceState {
   if (phase === "asleep") return "asleep";
   if (agent === "speaking") return "speaking";
   if (agent === "thinking") return "thinking";
@@ -44,12 +44,12 @@ export function Preflight({
     onBegin(name.trim());
   };
   return (
-    <form onSubmit={submit} style={{ display: "grid", justifyItems: "center", gap: 36 }} className="os1-fade">
-      <div className="os1-display" style={{ fontSize: 64 }}>
+    <form onSubmit={submit} style={{ display: "grid", justifyItems: "center", gap: 36 }} className="osone-fade">
+      <div className="osone-display" style={{ fontSize: 64 }}>
         OSone
       </div>
       <label style={{ display: "grid", justifyItems: "center", gap: 14 }}>
-        <span className="os1-label" style={{ color: "var(--on-coral-dim)" }}>
+        <span className="osone-label" style={{ color: "var(--on-coral-dim)" }}>
           Wie soll es dich nennen?
         </span>
         <input
@@ -86,7 +86,7 @@ export function Preflight({
       >
         {busy ? "Starting…" : "Begin"}
       </button>
-      <p className="os1-label" style={{ fontSize: 11, color: "var(--on-coral-dim)", maxWidth: 420, textAlign: "center" }}>
+      <p className="osone-label" style={{ fontSize: 11, color: "var(--on-coral-dim)", maxWidth: 420, textAlign: "center" }}>
         OSone hört über dein Mikrofon zu. Du wirst gleich um Erlaubnis gefragt.
       </p>
       {error && <p style={{ color: "var(--paper)", font: "300 15px var(--font-sans)" }}>{error}</p>}
@@ -103,22 +103,22 @@ export function Boot({ levels }: { levels: Levels }) {
         <span style={{ font: "200 30px var(--font-sans)" }}>
           OSone
         </span>
-        <span className="os1-mono">Build 1.0</span>
+        <span className="osone-mono">Build 1.0</span>
       </div>
-      <div className="os1-mono" style={corner("tr")}>
+      <div className="osone-mono" style={corner("tr")}>
         Sprachkern in Echtzeit
       </div>
-      <div style={{ display: "grid", justifyItems: "center", gap: 40 }} className="os1-fade">
+      <div style={{ display: "grid", justifyItems: "center", gap: 40 }} className="osone-fade">
         <Presence state="listening" getLevel={() => levels.current.agent * 0.4} size={360} />
         <Progress fraction={0.05} animate seconds={14} />
-        <span className="os1-label" style={{ fontSize: 11 }}>
+        <span className="osone-label" style={{ fontSize: 11 }}>
           Dein OSone wird gestartet
         </span>
       </div>
-      <div className="os1-mono" style={corner("bl")}>
+      <div className="osone-mono" style={corner("bl")}>
         Audio · Vollduplex bereit
       </div>
-      <div className="os1-mono" style={corner("br")}>
+      <div className="osone-mono" style={corner("br")}>
         Mikro an · Kamera aus
       </div>
     </>
@@ -157,14 +157,14 @@ function Progress({ fraction, animate = false, seconds = 6 }: { fraction: number
 
 /* ------------------------------------------------------------------ 02 setup */
 
-const SETUP_STEP: Partial<Record<Os1State["phase"], number>> = {
+const SETUP_STEP: Partial<Record<OsoneState["phase"], number>> = {
   operator_q1: 2,
   operator_q1_hesitance: 2,
   operator_q2: 3,
   operator_q3: 4,
 };
 
-export function Setup({ state, levels, onSay }: { state: Os1State; levels: Levels; onSay: (p: string) => void }) {
+export function Setup({ state, levels, onSay }: { state: OsoneState; levels: Levels; onSay: (p: string) => void }) {
   const step = SETUP_STEP[state.phase] ?? 1;
   const presence = state.agentState === "speaking" ? "listening" : "listening";
   return (
@@ -176,21 +176,21 @@ export function Setup({ state, levels, onSay }: { state: Os1State; levels: Level
             style={{ width: 28, height: 2, background: i <= step ? "var(--paper)" : "var(--on-coral-faint)" }}
           />
         ))}
-        <span className="os1-label" style={{ fontSize: 11, marginLeft: 16, color: "var(--on-coral)" }}>
+        <span className="osone-label" style={{ fontSize: 11, marginLeft: 16, color: "var(--on-coral)" }}>
           Setup {step} / 5
         </span>
       </div>
       <div style={{ display: "grid", justifyItems: "center", gap: 28, maxWidth: 900, textAlign: "center" }}>
         <Presence state={presence} getLevel={levelGetter(levels, presence)} size={320} />
-        <div key={state.agentLine} className="os1-spoken os1-fade" style={{ minHeight: 116 }}>
+        <div key={state.agentLine} className="osone-spoken osone-fade" style={{ minHeight: 116 }}>
           {state.agentLine}
         </div>
-        <div className="os1-heard" style={{ minHeight: 26 }}>
+        <div className="osone-heard" style={{ minHeight: 26 }}>
           {state.userLine && `“${state.userLine}”`}
         </div>
         <SayChips chips={state.chips} onSay={onSay} />
       </div>
-      <div className="os1-label" style={{ ...corner("bc"), fontSize: 11 }}>
+      <div className="osone-label" style={{ ...corner("bc"), fontSize: 11 }}>
         ● Ich höre zu — sprich einfach
       </div>
     </>
@@ -222,7 +222,7 @@ export function Waking({ levels }: { levels: Levels }) {
   }, []);
 
   return (
-    <div style={{ display: "grid", justifyItems: "center", gap: 36 }} className="os1-fade">
+    <div style={{ display: "grid", justifyItems: "center", gap: 36 }} className="osone-fade">
       {webglFailed ? (
         <Presence state="thinking" getLevel={() => levels.current.agent} size={380} />
       ) : (
@@ -239,7 +239,7 @@ export function Waking({ levels }: { levels: Levels }) {
         />
       )}
       <Progress fraction={0.1} animate />
-      <p className="os1-lead" style={{ textAlign: "center", margin: 0, color: "var(--on-coral)" }}>
+      <p className="osone-lead" style={{ textAlign: "center", margin: 0, color: "var(--on-coral)" }}>
         Bitte warte, während dein Betriebssystem
         <br />
         zu jemandem wird.
@@ -255,7 +255,7 @@ export function Conversation({
   levels,
   onSay,
 }: {
-  state: Os1State;
+  state: OsoneState;
   levels: Levels;
   onSay: (p: string) => void;
 }) {
@@ -271,26 +271,26 @@ export function Conversation({
   ];
   return (
     <>
-      <div className="os1-label" style={{ ...corner("tl"), display: "flex", gap: 14, alignItems: "center" }}>
+      <div className="osone-label" style={{ ...corner("tl"), display: "flex", gap: 14, alignItems: "center" }}>
         <span style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--paper)" }} />
         <span style={{ color: "var(--on-coral)" }}>One</span>
         <span>{statusWord}</span>
       </div>
-      <div className="os1-label" style={corner("tr")}>
+      <div className="osone-label" style={corner("tr")}>
         {clock.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}
       </div>
       <div style={{ display: "grid", justifyItems: "center", gap: 30, maxWidth: 1000, textAlign: "center" }}>
         <Presence state={presence} getLevel={levelGetter(levels, presence)} size={460} />
-        <div className="os1-heard" style={{ minHeight: 26 }}>
+        <div className="osone-heard" style={{ minHeight: 26 }}>
           {state.userLine && `You — “${state.userLine}”`}
         </div>
-        <div key={state.agentLine.slice(0, 24)} className="os1-spoken os1-fade" style={{ minHeight: 120 }}>
+        <div key={state.agentLine.slice(0, 24)} className="osone-spoken osone-fade" style={{ minHeight: 120 }}>
           {state.agentLine}
         </div>
         <SayChips chips={state.chips} onSay={onSay} />
       </div>
       {running > 0 && (
-        <div className="os1-label" style={{ ...corner("bl"), display: "flex", gap: 12, alignItems: "center" }}>
+        <div className="osone-label" style={{ ...corner("bl"), display: "flex", gap: 12, alignItems: "center" }}>
           <span
             style={{
               width: 16,
@@ -309,14 +309,14 @@ export function Conversation({
 
 /* ------------------------------------------------------------------ 05 naming */
 
-export function Naming({ state, onSay }: { state: Os1State; onSay: (p: string) => void }) {
+export function Naming({ state, onSay }: { state: OsoneState; onSay: (p: string) => void }) {
   return (
-    <div style={{ display: "grid", justifyItems: "center", gap: 18, textAlign: "center" }} className="os1-fade">
-      <div className="os1-lead" style={{ color: "var(--on-coral-dim)", fontSize: 26 }}>
+    <div style={{ display: "grid", justifyItems: "center", gap: 18, textAlign: "center" }} className="osone-fade">
+      <div className="osone-lead" style={{ color: "var(--on-coral-dim)", fontSize: 26 }}>
         {state.userLine && `“${state.userLine}”`}
       </div>
       <div style={{ font: "400 220px/1.1 var(--font-sign)", color: "var(--paper)", marginTop: -10 }}>One</div>
-      <div className="os1-lead" style={{ maxWidth: 560, color: "var(--on-coral)", minHeight: 64 }}>
+      <div className="osone-lead" style={{ maxWidth: 560, color: "var(--on-coral)", minHeight: 64 }}>
         {state.agentLine}
       </div>
       <div style={{ marginTop: 60 }}>

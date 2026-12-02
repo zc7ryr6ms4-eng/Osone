@@ -1,6 +1,6 @@
-# Hermes profile for OS1 / One.
-# Installed to ~/.hermes/profiles/samantha/config.yaml by hermes/install-profile.sh.
-# Secrets live in ~/.hermes/profiles/samantha/.env (see hermes/profile/env.example).
+# Hermes profile for OSone / One.
+# Installed to ~/.hermes/profiles/one/config.yaml by hermes/install-profile.sh.
+# Secrets live in ~/.hermes/profiles/one/.env (see hermes/profile/env.example).
 #
 # Schema checked against hermes-agent 2026.9.24 (cli-config.yaml.example).
 
@@ -22,7 +22,7 @@ platforms:
     extra:
       host: "127.0.0.1"            # reached through a tunnel, never exposed directly
       port: 8642
-      model_name: "samantha"
+      model_name: "one"
       # key comes from API_SERVER_KEY in .env
       # The voice worker uses a stock OpenAI client: Hermes's custom `hermes.tool.progress`
       # SSE frames (choices: null) crash it. Progress comes from /v1/runs events instead.
@@ -32,11 +32,11 @@ platforms:
         # (the worker also sends model_options.reasoning.enabled=false).
         # Gemini Neon 4 was rate-limited on Google AI Studio (2026-11-22); Sonnet 5.5 until the
         # slice-1 latency test picks a winner. To try Gemini: model "gemini-4-neon", provider "gemini".
-        samantha-voice:
+        one-voice:
           model: "claude-sonnet-5-5"
           provider: "anthropic"
         # Delegated background work (/v1/runs from the voice worker).
-        samantha-work:
+        one-work:
           model: "claude-opus-5-5"
           provider: "anthropic"
 
@@ -54,12 +54,12 @@ tts:
 plugins:
   enabled:
     - fish-audio
-    - os1_ui
-    - os1_memory
-    - os1_composio
-    - os1_user_computer
-    - os1_claude
-    - os1_web
+    - osone_ui
+    - osone_memory
+    - osone_composio
+    - osone_user_computer
+    - osone_claude
+    - osone_web
   entries:
     fish-audio:
       settings:

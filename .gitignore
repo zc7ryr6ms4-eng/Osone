@@ -10,8 +10,8 @@ desktop.env
 *.sqlite3
 *.sqlite-journal
 *.sqlite-wal
-.os1/
-os1state*/
+.osone/
+osonestate*/
 
 # deploy / transfer bundles & logs
 *.tgz

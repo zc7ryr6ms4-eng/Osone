@@ -7,7 +7,7 @@ const _localBootAudio = import.meta.glob<string>("../assets/init_sound.mp3", { e
 const initSoundUrl: string | null = Object.values(_localBootAudio)[0] ?? null;
 
 /**
- * OS1 Startup Sequence — continuous 3D infinity-helix → ring WebGL animation
+ * OSone Startup Sequence — continuous 3D infinity-helix → ring WebGL animation
  * driven directly by `init_sound.mp3` (14.16 s) via `audio.currentTime` + live
  * WebAudio `AnalyserNode` energy so visuals and sound stay sample-locked:
  *   -0.90–0.00 s  coral field warms up; 3D infinity helix emerges and spins calmly

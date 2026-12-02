@@ -8,8 +8,8 @@ import { HerComputerSurface, YourComputerSurface } from "./surfaces/ComputerSurf
 import { HomeSurface, SwarmSurface } from "./surfaces/HomeAndSwarm";
 import { InboxSurface } from "./surfaces/InboxSurface";
 import { ConnectorsSurface, MemorySurface, VoiceSurface } from "./surfaces/SettingsSurfaces";
-import type { ActiveSurface, Os1BusState, Os1Config, Os1State, Surface } from "./types";
-import { INITIAL_BUS, useOs1 } from "./useOs1";
+import type { ActiveSurface, OsoneBusState, OsoneConfig, OsoneState, Surface } from "./types";
+import { INITIAL_BUS, useOsone } from "./useOsone";
 
 export type { Surface };
 
@@ -26,7 +26,7 @@ const ACTIVE_SURFACES: ActiveSurface[] = [
   "memory",
 ];
 
-export function surfaceFor(state: Os1State, busSurface: ActiveSurface = "conversation"): Exclude<Surface, "startup"> {
+export function surfaceFor(state: OsoneState, busSurface: ActiveSurface = "conversation"): Exclude<Surface, "startup"> {
   if (state.connection !== "connected") return "preflight";
   switch (state.phase) {
     case "preflight":
@@ -46,15 +46,15 @@ export function surfaceFor(state: Os1State, busSurface: ActiveSurface = "convers
 }
 
 /** Dev-only: `#preview=<phase-or-surface>` renders any Paper screen with rich sample state, no LiveKit needed. */
-function previewFixtures(): { state: Os1State; bus: Os1BusState } | null {
+function previewFixtures(): { state: OsoneState; bus: OsoneBusState } | null {
   const m = /preview=([a-z_0-9]+)/.exec(window.location.hash);
   if (!m) return null;
   const key = m[1];
   const isSurface = ACTIVE_SURFACES.includes(key as ActiveSurface);
   const naming = key === "naming";
-  const phase = (isSurface || naming || key === "modal_forget" ? "active" : key) as Os1State["phase"];
+  const phase = (isSurface || naming || key === "modal_forget" ? "active" : key) as OsoneState["phase"];
 
-  const state: Os1State = {
+  const state: OsoneState = {
     connection: "connected",
     phase,
     agentState: phase === "active" ? "speaking" : "listening",
@@ -81,7 +81,7 @@ function previewFixtures(): { state: Os1State; bus: Os1BusState } | null {
         : "Kannst du meine E-Mails für mich durchsehen?",
   };
 
-  const bus: Os1BusState = {
+  const bus: OsoneBusState = {
     ...INITIAL_BUS,
     connected: true,
     activeSurface: isSurface ? (key as ActiveSurface) : "conversation",
@@ -163,7 +163,7 @@ function previewFixtures(): { state: Os1State; bus: Os1BusState } | null {
       },
     ],
     connectors: [
-      { slug: "gmail", label: "Mail", policy: "ask_before_write", connected: true, account_label: "nick@os1.local", spoken_status: "Mail · fragt vor dem Senden" },
+      { slug: "gmail", label: "Mail", policy: "ask_before_write", connected: true, account_label: "nick@osone.local", spoken_status: "Mail · fragt vor dem Senden" },
       { slug: "googlecalendar", label: "Kalender", policy: "full_access", connected: true, account_label: "Privat", spoken_status: "Kalender · voller Zugriff" },
       { slug: "googledrive", label: "Dateien", policy: "read_only", connected: true, account_label: "Drive", spoken_status: "Dateien · nur lesen" },
       { slug: "spotify", label: "Musik", policy: "full_access", connected: false, account_label: "", spoken_status: "Musik · nicht verbunden" },
@@ -228,7 +228,7 @@ function previewFixtures(): { state: Os1State; bus: Os1BusState } | null {
 }
 
 /** Quiet cues that follow what's happening (all synthesized; see sound.ts). */
-function useSoundCues(state: Os1State) {
+function useSoundCues(state: OsoneState) {
   const prev = useRef(state);
   useEffect(() => {
     const p = prev.current;
@@ -237,7 +237,7 @@ function useSoundCues(state: Os1State) {
     if (p.connection === "connected" && state.connection !== "connected") sound.disconnect();
     if (p.phase !== "asleep" && state.phase === "asleep") sound.sleep();
     if (p.phase === "asleep" && state.phase === "active") sound.wakeUp();
-    const running = (w: Os1State["work"]) => new Set(w.filter((x) => x.status === "running").map((x) => x.id));
+    const running = (w: OsoneState["work"]) => new Set(w.filter((x) => x.status === "running").map((x) => x.id));
     const before = running(p.work);
     const now = running(state.work);
     if ([...now].some((id) => !before.has(id))) sound.workStart();
@@ -245,8 +245,8 @@ function useSoundCues(state: Os1State) {
   }, [state]);
 }
 
-export function App({ config }: { config: Os1Config }) {
-  const live = useOs1(config);
+export function App({ config }: { config: OsoneConfig }) {
+  const live = useOsone(config);
   const preview = previewFixtures();
   const { levels, connect, say } = live;
   const state = preview?.state ?? live.state;
@@ -295,11 +295,11 @@ export function App({ config }: { config: Os1Config }) {
   const isPostOnboarding = ACTIVE_SURFACES.includes(surface as ActiveSurface);
 
   return (
-    <main className="os1-coral" data-surface={surface} data-phase={state.phase}>
+    <main className="osone-coral" data-surface={surface} data-phase={state.phase}>
       {surface === "startup" && <StartupSequence onDone={() => setBooted(true)} />}
 
       {surface !== "startup" && (
-        <div key={surface} className="os1-surface">
+        <div key={surface} className="osone-surface">
           {surface === "preflight" && (
             <Preflight onBegin={(name) => void connect(name)} busy={state.connection === "connecting"} error={state.error} />
           )}
@@ -411,7 +411,7 @@ export function App({ config }: { config: Os1Config }) {
       )}
 
       {bus.rememberedShimmer && !toast && <RememberedShimmerBadge shimmer={bus.rememberedShimmer} />}
-      {toast && <div className="os1-toast">{toast}</div>}
+      {toast && <div className="osone-toast">{toast}</div>}
     </main>
   );
 }

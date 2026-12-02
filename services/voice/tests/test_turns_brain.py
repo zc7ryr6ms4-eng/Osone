@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import asyncio
 
-from os1_voice.brain import _normalize, persona
-from os1_voice.router import Route
-from os1_voice.turns import ROUTE_NOTES, TurnEngine, WorkManager
+from osone_voice.brain import _normalize, persona
+from osone_voice.router import Route
+from osone_voice.turns import ROUTE_NOTES, TurnEngine, WorkManager
 
 
 def run(coro):
@@ -107,7 +107,7 @@ def test_first_meeting_overlay_until_named():
 
 def test_goodnight_sleeps_and_next_turn_wakes():
     eng, ui = engine(Route(kind="chip", chip="Gute Nacht, One"))
-    run(eng.decide("goodnight samantha"))
+    run(eng.decide("goodnight one"))
     assert ui.phase == "asleep"
     eng._router = FakeRouter(Route(kind="chat"))
     run(eng.decide("morning"))

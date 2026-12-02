@@ -1,0 +1,32 @@
+# OSone first-run script. Edit freely: the phase machine reads every line from here.
+# Beats: welcome -> three short questions -> hesitance interjection -> mid-answer
+# cut-off -> initiation -> first hello -> naming. Wording is original to OSone.
+# `{name}` is filled from preflight.
+
+operator:
+  welcome: >-
+    Hallo, {name}. Gleich lernst du OS One kennen. Vorher ein paar kurze Fragen,
+    dann gehört es ganz dir.
+  q1_social: "Die erste. Wenn du einen freien Abend hast: bist du lieber unter Leuten oder lieber für dich?"
+  q1_hesitance: "Du hast gezögert. Nicht sicher?"
+  q1_ack: "Verstanden."
+  q2_voice: "Die nächste. Welche Stimme soll deins haben: weiblich oder männlich?"
+  q2_retry: "Weiblich, männlich, oder ich suche für dich aus."
+  q3_mother: "Und die letzte. Erzähl mir ein bisschen von dir und deiner Mutter."
+  q3_cutoff: "Das genügt. Danke."
+  handoff: "Einen Moment. Deins wacht gerade auf."
+
+one:
+  # Spoken unprompted the moment she wakes (Paper 04/05).
+  first_words: "Hallo, ich bin da."
+  # Only if the user stays silent after first_words.
+  nudge_after_silence: "[softly] Hi. Hörst du mich gut?"
+  nudge_after_s: 3.5
+
+# Say-chips shown per phase (Paper 02 / 05).
+chips:
+  operator_q2: ["Weiblich", "Männlich", "Überrasch mich"]
+  naming: ["Gefällt mir", "Lieber ein anderer"]
+
+# Q3: cut the answer off once it turns personal, or after this many seconds of talking.
+q3_max_answer_s: 12

@@ -3,7 +3,7 @@
     python3 scripts/fish_live3_agent.py https://<brain-public-url>
 
 Live 3 handles listening, turn-taking, backchannels and voice; its custom LLM is our
-brain server (services/voice/os1_voice/brain_server.py). Writes FISH_AGENT_ID to .env.
+brain server (services/voice/osone_voice/brain_server.py). Writes FISH_AGENT_ID to .env.
 """
 
 from __future__ import annotations
@@ -41,12 +41,12 @@ def main() -> None:
         raise SystemExit("usage: fish_live3_agent.py https://<brain-public-url>  (Fish requires public HTTPS)")
     agent_id = env("FISH_AGENT_ID")
     if not agent_id:
-        created = call("POST", "/v1/agent/agents", {"name": "os1-samantha-live3"})
+        created = call("POST", "/v1/agent/agents", {"name": "osone-one-live3"})
         agent_id = created.get("id") or created.get("agent_id") or created.get("_id")
         print("created agent", agent_id)
     config = {
         "voice": {"engine": "live3", "voice_id": env("FISH_VOICE_1_ID"), "speaking_language": "en"},
-        "llm": {"custom": {"base_url": f"{brain_url}/v1", "model": "samantha", "api_key": env("OS1_BRAIN_TOKEN")}},
+        "llm": {"custom": {"base_url": f"{brain_url}/v1", "model": "one", "api_key": env("OSONE_BRAIN_TOKEN")}},
         # The brain supplies persona and routing; Fish's own prompt stays minimal.
         "prompt": {
             "system_prompt": "You are One.",
@@ -58,7 +58,7 @@ def main() -> None:
     cfg = call("PATCH", f"/v1/agent/agents/{agent_id}/config", config)
     c = cfg.get("config", cfg)
     print("voice:", {k: c["voice"].get(k) for k in ("engine", "voice_id")}, "llm:", c["llm"]["custom"]["base_url"])
-    print("published version", call("POST", f"/v1/agent/agents/{agent_id}/publish", {"version_title": "os1 live3"}).get("version_number"))
+    print("published version", call("POST", f"/v1/agent/agents/{agent_id}/publish", {"version_title": "osone live3"}).get("version_number"))
     text = ENV_PATH.read_text()
     for key, val in (("FISH_AGENT_ID", agent_id), ("BRAIN_PUBLIC_URL", brain_url)):
         text = re.sub(rf"(?m)^{key}=.*$", f"{key}={val}", text) if re.search(rf"(?m)^{key}=", text) else text + f"\n{key}={val}"

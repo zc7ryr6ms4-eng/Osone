@@ -27,7 +27,7 @@ linux:
     - AppImage
   executableName: osone
   syncDesktopName: true
-  icon: build/icon.png
+  icon: build/osone.png
   category: Utility
   synopsis: Voice-first personal operating system
   maintainer: OSone <osone@users.noreply.github.com>

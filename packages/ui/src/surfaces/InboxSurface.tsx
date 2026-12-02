@@ -34,7 +34,7 @@ export function InboxSurface({
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 16 }}>
         <div>
-          <div className="os1-label" style={{ color: "var(--on-coral-dim)" }}>
+          <div className="osone-label" style={{ color: "var(--on-coral-dim)" }}>
             07 · Posteingang
           </div>
           <h2 style={{ margin: "6px 0 0", font: "200 40px/1.1 var(--font-sans)" }}>
@@ -44,21 +44,21 @@ export function InboxSurface({
         </div>
         <div style={{ display: "flex", gap: 10 }}>
           {newsletterCount > 0 && (
-            <button type="button" className="os1-pill" onClick={() => onAction("trash_newsletters")}>
+            <button type="button" className="osone-pill" onClick={() => onAction("trash_newsletters")}>
               “Lösch die Newsletter”
             </button>
           )}
-          <button type="button" className="os1-pill" onClick={() => onAction("refresh")}>
+          <button type="button" className="osone-pill" onClick={() => onAction("refresh")}>
             Mails neu laden
           </button>
-          <button type="button" className="os1-pill" onClick={onBack}>
+          <button type="button" className="osone-pill" onClick={onBack}>
             Zurück zum Gespräch
           </button>
         </div>
       </div>
 
       <div
-        className="os1-scroll"
+        className="osone-scroll"
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
@@ -67,8 +67,8 @@ export function InboxSurface({
         }}
       >
         {shown.length === 0 ? (
-          <div className="os1-glass" style={{ gridColumn: "1 / -1", padding: 36, textAlign: "center" }}>
-            <p className="os1-lead" style={{ margin: 0 }}>
+          <div className="osone-glass" style={{ gridColumn: "1 / -1", padding: 36, textAlign: "center" }}>
+            <p className="osone-lead" style={{ margin: 0 }}>
               Dein Posteingang ist leer.
             </p>
             <p style={{ margin: "8px 0 0", color: "var(--on-coral-dim)", fontSize: 15 }}>
@@ -82,7 +82,7 @@ export function InboxSurface({
             return (
               <div
                 key={msg.id}
-                className={isKeeper ? "os1-paper-card" : "os1-studio-card"}
+                className={isKeeper ? "osone-paper-card" : "osone-studio-card"}
                 style={{
                   padding: "18px 20px",
                   display: "grid",
@@ -93,7 +93,7 @@ export function InboxSurface({
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <span
-                      className="os1-mono"
+                      className="osone-mono"
                       style={{
                         fontSize: 12,
                         padding: "2px 8px",
@@ -105,12 +105,12 @@ export function InboxSurface({
                       {String(msg.number).padStart(2, "0")}
                     </span>
                     {msg.is_vip && (
-                      <span className="os1-mono" style={{ fontSize: 10, color: "var(--coral)" }}>
+                      <span className="osone-mono" style={{ fontSize: 10, color: "var(--coral)" }}>
                         ★ VIP
                       </span>
                     )}
                   </div>
-                  <span className="os1-mono" style={{ fontSize: 10, color: "var(--ink-dim)" }}>
+                  <span className="osone-mono" style={{ fontSize: 10, color: "var(--ink-dim)" }}>
                     {msg.category}
                   </span>
                 </div>
@@ -152,7 +152,7 @@ export function InboxSurface({
                 <div style={{ display: "flex", gap: 8, marginTop: 2 }}>
                   <button
                     type="button"
-                    className="os1-pill-ink primary"
+                    className="osone-pill-ink primary"
                     style={{ fontSize: 12, padding: "6px 12px" }}
                     onClick={() => onAction("open", { number: msg.number })}
                   >
@@ -160,7 +160,7 @@ export function InboxSurface({
                   </button>
                   <button
                     type="button"
-                    className="os1-pill-ink"
+                    className="osone-pill-ink"
                     style={{ fontSize: 12, padding: "6px 12px" }}
                     onClick={() => onAction("archive", { number: msg.number })}
                   >
@@ -168,7 +168,7 @@ export function InboxSurface({
                   </button>
                   <button
                     type="button"
-                    className="os1-pill-ink"
+                    className="osone-pill-ink"
                     style={{ fontSize: 12, padding: "6px 12px" }}
                     onClick={() => onAction("trash", { number: msg.number })}
                   >

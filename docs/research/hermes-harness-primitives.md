@@ -26,7 +26,7 @@ Entry Points: CLI · TUI · Desktop · Gateway (25+ platforms) · API Server · 
      External Memory (Honcho, etc.)             Vercel Sandbox) · Browser CDP
 ```
 
-### Design Principles Relevant to OS1
+### Design Principles Relevant to OSone
 - **Prompt stability**: System prompt tiers (`stable` → `context` → `volatile`) avoid cache-breaking mutations mid-conversation.
 - **Interruptible**: API calls and tool execution can be cancelled mid-flight (`_interruptible_api_call`).
 - **Profile isolation**: Every profile (`hermes -p <name>`) gets an isolated `HERMES_HOME` (`~/.hermes/profiles/<name>/`) with its own `config.yaml`, `.env`, `SOUL.md`, `MEMORY.md`, `USER.md`, skills, SQLite sessions, and TTS settings. Multiple profiles can be served by one multiplexed gateway.
@@ -51,10 +51,10 @@ Entry Points: CLI · TUI · Desktop · Gateway (25+ platforms) · API Server · 
 - Docs: [Memory Providers](https://hermes-agent.nousresearch.com/docs/user-guide/features/memory-providers), [Honcho Memory](https://hermes-agent.nousresearch.com/docs/user-guide/features/honcho)
 - **Built-in memory** (always active): `MEMORY.md`, `USER.md` (curated with periodic agent nudges), and SQLite FTS5 cross-session search with LLM summarization.
 - **External memory providers** (1 active at a time, additive to built-in):
-  - **`honcho`** (catalog plugin: `hermes plugins install honcho && hermes memory setup`) — maintained by Plastic Labs. Runs **non-blocking background memory prefetch** before each turn, injects session summary + user representation + peer card into the system prompt, syncs turns after each response, and runs **multi-pass server-side dialectic reasoning** (`dialecticCadence`) to derive implicit conclusions about user preferences, patterns, and goals. Ideal for Samantha's deepening relationship model.
+  - **`honcho`** (catalog plugin: `hermes plugins install honcho && hermes memory setup`) — maintained by Plastic Labs. Runs **non-blocking background memory prefetch** before each turn, injects session summary + user representation + peer card into the system prompt, syncs turns after each response, and runs **multi-pass server-side dialectic reasoning** (`dialecticCadence`) to derive implicit conclusions about user preferences, patterns, and goals. Ideal for One's deepening relationship model.
   - Other supported providers: `mem0`, `hindsight` (catalog), `openviking`, `supermemory`, `holographic`, `retaindb`, `byterover`.
 - **Long-term memory scoping over HTTP**:
-  - Pass `X-Hermes-Session-Id` for the active transcript and **`X-Hermes-Session-Key`** (max 256 chars, e.g. `agent:samantha:voice:dm:primary`) for the durable user/channel scope so Honcho maintains one continuous model across rotating call sessions.
+  - Pass `X-Hermes-Session-Id` for the active transcript and **`X-Hermes-Session-Key`** (max 256 chars, e.g. `agent:one:voice:dm:primary`) for the durable user/channel scope so Honcho maintains one continuous model across rotating call sessions.
 
 ---
 
@@ -182,4 +182,4 @@ Docs: [Event Hooks](https://hermes-agent.nousresearch.com/docs/user-guide/featur
 1. **Plugin hooks** (`ctx.register_hook`): `pre_llm_call`, `post_tool_call`, `on_stream_delta` (bounded async queues — never blocks tokens), `on_session_start`.
 2. **Gateway hooks** (`~/.hermes/hooks/<name>/HOOK.yaml` + `handler.py`): `gateway:startup`, `session:start/end/reset/compress`, `agent:start/step/end`.
 3. **Shell hooks** (`config.yaml` `hooks:`): drop-in scripts across CLI/Gateway/Desktop.
-4. **Outbound webhooks** (`hooks.outbound:`): signed HTTP lifecycle pushes — useful for updating external OS1 ambient UI state.
+4. **Outbound webhooks** (`hooks.outbound:`): signed HTTP lifecycle pushes — useful for updating external OSone ambient UI state.

@@ -5,24 +5,24 @@ import { BrowserWindow, Menu, app, globalShortcut, ipcMain, session, shell } fro
 import { CuaTunnelHost } from "./cuaHost";
 
 /**
- * A packaged app started from the desktop menu has no shell environment, so read OS1_* settings
- * from ~/.config/osone/desktop.env (or $OS1_DESKTOP_ENV). Real environment variables win.
+ * A packaged app started from the desktop menu has no shell environment, so read OSONE_* settings
+ * from ~/.config/osone/desktop.env (or $OSONE_DESKTOP_ENV). Real environment variables win.
  */
 function loadDesktopEnv(): void {
   const file =
-    process.env.OS1_DESKTOP_ENV ??
+    process.env.OSONE_DESKTOP_ENV ??
     join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "osone", "desktop.env");
   if (!existsSync(file)) return;
   for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
-    const m = /^\s*(OS1_[A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line);
+    const m = /^\s*(OSONE_[A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line);
     if (!m || process.env[m[1]] !== undefined) continue;
     process.env[m[1]] = m[2].replace(/^(["'])(.*)\1$/, "$2");
   }
 }
 loadDesktopEnv();
 
-const ORCHESTRATOR_URL = process.env.OS1_ORCHESTRATOR_URL ?? "http://127.0.0.1:8787";
-const CLIENT_TOKEN = process.env.OS1_CLIENT_TOKEN ?? "";
+const ORCHESTRATOR_URL = process.env.OSONE_ORCHESTRATOR_URL ?? "http://127.0.0.1:8787";
+const CLIENT_TOKEN = process.env.OSONE_CLIENT_TOKEN ?? "";
 const CORAL = "#cd4f33";
 
 const cuaHost = new CuaTunnelHost(ORCHESTRATOR_URL, CLIENT_TOKEN);
@@ -49,7 +49,7 @@ function createWindow(): BrowserWindow {
     void shell.openExternal(url);
     return { action: "deny" };
   });
-  const hash = process.env.OS1_PREVIEW ? `preview=${process.env.OS1_PREVIEW}` : undefined;
+  const hash = process.env.OSONE_PREVIEW ? `preview=${process.env.OSONE_PREVIEW}` : undefined;
   if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(process.env.ELECTRON_RENDERER_URL + (hash ? `#${hash}` : ""));
   else void win.loadFile(join(__dirname, "../renderer/index.html"), { hash });
   return win;
@@ -57,7 +57,7 @@ function createWindow(): BrowserWindow {
 
 function buildMenu(): void {
   const replayOnboarding = async () => {
-    await fetch(`${ORCHESTRATOR_URL}/os1/dev/reset-onboarding`, {
+    await fetch(`${ORCHESTRATOR_URL}/osone/dev/reset-onboarding`, {
       method: "POST",
       headers: { Authorization: `Bearer ${CLIENT_TOKEN}` },
     }).catch(() => undefined);
@@ -86,14 +86,14 @@ app.whenReady().then(() => {
     callback(permission === "media");
   });
 
-  ipcMain.handle("os1:config", () => ({
+  ipcMain.handle("osone:config", () => ({
     orchestratorUrl: ORCHESTRATOR_URL,
     clientToken: CLIENT_TOKEN,
   }));
-  ipcMain.handle("os1:cua:revoke", () => cuaHost.revokeAll());
-  ipcMain.handle("os1:cua:status", () => cuaHost.status());
+  ipcMain.handle("osone:cua:revoke", () => cuaHost.revokeAll());
+  ipcMain.handle("osone:cua:status", () => cuaHost.status());
 
-  if (!process.env.OS1_PREVIEW) {
+  if (!process.env.OSONE_PREVIEW) {
     cuaHost.start();
     // Global kill switch: works even when another app is in front.
     try {

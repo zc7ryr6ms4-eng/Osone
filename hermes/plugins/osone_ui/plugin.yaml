@@ -1,0 +1,9 @@
+name: osone_ui
+title: OSone Generative UI
+version: "0.1.0"
+description: "Present validated OSone Made-Just-Now cards, switch surfaces, and log Her Computer activity."
+capabilities:
+  provides_tools:
+    - osone_present_canvas
+    - osone_show_surface
+    - osone_log_activity

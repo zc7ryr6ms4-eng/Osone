@@ -29,7 +29,7 @@ alles und behält die `.env`.
 
 ## Was danach funktioniert
 
-- **Sofort:** die App, alle Oberflächen im Vorschau-Modus (`OS1_PREVIEW=home osone`), der Orchestrator.
+- **Sofort:** die App, alle Oberflächen im Vorschau-Modus (`OSONE_PREVIEW=home osone`), der Orchestrator.
 - **Erst mit Schlüsseln in der `.env`:** Sprache (LiveKit, Fish Audio, Anthropic) und Hintergrundarbeit
   (Hermes). Danach: `systemctl --user enable --now osone-voice`.
 - **Nicht vom Installer eingerichtet:** der Hermes-Agent. Er ist ein eigenes Programm; Profil und
@@ -37,7 +37,7 @@ alles und behält die `.env`.
 
 ## One und dein Claude
 
-One kann Aufgaben an dein eigenes Claude Code auf diesem Rechner weitergeben (Werkzeug `os1_claude`).
+One kann Aufgaben an dein eigenes Claude Code auf diesem Rechner weitergeben (Werkzeug `osone_claude`).
 
 - **Jeder einzelne Lauf braucht dein OK.** One sagt, was Claude tun würde; du antwortest per Sprache
   („Mach das" / „Lass es") oder tippst dieselbe Schaltfläche an.
@@ -49,7 +49,7 @@ One kann Aufgaben an dein eigenes Claude Code auf diesem Rechner weitergeben (We
 
 ## One und das Internet
 
-One kommt nur über das Werkzeug `os1_web` ins Internet: eine Seite lesen oder eine Websuche.
+One kommt nur über das Werkzeug `osone_web` ins Internet: eine Seite lesen oder eine Websuche.
 
 - **Jede einzelne Anfrage braucht dein OK**, per Sprache oder Antippen, genau wie bei Claude.
 - Das OK gilt einmal und nur für genau die gezeigte Adresse bzw. Suche.
@@ -80,7 +80,7 @@ rm -rf ~/.local/share/osone ~/.config/osone     # löscht auch die .env mit den 
 
 ```bash
 npm install
-OS1_PREVIEW=home npm run dev      # Oberfläche ohne Schlüssel
+OSONE_PREVIEW=home npm run dev      # Oberfläche ohne Schlüssel
 scripts/build-linux.sh            # .deb und AppImage nach apps/desktop/dist/
 scripts/make-installer.sh         # osone-installer.run
 ```
@@ -98,5 +98,5 @@ darin die Chromium-Sandbox. Empfohlen ist der Installer bzw. das `.deb`.
   Rhythmbox) funktionieren. Klicken und Tippen in Apps braucht den Cua-Treiber, der für Linux noch fehlt.
 - **Globaler Notaus `Strg+Umschalt+Esc`:** Unter Wayland greifen globale Tastenkürzel von Electron
   nicht zuverlässig. Der Menüpunkt *Develop → Let Me Drive* und der Sprachbefehl funktionieren.
-- **Interne Namen:** Umgebungsvariablen (`OS1_*`), Python-Module (`os1_*`) und das Hermes-Profil
-  (`samantha`) heißen wie im Original, damit Aktualisierungen von dort übernehmbar bleiben.
+- **Namen:** Auch intern heißt alles OSone bzw. One (Einstellungen `OSONE_*`, Module `osone_*`,
+  Hermes-Profil `one`). Nur der Verweis auf das Original `nickvasilescu/os1-her` behält dessen Namen.

@@ -107,20 +107,20 @@ jobs:
           prefix="$HOME/.local/share/osone"
           # Runners may have no systemd user session; start the orchestrator the way the unit does.
           if ! curl -fsS http://127.0.0.1:8787/health; then
-            (cd "$prefix/services/orchestrator" && nohup .venv/bin/uvicorn os1_orchestrator.app:app --host 127.0.0.1 --port 8787 >/tmp/orchestrator.log 2>&1 &)
+            (cd "$prefix/services/orchestrator" && nohup .venv/bin/uvicorn osone_orchestrator.app:app --host 127.0.0.1 --port 8787 >/tmp/orchestrator.log 2>&1 &)
             for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:8787/health && break; sleep 1; done
           fi
           curl -fsS http://127.0.0.1:8787/health | grep '"ok":true'
           . "$HOME/.config/osone/desktop.env"
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/os1/state)" = 401
-          test "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $OS1_CLIENT_TOKEN" http://127.0.0.1:8787/os1/state)" = 200
-          (cd "$prefix/services/voice" && .venv/bin/python -c "import os1_voice.worker")
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/osone/state)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $OSONE_CLIENT_TOKEN" http://127.0.0.1:8787/osone/state)" = 200
+          (cd "$prefix/services/voice" && .venv/bin/python -c "import osone_voice.worker")
 
       - name: Launch the installed app (headless smoke test)
         run: |
           sudo apt-get install -y -qq xvfb
           set +e
-          OS1_PREVIEW=home xvfb-run -a timeout 20 osone --disable-gpu >/tmp/osone.log 2>&1
+          OSONE_PREVIEW=home xvfb-run -a timeout 20 osone --disable-gpu >/tmp/osone.log 2>&1
           code=$?
           tail -n 30 /tmp/osone.log
           # 124 = still running when the timeout stopped it, i.e. it started and stayed up.

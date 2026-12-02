@@ -1,14 +1,14 @@
-# OS1 / Samantha — Realtime Architectures, Open-Source Ecosystem & Gotchas
+# OSone / One — Realtime Architectures, Open-Source Ecosystem & Gotchas
 
 ---
 
-## 1. Four Concrete Architectures for `os1-her`
+## 1. Four Concrete Architectures for `osone-her`
 
 ### Architecture 1: Pure Native Hermes Plugins (Fastest Prototype)
-Zero custom voice server code — install both plugins directly into a `samantha` Hermes profile.
+Zero custom voice server code — install both plugins directly into a `one` Hermes profile.
 
 ```text
-OS1 Web / Mobile / Desktop Client (WebRTC or LiveKit SDK)
+OSone Web / Mobile / Desktop Client (WebRTC or LiveKit SDK)
         │  RTP audio + oai-events / conference.events data channel
         ▼
 Hermes Gateway + kortexa-ai/hermes-realtime
@@ -19,13 +19,13 @@ Hermes Gateway + kortexa-ai/hermes-realtime
 
 - **Install**:
   ```bash
-  hermes -p samantha plugins install 100yenadmin/fish-audio-hermes --enable --yes-deps
-  hermes -p samantha plugins install kortexa-ai/hermes-realtime/hermes_realtime --enable --yes-deps
-  hermes -p samantha config set streaming.enabled true
-  hermes -p samantha config set display.platforms.realtime.streaming true
-  hermes -p samantha config set display.platforms.livekit.streaming true
+  hermes -p one plugins install 100yenadmin/fish-audio-hermes --enable --yes-deps
+  hermes -p one plugins install kortexa-ai/hermes-realtime/hermes_realtime --enable --yes-deps
+  hermes -p one config set streaming.enabled true
+  hermes -p one config set display.platforms.realtime.streaming true
+  hermes -p one config set display.platforms.livekit.streaming true
   ```
-- **Pros**: Fastest path to a working WebRTC/LiveKit Samantha with zero glue services; 100% native Hermes sessions, tools, Honcho memory, and `response.cancel` barge-in.
+- **Pros**: Fastest path to a working WebRTC/LiveKit One with zero glue services; 100% native Hermes sessions, tools, Honcho memory, and `response.cancel` barge-in.
 - **Cons**: Silence-timeout VAD (not semantic end-of-turn); Hermes's core text normalizer can mangle Drama 3 word tags (`upstream #133131`); direct WebRTC advertises host ICE candidates (use its LiveKit Conference transport or TURN for internet reachability).
 
 ---
@@ -34,7 +34,7 @@ Hermes Gateway + kortexa-ai/hermes-realtime
 A dedicated realtime voice runtime owns audio transport, **semantic turn detection**, crisp barge-in, and direct **Fish Audio WebSocket TTS (`wss://api.fish.audio/v1/tts/live`)**, while routing the LLM leg to Hermes's OpenAI-compatible API Server (`:8642`).
 
 ```text
-OS1 Client (Web / macOS / iOS over WebRTC)
+OSone Client (Web / macOS / iOS over WebRTC)
         │
         ▼
 LiveKit Agents (or Pipecat) Python Voice Worker
@@ -47,17 +47,17 @@ LiveKit Agents (or Pipecat) Python Voice Worker
 ```
 
 - **Pros**:
-  - **Maximum voice expressiveness & fidelity**: Streams raw LLM tokens straight to Fish WebSocket so Samantha can use `[warmly]`, `[soft laugh]`, `[whispering]` Drama 3 / S2.1 Pro cues untouched by Hermes's core text normalizer (while stripping tags from the visual transcript).
+  - **Maximum voice expressiveness & fidelity**: Streams raw LLM tokens straight to Fish WebSocket so One can use `[warmly]`, `[soft laugh]`, `[whispering]` Drama 3 / S2.1 Pro cues untouched by Hermes's core text normalizer (while stripping tags from the visual transcript).
   - **Semantic turn-taking**: LiveKit's Turn Detector / Pipecat's Smart Turn avoids interrupting mid-thought while cutting playback instantaneously on barge-in.
   - **Full Hermes capabilities**: Tools, MCP, Honcho memory, `SOUL.md`, skills, cron.
 - **Cons**: One lightweight Python worker process alongside `hermes gateway`; long multi-step tool calls still pause the spoken turn unless bridged with Arch 3.
 
 ---
 
-### Architecture 3: Dual-Brain "True OS1 / Samantha" (Voice Shell + Durable Hermes Worker)
+### Architecture 3: Dual-Brain "True OSone / One" (Voice Shell + Durable Hermes Worker)
 Modeled directly on [`nickvasilescu/hermes-voice-ios`](https://github.com/nickvasilescu/hermes-voice-ios) and Hermes Desktop's built-in `gpt-live` delegation design — but keeping **your Fish Audio custom voice**.
 
-In *Her*, Samantha never freezes in silence while scanning thousands of emails or executing code. She talks naturally *while* work runs asynchronously in the background.
+In *Her*, One never freezes in silence while scanning thousands of emails or executing code. She talks naturally *while* work runs asynchronously in the background.
 
 ```text
                       ┌──────────────────────────────────────────────────┐
@@ -70,7 +70,7 @@ User ◀── WebRTC ────▶ │  LiveKit / Pipecat + Fast LLM (no reas
                                               │ REST + SSE (/v1/runs)
                                               ▼
                       ┌──────────────────────────────────────────────────┐
-                      │  Durable Hermes Agent (Profile: samantha)        │
+                      │  Durable Hermes Agent (Profile: one)        │
                       │  POST /v1/runs · GET /v1/runs/{id}/events (SSE)  │
                       │  POST /v1/runs/{id}/steer · /approval · /clarify │
                       │  70+ tools · MCP · Sandbox · Cron · Honcho       │
@@ -100,19 +100,19 @@ Offload WebRTC, phone numbers, VAD, and full-duplex turn-taking to Fish Audio's 
 |---|---|---|
 | [`NousResearch/hermes-agent`](https://github.com/NousResearch/hermes-agent) | Core Hermes harness | `gateway/streaming_tts_consumer.py`, `gateway/platforms/api_server.py`, `voice.voice_chat_mode: gpt-live` |
 | [`fishaudio/fish-audio-hermes`](https://github.com/fishaudio/fish-audio-hermes) | Official Fish Audio plugin for Hermes | `StreamingTTSProvider` PCM streaming, `transcribe-stream-1` live STT, latency benchmarks, retry/error handling |
-| [`nickvasilescu/hermes-desktop-os1`](https://github.com/nickvasilescu/hermes-desktop-os1) | **OS1 by Element Software** — *Her*-styled macOS app for Hermes | Warm coral-on-cream design language, thin typography, calm motion, minimal single-toggle voice UX |
+| [`nickvasilescu/hermes-desktop-osone`](https://github.com/nickvasilescu/hermes-desktop-osone) | **OSone by Element Software** — *Her*-styled macOS app for Hermes | Warm coral-on-cream design language, thin typography, calm motion, minimal single-toggle voice UX |
 | [`nickvasilescu/hermes-voice-ios`](https://github.com/nickvasilescu/hermes-voice-ios) | iPhone-first WebRTC voice UI + TypeScript bridge for Hermes | **Gold-standard dual-brain blueprint**: 5 narrow voice tools (`delegate`, `status`, `follow-up`, `cancel`, `approve`), optimistic activity rail, pause/resume voice without killing background Hermes runs, 1 Hermes thread per independent task |
 | [`kortexa-ai/hermes-realtime`](https://github.com/kortexa-ai/hermes-realtime) | Native Hermes gateway plugin (Direct WebRTC + LiveKit Conference) | `BasePlatformAdapter` + `StreamingTTSConsumer` integration, bundled Silero VAD v6.2, `asr_prefetch_silence`, `tts_trim_leading_silence`, OpenAI `oai-events` contract, `hermes.input_audio.state` mute extension |
 | [`rahulsethi/hermes-voice`](https://github.com/rahulsethi/hermes-voice) | Self-hosted LiveKit worker backed by Hermes OpenAI bridge | Clean Python template for LiveKit Agents → Hermes `/v1/chat/completions`, plus fail-closed `private` vs `public` privacy lanes |
 | [`NousResearch/hermes-agent#27040`](https://github.com/NousResearch/hermes-agent/pull/27040) (`tmylk/hermes-plugin-voice-pipecat`) | Proposed generic `voice_server` WebSocket gateway platform + Pipecat runtime | Bidirectional WebSocket protocol for streaming assistant deltas, barge-in playback reconciliation, and room events |
-| `jesuscopado/samantha-os1-openai-realtime` | Classic Samantha OS1 Realtime assistant | Prompting/persona inspiration for spoken warmth and conversational cadence |
+| `jesuscopado/one-osone-openai-realtime` | Classic One OSone Realtime assistant | Prompting/persona inspiration for spoken warmth and conversational cadence |
 
 ---
 
 ## 3. Critical Gotchas & Engineering Checklist
 
 1. **Disable `tool_progress_events` for strict OpenAI SSE clients**:
-   - Hermes `/v1/chat/completions` emits custom `event: hermes.tool.progress` SSE frames by default. Set `gateway.platforms.api_server.tool_progress_events: false` for stock LiveKit/Pipecat/Fish Custom LLM clients (or parse them explicitly to animate the OS1 UI).
+   - Hermes `/v1/chat/completions` emits custom `event: hermes.tool.progress` SSE frames by default. Set `gateway.platforms.api_server.tool_progress_events: false` for stock LiveKit/Pipecat/Fish Custom LLM clients (or parse them explicitly to animate the OSone UI).
 2. **Always send `X-Hermes-Session-Key` alongside `X-Hermes-Session-Id`**:
    - Keeps Honcho's dialectic user model continuous across individual call sessions.
    - Do not try to pass a CLI/Desktop session ID to the API Server (`409 permission_denied`); use `/api/ws` if voice and desktop text must share the same live transcript.

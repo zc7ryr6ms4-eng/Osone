@@ -2,7 +2,7 @@
  * Embedded bounded Cua Driver host + outbound authenticated tunnel (docs/architecture.md §11).
  *
  * Security boundaries:
- * - Never exposes a local HTTP port; connects OUTBOUND to the OS1 orchestrator over WSS with Bearer token.
+ * - Never exposes a local HTTP port; connects OUTBOUND to the OSone orchestrator over WSS with Bearer token.
  * - Strict v3 bounded manifest: desktop.display=false, allowlisted apps/folders only, blocked Terminal/Passwords and Keys/etc.
  * - Telemetry disabled (`CUA_DRIVER_RS_TELEMETRY_ENABLED=0`).
  * - Instant kill switch (`revokeAll()`): runs `cua-driver revoke --all` if installed and pauses tunnel execution.
@@ -108,7 +108,7 @@ export class CuaTunnelHost {
     if (this.stopped) return;
     const wsBase = this.orchestratorUrl.replace(/^http/, "ws");
     const tokenQ = this.clientToken ? `?token=${encodeURIComponent(this.clientToken)}` : "";
-    const url = `${wsBase}/os1/your-computer/tunnel${tokenQ}`;
+    const url = `${wsBase}/osone/your-computer/tunnel${tokenQ}`;
 
     try {
       const ws = new WebSocket(url);
@@ -170,7 +170,7 @@ export class CuaTunnelHost {
     if (tool === "list_files") {
       const target = resolveAllowedPath(String(args.path ?? "~/Desktop"));
       if (!target) {
-        return { ok: false, error: "Path outside OS1 bounded allowlist (~/Desktop, ~/Documents, ~/Downloads)." };
+        return { ok: false, error: "Path outside OSone bounded allowlist (~/Desktop, ~/Documents, ~/Downloads)." };
       }
       try {
         const entries = await readdir(target);
@@ -189,7 +189,7 @@ export class CuaTunnelHost {
     if (tool === "open_app") {
       const appName = String(args.app ?? "");
       if (!BOUNDED_MANIFEST.allowedApps.includes(appName)) {
-        return { ok: false, error: `App '${appName}' is not in the OS1 bounded allowlist.` };
+        return { ok: false, error: `App '${appName}' is not in the OSone bounded allowlist.` };
       }
       if (process.platform === "darwin") {
         try {

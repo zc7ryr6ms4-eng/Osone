@@ -9,7 +9,7 @@ Official Hermes plugin: [`fishaudio/fish-audio-hermes`](https://github.com/fisha
 
 References: [Text to Speech](https://docs.fish.audio/features/text-to-speech), [Drama 3](https://docs.fish.audio/features/text-to-speech/drama-3), [Emotion Control](https://docs.fish.audio/developer-guide/core-features/emotions), [Pricing & Rate Limits](https://docs.fish.audio/developer-guide/models-pricing/pricing-and-rate-limits)
 
-| Model | `model` Header / Config | Pricing | Expressive Control | Notes for Samantha / OS1 |
+| Model | `model` Header / Config | Pricing | Expressive Control | Notes for One / OSone |
 |---|---|---|---|---|
 | **S2.1 Pro** | `s2.1-pro` | **$15.00 / 1M UTF-8 bytes** (~12 hrs speech) | `[bracket]` cues with free-form natural language (`[warm and happy]`, `[whispering]`, `[laughing]`) | **Recommended production default** — best latency/cost balance, full `reference_id` fidelity, production TTFA & DPA guarantees |
 | **Drama 3** | `drama-3` | **$50.00 / 1M UTF-8 bytes** *(launch promo $10.00/M through Nov 30, 2026)* | Plain-language voice direction (`[softly, holding back a laugh]`), inline sounds & pauses (`[small laugh]`, `[shaky breath]`), word-level paired tags | **Highest emotional realism for *Her*** — TTFA comparable to S2.1 Pro |
@@ -147,9 +147,9 @@ Maintained by Electric Sheep with the Fish Audio team (Apache-2.0). Requires **H
 ### Installation
 Use the repository path directly (workaround for Hermes 0.23.0 catalog pin issue `NousResearch/hermes-agent#151856`):
 ```bash
-hermes -p samantha plugins install 100yenadmin/fish-audio-hermes --enable --yes-deps
-hermes -p samantha fish login
-hermes -p samantha fish doctor --no-synth
+hermes -p one plugins install 100yenadmin/fish-audio-hermes --enable --yes-deps
+hermes -p one fish login
+hermes -p one fish doctor --no-synth
 ```
 
 ### Configuration (`config.yaml`)
@@ -207,7 +207,7 @@ curl --request PATCH "https://api.fish.audio/v1/agent/agents/$AGENT_ID/config" \
     "llm": {
       "custom": {
         "base_url": "https://your-public-hermes-shim.example.com/v1",
-        "model": "samantha",
+        "model": "one",
         "api_key": "YOUR_SHIM_OR_HERMES_KEY"
       }
     }

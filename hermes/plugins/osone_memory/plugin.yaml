@@ -1,0 +1,9 @@
+name: osone_memory
+title: OSone Memory Ledger
+version: "0.1.0"
+description: "Save dated moments into the OSone Memory Ledger and perform true forget cascades across ledger + Hermes files."
+capabilities:
+  provides_tools:
+    - osone_remember
+    - osone_forget
+    - osone_list_memories

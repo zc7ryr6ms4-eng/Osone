@@ -1,4 +1,4 @@
-/** Shared types for OS1 surfaces, orchestrator state bus, cards, approvals, memory, and computers. */
+/** Shared types for OSone surfaces, orchestrator state bus, cards, approvals, memory, and computers. */
 
 export type Phase =
   | "preflight"
@@ -8,7 +8,7 @@ export type Phase =
   | "operator_q2"
   | "operator_q3"
   | "initiating"
-  | "samantha_first_meeting"
+  | "one_first_meeting"
   | "active"
   | "asleep";
 
@@ -48,7 +48,7 @@ export interface SpeakableAction {
   tone?: "primary" | "secondary" | "danger";
 }
 
-export type Os1Card =
+export type OsoneCard =
   | {
       kind: "ComparisonCard";
       id: string;
@@ -108,7 +108,7 @@ export type Os1Card =
 export interface CanvasState {
   title: string;
   subtitle?: string;
-  cards: Os1Card[];
+  cards: OsoneCard[];
   createdAt?: number;
 }
 
@@ -212,7 +212,7 @@ export interface HerComputerState {
   recentActivity: ActivityItem[];
 }
 
-export interface Os1BusState {
+export interface OsoneBusState {
   connected: boolean;
   activeSurface: ActiveSurface;
   mood: MoodState;
@@ -230,7 +230,7 @@ export interface Os1BusState {
   visiblePhrases: string[];
 }
 
-export interface Os1State {
+export interface OsoneState {
   connection: "idle" | "connecting" | "connected" | "error";
   error?: string;
   phase: Phase;
@@ -242,7 +242,7 @@ export interface Os1State {
   userLine: string;
 }
 
-export interface Os1Config {
+export interface OsoneConfig {
   orchestratorUrl: string;
   clientToken?: string;
 }

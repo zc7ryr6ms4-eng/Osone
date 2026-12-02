@@ -1,0 +1,8 @@
+name: osone_composio
+title: OSone Composio Connectors
+version: "0.1.0"
+description: "Composio SDK wrapper enforcing OSone runtime per-app connector policies and feeding the Spatial Inbox."
+capabilities:
+  provides_tools:
+    - osone_composio_action
+    - osone_composio_sync_inbox
