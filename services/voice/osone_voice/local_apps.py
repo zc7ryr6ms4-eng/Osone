@@ -39,6 +39,7 @@ _RULES: list[tuple[re.Pattern[str], str, str]] = [
         "files",
         "",
     ),
+    (re.compile(r"\b(öffne|starte)\b.*\bkalender\b|\bkalender\b.*\b(öffnen|starten|aufmachen)\b|\bmach\w*\b.*\bkalender\b.*\bauf\b"), "open_calendar", ""),
     (re.compile(rf"\b(öffne|starte|zeig\w*|mach\w*)\b.*\bspotify\b|\bspotify\b.*\b(öffnen|starten|auf)\b"), "spotify", ""),
     (re.compile(rf"\b(über)?nächste[srn]?\s+{_TRACK}\b|\b{_TRACK}\s+(weiter|vor)\b|\büberspring\w*\b"), "music", "next"),
     (re.compile(rf"\b(vorherige[srn]?|letzte[srn]?|voriges?)\s+{_TRACK}\b|\b{_TRACK}\s+zurück\b"), "music", "previous"),
@@ -287,6 +288,13 @@ class LocalApps:
                 if data.get("ok"):
                     return "You just opened the file manager of their Ubuntu computer (Dateien). Confirm in a few words." + TELL
                 return "You tried to open Ubuntu's file manager, but it was not found. Tell them." + TELL
+            case "open_calendar":
+                data = await self._orch.local("POST", "calendar/open")
+                if data is None:
+                    return UNREACHABLE
+                if data.get("ok"):
+                    return "You just opened the calendar app of their Ubuntu computer (Kalender). Confirm in a few words." + TELL
+                return f'You tried to open Ubuntu\'s calendar app, but: "{data.get("message", "")}". Tell them.' + TELL
             case "spotify":
                 data = await self._orch.local("POST", "spotify")
                 if data is None:

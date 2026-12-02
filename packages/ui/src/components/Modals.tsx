@@ -172,19 +172,34 @@ const DOCK_ITEMS: { surface: ActiveSurface; label: string }[] = [
 ];
 
 /** Quiet bottom whisper dock so every Paper surface is reachable by voice OR pointer. */
-export function AmbientDock({ active, onSelect }: { active: ActiveSurface; onSelect: (s: ActiveSurface) => void }) {
+export function AmbientDock({
+  active,
+  onSelect,
+  browserOpen = false,
+  onBrowser,
+}: {
+  active: ActiveSurface;
+  onSelect: (s: ActiveSurface) => void;
+  browserOpen?: boolean;
+  onBrowser?: () => void;
+}) {
   return (
     <nav className="osone-dock" aria-label="OSone-Oberflächen">
       {DOCK_ITEMS.map((item) => (
         <button
           key={item.surface}
           type="button"
-          data-active={active === item.surface}
+          data-active={active === item.surface && !browserOpen}
           onClick={() => onSelect(item.surface)}
         >
           {item.label}
         </button>
       ))}
+      {onBrowser && (
+        <button type="button" data-active={browserOpen} onClick={onBrowser}>
+          Browser
+        </button>
+      )}
     </nav>
   );
 }
