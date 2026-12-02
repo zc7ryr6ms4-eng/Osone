@@ -121,7 +121,7 @@ class Brain:
             if final.stop_reason == "refusal":
                 log.warning("brain refusal: %s", getattr(final, "stop_details", None))
                 if first:
-                    yield "Hm. I'd rather not go there. Can we talk about something else?"
+                    yield "Hm. Da möchte ich lieber nicht hin. Können wir über etwas anderes reden?"
             u = final.usage
             log.info(
                 "brain done %.0f ms in=%s cache_read=%s out=%s",

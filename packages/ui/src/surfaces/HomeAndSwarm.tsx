@@ -46,7 +46,7 @@ export function HomeSurface({
         <span style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--paper)" }} />
         <span>One</span>
         <span style={{ color: "var(--on-coral-dim)" }}>
-          {activeRuns.length > 0 ? `${activeRuns.length} running` : "Calm horizon"}
+          {activeRuns.length > 0 ? `${activeRuns.length} running` : "Ruhiger Horizont"}
         </span>
       </div>
       <div className="os1-mono" style={{ position: "fixed", top: 44, right: 52, color: "var(--on-coral-dim)" }}>
@@ -109,7 +109,7 @@ export function HomeSurface({
                   <div>
                     <div style={{ font: "400 15px/1.25 var(--font-sans)", color: "var(--paper)" }}>{run.label}</div>
                     <div className="os1-mono" style={{ fontSize: 10, color: "var(--on-coral-dim)", marginTop: 3 }}>
-                      {run.status === "waiting" ? "Needs your okay" : "Working in background"}
+                      {run.status === "waiting" ? "Braucht dein OK" : "Arbeitet im Hintergrund"}
                     </div>
                   </div>
                 </button>
@@ -118,15 +118,15 @@ export function HomeSurface({
           </div>
         ) : (
           <p className="os1-lead" style={{ margin: 0, color: "var(--on-coral-dim)", textAlign: "center" }}>
-            Everything is quiet. Just speak whenever you're ready.
+            Alles ist ruhig. Sprich einfach, wenn du so weit bist.
           </p>
         )}
 
         <SayChips
           chips={
             mood.compactMode
-              ? ["Show me my inbox", "Just talk"]
-              : ["Show me my inbox", "Show me your computer", "Show me what you remember", "Just talk"]
+              ? ["Zeig mir meinen Posteingang", "Einfach reden"]
+              : ["Zeig mir meinen Posteingang", "Zeig mir deinen Computer", "Zeig mir, was du dir merkst", "Einfach reden"]
           }
           onSay={onSay}
         />
@@ -136,7 +136,7 @@ export function HomeSurface({
 }
 
 /**
- * Paper 11 — Swarm ("Many of her"): each parallel Hermes run rendered as an orbital floating card
+ * Paper 11 — Swarm ("Viele von ihr"): each parallel Hermes run rendered as an orbital floating card
  * with live status and speakable control chips.
  */
 export function SwarmSurface({
@@ -164,12 +164,12 @@ export function SwarmSurface({
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
         <div>
           <div className="os1-label" style={{ color: "var(--on-coral-dim)" }}>
-            11 · Swarm
+            11 · Schwarm
           </div>
-          <h2 style={{ margin: "6px 0 0", font: "200 40px/1.1 var(--font-sans)" }}>Many of her</h2>
+          <h2 style={{ margin: "6px 0 0", font: "200 40px/1.1 var(--font-sans)" }}>Viele von ihr</h2>
         </div>
         <button type="button" className="os1-pill" onClick={onBack}>
-          Back to talking
+          Zurück zum Gespräch
         </button>
       </div>
 
@@ -185,7 +185,7 @@ export function SwarmSurface({
         {runs.length === 0 ? (
           <div className="os1-glass" style={{ padding: 28, gridColumn: "1 / -1", textAlign: "center" }}>
             <p className="os1-lead" style={{ margin: 0, color: "var(--on-coral-dim)" }}>
-              No background runs right now. Ask One to look into something and it will orbit here.
+              Gerade läuft nichts im Hintergrund. Bitte One, etwas nachzusehen, dann kreist es hier.
             </p>
           </div>
         ) : (
@@ -224,7 +224,7 @@ export function SwarmSurface({
                     className="os1-pill-ink"
                     onClick={() => onSay(`How is ${run.label} going?`)}
                   >
-                    “How's it going?”
+                    “Wie läuft's?”
                   </button>
                   {(running || waiting) && (
                     <button
@@ -232,7 +232,7 @@ export function SwarmSurface({
                       className="os1-pill-ink danger"
                       onClick={() => onSay(`Stop ${run.label}`)}
                     >
-                      “Stop it”
+                      “Stopp”
                     </button>
                   )}
                 </div>
@@ -243,7 +243,7 @@ export function SwarmSurface({
       </div>
 
       <div style={{ display: "flex", justifyContent: "center" }}>
-        <SayChips chips={["How's it going?", "Show me your computer", "Back to talking"]} onSay={onSay} />
+        <SayChips chips={["Wie läuft's?", "Zeig mir deinen Computer", "Zurück zum Gespräch"]} onSay={onSay} />
       </div>
     </div>
   );

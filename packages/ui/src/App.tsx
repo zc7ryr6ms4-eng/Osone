@@ -40,7 +40,7 @@ export function surfaceFor(state: Os1State, busSurface: ActiveSurface = "convers
     case "initiating":
       return "waking";
     default:
-      if (state.chips.includes("I love it")) return "naming";
+      if (state.chips.includes("Gefällt mir")) return "naming";
       return busSurface;
   }
 }
@@ -59,26 +59,26 @@ function previewFixtures(): { state: Os1State; bus: Os1BusState } | null {
     phase,
     agentState: phase === "active" ? "speaking" : "listening",
     chips: naming
-      ? ["I love it", "Let's pick another"]
+      ? ["Gefällt mir", "Lieber ein anderer"]
       : phase === "operator_q2"
-        ? ["Female", "Male", "Surprise me"]
-        : ["Show me", "Hold on a sec", "Goodnight, One"],
+        ? ["Weiblich", "Männlich", "Überrasch mich"]
+        : ["Zeig mal", "Warte kurz", "Gute Nacht, One"],
     work: [
-      { id: "run_101", label: "Clean up inbox newsletters", status: "running" },
-      { id: "run_102", label: "Compare ferries to Sausalito", status: "running" },
-      { id: "run_103", label: "Check SF weather", status: "done" },
+      { id: "run_101", label: "Newsletter im Posteingang aufräumen", status: "running" },
+      { id: "run_102", label: "Fähren nach Sausalito vergleichen", status: "running" },
+      { id: "run_103", label: "Wetter in SF prüfen", status: "done" },
     ],
     voice: "voice_1_warm",
     agentLine: naming
-      ? "One. I just picked it. Do you like it?"
+      ? "One. Hab ich mir gerade ausgesucht. Gefällt er dir?"
       : phase === "operator_q2"
-        ? "Next. Which voice should yours have: female or male?"
-        : "I already went through it. Most of it was newsletters you never open. I kept the ones that made me laugh.",
+        ? "Die nächste. Welche Stimme soll deins haben: weiblich oder männlich?"
+        : "Ich bin schon durch. Das meiste waren Newsletter, die du nie öffnest. Die, bei denen ich lachen musste, habe ich behalten.",
     userLine: naming
-      ? "What do I call you?"
+      ? "Wie soll ich dich nennen?"
       : phase === "operator_q2"
-        ? "Female, I think."
-        : "Can you look through my email for me?",
+        ? "Weiblich, glaube ich."
+        : "Kannst du meine E-Mails für mich durchsehen?",
   };
 
   const bus: Os1BusState = {
@@ -91,8 +91,8 @@ function previewFixtures(): { state: Os1State; bus: Os1BusState } | null {
         id: "m1",
         number: 1,
         sender: "Mom",
-        subject: "Sunday dinner in North Beach?",
-        snippet: "Thinking of making that lemon pasta you love if you're free around six.",
+        subject: "Sonntagsessen in North Beach?",
+        snippet: "Ich würde die Zitronenpasta machen, die du so magst, wenn du gegen sechs Zeit hast.",
         received_at: "10m ago",
         keeper_score: 0.96,
         is_vip: true,
@@ -103,8 +103,8 @@ function previewFixtures(): { state: Os1State; bus: Os1BusState } | null {
         id: "m2",
         number: 2,
         sender: "Erin · Studio",
-        subject: "Final print proofs for the book",
-        snippet: "Attached the warm cream stock samples — let me know which paper feels right.",
+        subject: "Letzte Druckfahnen für das Buch",
+        snippet: "Anbei die Muster in warmem Creme. Sag mir, welches Papier sich richtig anfühlt.",
         received_at: "1h ago",
         keeper_score: 0.88,
         is_vip: true,
@@ -115,8 +115,8 @@ function previewFixtures(): { state: Os1State; bus: Os1BusState } | null {
         id: "m3",
         number: 3,
         sender: "Golden Gate Ferry",
-        subject: "Weekend timetable update",
-        snippet: "10:30 AM and 1:45 PM sailings confirmed from Ferry Building Gate B.",
+        subject: "Neuer Fahrplan fürs Wochenende",
+        snippet: "10:30 Uhr and 13:45 Uhr sailings confirmed from Ferry Building Gate B.",
         received_at: "2h ago",
         keeper_score: 0.68,
         is_vip: false,
@@ -128,7 +128,7 @@ function previewFixtures(): { state: Os1State; bus: Os1BusState } | null {
         number: 4,
         sender: "Daily Tech Digest",
         subject: "47 things you missed this week — unsubscribe",
-        snippet: "Sponsored roundup and flash sale ending tonight.",
+        snippet: "Gesponserte Übersicht und Blitzangebot nur noch heute.",
         received_at: "3h ago",
         keeper_score: 0.12,
         is_vip: false,
@@ -140,55 +140,55 @@ function previewFixtures(): { state: Os1State; bus: Os1BusState } | null {
       {
         id: "mem_1",
         category: "places",
-        summary: "Watches the fog roll over Ocean Beach when thinking through big decisions.",
-        detail: "Prefers late afternoon with hot coffee.",
+        summary: "Schaut dem Nebel über Ocean Beach zu, wenn große Entscheidungen anstehen.",
+        detail: "Am liebsten am späten Nachmittag mit heißem Kaffee.",
         source: "voice",
         created_at: Date.now() / 1000 - 86400 * 3,
       },
       {
         id: "mem_2",
         category: "people",
-        summary: "Mom makes lemon pasta on Sunday nights in North Beach.",
-        detail: "Always mark her emails VIP.",
+        summary: "Mama macht sonntagabends Zitronenpasta in North Beach.",
+        detail: "Ihre E-Mails immer als VIP markieren.",
         source: "onboarding",
         created_at: Date.now() / 1000 - 86400 * 5,
       },
       {
         id: "mem_3",
         category: "promises",
-        summary: "Finish sending Erin feedback on the book proofs before Friday.",
+        summary: "Erin bis Freitag Rückmeldung zu den Druckfahnen schicken.",
         detail: "",
         source: "voice",
         created_at: Date.now() / 1000 - 3600 * 4,
       },
     ],
     connectors: [
-      { slug: "gmail", label: "Mail", policy: "ask_before_write", connected: true, account_label: "nick@os1.local", spoken_status: "Mail · asks before sending" },
-      { slug: "googlecalendar", label: "Calendar", policy: "full_access", connected: true, account_label: "Primary", spoken_status: "Calendar · full access" },
-      { slug: "googledrive", label: "Files", policy: "read_only", connected: true, account_label: "Drive", spoken_status: "Files · read only" },
-      { slug: "spotify", label: "Music", policy: "full_access", connected: false, account_label: "", spoken_status: "Music · not connected" },
-      { slug: "stripe", label: "Payments", policy: "ask_every_time", connected: false, account_label: "", spoken_status: "Payments · asks every time" },
+      { slug: "gmail", label: "Mail", policy: "ask_before_write", connected: true, account_label: "nick@os1.local", spoken_status: "Mail · fragt vor dem Senden" },
+      { slug: "googlecalendar", label: "Kalender", policy: "full_access", connected: true, account_label: "Privat", spoken_status: "Kalender · voller Zugriff" },
+      { slug: "googledrive", label: "Dateien", policy: "read_only", connected: true, account_label: "Drive", spoken_status: "Dateien · nur lesen" },
+      { slug: "spotify", label: "Musik", policy: "full_access", connected: false, account_label: "", spoken_status: "Musik · nicht verbunden" },
+      { slug: "stripe", label: "Zahlungen", policy: "ask_every_time", connected: false, account_label: "", spoken_status: "Zahlungen · fragt jedes Mal" },
     ],
     canvas: {
-      title: "Two ferries to Sausalito",
-      subtitle: "Sunny forecast · light breeze",
+      title: "Zwei Fähren nach Sausalito",
+      subtitle: "Sonnig · leichte Brise",
       cards: [
         {
           kind: "ChoicePairCard",
           id: "ferry",
-          prompt: "Which boat feels better for Saturday?",
-          left: { title: "10:30 AM", detail: "Quiet morning crossing · coffee on deck", speakablePhrase: "The 10:30" },
-          right: { title: "1:45 PM", detail: "Unhurried morning · golden light back", speakablePhrase: "The 1:45" },
+          prompt: "Welches Boot passt besser für Samstag?",
+          left: { title: "10:30 Uhr", detail: "Ruhige Überfahrt am Morgen · Kaffee an Deck", speakablePhrase: "Die um 10:30" },
+          right: { title: "13:45 Uhr", detail: "Entspannter Vormittag · goldenes Licht zurück", speakablePhrase: "Die um 13:45" },
         },
         {
           kind: "AudioSketchCard",
           id: "sketch",
-          title: "Late Afternoon on the Bay",
-          mood: "Warm piano · 76 bpm",
+          title: "Später Nachmittag an der Bucht",
+          mood: "Warmes Klavier · 76 bpm",
           duration: "0:48",
           actions: [
-            { label: "Play it", speakablePhrase: "Play it", tone: "primary" },
-            { label: "Softer", speakablePhrase: "A little softer" },
+            { label: "Spiel es", speakablePhrase: "Spiel es", tone: "primary" },
+            { label: "Sanfter", speakablePhrase: "Etwas sanfter" },
           ],
         },
       ],
@@ -197,8 +197,8 @@ function previewFixtures(): { state: Os1State; bus: Os1BusState } | null {
       online: true,
       resolution: "1920x1080",
       recentActivity: [
-        { id: "a1", source: "her_computer", title: "Sorted 34 newsletters", detail: "Kept 3 essays you usually read", status: "done", created_at: Date.now() / 1000 - 900 },
-        { id: "a2", source: "her_computer", title: "Checked Sausalito ferry times", detail: "Found 10:30 and 1:45 openings", status: "done", created_at: Date.now() / 1000 - 300 },
+        { id: "a1", source: "her_computer", title: "34 Newsletter sortiert", detail: "3 Essays behalten, die du sonst liest", status: "done", created_at: Date.now() / 1000 - 900 },
+        { id: "a2", source: "her_computer", title: "Fährzeiten nach Sausalito geprüft", detail: "Freie Plätze um 10:30 und 13:45 gefunden", status: "done", created_at: Date.now() / 1000 - 300 },
       ],
     },
     cua: {
@@ -206,7 +206,7 @@ function previewFixtures(): { state: Os1State; bus: Os1BusState } | null {
       connected: true,
       status: "ready",
       recentActivity: [
-        { id: "c1", source: "your_computer", title: "Opened Notes · Book Proofs", detail: "Read-only lookup in ~/Documents", status: "done", created_at: Date.now() / 1000 - 240 },
+        { id: "c1", source: "your_computer", title: "Notizen geöffnet · Buchkorrekturen", detail: "Nur gelesen in ~/Documents", status: "done", created_at: Date.now() / 1000 - 240 },
       ],
     },
     pendingAction:
@@ -214,12 +214,12 @@ function previewFixtures(): { state: Os1State; bus: Os1BusState } | null {
         ? {
             id: "pa_preview",
             source: "memory",
-            title: "Forget this permanently?",
-            summaryLines: ["Places: Watches the fog roll over Ocean Beach."],
+            title: "Für immer vergessen?",
+            summaryLines: ["Orte: Schaut dem Nebel über Ocean Beach zu."],
             stakes: "forget",
             options: [
-              { phrase: "Yes, forget it", choice: "forget" },
-              { phrase: "Keep it", choice: "cancel" },
+              { phrase: "Ja, vergiss es", choice: "forget" },
+              { phrase: "Behalt es", choice: "cancel" },
             ],
           }
         : null,
@@ -265,11 +265,11 @@ export function App({ config }: { config: Os1Config }) {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "m") {
         sound.muted = !sound.muted;
-        showToast(sound.muted ? "Sound off" : "Sound on");
+        showToast(sound.muted ? "Ton aus" : "Ton an");
       }
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key === "Escape") {
         void live.revokeCua();
-        showToast("Let me drive · all computer access revoked");
+        showToast("Ich übernehme · jeder Computerzugriff entzogen");
       }
     };
     window.addEventListener("keydown", onKey);
@@ -335,7 +335,7 @@ export function App({ config }: { config: Os1Config }) {
               cua={bus.cua}
               onRevoke={() => {
                 void live.revokeCua();
-                showToast("Let me drive · revoked");
+                showToast("Ich übernehme · entzogen");
               }}
               onBack={() => onSelectSurface("conversation")}
             />

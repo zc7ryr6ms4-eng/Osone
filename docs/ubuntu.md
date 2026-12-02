@@ -40,7 +40,7 @@ alles und behält die `.env`.
 One kann Aufgaben an dein eigenes Claude Code auf diesem Rechner weitergeben (Werkzeug `os1_claude`).
 
 - **Jeder einzelne Lauf braucht dein OK.** One sagt, was Claude tun würde; du antwortest per Sprache
-  („Go ahead" / „Don't do it") oder tippst dieselbe Schaltfläche an.
+  („Mach das" / „Lass es") oder tippst dieselbe Schaltfläche an.
 - Das OK gilt einmal, zwei Minuten lang und nur für genau die gezeigte Aufgabe im gezeigten Ordner.
 - Claude Code läuft ohne Umgehung seiner eigenen Berechtigungen und nur in Ordnern unter deinem
   Home-Verzeichnis.
@@ -59,6 +59,13 @@ One kommt nur über das Werkzeug `os1_web` ins Internet: eine Seite lesen oder e
   dahin steht die Regel nur in Ones Anweisungen, erzwungen ist sie erst danach.
 - Die KI-Dienste selbst (Sprachmodell, Stimme) gehen in Stufe 1 noch ohne Nachfrage in die Cloud;
   das endet mit den lokalen Modellen in Stufe 2.
+
+## Sprache
+
+One spricht Deutsch und duzt dich. Oberfläche, Sprachbefehle und das Kennenlern-Gespräch sind auf
+Deutsch; die englischen Befehle des Originals funktionieren weiter. Zustimmen kannst du mit „Mach das",
+„Ja" oder „Okay", ablehnen mit „Lass es" oder „Nein". Bei Geld und beim endgültigen Vergessen gilt
+nur der angezeigte Satz.
 
 ## Entfernen
 

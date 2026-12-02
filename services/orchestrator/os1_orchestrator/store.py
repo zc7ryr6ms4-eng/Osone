@@ -48,24 +48,24 @@ DEFAULT_PROFILE: dict[str, Any] = {
 
 DEFAULT_CONNECTORS: list[dict[str, Any]] = [
     {"slug": "gmail", "label": "Mail", "policy": "ask_before_write", "connected": False, "account_label": ""},
-    {"slug": "googlecalendar", "label": "Calendar", "policy": "full_access", "connected": False, "account_label": ""},
-    {"slug": "googledrive", "label": "Files", "policy": "read_only", "connected": False, "account_label": ""},
-    {"slug": "spotify", "label": "Music", "policy": "full_access", "connected": False, "account_label": ""},
-    {"slug": "slack", "label": "Messages", "policy": "ask_before_write", "connected": False, "account_label": ""},
-    {"slug": "stripe", "label": "Payments", "policy": "ask_every_time", "connected": False, "account_label": ""},
+    {"slug": "googlecalendar", "label": "Kalender", "policy": "full_access", "connected": False, "account_label": ""},
+    {"slug": "googledrive", "label": "Dateien", "policy": "read_only", "connected": False, "account_label": ""},
+    {"slug": "spotify", "label": "Musik", "policy": "full_access", "connected": False, "account_label": ""},
+    {"slug": "slack", "label": "Nachrichten", "policy": "ask_before_write", "connected": False, "account_label": ""},
+    {"slug": "stripe", "label": "Zahlungen", "policy": "ask_every_time", "connected": False, "account_label": ""},
 ]
 
 SPOKEN_POLICY = {
-    "full_access": "full access",
-    "ask_before_write": "asks before sending",
-    "read_only": "read only",
-    "ask_every_time": "asks every time",
+    "full_access": "voller Zugriff",
+    "ask_before_write": "fragt vor dem Senden",
+    "read_only": "nur lesen",
+    "ask_every_time": "fragt jedes Mal",
 }
 
 
 def spoken_connector_status(label: str, policy: str, connected: bool) -> str:
     if not connected:
-        return f"{label} · not connected"
+        return f"{label} · nicht verbunden"
     return f"{label} · {SPOKEN_POLICY.get(policy, policy)}"
 
 

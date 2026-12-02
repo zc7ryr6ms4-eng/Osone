@@ -105,26 +105,26 @@ class StateHub:
         if self.active_surface == "made_just_now" and self.canvas:
             pills.extend(extract_card_phrases(self.canvas.get("cards", [])))
         if self.active_surface == "your_computer":
-            pills.append({"phrase": "Let me drive", "target": "cua", "action": "revoke"})
+            pills.append({"phrase": "Ich übernehme", "target": "cua", "action": "revoke"})
         if self.active_surface == "her_computer":
             pills.extend(
                 [
-                    {"phrase": "Take control", "target": "her_computer", "action": "interactive"},
-                    {"phrase": "Watch only", "target": "her_computer", "action": "readonly"},
-                    {"phrase": "Back to talking", "target": "surface", "action": "conversation"},
+                    {"phrase": "Übernehmen", "target": "her_computer", "action": "interactive"},
+                    {"phrase": "Nur zusehen", "target": "her_computer", "action": "readonly"},
+                    {"phrase": "Zurück zum Gespräch", "target": "surface", "action": "conversation"},
                 ]
             )
         if self.active_surface == "inbox_cascade":
             pills.extend(
                 [
-                    {"phrase": "Trash the newsletters", "target": "inbox", "action": "trash_newsletters"},
-                    {"phrase": "Keep the VIPs", "target": "inbox", "action": "keep_vips"},
-                    {"phrase": "Back to talking", "target": "surface", "action": "conversation"},
+                    {"phrase": "Lösch die Newsletter", "target": "inbox", "action": "trash_newsletters"},
+                    {"phrase": "Behalt die VIPs", "target": "inbox", "action": "keep_vips"},
+                    {"phrase": "Zurück zum Gespräch", "target": "surface", "action": "conversation"},
                 ]
             )
         undo = self.store.latest_undo()
         if undo:
-            pills.append({"phrase": "Undo that", "target": "undo", "action": undo["id"]})
+            pills.append({"phrase": "Mach das rückgängig", "target": "undo", "action": undo["id"]})
         return pills
 
     def snapshot(self) -> dict[str, Any]:

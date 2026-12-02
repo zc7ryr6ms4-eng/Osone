@@ -30,7 +30,11 @@ from .router import exact_chip
 log = logging.getLogger("os1.onboarding")
 
 SCRIPT_PATH = Path(__file__).with_name("onboarding_script.yaml")
-FILLERS = re.compile(r"\b(um+|uh+|erm|hmm+|i guess|i don'?t know|kind of|sort of|maybe|i mean|like)\b", re.IGNORECASE)
+FILLERS = re.compile(
+    r"\b(um+|uh+|erm|hmm+|i guess|i don'?t know|kind of|sort of|maybe|i mean|like"
+    r"|äh+m?|öh+m?|hm+|naja|na ja|keine ahnung|weiß nicht|vielleicht|irgendwie|sozusagen|ich mein)\b",
+    re.IGNORECASE,
+)
 
 
 def load_script() -> dict[str, Any]:
@@ -61,7 +65,7 @@ async def judge_hesitant(jev: Jev, answer: str) -> bool:
 async def judge_voice(jev: Jev, answer: str, chips: list[str]) -> str | None:
     """female | male | surprise | None (unclear)."""
     if hit := exact_chip(answer, chips):
-        return {"female": "female", "male": "male"}.get(hit.lower(), "surprise")
+        return {"female": "female", "male": "male", "weiblich": "female", "männlich": "male"}.get(hit.lower(), "surprise")
     resp = await jev.ask(
         {"answer": answer},
         {
@@ -82,11 +86,11 @@ async def judge_voice(jev: Jev, answer: str, chips: list[str]) -> str | None:
         v = resp.answers["voice"]
         return v.choice if v.probabilities.get(v.choice, 0) >= 0.6 else None
     said = answer.lower()
-    if re.search(r"\b(female|woman|girl|she)\b", said):
+    if re.search(r"\b(female|woman|girl|she|weiblich|frau|frauenstimme)\b", said):
         return "female"
-    if re.search(r"\b(male|man|guy|he)\b", said):
+    if re.search(r"\b(male|man|guy|he|männlich|mann|männerstimme)\b", said):
         return "male"
-    if re.search(r"\b(either|surprise|whatever|you (pick|choose)|don'?t care)\b", said):
+    if re.search(r"\b(either|surprise|whatever|you (pick|choose)|don'?t care|egal|überrasch\w*|such du aus|entscheide du)\b", said):
         return "surprise"
     return None
 

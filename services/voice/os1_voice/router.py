@@ -54,7 +54,7 @@ class Route:
 
 
 def _norm(text: str) -> str:
-    return re.sub(r"[^a-z0-9 ]+", "", text.lower()).strip()
+    return re.sub(r"[^a-z0-9äöüß ]+", "", text.lower()).strip()
 
 
 def exact_chip(latest: str, chips: list[str]) -> str | None:

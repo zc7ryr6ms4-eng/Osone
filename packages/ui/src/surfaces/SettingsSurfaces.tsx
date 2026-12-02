@@ -5,7 +5,7 @@ import type { ConnectorItem, ConnectorPolicy, MemoryCategory, MemoryItem, VoiceS
 const POLICY_CYCLE: ConnectorPolicy[] = ["full_access", "ask_before_write", "read_only", "ask_every_time"];
 
 /**
- * Paper 13 — Connectors: spoken status ("Mail · asks before sending") instead of toggle clutter,
+ * Paper 13 — Connectors: spoken status ("Mail · fragt vor dem Senden") instead of toggle clutter,
  * plus live policy changes and Composio Connect Link flow.
  */
 export function ConnectorsSurface({
@@ -53,12 +53,12 @@ export function ConnectorsSurface({
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
         <div>
           <div className="os1-label" style={{ color: "var(--on-coral-dim)" }}>
-            13 · Connectors · Composio
+            13 · Verbindungen · Composio
           </div>
-          <h2 style={{ margin: "6px 0 0", font: "200 40px/1.1 var(--font-sans)" }}>What she can reach</h2>
+          <h2 style={{ margin: "6px 0 0", font: "200 40px/1.1 var(--font-sans)" }}>Was sie erreichen kann</h2>
         </div>
         <button type="button" className="os1-pill" onClick={onBack}>
-          Back to talking
+          Zurück zum Gespräch
         </button>
       </div>
 
@@ -83,15 +83,15 @@ export function ConnectorsSurface({
             </div>
             <div style={{ display: "flex", gap: 10 }}>
               <button type="button" className="os1-pill-ink" onClick={() => cyclePolicy(c)}>
-                Change rule
+                Regel ändern
               </button>
               {!c.connected ? (
                 <button type="button" className="os1-pill-ink primary" onClick={() => void handleConnect(c.slug)}>
-                  Connect
+                  Verbinden
                 </button>
               ) : (
                 <button type="button" className="os1-pill-ink" onClick={() => onUpdate(c.slug, { connected: false })}>
-                  Disconnect
+                  Trennen
                 </button>
               )}
             </div>
@@ -100,7 +100,7 @@ export function ConnectorsSurface({
       </div>
 
       <div style={{ textAlign: "center", color: "var(--on-coral-dim)", fontSize: 14 }}>
-        {notice ?? "Policy changes apply immediately at runtime. Composio Firewall is enabled."}
+        {notice ?? "Regeländerungen gelten sofort. Die Composio-Firewall ist aktiv."}
       </div>
     </div>
   );
@@ -121,9 +121,9 @@ export function VoiceSurface({
   onBack: () => void;
 }) {
   const presets = [
-    { key: "voice_1_warm", name: "Voice I", desc: "Warm · unhurried · Fish Drama 3", speed: 0.96, temperature: 0.72 },
-    { key: "voice_2_bright", name: "Voice II", desc: "Bright · lively · Fish Drama 3", speed: 1.05, temperature: 0.65 },
-    { key: "voice_male", name: "Voice III", desc: "Grounded · calm · Fish Drama 3", speed: 0.97, temperature: 0.68 },
+    { key: "voice_1_warm", name: "Stimme I", desc: "Warm · ruhig · Fish Drama 3", speed: 0.96, temperature: 0.72 },
+    { key: "voice_2_bright", name: "Stimme II", desc: "Hell · lebhaft · Fish Drama 3", speed: 1.05, temperature: 0.65 },
+    { key: "voice_male", name: "Stimme III", desc: "Geerdet · gelassen · Fish Drama 3", speed: 0.97, temperature: 0.68 },
   ];
 
   return (
@@ -142,12 +142,12 @@ export function VoiceSurface({
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
         <div>
           <div className="os1-label" style={{ color: "var(--on-coral-dim)" }}>
-            14 · Voice
+            14 · Stimme
           </div>
-          <h2 style={{ margin: "6px 0 0", font: "200 40px/1.1 var(--font-sans)" }}>How she sounds</h2>
+          <h2 style={{ margin: "6px 0 0", font: "200 40px/1.1 var(--font-sans)" }}>Wie sie klingt</h2>
         </div>
         <button type="button" className="os1-pill" onClick={onBack}>
-          Back to talking
+          Zurück zum Gespräch
         </button>
       </div>
 
@@ -184,7 +184,7 @@ export function VoiceSurface({
           <label style={{ display: "grid", gap: 10 }}>
             <div style={{ display: "flex", justifyContent: "space-between" }}>
               <span className="os1-label" style={{ color: "var(--ink-dim)" }}>
-                Pace
+                Tempo
               </span>
               <span className="os1-mono">{voice.speed.toFixed(2)}×</span>
             </div>
@@ -201,7 +201,7 @@ export function VoiceSurface({
           <label style={{ display: "grid", gap: 10 }}>
             <div style={{ display: "flex", justifyContent: "space-between" }}>
               <span className="os1-label" style={{ color: "var(--ink-dim)" }}>
-                Warmth / expressiveness
+                Wärme / Ausdruck
               </span>
               <span className="os1-mono">{Math.round(voice.temperature * 100)}%</span>
             </div>
@@ -219,22 +219,22 @@ export function VoiceSurface({
       </div>
 
       <div style={{ display: "flex", justifyContent: "center" }}>
-        <SayChips chips={["A little warmer", "Slow down", "A little faster", "Back to talking"]} onSay={onSay} />
+        <SayChips chips={["Etwas wärmer", "Langsamer", "Etwas schneller", "Zurück zum Gespräch"]} onSay={onSay} />
       </div>
     </div>
   );
 }
 
 const MEMORY_META: { key: MemoryCategory; label: string; color: string }[] = [
-  { key: "people", label: "People", color: "var(--coral)" },
-  { key: "places", label: "Places", color: "var(--teal)" },
-  { key: "things_you_love", label: "Things you love", color: "var(--mustard)" },
-  { key: "things_that_hurt", label: "Things that hurt", color: "var(--plum)" },
-  { key: "promises", label: "Promises", color: "var(--cobalt)" },
+  { key: "people", label: "Menschen", color: "var(--coral)" },
+  { key: "places", label: "Orte", color: "var(--teal)" },
+  { key: "things_you_love", label: "Was du liebst", color: "var(--mustard)" },
+  { key: "things_that_hurt", label: "Was wehtut", color: "var(--plum)" },
+  { key: "promises", label: "Versprechen", color: "var(--cobalt)" },
 ];
 
 /**
- * Paper 15 — Memory Ledger: 5 warm categories with real hard-delete ("Yes, forget it" cascade).
+ * Paper 15 — Memory Ledger: 5 warm categories with real hard-delete ("Ja, vergiss es" cascade).
  */
 export function MemorySurface({
   memories,
@@ -276,12 +276,12 @@ export function MemorySurface({
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
         <div>
           <div className="os1-label" style={{ color: "var(--on-coral-dim)" }}>
-            15 · Memory · Really gone when forgotten
+            15 · Gedächtnis · Vergessen heißt wirklich weg
           </div>
-          <h2 style={{ margin: "6px 0 0", font: "200 40px/1.1 var(--font-sans)" }}>What she remembers</h2>
+          <h2 style={{ margin: "6px 0 0", font: "200 40px/1.1 var(--font-sans)" }}>Was sie sich merkt</h2>
         </div>
         <button type="button" className="os1-pill" onClick={onBack}>
-          Back to talking
+          Zurück zum Gespräch
         </button>
       </div>
 
@@ -321,10 +321,10 @@ export function MemorySurface({
         {filtered.length === 0 ? (
           <div className="os1-glass" style={{ gridColumn: "1 / -1", padding: 32, textAlign: "center" }}>
             <p className="os1-lead" style={{ margin: 0 }}>
-              Nothing saved here yet.
+              Hier ist noch nichts gespeichert.
             </p>
             <p style={{ margin: "6px 0 0", color: "var(--on-coral-dim)" }}>
-              Moments worth keeping appear here automatically as you talk — or add one below.
+              Was es wert ist, behalten zu werden, erscheint hier beim Reden von selbst. Oder füg unten etwas hinzu.
             </p>
           </div>
         ) : (
@@ -350,7 +350,7 @@ export function MemorySurface({
                     style={{ fontSize: 12, padding: "5px 12px" }}
                     onClick={() => onForget(mem.id)}
                   >
-                    Forget…
+                    Vergessen…
                   </button>
                 </div>
               </div>
@@ -382,7 +382,7 @@ export function MemorySurface({
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="Add something you want her to remember…"
+          placeholder="Etwas, das sie sich merken soll…"
           style={{
             flex: 1,
             padding: "10px 18px",
@@ -395,7 +395,7 @@ export function MemorySurface({
           }}
         />
         <button type="submit" className="os1-pill">
-          Remember
+          Merken
         </button>
       </form>
     </div>

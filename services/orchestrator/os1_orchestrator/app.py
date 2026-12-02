@@ -311,7 +311,7 @@ async def _refresh_live_gmail(*, open_surface: bool = True) -> dict[str, Any]:
         return res
     scored = await director.score_inbox_items(res["items"])
     saved = store.set_inbox_items(scored)
-    store.add_activity(source="her_computer", title=f"Read {len(saved)} inbox emails", detail="Scored with Jev for Spatial Inbox", status="done")
+    store.add_activity(source="her_computer", title=f"{len(saved)} E-Mails gelesen", detail="Für den Posteingang bewertet", status="done")
     if open_surface:
         hub.active_surface = "inbox_cascade"
     await hub.broadcast()
@@ -324,7 +324,7 @@ async def _watch_connect_completion(slug: str) -> None:
         await asyncio.sleep(2.5)
         active = await _sync_composio_statuses()
         if slug in active:
-            store.add_activity(source="composio", title=f"Connected {slug}", detail="OAuth complete", status="done")
+            store.add_activity(source="composio", title=f"{slug} verbunden", detail="Anmeldung abgeschlossen", status="done")
             if slug == "gmail":
                 await _refresh_live_gmail(open_surface=True)
             else:
@@ -343,15 +343,15 @@ async def _start_connector_flow(slug: str) -> dict[str, Any]:
                 "ok": True,
                 "already_connected": True,
                 "count": refreshed.get("count", 0),
-                "reply": f"Gmail is already connected — I just pulled up {refreshed.get('count', 0)} emails for you.",
+                "reply": f"Gmail ist schon verbunden. Ich habe dir gerade {refreshed.get('count', 0)} E-Mails geholt.",
             }
         await hub.set_surface("connectors")
-        return {"ok": True, "already_connected": True, "reply": f"{slug_norm} is already connected."}
+        return {"ok": True, "already_connected": True, "reply": f"{slug_norm} ist schon verbunden."}
 
     link = await composio.create_connect_link(slug_norm)
     if not link.get("ok") or not link.get("redirect_url"):
         await hub.set_surface("connectors")
-        return {**link, "reply": f"I couldn't open the {slug_norm} link just yet — check Connectors."}
+        return {**link, "reply": f"Ich konnte den Link für {slug_norm} noch nicht öffnen. Schau bei den Verbindungen nach."}
 
     url = str(link["redirect_url"])
     label = (store.get_connector(slug_norm) or {}).get("label", slug_norm.title())
@@ -365,7 +365,7 @@ async def _start_connector_flow(slug: str) -> dict[str, Any]:
                     "kind": "QuickDecisionCard",
                     "id": f"connect_{slug_norm}",
                     "eyebrow": "Composio · OAuth Connect Link",
-                    "title": f"Opening {label} sign-in in your browser",
+                    "title": f"Ich öffne die Anmeldung für {label} in deinem Browser",
                     "body": (
                         "Once you approve access, I'll immediately scan your inbox with Jev and lay out your numbered "
                         "Spatial Inbox cards right here."
@@ -373,8 +373,8 @@ async def _start_connector_flow(slug: str) -> dict[str, Any]:
                         else f"Once you approve {label}, One can use it under your Connectors policy."
                     ),
                     "actions": [
-                        {"label": "Open Connectors", "speakablePhrase": "Show connectors", "tone": "secondary"},
-                        {"label": "Back to talking", "speakablePhrase": "Back to talking", "tone": "primary"},
+                        {"label": "Verbindungen öffnen", "speakablePhrase": "Zeig die Verbindungen", "tone": "secondary"},
+                        {"label": "Zurück zum Gespräch", "speakablePhrase": "Zurück zum Gespräch", "tone": "primary"},
                     ],
                 }
             ]
@@ -390,7 +390,7 @@ async def _start_connector_flow(slug: str) -> dict[str, Any]:
     _connect_watchers[slug_norm] = asyncio.create_task(_watch_connect_completion(slug_norm))
     return {
         **link,
-        "reply": f"I just opened the {label} sign-in link in your browser. As soon as you approve it, I'll pull up your email cards.",
+        "reply": f"Ich habe die Anmeldung für {label} in deinem Browser geöffnet. Sobald du zustimmst, hole ich deine E-Mails.",
     }
 
 
@@ -401,30 +401,30 @@ async def _execute_inbox_action(action: str, payload: dict[str, Any]) -> dict[st
             if "gmail" in active:
                 res = await _refresh_live_gmail(open_surface=True)
                 if res.get("ok"):
-                    return {"ok": True, "reply": f"Here's your inbox — {res.get('count', 0)} messages laid out."}
+                    return {"ok": True, "reply": f"Hier ist dein Posteingang: {res.get('count', 0)} Nachrichten."}
             elif action == "open_inbox" and not store.list_inbox():
                 return await _start_connector_flow("gmail")
         await hub.set_surface("inbox_cascade")
-        return {"ok": True, "reply": "Opening your spatial inbox."}
+        return {"ok": True, "reply": "Ich öffne deinen Posteingang."}
 
     if action == "trash_newsletters":
         newsletters = [m for m in store.list_inbox() if m["keeper_score"] < 0.35 or m["category"] == "newsletter"]
         if not newsletters:
-            return {"ok": True, "reply": "Your inbox already looks clear of newsletters."}
+            return {"ok": True, "reply": "In deinem Posteingang sind keine Newsletter mehr."}
         nums = [m["number"] for m in newsletters]
         gmail_ids = [m["id"] for m in newsletters if not str(m["id"]).startswith("msg_")]
         pa = await hub.create_pending_action(
             source="inbox",
-            title=f"Move {len(nums)} newsletters to Trash?",
+            title=f"{len(nums)} Newsletter in den Papierkorb?",
             summary_lines=[f"#{m['number']} · {m['sender']} — {m['subject']}" for m in newsletters[:4]],
             stakes="shared",
             options=[
-                {"phrase": "Yes, trash them", "choice": "confirm_trash"},
-                {"phrase": "Keep them", "choice": "cancel"},
+                {"phrase": "Ja, in den Papierkorb", "choice": "confirm_trash"},
+                {"phrase": "Behalten", "choice": "cancel"},
             ],
             meta={"numbers": nums, "gmail_ids": gmail_ids},
         )
-        return {"ok": True, "pending_action": pa.to_dict(), "reply": f"I found {len(nums)} newsletters. Say 'Yes, trash them' to move them to Trash."}
+        return {"ok": True, "pending_action": pa.to_dict(), "reply": f"Ich habe {len(nums)} Newsletter gefunden. Sag »Ja, in den Papierkorb«, dann verschiebe ich sie."}
 
     num = payload.get("number")
     if isinstance(num, int):
@@ -436,12 +436,12 @@ async def _execute_inbox_action(action: str, payload: dict[str, Any]) -> dict[st
                 if status == "trashed" and gmail_ids and composio.configured:
                     asyncio.ensure_future(composio.trash_gmail(gmail_ids))
                 store.push_undo(
-                    label=f"{'Trashed' if status == 'trashed' else 'Archived'} #{num} ({rows[0]['sender']})",
+                    label=f"Nr. {num} ({rows[0]['sender']}) {'gelöscht' if status == 'trashed' else 'archiviert'}",
                     action_type="inbox_restore",
                     payload={"numbers": [num], "gmail_ids": gmail_ids if status == "trashed" else []},
                 )
                 await hub.broadcast()
-                return {"ok": True, "reply": f"{'Moved' if status == 'trashed' else 'Archived'} number {num}."}
+                return {"ok": True, "reply": f"Nummer {num} {'gelöscht' if status == 'trashed' else 'archiviert'}."}
         elif action in ("open", "read"):
             items = [m for m in store.list_inbox() if m["number"] == num]
             if items:
@@ -458,21 +458,35 @@ async def _execute_inbox_action(action: str, payload: dict[str, Any]) -> dict[st
                                 "subject": m["subject"],
                                 "body": m["snippet"] or "(No preview text)",
                                 "actions": [
-                                    {"label": "Archive it", "speakablePhrase": f"Archive number {num}", "actionId": f"archive:{num}"},
-                                    {"label": "Back to inbox", "speakablePhrase": "Show me my inbox", "actionId": "surface:inbox_cascade"},
+                                    {"label": "Archivieren", "speakablePhrase": f"Archiviere Nummer {num}", "actionId": f"archive:{num}"},
+                                    {"label": "Zurück zum Posteingang", "speakablePhrase": "Zeig mir meinen Posteingang", "actionId": "surface:inbox_cascade"},
                                 ],
                             }
                         ]
                     ),
                 )
-                return {"ok": True, "reply": f"Opening number {num} from {m['sender']}."}
+                return {"ok": True, "reply": f"Ich öffne Nummer {num} von {m['sender']}."}
     return {"ok": True}
+
+
+SURFACE_NAMES_DE = {
+    "conversation": "das Gespräch",
+    "home": "den Start",
+    "inbox_cascade": "den Posteingang",
+    "her_computer": "meinen Computer",
+    "your_computer": "dein Ubuntu",
+    "swarm": "alles, was läuft",
+    "made_just_now": "die Karten",
+    "connectors": "die Verbindungen",
+    "voice_picker": "die Stimmen",
+    "memory": "das Gedächtnis",
+}
 
 
 async def _dispatch_matched(target: str, action: str, payload: dict[str, Any], phrase: str = "") -> dict[str, Any]:
     if target == "surface":
         await hub.set_surface(action)
-        return {"matched": True, "target": target, "action": action, "reply": f"Showing {action.replace('_', ' ')}."}
+        return {"matched": True, "target": target, "action": action, "reply": f"Ich zeige {SURFACE_NAMES_DE.get(action, action.replace('_', ' '))}."}
 
     if target == "connect":
         res = await _start_connector_flow(action)
@@ -480,11 +494,11 @@ async def _dispatch_matched(target: str, action: str, payload: dict[str, Any], p
 
     if target == "cua" and action == "revoke":
         res = await hub.revoke_cua()
-        return {"matched": True, "target": target, "action": action, "result": res, "reply": "Hands off — you have full control."}
+        return {"matched": True, "target": target, "action": action, "result": res, "reply": "Ich lasse los. Du hast die volle Kontrolle."}
 
     if target == "undo":
         res = await run_undo(UndoRequest(undo_id=None if action == "latest" else action))
-        return {"matched": True, "target": target, "action": action, "result": res, "reply": res.get("reply", "Undone.")}
+        return {"matched": True, "target": target, "action": action, "result": res, "reply": res.get("reply", "Rückgängig gemacht.")}
 
     if target == "voice_tweak":
         res = await _apply_voice_tweak(action)
@@ -495,7 +509,7 @@ async def _dispatch_matched(target: str, action: str, payload: dict[str, Any], p
         choice = payload.get("choice") or action
         if action_id:
             res = await respond_approval(action_id, ApprovalRespondRequest(choice=choice))
-            return {"matched": True, "target": target, "action": choice, "result": res, "reply": res.get("reply", "Done.")}
+            return {"matched": True, "target": target, "action": choice, "result": res, "reply": res.get("reply", "Erledigt.")}
 
     if target == "inbox":
         res = await _execute_inbox_action(action, payload)
@@ -602,8 +616,8 @@ class CreateApprovalRequest(BaseModel):
     stakes: str = "shared"
     options: list[dict[str, str]] = Field(
         default_factory=lambda: [
-            {"phrase": "Go ahead", "choice": "once"},
-            {"phrase": "Don't do it", "choice": "deny"},
+            {"phrase": "Mach das", "choice": "once"},
+            {"phrase": "Lass es", "choice": "deny"},
         ]
     )
     runId: str | None = None
@@ -648,12 +662,12 @@ async def respond_approval(action_id: str, req: ApprovalRespondRequest) -> dict[
     reply = "Okay."
     if pa.source == "hermes" and pa.runId and pa.requestId:
         await _forward_hermes_approval(pa.runId, pa.requestId, pa.executionGeneration, req.choice)
-        reply = "Going ahead." if req.choice != "deny" else "Okay, I stopped it."
+        reply = "Ich mache weiter." if req.choice != "deny" else "Okay, ich habe es gestoppt."
     elif pa.source == "memory" and req.choice == "forget":
         deleted = store.forget_memory(memory_id=pa.meta.get("memory_id"), query=pa.meta.get("query"))
         asyncio.ensure_future(_trigger_hermes_forget(deleted))
         await hub.broadcast()
-        reply = "It's gone — really gone." if deleted else "Nothing matched."
+        reply = "Es ist weg, wirklich weg." if deleted else "Dazu habe ich nichts gefunden."
     elif pa.source == "inbox" and req.choice == "confirm_trash":
         nums = pa.meta.get("numbers") or []
         gmail_ids = pa.meta.get("gmail_ids") or []
@@ -661,16 +675,16 @@ async def respond_approval(action_id: str, req: ApprovalRespondRequest) -> dict[
         if gmail_ids and composio.configured:
             asyncio.ensure_future(composio.trash_gmail(gmail_ids))
         store.push_undo(
-            label=f"Moved {len(nums)} newsletters to Trash",
+            label=f"{len(nums)} Newsletter in den Papierkorb verschoben",
             action_type="inbox_restore",
             payload={"numbers": nums, "gmail_ids": gmail_ids},
         )
         await hub.broadcast()
-        reply = f"Moved {len(nums)} newsletters to Trash. Say 'undo that' anytime in the next minute."
+        reply = f"{len(nums)} Newsletter sind im Papierkorb. Sag in der nächsten Minute »Mach das rückgängig«, wenn du sie zurückwillst."
     elif pa.source == "triage" and req.choice == "later":
         hub.next_greeting_queue.append({"title": pa.title, "summary": " · ".join(pa.summaryLines)})
         await hub.broadcast()
-        reply = "I'll remind you in ten."
+        reply = "Ich erinnere dich in zehn Minuten."
 
     return {"ok": True, "id": action_id, "choice": req.choice, "reply": reply}
 
@@ -696,7 +710,7 @@ class UndoRequest(BaseModel):
 async def run_undo(req: UndoRequest) -> dict[str, Any]:
     entry = store.consume_undo(req.undo_id)
     if entry is None:
-        return {"ok": False, "reply": "Nothing recent to undo."}
+        return {"ok": False, "reply": "Es gibt gerade nichts rückgängig zu machen."}
 
     atype = entry["action_type"]
     payload = entry["payload"]
@@ -708,7 +722,7 @@ async def run_undo(req: UndoRequest) -> dict[str, Any]:
     elif atype == "voice_tweak":
         store.patch_profile(payload)
     await hub.broadcast()
-    return {"ok": True, "undone": entry["label"], "reply": f"Undid: {entry['label']}."}
+    return {"ok": True, "undone": entry["label"], "reply": f"Rückgängig gemacht: {entry['label']}."}
 
 
 # ------------------------------------------------------------------ Memory Ledger (Paper 15)
@@ -752,12 +766,12 @@ async def forget_memory(req: ForgetRequest) -> dict[str, Any]:
     if not req.confirmed:
         pa = await hub.create_pending_action(
             source="memory",
-            title="Forget this permanently?",
+            title="Für immer vergessen?",
             summary_lines=[f"{m['category'].replace('_', ' ').title()}: {m['summary']}" for m in matches[:3]],
             stakes="forget",
             options=[
-                {"phrase": "Yes, forget it", "choice": "forget"},
-                {"phrase": "Keep it", "choice": "cancel"},
+                {"phrase": "Ja, vergiss es", "choice": "forget"},
+                {"phrase": "Behalt es", "choice": "cancel"},
             ],
             meta={"memory_id": req.memory_id, "query": req.query},
         )
@@ -832,12 +846,12 @@ async def composio_webhook(request: Request) -> dict[str, Any]:
     elif urgency == "high":
         await hub.create_pending_action(
             source="triage",
-            title="Sorry — can I interrupt?",
+            title="Entschuldige, darf ich kurz stören?",
             summary_lines=[title, summary] if summary else [title],
             stakes="shared",
             options=[
-                {"phrase": "Go ahead", "choice": "accept"},
-                {"phrase": "In ten", "choice": "later"},
+                {"phrase": "Mach das", "choice": "accept"},
+                {"phrase": "In zehn Minuten", "choice": "later"},
             ],
         )
     return {"ok": True, "urgency": urgency, "source": triage["source"]}
@@ -1080,12 +1094,12 @@ async def your_computer_call(req: CuaCallRequest) -> dict[str, Any]:
     if req.requireApproval:
         pa = await hub.create_pending_action(
             source="cua",
-            title=f"On your Ubuntu computer: {req.tool}",
+            title=f"Auf deinem Ubuntu: {req.tool}",
             summary_lines=[req.description or json.dumps(req.arguments)[:160]],
             stakes="computer",
             options=[
-                {"phrase": "Go ahead", "choice": "allow"},
-                {"phrase": "Let me drive", "choice": "deny"},
+                {"phrase": "Mach das", "choice": "allow"},
+                {"phrase": "Ich übernehme", "choice": "deny"},
             ],
         )
         fut: asyncio.Future[str] = asyncio.get_running_loop().create_future()

@@ -35,24 +35,24 @@ export function InboxSurface({
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 16 }}>
         <div>
           <div className="os1-label" style={{ color: "var(--on-coral-dim)" }}>
-            07 · Spatial Inbox
+            07 · Posteingang
           </div>
           <h2 style={{ margin: "6px 0 0", font: "200 40px/1.1 var(--font-sans)" }}>
-            {items.length} waiting
-            {newsletterCount > 0 ? ` · ${newsletterCount} ${newsletterCount === 1 ? "newsletter" : "newsletters"}` : ""}
+            {items.length} warten
+            {newsletterCount > 0 ? ` · ${newsletterCount} Newsletter` : ""}
           </h2>
         </div>
         <div style={{ display: "flex", gap: 10 }}>
           {newsletterCount > 0 && (
             <button type="button" className="os1-pill" onClick={() => onAction("trash_newsletters")}>
-              “Trash the newsletters”
+              “Lösch die Newsletter”
             </button>
           )}
           <button type="button" className="os1-pill" onClick={() => onAction("refresh")}>
-            Refresh mail
+            Mails neu laden
           </button>
           <button type="button" className="os1-pill" onClick={onBack}>
-            Back to talking
+            Zurück zum Gespräch
           </button>
         </div>
       </div>
@@ -69,10 +69,10 @@ export function InboxSurface({
         {shown.length === 0 ? (
           <div className="os1-glass" style={{ gridColumn: "1 / -1", padding: 36, textAlign: "center" }}>
             <p className="os1-lead" style={{ margin: 0 }}>
-              Your inbox is clear.
+              Dein Posteingang ist leer.
             </p>
             <p style={{ margin: "8px 0 0", color: "var(--on-coral-dim)", fontSize: 15 }}>
-              Connect Mail in Connectors or ask One “look through my email” to populate your spatial inbox.
+              Verbinde Mail bei den Verbindungen oder bitte One „schau meine Mails durch“, um den Posteingang zu füllen.
             </p>
           </div>
         ) : (
@@ -156,7 +156,7 @@ export function InboxSurface({
                     style={{ fontSize: 12, padding: "6px 12px" }}
                     onClick={() => onAction("open", { number: msg.number })}
                   >
-                    “Open {msg.number}”
+                    „Öffne {msg.number}“
                   </button>
                   <button
                     type="button"
@@ -164,7 +164,7 @@ export function InboxSurface({
                     style={{ fontSize: 12, padding: "6px 12px" }}
                     onClick={() => onAction("archive", { number: msg.number })}
                   >
-                    Archive
+                    Archivieren
                   </button>
                   <button
                     type="button"
@@ -172,7 +172,7 @@ export function InboxSurface({
                     style={{ fontSize: 12, padding: "6px 12px" }}
                     onClick={() => onAction("trash", { number: msg.number })}
                   >
-                    Trash
+                    Löschen
                   </button>
                 </div>
               </div>
@@ -185,12 +185,12 @@ export function InboxSurface({
         <SayChips
           chips={
             items.length > 0
-              ? [`Open number ${items[0].number}`, "Trash the newsletters", "Back to talking"]
-              : ["Show connectors", "Back to talking"]
+              ? [`Öffne Nummer ${items[0].number}`, "Lösch die Newsletter", "Zurück zum Gespräch"]
+              : ["Zeig die Verbindungen", "Zurück zum Gespräch"]
           }
           onSay={(phrase) => {
-            if (phrase.toLowerCase().includes("trash")) onAction("trash_newsletters");
-            else if (phrase.toLowerCase().includes("open")) onAction("open", { number: items[0]?.number ?? 1 });
+            if (phrase.toLowerCase().includes("lösch")) onAction("trash_newsletters");
+            else if (phrase.toLowerCase().includes("öffne")) onAction("open", { number: items[0]?.number ?? 1 });
             else onBack();
           }}
         />
