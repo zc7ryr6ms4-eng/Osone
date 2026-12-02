@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 
 contextBridge.exposeInMainWorld("osone", {
-  getConfig: () => ipcRenderer.invoke("osone:config") as Promise<{ orchestratorUrl: string; clientToken?: string }>,
+  getConfig: () => ipcRenderer.invoke("osone:config") as Promise<{ orchestratorUrl: string; clientToken?: string; version?: string }>,
   cua: {
     revokeAll: () => ipcRenderer.invoke("osone:cua:revoke"),
     status: () => ipcRenderer.invoke("osone:cua:status"),

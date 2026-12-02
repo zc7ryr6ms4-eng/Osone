@@ -107,6 +107,7 @@ app.whenReady().then(async () => {
   ipcMain.handle("osone:config", () => ({
     orchestratorUrl: ORCHESTRATOR_URL,
     clientToken: CLIENT_TOKEN,
+    version: app.getVersion(),
   }));
   ipcMain.handle("osone:cua:revoke", () => cuaHost.revokeAll());
   ipcMain.handle("osone:cua:status", () => cuaHost.status());

@@ -182,6 +182,7 @@ export function openSetupWindow(preload: string): BrowserWindow {
     app.relaunch();
     app.exit(0);
   });
-  void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(SETUP_HTML)}${auto ? "#auto" : ""}`);
+  const html = SETUP_HTML.replace("<h1>OSone einrichten</h1>", `<h1>OSone ${app.getVersion()} einrichten</h1>`);
+  void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}${auto ? "#auto" : ""}`);
   return win;
 }

@@ -18,7 +18,6 @@ npmRebuild: false
 publish: null
 extraMetadata:
   name: osone
-  version: 0.2.0
   desktopName: osone.desktop
   description: OSone desktop client
   homepage: https://github.com/zc7ryr6ms4-eng/Osone

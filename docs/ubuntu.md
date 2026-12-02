@@ -111,6 +111,12 @@ Sprachdienst, Stimmen, Audio-Server, Einstellungen, Ones Gedächtnis und am Ende
 `--yes` überspringt die Rückfrage, `--keep-app` lässt das Programm installiert. Dieselbe Datei
 liegt als `osone-uninstall.sh` beim Release.
 
+## Versionsnummer
+
+Die Version steht in der Datei `VERSION` (z. B. `0.2.0`) und gilt für alles: das Paket
+(`osone_0.2.0_amd64.deb`, `dpkg -s osone`), das Release (`v0.2.0`) und die Anzeige in der App
+(unten links und im Einrichtungsfenster). Für eine neue Version diese Datei ändern und pushen.
+
 ## Selbst bauen
 
 ```bash
