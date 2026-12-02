@@ -1,0 +1,102 @@
+name: Local AI probe
+
+# Exploratory: checks the local speech server and local model against One's own libraries.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/local-ai-probe.yml
+      - scripts/probe_local_ai.py
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      SPEACHES_BASE_URL: http://127.0.0.1:8000
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Start Speaches
+        run: |
+          git clone --depth 1 https://github.com/speaches-ai/speaches.git /tmp/speaches
+          cd /tmp/speaches
+          git log -1 --format='speaches %h %ad'
+          uv python install
+          uv venv
+          uv sync
+          nohup .venv/bin/uvicorn --factory --host 127.0.0.1 --port 8000 speaches.main:create_app >/tmp/speaches.log 2>&1 &
+          for _ in $(seq 1 60); do curl -fsS http://127.0.0.1:8000/health && break; sleep 2; done
+          echo; tail -n 5 /tmp/speaches.log
+
+      - name: What German voices and speech models exist
+        run: |
+          uvx speaches-cli registry ls --task text-to-speech > /tmp/tts-registry.txt 2>&1 || true
+          wc -l /tmp/tts-registry.txt
+          grep -i -E "de_DE|german|kokoro" /tmp/tts-registry.txt | head -60 || true
+          echo "--- speech recognition"
+          uvx speaches-cli registry ls --task automatic-speech-recognition 2>&1 | grep -i -E "whisper-(small|medium|large-v3-turbo)|turbo|parakeet" | head -30 || true
+
+      - name: Download a German female voice and a recogniser
+        run: |
+          set -x
+          pick=""
+          for name in kerstin ramona eva_k mls thorsten; do
+            pick="$(grep -o -i -E "[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]*de_DE[A-Za-z0-9_.-]*${name}[A-Za-z0-9_.-]*" /tmp/tts-registry.txt | head -n1 || true)"
+            [ -n "$pick" ] && break
+          done
+          test -n "$pick"
+          echo "PROBE_TTS_MODEL=$pick" >> "$GITHUB_ENV"
+          uvx speaches-cli model download "$pick"
+          uvx speaches-cli model download Systran/faster-whisper-small
+          uvx speaches-cli model ls 2>&1 | head -40
+          curl -s http://127.0.0.1:8000/v1/models | head -c 3000; echo
+          curl -s "http://127.0.0.1:8000/v1/audio/voices" | head -c 3000; echo
+          curl -s "http://127.0.0.1:8000/v1/audio/speech/voices" | head -c 3000; echo
+          curl -s http://127.0.0.1:8000/openapi.json | python3 -c "import json,sys; d=json.load(sys.stdin); print('\n'.join(sorted(d['paths'])))"
+
+      - name: Speak and listen with plain HTTP
+        run: |
+          set -x
+          voice="$(curl -s http://127.0.0.1:8000/v1/audio/voices | python3 -c "
+          import json,sys,os
+          try: d=json.load(sys.stdin)
+          except Exception: d=[]
+          items=d.get('voices', d.get('data', d)) if isinstance(d, dict) else d
+          m=os.environ['PROBE_TTS_MODEL']
+          names=[v.get('name') or v.get('voice_id') or v.get('id') for v in items if isinstance(v, dict) and m in json.dumps(v)]
+          print(names[0] if names else '')
+          " || true)"
+          [ -n "$voice" ] || voice="${PROBE_TTS_MODEL##*/}"
+          echo "PROBE_TTS_VOICE=$voice" >> "$GITHUB_ENV"
+          curl -sS http://127.0.0.1:8000/v1/audio/speech -H "Content-Type: application/json" --output /tmp/one.wav \
+            --data "{\"input\": \"Hallo, ich bin One. Schön, dass du da bist.\", \"model\": \"$PROBE_TTS_MODEL\", \"voice\": \"$voice\", \"response_format\": \"wav\"}"
+          file /tmp/one.wav; ls -la /tmp/one.wav; head -c 300 /tmp/one.wav | strings | head -5
+          time curl -sS http://127.0.0.1:8000/v1/audio/transcriptions -F "file=@/tmp/one.wav" -F "model=Systran/faster-whisper-small" -F "language=de"
+          echo
+
+      - name: Install Ollama and a tiny model
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:11434/api/version && break; sleep 1; done
+          ollama pull qwen3.5:0.8b || ollama pull qwen3:0.6b
+          ollama list
+
+      - name: Same through One's own libraries
+        working-directory: services/voice
+        run: |
+          model="$(ollama list | awk 'NR==2 {print $1}')"
+          OSONE_LOCAL_LLM_MODEL="$model" uv run python ../../scripts/probe_local_ai.py
+
+      - name: Server log
+        if: always()
+        run: tail -n 60 /tmp/speaches.log || true
