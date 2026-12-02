@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { SettingsPanel } from "./components/SettingsPanel";
 import { AmbientDock, PendingActionModal, RememberedShimmerBadge, UndoToastBar } from "./components/Modals";
 import { Boot, Conversation, Naming, Preflight, Setup, Waking, presenceFor } from "./screens/Screens";
 import { StartupSequence } from "./screens/StartupSequence";
@@ -470,6 +471,7 @@ export function App({ config }: { config: OsoneConfig }) {
   const [previewSurface, setPreviewSurface] = useState<ActiveSurface | null>(preview ? preview.bus.activeSurface : null);
   const [booted, setBooted] = useState(() => Boolean(preview) && !window.location.hash.includes("preview=startup"));
   const [toast, setToast] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   useSoundCues(state);
 
   const showToast = (msg: string) => {
@@ -524,7 +526,7 @@ export function App({ config }: { config: OsoneConfig }) {
           {surface === "waking" && <Waking levels={levels} />}
           {surface === "naming" && <Naming state={state} onSay={onSay} />}
 
-          {surface === "conversation" && <Conversation state={{ ...state, work: mergedRuns }} levels={levels} onSay={onSay} />}
+          {surface === "conversation" && <Conversation state={{ ...state, work: mergedRuns }} levels={levels} onSay={onSay} assistantName={live.assistantName} />}
           {surface === "home" && (
             <HomeSurface
               runs={mergedRuns}
@@ -533,6 +535,7 @@ export function App({ config }: { config: OsoneConfig }) {
               levels={levels}
               onOpenSurface={onSelectSurface}
               onSay={onSay}
+              assistantName={live.assistantName}
             />
           )}
           {surface === "swarm" && (
@@ -627,6 +630,29 @@ export function App({ config }: { config: OsoneConfig }) {
       )}
 
       {surface !== "startup" && surface !== "preflight" && <InfoCorner showDate={surface !== "conversation"} version={config.version} />}
+
+      {surface !== "startup" && (
+        <button
+          type="button"
+          className="osone-settings-button"
+          aria-expanded={settingsOpen}
+          onClick={() => {
+            sound.tap();
+            setSettingsOpen((v) => !v);
+          }}
+        >
+          Einstellungen
+        </button>
+      )}
+      {settingsOpen && (
+        <SettingsPanel
+          version={config.version}
+          assistantName={live.assistantName}
+          loadStatus={live.fetchSystemStatus}
+          saveName={live.saveAssistantName}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
 
       {surface !== "startup" && surface !== "preflight" && (
         <button

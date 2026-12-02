@@ -17,7 +17,7 @@ from .brain import Brain
 from .bus import Bus, Phase
 from .cues import strip_cues_stream
 from .onboarding import load_script
-from .memory import format_memories, guess_category, parse_remember
+from .memory import format_memories, guess_category, name_note, parse_remember
 from .orchestrator_client import OrchestratorClient
 from .turns import TurnEngine, names_herself
 
@@ -47,6 +47,7 @@ class OneAgent(Agent):
         self._orch = orch
         self._user_name = user_name
         self._memory_text = ""
+        self._name_text = ""
         engine.work.narrate = self._narrate
 
     async def on_enter(self) -> None:
@@ -99,7 +100,10 @@ class OneAgent(Agent):
             items = await self._orch.memories()
             if items is not None:
                 self._memory_text = format_memories(items, self._user_name)
-        return self._memory_text
+            name = await self._orch.assistant_name()
+            if name is not None:
+                self._name_text = name_note(name)
+        return "\n\n".join(t for t in (self._name_text, self._memory_text) if t)
 
     # --- the words: our brain instead of an LLM plugin ---
 

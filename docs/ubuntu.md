@@ -74,6 +74,10 @@ One kann Aufgaben an dein eigenes Claude Code auf diesem Rechner weitergeben (We
 
 ## Mikrofon, Datum, Wetter
 
+- **Einstellungen** unten rechts: Name der KI ändern (One nennt sich ab dem nächsten Satz so, und
+  die Anzeige oben links zeigt ihn) und den Zustand sehen: Ollama (läuft, Version, eigenes oder
+  vorhandenes), KI-Modell (installiert, geladen), Sprache und Audio-Server. Die Anzeige fragt nur
+  Dienste auf diesem Rechner ab und aktualisiert sich alle paar Sekunden.
 - **Mikrofon-Schalter** unten rechts: „Mikro aus" heißt, dass kein Ton die App verlässt.
 - **Datum und Uhrzeit** stehen unten links (im Gespräch oben rechts).
 - **Wetter** unten links, voreingestellt für Bergheim: Es wird nur geladen, wenn du es antippst,

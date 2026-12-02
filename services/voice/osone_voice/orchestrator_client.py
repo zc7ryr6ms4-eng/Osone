@@ -105,6 +105,16 @@ class OrchestratorClient:
             log.debug("memories skipped: %s", exc)
         return None
 
+    async def assistant_name(self) -> str | None:
+        """The name the user gave the assistant in Einstellungen. None when it cannot be read."""
+        try:
+            r = await self._http.get("/osone/profile")
+            if r.is_success:
+                return str(r.json().get("assistant_name") or "").strip() or None
+        except Exception as exc:  # noqa: BLE001
+            log.debug("assistant_name skipped: %s", exc)
+        return None
+
     async def remember(self, summary: str, category: str) -> bool:
         try:
             r = await self._http.post(

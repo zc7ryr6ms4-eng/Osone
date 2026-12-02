@@ -205,6 +205,38 @@ input::placeholder { color: var(--on-coral-faint); }
 .osone-place button:disabled { opacity: 0.6; cursor: default; }
 .osone-place .osone-place-hit { width: 100%; border-radius: 10px; text-transform: none; letter-spacing: 0.02em; font-size: 12px; }
 
+/* Einstellungen: button above the microphone switch, panel above the button */
+.osone-settings-button {
+  position: fixed; right: 24px; bottom: 62px; z-index: 55; cursor: pointer;
+  padding: 7px 14px; border: 1px solid rgba(255, 253, 249, 0.35); border-radius: 999px;
+  background: rgba(29, 10, 5, 0.22); backdrop-filter: blur(12px); color: var(--paper);
+  font: 500 11px var(--font-sans); letter-spacing: 0.16em; text-transform: uppercase;
+}
+.osone-settings-button:hover { background: rgba(29, 10, 5, 0.34); }
+.osone-settings {
+  position: fixed; right: 24px; bottom: 104px; z-index: 70; width: min(520px, calc(100vw - 48px));
+  display: grid; gap: 12px; padding: 18px 20px; border-radius: 16px;
+  background: var(--paper); color: var(--ink); box-shadow: 0 18px 60px rgba(29, 10, 5, 0.35);
+  font: 400 14px/1.45 var(--font-sans);
+}
+.osone-settings-head { display: flex; justify-content: space-between; align-items: center; font-size: 16px; }
+.osone-settings button {
+  font: 500 12px var(--font-sans); cursor: pointer; padding: 6px 14px; border-radius: 999px;
+  border: 1px solid rgba(56, 40, 30, 0.25); background: transparent; color: var(--ink);
+}
+.osone-settings button:disabled { opacity: 0.45; cursor: default; }
+.osone-settings-name { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.osone-settings-name input {
+  font: 400 14px var(--font-sans); padding: 6px 10px; border-radius: 8px; width: 160px;
+  border: 1px solid rgba(56, 40, 30, 0.3); background: #fff; color: var(--ink);
+}
+.osone-settings-row { display: grid; grid-template-columns: 12px 92px 1fr; gap: 10px; align-items: baseline; }
+.osone-settings-label { font-weight: 600; }
+.osone-settings-dot { width: 10px; height: 10px; border-radius: 50%; background: rgba(56, 40, 30, 0.25); align-self: center; }
+.osone-settings-dot.ok { background: #2e9e5b; }
+.osone-settings-dot.bad { background: #c0392b; }
+.osone-settings-note { font-size: 12px; color: var(--ink-dim); }
+
 /* Microphone switch: always reachable, bottom right */
 .osone-mic {
   position: fixed; right: 24px; bottom: 20px; z-index: 55;

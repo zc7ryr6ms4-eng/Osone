@@ -254,10 +254,12 @@ export function Conversation({
   state,
   levels,
   onSay,
+  assistantName = "One",
 }: {
   state: OsoneState;
   levels: Levels;
   onSay: (p: string) => void;
+  assistantName?: string;
 }) {
   const presence = presenceFor(state.agentState, state.phase, state.work);
   const running = state.work.filter((w) => w.status === "running" || w.status === "waiting").length;
@@ -273,7 +275,7 @@ export function Conversation({
     <>
       <div className="osone-label" style={{ ...corner("tl"), display: "flex", gap: 14, alignItems: "center" }}>
         <span style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--paper)" }} />
-        <span style={{ color: "var(--on-coral)" }}>One</span>
+        <span style={{ color: "var(--on-coral)" }}>{assistantName}</span>
         <span>{statusWord}</span>
       </div>
       <div className="osone-label" style={corner("tr")}>

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 from osone_voice.brain import BrainSettings, local_request
-from osone_voice.memory import format_memories, guess_category, parse_remember
+from osone_voice.memory import format_memories, guess_category, name_note, parse_remember
 
 ITEMS = [
     {"category": "people", "summary": "Meine Schwester heißt Jana", "detail": "wohnt in Köln"},
@@ -55,3 +55,8 @@ def test_category_guess():
     assert guess_category("ich keinen Fisch mag, ich hasse ihn") == "things_that_hurt"
     assert guess_category("ich muss bis Freitag den Bericht abgeben") == "promises"
     assert guess_category("meine Lieblingsfarbe ist Blau") == "things_you_love"
+
+
+def test_a_chosen_name_is_told_to_the_model():
+    assert name_note("One") == "" and name_note("  ") == ""
+    assert "named you Mira" in name_note("Mira")
