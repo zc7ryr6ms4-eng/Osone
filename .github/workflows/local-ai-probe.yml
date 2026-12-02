@@ -21,6 +21,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          df -h / | tail -n 1
+
       - name: Install uv
         run: |
           curl -LsSf https://astral.sh/uv/install.sh | sh
@@ -83,19 +88,41 @@ jobs:
           time curl -sS http://127.0.0.1:8000/v1/audio/transcriptions -F "file=@/tmp/one.wav" -F "model=Systran/faster-whisper-small" -F "language=de"
           echo
 
-      - name: Install Ollama and a tiny model
-        run: |
-          curl -fsSL https://ollama.com/install.sh | sh
-          for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:11434/api/version && break; sleep 1; done
-          ollama pull qwen3.5:0.8b || ollama pull qwen3:0.6b
-          ollama list
-
       - name: Same through One's own libraries
         working-directory: services/voice
-        run: |
-          model="$(ollama list | awk 'NR==2 {print $1}')"
-          OSONE_LOCAL_LLM_MODEL="$model" uv run python ../../scripts/probe_local_ai.py
+        run: PROBE_SKIP=brain uv run python ../../scripts/probe_local_ai.py
 
       - name: Server log
         if: always()
         run: tail -n 60 /tmp/speaches.log || true
+
+  brain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          df -h / | tail -n 1
+
+      - name: Install uv
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install Ollama and a tiny model
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:11434/api/version && break; sleep 1; done
+          echo
+          ollama pull qwen3.5:0.8b || ollama pull qwen3:0.6b
+          ollama list
+          df -h / | tail -n 1
+
+      - name: One answers from the local model
+        working-directory: services/voice
+        run: |
+          model="$(ollama list | awk 'NR==2 {print $1}')"
+          OSONE_LOCAL_LLM_MODEL="$model" PROBE_SKIP=speech uv run python ../../scripts/probe_local_ai.py
