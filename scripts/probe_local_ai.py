@@ -56,6 +56,34 @@ async def speech() -> bool:
     return ok
 
 
+async def session() -> bool:
+    """The worker's own local speech objects, and a session that ends turns on a pause."""
+    os.environ["OSONE_SPEECH"] = "local"
+    os.environ["OSONE_LOCAL_TTS_MODEL"], os.environ["OSONE_LOCAL_TTS_VOICE"] = TTS_MODEL, TTS_VOICE
+    os.environ["OSONE_LOCAL_TTS_RATE"] = str(TTS_RATE)
+    from livekit import rtc
+    from livekit.agents import AgentSession
+    from livekit.plugins import silero
+    from osone_voice.brain import BrainSettings
+    from osone_voice.local_speech import LocalSpeech
+
+    sp = LocalSpeech.from_env()
+    frames = [ev.frame async for ev in sp.tts(speed=0.96).synthesize("Hallo, hörst du mich?")]
+    audio = rtc.combine_audio_frames(frames)
+    heard = await sp.stt().recognize(audio)
+    print("SESSION speech:", f"{audio.duration:.2f}s", repr(heard.alternatives[0].text if heard.alternatives else ""))
+    print("AgentSession signature:", inspect.signature(AgentSession.__init__))
+    sess = AgentSession(
+        vad=silero.VAD.load(),
+        stt=sp.stt(),
+        llm=sp.placeholder_llm(BrainSettings.from_env()),
+        tts=sp.tts(),
+        turn_handling={"turn_detection": "vad"},
+    )
+    print("SESSION built:", type(sess).__name__)
+    return bool(frames)
+
+
 async def brain() -> bool:
     os.environ["OSONE_BRAIN_PROVIDER"] = "local"
     from osone_voice.brain import Brain
@@ -71,7 +99,7 @@ async def brain() -> bool:
 
 async def main() -> int:
     results = {}
-    for name, fn in (("speech", speech), ("brain", brain)):
+    for name, fn in (("speech", speech), ("session", session), ("brain", brain)):
         if name in os.environ.get("PROBE_SKIP", ""):
             continue
         try:

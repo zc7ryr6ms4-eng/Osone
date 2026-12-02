@@ -1,0 +1,85 @@
+"""Local speech for One: recognition and voice from a Speaches server on this computer.
+
+Speaches speaks the OpenAI audio API, so LiveKit's OpenAI plugin is pointed at it. Two details
+were found by testing against a real server:
+- ask for raw samples (``pcm``): its streamed ``wav`` has no usable header;
+- raw samples arrive at the voice's own rate, so that rate has to be configured per voice
+  (Piper "low" voices are 16000 Hz, "medium" and "high" voices 22050 Hz).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from livekit.plugins import openai as lk_openai
+
+from .config import _env
+
+
+@dataclass(frozen=True)
+class LocalSpeech:
+    enabled: bool
+    url: str
+    stt_model: str
+    language: str
+    tts_model: str
+    tts_voice: str
+    tts_rate: int
+    operator_model: str
+    operator_voice: str
+    operator_rate: int
+    vad_turns: bool
+
+    @classmethod
+    def from_env(cls) -> LocalSpeech:
+        tts_model = _env("OSONE_LOCAL_TTS_MODEL", "speaches-ai/piper-de_DE-kerstin-low")
+        tts_voice = _env("OSONE_LOCAL_TTS_VOICE", "kerstin")
+        tts_rate = int(_env("OSONE_LOCAL_TTS_RATE", "16000"))
+        return cls(
+            enabled=_env("OSONE_SPEECH", "fish").lower() == "local",
+            url=_env("OSONE_SPEECH_URL", "http://127.0.0.1:8000").rstrip("/") + "/v1",
+            stt_model=_env("OSONE_LOCAL_STT_MODEL", "Systran/faster-whisper-small"),
+            language=_env("OSONE_SPEECH_LANGUAGE", "de"),
+            tts_model=tts_model,
+            tts_voice=tts_voice,
+            tts_rate=tts_rate,
+            # The installer voice of the first-run interview; defaults to One's voice.
+            operator_model=_env("OSONE_LOCAL_OPERATOR_TTS_MODEL", tts_model),
+            operator_voice=_env("OSONE_LOCAL_OPERATOR_TTS_VOICE", tts_voice),
+            operator_rate=int(_env("OSONE_LOCAL_OPERATOR_TTS_RATE", str(tts_rate))),
+            # "vad": a pause ends the turn. Anything else keeps LiveKit's turn detector model.
+            vad_turns=_env("OSONE_TURN_DETECTION", "vad").lower() == "vad",
+        )
+
+    def tts_options(self, *, operator: bool = False, speed: float = 1.0) -> dict[str, Any]:
+        return {
+            "model": self.operator_model if operator else self.tts_model,
+            "voice": self.operator_voice if operator else self.tts_voice,
+            "sample_rate": self.operator_rate if operator else self.tts_rate,
+            "speed": speed,
+            "base_url": self.url,
+            "api_key": "local",
+            "response_format": "pcm",
+        }
+
+    def stt_options(self) -> dict[str, Any]:
+        return {
+            "model": self.stt_model,
+            "language": self.language,
+            "base_url": self.url,
+            "api_key": "local",
+            "use_realtime": False,
+        }
+
+    def tts(self, *, operator: bool = False, speed: float = 1.0) -> lk_openai.TTS:
+        return lk_openai.TTS(**self.tts_options(operator=operator, speed=speed))
+
+    def stt(self) -> lk_openai.STT:
+        return lk_openai.STT(**self.stt_options())
+
+    def placeholder_llm(self, brain_settings: Any) -> lk_openai.LLM:
+        """The session needs an LLM object; One's words come from Brain, so this is never asked."""
+        return lk_openai.LLM.with_ollama(
+            model=brain_settings.local_model, base_url=f"{brain_settings.local_url}/v1"
+        )

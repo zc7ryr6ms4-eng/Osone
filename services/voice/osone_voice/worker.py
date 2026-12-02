@@ -17,11 +17,13 @@ import os
 
 from livekit.agents import AgentServer, AgentSession, JobContext, JobProcess, cli, inference, room_io
 from livekit.plugins import fishaudio, silero
+from livekit.plugins import openai as lk_openai
 
 from .brain import Brain
 from .bus import Bus, Phase
 from .config import Settings, Voice, voices
 from .hermes import HermesRuns, new_session_id, voice_llm
+from .local_speech import LocalSpeech
 from .jev import Jev
 from .onboarding import Dossier, OperatorAgent
 from .orchestrator_client import OrchestratorClient
@@ -36,6 +38,10 @@ AGENT_NAME = os.environ.get("OSONE_AGENT_NAME", "osone-one")
 # drama3: One speaks through this worker (exact Drama 3 voice).
 # live3:  onboarding runs here, then the app hands off to a Fish Live 3 session (brain_server.py).
 VOICE_ENGINE = os.environ.get("OSONE_VOICE_ENGINE", "drama3")
+
+# fish:  cloud speech (Fish Audio), as upstream.
+# local: speech recognition and voice from a Speaches server on this computer.
+SPEECH = LocalSpeech.from_env()
 
 server = AgentServer()
 
@@ -54,7 +60,9 @@ async def on_text_input(sess: AgentSession, ev: room_io.TextInputEvent) -> None:
         sess.generate_reply(user_input=ev.text)
 
 
-def make_tts(voice: Voice) -> fishaudio.TTS:
+def make_tts(voice: Voice) -> fishaudio.TTS | lk_openai.TTS:
+    if SPEECH.enabled:
+        return SPEECH.tts(operator=voice.key == "operator", speed=voice.speed)
     if not voice.reference_id:
         log.warning("Fish voice %s has no reference_id; Fish will use its default voice", voice.key)
     return fishaudio.TTS(
@@ -96,11 +104,11 @@ async def entrypoint(ctx: JobContext) -> None:
 
     session = AgentSession(
         vad=ctx.proc.userdata["vad"],
-        stt=fishaudio.STT(),
+        stt=SPEECH.stt() if SPEECH.enabled else fishaudio.STT(),
         # Unused for One (OneAgent.llm_node streams from Brain); kept so the session has an LLM.
-        llm=voice_llm(settings, new_session_id("voice")),
+        llm=SPEECH.placeholder_llm(brain.settings) if SPEECH.enabled else voice_llm(settings, new_session_id("voice")),
         tts=make_tts(registry[profile.get("voice_key") or settings.default_voice]),
-        turn_handling={"turn_detection": inference.TurnDetector()},
+        turn_handling={"turn_detection": "vad" if SPEECH.vad_turns else inference.TurnDetector()},
     )
 
     def one(voice_key: str, *, first_meeting: bool) -> OneAgent:
