@@ -14,8 +14,8 @@ import sys
 import traceback
 
 BASE = os.environ.get("SPEACHES_BASE_URL", "http://127.0.0.1:8000").rstrip("/") + "/v1"
-TTS_MODEL = os.environ["PROBE_TTS_MODEL"]
-TTS_VOICE = os.environ["PROBE_TTS_VOICE"]
+TTS_MODEL = os.environ.get("PROBE_TTS_MODEL", "")
+TTS_VOICE = os.environ.get("PROBE_TTS_VOICE", "")
 STT_MODEL = os.environ.get("PROBE_STT_MODEL", "Systran/faster-whisper-small")
 SENTENCE = "Hallo, ich bin One. Schön, dass du da bist."
 
