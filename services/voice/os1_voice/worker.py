@@ -33,7 +33,7 @@ from .turns import TurnEngine, WorkManager
 log = logging.getLogger("os1.worker")
 INITIATION_S = float(os.environ.get("OS1_INITIATION_S", "6"))
 AGENT_NAME = os.environ.get("OS1_AGENT_NAME", "os1-samantha")
-# drama3: Samantha speaks through this worker (exact Drama 3 voice).
+# drama3: Sonne speaks through this worker (exact Drama 3 voice).
 # live3:  onboarding runs here, then the app hands off to a Fish Live 3 session (brain_server.py).
 VOICE_ENGINE = os.environ.get("OS1_VOICE_ENGINE", "drama3")
 
@@ -97,7 +97,7 @@ async def entrypoint(ctx: JobContext) -> None:
     session = AgentSession(
         vad=ctx.proc.userdata["vad"],
         stt=fishaudio.STT(),
-        # Unused for Samantha (SamanthaAgent.llm_node streams from Brain); kept so the session has an LLM.
+        # Unused for Sonne (SamanthaAgent.llm_node streams from Brain); kept so the session has an LLM.
         llm=voice_llm(settings, new_session_id("voice")),
         tts=make_tts(registry[profile.get("voice_key") or settings.default_voice]),
         turn_handling={"turn_detection": inference.TurnDetector()},

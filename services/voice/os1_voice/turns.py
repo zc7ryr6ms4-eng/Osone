@@ -26,7 +26,7 @@ from .router import Route, RunRef, TurnRouter
 
 log = logging.getLogger("os1.turns")
 
-ACTIVE_CHIPS = ["Show me", "Hold on a sec", "Goodnight, Samantha"]
+ACTIVE_CHIPS = ["Show me", "Hold on a sec", "Goodnight, Sonne"]
 WORK_CHIP = "How's it going?"
 
 ROUTE_NOTES = {
@@ -290,7 +290,7 @@ class TurnEngine:
         match chip:
             case "Hold on a sec":
                 return TurnResult(None, interrupt=True)
-            case "Goodnight, Samantha":
+            case "Goodnight, Sonne":
                 if self._asleep is not None:
                     await self._ui.set_phase(self._asleep)
                 return TurnResult("Say a warm, brief goodnight.")

@@ -1,3 +1,5 @@
+> **OSone** is the Ubuntu fork of [nickvasilescu/os1-her](https://github.com/nickvasilescu/os1-her) (MIT). The assistant is called **Sonne**. The text below is the upstream README and still uses the original names. Ubuntu install: [`docs/ubuntu.md`](docs/ubuntu.md).
+
 <div align="center">
   <img src="assets/icon.svg" width="84" height="84" alt="OS1" />
   <h1>OS<sup>1</sup></h1>
@@ -142,7 +144,7 @@ npm run dev
 
 ## Ubuntu / Linux
 
-Build `.deb` and AppImage packages with `scripts/build-linux.sh`. Setup, configuration and known limits: [`docs/ubuntu.md`](docs/ubuntu.md).
+Download `osone-installer.run` from Releases and run `bash osone-installer.run`. Details: [`docs/ubuntu.md`](docs/ubuntu.md).
 
 ---
 

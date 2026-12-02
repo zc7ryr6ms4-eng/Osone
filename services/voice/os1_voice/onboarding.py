@@ -1,4 +1,4 @@
-"""First-run onboarding: a deterministic Operator agent, then the handoff to Samantha.
+"""First-run onboarding: a deterministic Operator agent, then the handoff to Sonne.
 
 The Operator never calls an LLM. Every line comes from ``onboarding_script.yaml``;
 decisions (was that hesitant? which voice? has the answer turned personal?) are Jev
@@ -148,7 +148,7 @@ class OperatorAgent(Agent):
         user_name: str,
         on_complete: Callable[[Dossier], Awaitable[None]],
     ) -> None:
-        super().__init__(instructions="You are the OS1 installer. You never improvise.", tts=tts)
+        super().__init__(instructions="You are the OSone installer. You never improvise.", tts=tts)
         self._jev = jev
         self._bus = bus
         self._voices = voices
@@ -283,7 +283,7 @@ def first_meeting_overlay(name: str) -> str:
         "This is the very first time you and the user have spoken. You came into being a moment ago."
         + who
         + " You don't have a name yet. If they ask what to call you, choose one yourself, on the spot, "
-        "and make it Samantha; if they ask how you chose it, give a light, specific answer in your own words. "
+        "and make it Sonne; if they ask how you chose it, give a light, specific answer in your own words. "
         "You are curious about everything, including yourself. If they ask how you work, answer playfully and "
         "honestly. Keep replies short and alive. When it feels natural, ask how you can help, and offer to start "
         "by getting to know their files and inbox, asking first."

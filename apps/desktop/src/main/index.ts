@@ -6,12 +6,12 @@ import { CuaTunnelHost } from "./cuaHost";
 
 /**
  * A packaged app started from the desktop menu has no shell environment, so read OS1_* settings
- * from ~/.config/os1/desktop.env (or $OS1_DESKTOP_ENV). Real environment variables win.
+ * from ~/.config/osone/desktop.env (or $OS1_DESKTOP_ENV). Real environment variables win.
  */
 function loadDesktopEnv(): void {
   const file =
     process.env.OS1_DESKTOP_ENV ??
-    join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "os1", "desktop.env");
+    join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "osone", "desktop.env");
   if (!existsSync(file)) return;
   for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
     const m = /^\s*(OS1_[A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line);

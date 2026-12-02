@@ -18,7 +18,7 @@ def _env(name: str, default: str = "") -> str:
 
 @dataclass(frozen=True)
 class Voice:
-    """One of Samantha's two voices (Paper screen 14)."""
+    """One of Sonne's two voices (Paper screen 14)."""
 
     key: str
     label: str
@@ -30,9 +30,9 @@ class Voice:
 
 def voices() -> dict[str, Voice]:
     """Voice registry. Each LiveKit Agent gets its own TTS, so swapping voices mid-session
-    (operator -> Samantha, or Voice I -> Voice II) is an agent handoff in the same room."""
+    (operator -> Sonne, or Voice I -> Voice II) is an agent handoff in the same room."""
     return {
-        # The onboarding operator: neutral, measured, clearly not Samantha.
+        # The onboarding operator: neutral, measured, clearly not Sonne.
         "operator": Voice(
             key="operator",
             label="Operator",

@@ -112,7 +112,7 @@ export function Presence({ state, getLevel, size = 440 }: Props) {
     <canvas
       ref={canvas}
       role="img"
-      aria-label={`Samantha is ${state}`}
+      aria-label={`Sonne is ${state}`}
       style={{ width: size, height: size * 0.42, display: "block" }}
     />
   );

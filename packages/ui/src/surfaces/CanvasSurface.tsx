@@ -64,7 +64,7 @@ export function CanvasSurface({
               Nothing laid out yet.
             </p>
             <p style={{ margin: "8px 0 0", color: "var(--on-coral-dim)" }}>
-              When comparing choices, drafting a letter, or reviewing a plan, Samantha sketches cards here automatically.
+              When comparing choices, drafting a letter, or reviewing a plan, Sonne sketches cards here automatically.
             </p>
           </div>
         ) : (

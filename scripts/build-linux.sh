@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build Linux packages (.deb + AppImage) of the OS1 desktop app.
+# Build Linux packages (.deb + AppImage) of the OSone desktop app.
 # Usage: scripts/build-linux.sh [deb] [AppImage]     (default: both)
 # Output: apps/desktop/dist/
 set -euo pipefail
@@ -18,7 +18,7 @@ targets=("$@")
 cd apps/desktop
 # Electron is hoisted to the workspace root, so tell electron-builder the exact version.
 electron_version="$(node -p "require('electron/package.json').version")"
-npx --yes electron-builder@26 --linux "${targets[@]}" \
+npx --yes electron-builder@26 --linux "${targets[@]}" --publish never \
   --config electron-builder.yml \
   -c.electronVersion="$electron_version"
 

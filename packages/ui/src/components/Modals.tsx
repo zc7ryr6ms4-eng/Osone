@@ -170,7 +170,7 @@ const DOCK_ITEMS: { surface: ActiveSurface; label: string }[] = [
 /** Quiet bottom whisper dock so every Paper surface is reachable by voice OR pointer. */
 export function AmbientDock({ active, onSelect }: { active: ActiveSurface; onSelect: (s: ActiveSurface) => void }) {
   return (
-    <nav className="os1-dock" aria-label="OS1 surfaces">
+    <nav className="os1-dock" aria-label="OSone surfaces">
       {DOCK_ITEMS.map((item) => (
         <button
           key={item.surface}

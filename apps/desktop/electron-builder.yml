@@ -1,7 +1,7 @@
-# Linux packaging for the OS1 desktop client (Ubuntu fork).
+# Linux packaging for the OSone desktop client.
 # Used by scripts/build-linux.sh; the upstream macOS dev flow is unchanged.
-appId: com.os1.desktop
-productName: OS1
+appId: com.osone.desktop
+productName: OSone
 directories:
   output: dist
   buildResources: build
@@ -12,17 +12,26 @@ files:
   - package.json
   - "!node_modules/**"
 npmRebuild: false
+publish: null
 extraMetadata:
-  homepage: https://github.com/nickvasilescu/os1-her
+  name: osone
+  desktopName: osone.desktop
+  description: OSone desktop client
+  homepage: https://github.com/zc7ryr6ms4-eng/Osone
   author:
-    name: os1-her contributors
-    email: os1-her@users.noreply.github.com
+    name: OSone
+    email: osone@users.noreply.github.com
 linux:
   target:
     - deb
     - AppImage
-  executableName: os1
+  executableName: osone
+  syncDesktopName: true
   icon: build/icon.png
   category: Utility
-  synopsis: Her-inspired, voice-first personal operating system
-  maintainer: os1-her contributors <os1-her@users.noreply.github.com>
+  synopsis: Voice-first personal operating system
+  maintainer: OSone <osone@users.noreply.github.com>
+deb:
+  artifactName: osone_${arch}.${ext}
+appImage:
+  artifactName: OSone-${arch}.${ext}
