@@ -458,6 +458,19 @@ export function useOsone(config: OsoneConfig) {
     [apiFetch],
   );
 
+  /** A picture from /osone/local/<path> as an address the page can show (the request carries the login). */
+  const localBlob = useCallback(
+    async (path: string): Promise<string | null> => {
+      try {
+        const r = await apiFetch(`/osone/local/${path}`);
+        return r.ok ? URL.createObjectURL(await r.blob()) : null;
+      } catch {
+        return null;
+      }
+    },
+    [apiFetch],
+  );
+
   const revokeCua = useCallback(async () => {
     // Also trigger local Electron kill switch if running inside Desktop app.
     try {
@@ -528,6 +541,7 @@ export function useOsone(config: OsoneConfig) {
     saveBrain,
     testBrain,
     localApi,
+    localBlob,
     browserUrl,
     setBrowserUrl,
     connect,

@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { AppsSurface, BrowserPanel, browserAddress } from "./components/LocalApps";
+import { PhotoLibrary } from "./components/PhotoLibrary";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { AmbientDock, PendingActionModal, RememberedShimmerBadge, UndoToastBar } from "./components/Modals";
 import { Boot, Conversation, Naming, Preflight, Setup, Waking, presenceFor } from "./screens/Screens";
 import { StartupSequence } from "./screens/StartupSequence";
 import { sound } from "./sound";
 import { CanvasSurface } from "./surfaces/CanvasSurface";
-import { HerComputerSurface, YourComputerSurface } from "./surfaces/ComputerSurfaces";
+import { YourComputerSurface } from "./surfaces/ComputerSurfaces";
 import { HomeSurface, SwarmSurface } from "./surfaces/HomeAndSwarm";
 import { InboxSurface } from "./surfaces/InboxSurface";
 import { MemorySurface, VoiceSurface } from "./surfaces/SettingsSurfaces";
@@ -565,12 +566,7 @@ export function App({ config }: { config: OsoneConfig }) {
             />
           )}
           {surface === "her_computer" && (
-            <HerComputerSurface
-              herComputer={bus.herComputer}
-              config={config}
-              fetchVncSession={live.fetchVncSession}
-              onBack={() => onSelectSurface("conversation")}
-            />
+            <PhotoLibrary api={live.localApi} load={live.localBlob} preview={Boolean(preview)} onBack={() => onSelectSurface("conversation")} />
           )}
           {surface === "made_just_now" && (
             <CanvasSurface

@@ -68,7 +68,7 @@ main() {
   fi
 
   echo "==> Einstellungen und Daten entfernen"
-  rm -rf "$prefix" "$config/osone" "$config/OSone" "$HOME/.osone"
+  rm -rf "$prefix" "$config/osone" "$config/OSone" "$HOME/.osone" "${XDG_CACHE_HOME:-$HOME/.cache}/osone"
 
   if [[ "$keep_app" != 1 ]] && dpkg -s osone >/dev/null 2>&1; then
     echo "==> Programm entfernen (fragt nach dem Passwort)"

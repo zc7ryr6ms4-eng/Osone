@@ -21,7 +21,7 @@ FILLER_PREFIX = re.compile(
 GLOBAL_PHRASES: list[dict[str, Any]] = [
     {"phrase": "let me drive", "aliases": ["take over", "stop computer use", "give me back my mouse", "hands off", "ich übernehme", "ich übernehme wieder", "finger weg", "stopp computer", "gib mir die maus zurück"], "target": "cua", "action": "revoke"},
     {"phrase": "undo that", "aliases": ["undo", "take that back", "reverse that", "mach das rückgängig", "rückgängig", "nimm das zurück"], "target": "undo", "action": "latest"},
-    {"phrase": "show me your computer", "aliases": ["show me her computer", "open your computer", "let me watch your screen", "zeig mir deinen bildschirm", "öffne deinen computer"], "target": "surface", "action": "her_computer"},
+    {"phrase": "show me your computer", "aliases": ["show me her computer", "open your computer", "let me watch your screen", "zeig mir deinen bildschirm", "öffne deinen computer", "zeig mir meine bilder", "zeig mir meine fotos", "zeig die bilder", "zeig die fotos", "öffne die bilder", "öffne die fotos", "zeig mir die bilder"], "target": "surface", "action": "her_computer"},
     # On this computer, "your computer" is this Ubuntu machine: open its file manager.
     {"phrase": "open the file manager", "aliases": ["zeig mir deinen computer", "zeige mir deinen computer", "öffne den dateimanager", "öffne die dateien", "zeig mir meine dateien", "open files"], "target": "local", "action": "files"},
     {"phrase": "show me my computer", "aliases": ["what are you doing on my computer", "what are you doing on my ubuntu", "show my screen activity", "zeig mir meinen computer", "was machst du auf meinem computer", "was machst du auf meinem ubuntu", "zeig mir mein ubuntu"], "target": "surface", "action": "your_computer"},

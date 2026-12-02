@@ -222,3 +222,34 @@ def test_show_me_your_computer_opens_the_file_manager(client, monkeypatch):
     assert out["matched"] and out["reply"] == "Der Dateimanager wird geöffnet."
     assert started and started[0][1] == "nautilus"
     assert c.post("/osone/local/files").json()["ok"]
+
+
+def test_photo_library_lists_serves_and_stays_inside_the_folder(client, tmp_path_factory):
+    c, _ = client
+    folder = tmp_path_factory.mktemp("bilder 2026")
+    (folder / "urlaub").mkdir()
+    (folder / "a.jpg").write_bytes(b"jpeg-a")
+    (folder / "urlaub" / "b.PNG").write_bytes(b"png-b")
+    (folder / "notiz.txt").write_text("kein Bild")
+    (folder / ".versteckt.jpg").write_bytes(b"x")
+    outside = folder.parent / "geheim.jpg"
+    outside.write_bytes(b"secret")
+
+    assert L.DEFAULT_PHOTO_FOLDER == "/run/media/tuxlux/Volume/bilder 2026"
+    assert c.put("/osone/local/photos/folder", json={"folder": str(folder / "gibt es nicht")}).status_code == 400
+    out = c.put("/osone/local/photos/folder", json={"folder": str(folder)}).json()
+    assert out["ok"] and sorted(i["path"] for i in out["items"]) == ["a.jpg", "urlaub/b.PNG"]
+    assert {i["path"]: i["album"] for i in out["items"]} == {"a.jpg": "", "urlaub/b.PNG": "urlaub"}
+    assert c.get("/osone/local/photos").json()["folder"] == str(folder)
+
+    assert c.get("/osone/local/photos/file", params={"path": "urlaub/b.PNG"}).content == b"png-b"
+    assert c.get("/osone/local/photos/thumb", params={"path": "a.jpg"}).status_code == 200  # not a real picture: the file itself
+    for bad in ("../geheim.jpg", str(outside), "notiz.txt", "fehlt.jpg"):
+        assert c.get("/osone/local/photos/file", params={"path": bad}).status_code == 404
+        assert c.get("/osone/local/photos/thumb", params={"path": bad}).status_code == 404
+    assert c.get("/osone/local/photos/file", params={"path": "a.jpg"}, headers={"Authorization": "Bearer wrong"}).status_code == 401
+
+
+def test_missing_photo_drive_is_reported(tmp_path):
+    out = L.list_photos(tmp_path / "nicht eingehängt")
+    assert not out["ok"] and "eingehängt" in out["message"] and out["items"] == []
