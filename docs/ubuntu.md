@@ -33,7 +33,7 @@ dieselbe Einrichtung ohne Fenster.
 
 | Baustein | Programm | Voreinstellung |
 |---|---|---|
-| Sprachmodell | Ollama | `qwen3.5:4b` (etwa 3,5 GB) |
+| Sprachmodell | Ollama | `qwen3.5:9b` (etwa 7 GB, braucht rund 8 GB RAM) |
 | Spracherkennung | Speaches mit faster-whisper | `Systran/faster-whisper-small`, Deutsch |
 | Stimme | Speaches mit Piper | Ramona (`speaches-ai/piper-de_DE-ramona-low`) |
 | Audioverbindung | LiveKit-Server | nur auf diesem Rechner (`127.0.0.1:7880`) |
@@ -45,7 +45,7 @@ Audio-Server und die OSone-Dienste beim Öffnen und stoppt sie beim Beenden; dan
 Arbeitsspeicher wieder frei. Der Start dauert dadurch einige Sekunden länger.
 
 Anderes wählen: Variable vor dem Installer setzen, z. B.
-`OSONE_LOCAL_LLM_MODEL=qwen3.5:9b bash osone-installer.run` (besseres Deutsch, langsamer) oder
+`OSONE_LOCAL_LLM_MODEL=qwen3.5:4b bash osone-installer.run` (schneller, einfacheres Deutsch) oder
 `OSONE_LOCAL_TTS_MODEL=speaches-ai/piper-de_DE-kerstin-low`. Ohne lokale KI: `OSONE_LOCAL_AI=0`.
 
 ## Was danach funktioniert
@@ -116,7 +116,7 @@ scripts/make-installer.sh         # osone-installer.run
 ```
 
 GitHub baut bei jedem Push auf `main` dasselbe, installiert es probeweise auf einem Ubuntu-Runner
-und veröffentlicht das Ergebnis als Release `latest`.
+und veröffentlicht das Ergebnis als neuestes Release.
 
 Das AppImage ist nur ein Zusatz: Es braucht `libfuse2`, und ab Ubuntu 24.04 blockiert AppArmor
 darin die Chromium-Sandbox. Empfohlen ist der Installer bzw. das `.deb`.
