@@ -133,7 +133,8 @@ jobs:
           # The voice worker is running.
           sleep 10
           pgrep -f osone_voice.worker
-          tail -n 25 "$prefix/logs/osone-voice.log"
+          systemctl --user is-active osone-voice osone-speech osone-livekit osone-orchestrator || true
+          journalctl --user -u osone-voice -n 25 --no-pager 2>/dev/null || tail -n 25 "$prefix/logs/osone-voice.log"
           # A room token for the app comes from the local audio server settings.
           . "$HOME/.config/osone/desktop.env"
           curl -fsS -X POST -H "Authorization: Bearer $OSONE_CLIENT_TOKEN" -H "Content-Type: application/json" \
@@ -141,7 +142,9 @@ jobs:
 
       - name: Installer logs on failure
         if: failure()
-        run: tail -n 40 "$HOME"/.local/share/osone/logs/*.log || true
+        run: |
+          tail -n 40 "$HOME"/.local/share/osone/logs/*.log || true
+          journalctl --user -n 80 --no-pager || true
 
       - name: Launch the installed app (headless smoke test)
         run: |
