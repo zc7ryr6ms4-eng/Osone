@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { BrowserWindow, Menu, app, globalShortcut, ipcMain, session, shell } from "electron";
 import { CuaTunnelHost } from "./cuaHost";
+import { openSetupWindow, setupNeeded } from "./setup";
 
 /**
  * A packaged app started from the desktop menu has no shell environment, so read OSONE_* settings
@@ -92,6 +93,14 @@ app.whenReady().then(() => {
   }));
   ipcMain.handle("osone:cua:revoke", () => cuaHost.revokeAll());
   ipcMain.handle("osone:cua:status", () => cuaHost.status());
+
+  if (setupNeeded()) {
+    // First start after installing or updating the .deb: guide the user through the setup.
+    // Finishing it relaunches the app, which then reads the freshly written settings.
+    buildMenu();
+    openSetupWindow(join(__dirname, "../preload/index.js"));
+    return;
+  }
 
   if (!process.env.OSONE_PREVIEW) {
     cuaHost.start();

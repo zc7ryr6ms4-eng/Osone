@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# OSone installer for Ubuntu. Run through the self-extracting osone-installer.run:
-#   bash osone-installer.run
-# Installs the desktop app (.deb), the services with their Python environments, a generated
-# client token, and the local AI: Ollama with a language model, the Speaches speech server
-# with German recognition and One's voice, and a LiveKit server for the audio connection.
-# Everything runs on this computer and starts with your login.
+# OSone setup for one user account. It ships inside the .deb (/opt/OSone/resources/setup) and is
+# run by the app's guided first start, or directly:  bash /opt/OSone/resources/setup/install.sh
+# Sets up the services with their Python environments, a generated client token, and the local
+# AI: Ollama with a language model, the Speaches speech server with German recognition and
+# One's voice, and a LiveKit server for the audio connection. Everything is installed into the
+# user's home, needs no password, runs on this computer and starts with the login.
 # Safe to run again: existing settings in .env are kept.
 set -euo pipefail
 
-SRC="${1:?usage: install.sh <extracted-payload-dir>}"
+SRC="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
 PREFIX="${OSONE_HOME:-$HOME/.local/share/osone}"
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/osone"
 UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 LOG_DIR="$PREFIX/logs"
 
-# Local AI choices (override by setting the variable before running the installer).
+# Local AI choices (override by setting the variable before running the setup).
 LOCAL_AI="${OSONE_LOCAL_AI:-1}"
 LLM_MODEL="${OSONE_LOCAL_LLM_MODEL:-qwen3.5:4b}"
 STT_MODEL="${OSONE_LOCAL_STT_MODEL:-Systran/faster-whisper-small}"
@@ -24,19 +24,17 @@ say()  { printf '\n\033[1;38;5;209m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33mHinweis:\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31mFehler:\033[0m %s\n' "$*" >&2; exit 1; }
 
-[[ "$(id -u)" -ne 0 ]] || die "Bitte als normaler Benutzer starten, nicht mit sudo. Das Passwort wird bei Bedarf abgefragt."
-[[ "$(uname -s)" == "Linux" ]] || die "Dieser Installer läuft nur unter Linux."
-[[ "$(dpkg --print-architecture 2>/dev/null)" == "amd64" ]] || die "Es wird ein 64-Bit-PC (amd64) benötigt."
+[[ "$(id -u)" -ne 0 ]] || die "Bitte als normaler Benutzer starten, nicht mit sudo."
+[[ "$(uname -s)" == "Linux" ]] || die "Diese Einrichtung läuft nur unter Linux."
+[[ "$(uname -m)" == "x86_64" ]] || die "Es wird ein 64-Bit-PC (x86_64) benötigt."
 if [[ -r /etc/os-release ]]; then
   . /etc/os-release
   [[ "${ID:-}" == "ubuntu" ]] || warn "Getestet ist nur Ubuntu; gefunden: ${PRETTY_NAME:-unbekannt}. Es geht trotzdem weiter."
 fi
-[[ -f "$SRC/osone_amd64.deb" && -d "$SRC/app/services" ]] || die "Installer-Inhalt unvollständig."
-
-say "Desktop-App installieren (fragt ggf. nach dem Passwort)"
-chmod 755 "$SRC"   # lets apt read the package without a sandbox warning
-sudo apt-get update -qq
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y curl ca-certificates git ffmpeg "$SRC/osone_amd64.deb"
+[[ -d "$SRC/app/services" ]] || die "Der Inhalt der Einrichtung fehlt ($SRC/app)."
+for tool in curl git ffmpeg python3 tar; do
+  command -v "$tool" >/dev/null 2>&1 || die "Das Programm '$tool' fehlt. Es kommt mit dem OSone-Paket; sonst: sudo apt install curl git ffmpeg python3 zstd"
+done
 
 say "Dienste nach $PREFIX kopieren"
 mkdir -p "$PREFIX"
@@ -115,13 +113,26 @@ wait_for() {  # wait_for <url> <seconds>
 speech_ok=0; llm_ok=0; livekit_ok=0
 if [[ "$LOCAL_AI" == "1" ]]; then
   say "Lokales Sprachmodell: Ollama mit $LLM_MODEL (Download einige GB)"
-  if ! command -v ollama >/dev/null 2>&1; then
-    curl -fsSL https://ollama.com/install.sh | sh
+  # Use an Ollama that is already installed; otherwise put one into the user's home (no password).
+  OLLAMA_BIN="$(command -v ollama || true)"
+  if [[ -z "$OLLAMA_BIN" ]]; then
+    OLLAMA_DIR="$PREFIX/ollama"
+    OLLAMA_BIN="$OLLAMA_DIR/bin/ollama"
+    if [[ ! -x "$OLLAMA_BIN" ]]; then
+      mkdir -p "$OLLAMA_DIR"
+      echo "Lade Ollama …"
+      if curl -fsSL https://ollama.com/download/ollama-linux-amd64.tar.zst -o "$OLLAMA_DIR/ollama.tar.zst"; then
+        tar --zstd -xf "$OLLAMA_DIR/ollama.tar.zst" -C "$OLLAMA_DIR"
+      elif curl -fsSL https://ollama.com/download/ollama-linux-amd64.tgz -o "$OLLAMA_DIR/ollama.tgz"; then
+        tar -xzf "$OLLAMA_DIR/ollama.tgz" -C "$OLLAMA_DIR"
+      fi
+      rm -f "$OLLAMA_DIR"/ollama.tar.zst "$OLLAMA_DIR"/ollama.tgz
+    fi
   fi
-  if ! wait_for http://127.0.0.1:11434/api/version 5; then
-    ( nohup ollama serve > "$LOG_DIR/ollama.log" 2>&1 & )
+  if [[ -x "$OLLAMA_BIN" ]] && ! wait_for http://127.0.0.1:11434/api/version 3; then
+    service osone-ollama "OSone language model server (Ollama on 127.0.0.1:11434)" "$PREFIX" "$OLLAMA_BIN" serve
   fi
-  if wait_for http://127.0.0.1:11434/api/version 30 && ollama pull "$LLM_MODEL"; then
+  if [[ -x "$OLLAMA_BIN" ]] && wait_for http://127.0.0.1:11434/api/version 40 && "$OLLAMA_BIN" pull "$LLM_MODEL"; then
     llm_ok=1
   else
     warn "Das Sprachmodell $LLM_MODEL konnte nicht geladen werden."
@@ -171,12 +182,22 @@ print(new[0] if new else guess if guess in now else (now[0] if now else ""))
   [[ "$speech_ok" == 1 ]] || warn "Der Sprachdienst ist nicht bereit. Protokoll: $LOG_DIR/osone-speech.log bzw. journalctl --user -u osone-speech"
 
   say "Audioverbindung: LiveKit-Server"
-  if ! command -v livekit-server >/dev/null 2>&1; then
-    curl -sSL https://get.livekit.io | sudo bash
+  LIVEKIT_BIN="$(command -v livekit-server || true)"
+  if [[ -z "$LIVEKIT_BIN" ]]; then
+    LIVEKIT_BIN="$PREFIX/livekit/livekit-server"
+    if [[ ! -x "$LIVEKIT_BIN" ]]; then
+      mkdir -p "$PREFIX/livekit"
+      tag="$(curl -fsSL https://api.github.com/repos/livekit/livekit/releases/latest | python3 -c 'import json, sys; print(json.load(sys.stdin)["tag_name"])' || true)"
+      if [[ -n "$tag" ]]; then
+        echo "Lade LiveKit-Server $tag …"
+        curl -fsSL "https://github.com/livekit/livekit/releases/download/$tag/livekit_${tag#v}_linux_amd64.tar.gz" \
+          | tar -xz -C "$PREFIX/livekit" livekit-server || true
+      fi
+    fi
   fi
-  if command -v livekit-server >/dev/null 2>&1; then
+  if [[ -x "$LIVEKIT_BIN" ]]; then
     service osone-livekit "OSone audio connection (LiveKit on 127.0.0.1:7880)" "$PREFIX" \
-      "$(command -v livekit-server)" --dev --bind 127.0.0.1
+      "$LIVEKIT_BIN" --dev --bind 127.0.0.1
     wait_for http://127.0.0.1:7880 30 && livekit_ok=1
   fi
   [[ "$livekit_ok" == 1 ]] || warn "Der LiveKit-Server läuft nicht."
@@ -237,3 +258,10 @@ OSone ist installiert.
 
 Alles läuft auf diesem Rechner. Hintergrundarbeit (Hermes-Agent) ist noch nicht eingerichtet.
 DONE
+
+if [[ "$started" != 1 ]] || [[ "$LOCAL_AI" == "1" && "$llm_ok$speech_ok$livekit_ok" != "111" ]]; then
+  exit 1
+fi
+# Remember which app version this account is set up for; the app asks again after an update.
+[[ -f "$SRC/VERSION" ]] && cp "$SRC/VERSION" "$PREFIX/.setup-version"
+exit 0

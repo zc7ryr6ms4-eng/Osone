@@ -6,4 +6,11 @@ contextBridge.exposeInMainWorld("osone", {
     revokeAll: () => ipcRenderer.invoke("osone:cua:revoke"),
     status: () => ipcRenderer.invoke("osone:cua:status"),
   },
+  setup: {
+    start: () => ipcRenderer.invoke("osone:setup:start"),
+    launch: () => ipcRenderer.invoke("osone:setup:launch"),
+    onEvent: (cb: (ev: { type: string; text?: string; code?: number }) => void) => {
+      ipcRenderer.on("osone:setup:event", (_e, ev) => cb(ev));
+    },
+  },
 });

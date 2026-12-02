@@ -133,7 +133,7 @@ jobs:
           # The voice worker is running.
           sleep 10
           pgrep -f osone_voice.worker
-          systemctl --user is-active osone-voice osone-speech osone-livekit osone-orchestrator || true
+          systemctl --user is-active osone-voice osone-speech osone-livekit osone-ollama osone-orchestrator || true
           journalctl --user -u osone-voice -n 25 --no-pager 2>/dev/null || tail -n 25 "$prefix/logs/osone-voice.log"
           # A room token for the app comes from the local audio server settings.
           . "$HOME/.config/osone/desktop.env"
@@ -146,11 +146,30 @@ jobs:
           tail -n 40 "$HOME"/.local/share/osone/logs/*.log || true
           journalctl --user -n 80 --no-pager || true
 
-      - name: Launch the installed app (headless smoke test)
+      - name: Guided first start sets the account up again (as after an update)
+        env:
+          OSONE_LOCAL_LLM_MODEL: qwen3.5:0.8b
         run: |
           sudo apt-get install -y -qq xvfb
           Xvfb :99 -screen 0 1440x900x24 >/dev/null 2>&1 &
           sleep 2
+          prefix="$HOME/.local/share/osone"
+          test -s "$prefix/.setup-version"
+          rm "$prefix/.setup-version"
+          set +e
+          DISPLAY=:99 OSONE_SETUP_AUTO=1 timeout 900 osone --disable-gpu >/tmp/osone-setup.log 2>&1
+          code=$?
+          set -e
+          grep -v "dbus/" /tmp/osone-setup.log | tail -n 40
+          test "$code" = 0
+          grep -q "OSone ist installiert" /tmp/osone-setup.log
+          test -s "$prefix/.setup-version"
+          curl -fsS http://127.0.0.1:8787/health | grep '"ok":true'
+
+      - name: Launch the installed app (headless smoke test)
+        run: |
+          pgrep Xvfb >/dev/null || (Xvfb :99 -screen 0 1440x900x24 >/dev/null 2>&1 &)
+          sleep 1
           set +e
           DISPLAY=:99 OSONE_PREVIEW=home timeout 20 osone --disable-gpu >/tmp/osone.log 2>&1
           code=$?
@@ -180,4 +199,4 @@ jobs:
             apps/desktop/dist/OSone-x86_64.AppImage \
             --target "$GITHUB_SHA" --latest \
             --title "OSone für Ubuntu (aktueller Build)" \
-            --notes "Automatischer Build von ${GITHUB_SHA::7}. Installation: \`osone-installer.run\` herunterladen und mit \`bash osone-installer.run\` starten."
+            --notes "Automatischer Build von ${GITHUB_SHA::7}. Installation: \`osone_amd64.deb\` herunterladen, per Doppelklick installieren und OSone starten; der erste Start führt durch die Einrichtung. Alternative im Terminal: \`bash osone-installer.run\`."
