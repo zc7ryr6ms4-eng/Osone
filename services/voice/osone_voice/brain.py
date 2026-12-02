@@ -61,7 +61,7 @@ class BrainSettings:
     # "claude" (Anthropic API) or "local" (an Ollama server on this computer).
     provider: str = "claude"
     local_url: str = "http://127.0.0.1:11434"
-    local_model: str = "qwen3.5:9b"
+    local_model: str = "qwen3.5:4b"
     local_max_tokens: int = 320
 
     @classmethod
@@ -74,7 +74,7 @@ class BrainSettings:
             fallbacks=_env("OSONE_FAST_FALLBACKS", "1") == "1" and "haiku" not in model,
             provider=_env("OSONE_BRAIN_PROVIDER", "claude").lower(),
             local_url=_env("OSONE_LOCAL_LLM_URL", "http://127.0.0.1:11434").rstrip("/"),
-            local_model=_env("OSONE_LOCAL_LLM_MODEL", "qwen3.5:9b"),
+            local_model=_env("OSONE_LOCAL_LLM_MODEL", "qwen3.5:4b"),
             local_max_tokens=int(_env("OSONE_LOCAL_LLM_MAX_TOKENS", "320")),
         )
 
