@@ -24,6 +24,7 @@ import websockets
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from livekit import api
 from pydantic import BaseModel, Field
 
@@ -54,6 +55,9 @@ VNC_UPSTREAM_WS = os.environ.get("OSONE_VNC_UPSTREAM_WS", "ws://127.0.0.1:6080/w
 store = OsoneStore(STATE_DIR)
 brain_store = BrainSettingsStore(STATE_DIR)
 mail_store = local_apps.MailStore(STATE_DIR)
+photo_store = local_apps.PhotoStore(STATE_DIR)
+THUMB_DIR = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "osone" / "thumbs"
+_thumb_slots = asyncio.Semaphore(3)
 hub = StateHub(store)
 director = JevDirector()
 composio = ComposioClient()
@@ -288,6 +292,43 @@ async def local_news(limit: int = 8) -> dict[str, Any]:
 @app.post("/osone/local/spotify", dependencies=authed)
 async def local_spotify() -> dict[str, Any]:
     return await asyncio.to_thread(local_apps.open_spotify)
+
+
+class PhotoFolder(BaseModel):
+    folder: str = Field(min_length=1, max_length=1000)
+
+
+@app.get("/osone/local/photos", dependencies=authed)
+async def local_photos() -> dict[str, Any]:
+    """The pictures of the chosen folder (Cloud tab). Read-only, nothing leaves this computer."""
+    return await asyncio.to_thread(local_apps.list_photos, photo_store.folder())
+
+
+@app.put("/osone/local/photos/folder", dependencies=authed)
+async def local_photos_folder(req: PhotoFolder) -> dict[str, Any]:
+    try:
+        folder = photo_store.set_folder(req.folder)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return await asyncio.to_thread(local_apps.list_photos, folder)
+
+
+@app.get("/osone/local/photos/file", dependencies=authed)
+def local_photo_file(path: str) -> FileResponse:
+    full = local_apps.photo_file(photo_store.folder(), path)
+    if full is None:
+        raise HTTPException(404, "Kein Bild in diesem Ordner.")
+    return FileResponse(full)
+
+
+@app.get("/osone/local/photos/thumb", dependencies=authed)
+async def local_photo_thumb(path: str) -> FileResponse:
+    full = local_apps.photo_file(photo_store.folder(), path)
+    if full is None:
+        raise HTTPException(404, "Kein Bild in diesem Ordner.")
+    async with _thumb_slots:
+        thumb = await asyncio.to_thread(local_apps.photo_thumb, full, THUMB_DIR)
+    return FileResponse(thumb, headers={"Cache-Control": "private, max-age=86400"})
 
 
 @app.post("/osone/local/files", dependencies=authed)
@@ -625,7 +666,7 @@ SURFACE_NAMES_DE = {
     "conversation": "das Gespräch",
     "home": "den Start",
     "inbox_cascade": "den Posteingang",
-    "her_computer": "meinen Computer",
+    "her_computer": "deine Bilder",
     "your_computer": "dein Ubuntu",
     "swarm": "alles, was läuft",
     "made_just_now": "die Karten",

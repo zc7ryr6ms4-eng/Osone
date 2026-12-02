@@ -619,6 +619,118 @@ def open_files() -> dict[str, Any]:
     return {"ok": False, "message": "Der Dateimanager von Ubuntu wurde nicht gefunden."}
 
 
+# --------------------------------------------------------------------------- photos (a folder shown as a library)
+
+DEFAULT_PHOTO_FOLDER = "/run/media/tuxlux/Volume/bilder 2026"
+PHOTO_TYPES = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif", ".bmp"}
+PHOTO_LIMIT = 3000
+
+
+class PhotoStore:
+    """Which folder the Cloud tab shows. Only the folder's path is stored; pictures stay where they are."""
+
+    def __init__(self, state_dir: Path) -> None:
+        self.path = Path(state_dir) / "photos.json"
+
+    def folder(self) -> Path:
+        try:
+            saved = str(json.loads(self.path.read_text()).get("folder") or "")
+        except (OSError, ValueError):
+            saved = ""
+        return Path(saved or os.environ.get("OSONE_PHOTO_FOLDER") or DEFAULT_PHOTO_FOLDER)
+
+    def set_folder(self, folder: str) -> Path:
+        target = Path(folder.strip()).expanduser()
+        if not target.is_absolute() or not target.is_dir():
+            raise ValueError("Diesen Ordner gibt es nicht.")
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.write_text(json.dumps({"folder": str(target)}, indent=2))
+        return target
+
+
+def list_photos(folder: Path) -> dict[str, Any]:
+    """Pictures in the folder and its subfolders, newest first. Read-only."""
+    if not folder.is_dir():
+        return {
+            "ok": False,
+            "folder": str(folder),
+            "items": [],
+            "message": "Der Ordner ist nicht erreichbar. Ist das Laufwerk eingehängt?",
+        }
+    items: list[dict[str, Any]] = []
+    truncated = False
+    for root, dirs, files in os.walk(folder):
+        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+        if len(Path(root).relative_to(folder).parts) >= 5:
+            dirs[:] = []
+        for name in files:
+            if name.startswith(".") or Path(name).suffix.lower() not in PHOTO_TYPES:
+                continue
+            full = Path(root) / name
+            try:
+                st = full.stat()
+            except OSError:
+                continue
+            rel = full.relative_to(folder)
+            items.append(
+                {
+                    "path": rel.as_posix(),
+                    "name": name,
+                    "album": rel.parent.as_posix() if rel.parent != Path(".") else "",
+                    "modified": datetime.fromtimestamp(st.st_mtime, UTC).isoformat(),
+                    "size": st.st_size,
+                }
+            )
+            if len(items) >= PHOTO_LIMIT:
+                truncated = True
+                break
+        if truncated:
+            break
+    items.sort(key=lambda i: i["modified"], reverse=True)
+    return {"ok": True, "folder": str(folder), "items": items, "truncated": truncated, "message": ""}
+
+
+def photo_file(folder: Path, rel: str) -> Path | None:
+    """The picture `rel` inside `folder`, or None when it is not a picture in that folder."""
+    try:
+        base = folder.resolve()
+        full = (base / rel).resolve()
+        full.relative_to(base)
+    except (OSError, ValueError):
+        return None
+    if full.suffix.lower() not in PHOTO_TYPES or not full.is_file():
+        return None
+    return full
+
+
+def photo_thumb(source: Path, cache_dir: Path, size: int = 420) -> Path:
+    """A small JPEG of the picture, made once with ffmpeg and kept in the cache. Falls back to the picture itself."""
+    import hashlib
+
+    st = source.stat()
+    key = hashlib.sha1(f"{source}|{st.st_mtime_ns}|{st.st_size}|{size}".encode()).hexdigest()  # noqa: S324
+    out = cache_dir / f"{key}.jpg"
+    if out.exists() and out.stat().st_size > 0:
+        return out
+    if not shutil.which("ffmpeg"):
+        return source
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    tmp = cache_dir / f"{key}.{os.getpid()}.tmp.jpg"
+    try:
+        done = subprocess.run(  # noqa: S603
+            ["ffmpeg", "-v", "error", "-y", "-i", str(source), "-frames:v", "1", "-q:v", "5",
+             "-vf", f"scale={size}:{size}:force_original_aspect_ratio=decrease", str(tmp)],
+            capture_output=True, timeout=30, check=False,
+        )  # fmt: skip
+        if done.returncode == 0 and tmp.exists() and tmp.stat().st_size > 0:
+            tmp.replace(out)
+            return out
+    except (OSError, subprocess.SubprocessError):
+        pass
+    tmp.unlink(missing_ok=True)
+    return source
+
+
 # --------------------------------------------------------------------------- news (n-tv.de)
 
 NEWS_URL = "https://www.n-tv.de/rss"

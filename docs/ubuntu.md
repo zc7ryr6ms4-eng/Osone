@@ -122,6 +122,12 @@ gelesen markiert. „Abmelden" löscht die Zugangsdaten.
 zeigen dort die Nachrichten aus dem unter Apps eingerichteten Postfach, ungelesene hervorgehoben.
 Auch dort wird nur gelesen; Archivieren und Löschen gibt es für dieses Postfach nicht.
 
+**Reiter Cloud (Bilder):** zeigt die Bilder aus `/run/media/tuxlux/Volume/bilder 2026` samt
+Unterordnern als Bibliothek: Raster mit Vorschaubildern, Lupe mit Filmstreifen, Pfeiltasten zum
+Blättern, Doppelklick oder Eingabe für die Lupe, Esc zurück zum Raster. Ein Klick auf den
+Ordnerpfad wählt einen anderen Ordner. Die Bilder werden nur gelesen; Vorschaubilder liegen in
+`~/.cache/osone/thumbs`. Per Sprache: „Zeig mir meine Bilder".
+
 **Internet:** E-Mail, Nachrichten und Browser gehen online. Per Sprache fragt One jedes Mal vorher
 und wartet auf dein Ja; im Reiter Apps ist dein Klick die Erlaubnis. Kalender, Musik und Spotify
 brauchen kein Internet und werden sofort ausgeführt.
