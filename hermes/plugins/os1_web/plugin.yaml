@@ -1,0 +1,7 @@
+name: os1_web
+title: OSone Internet Access
+version: "0.1.0"
+description: "Lets One read a web page or run a web search. Every single request needs the user's OK."
+capabilities:
+  provides_tools:
+    - os1_web
