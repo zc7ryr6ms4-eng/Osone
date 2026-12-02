@@ -86,3 +86,23 @@ def test_new_settings_try_the_full_form_again():
     brain._plain = True
     brain.configure(provider="claude", claude_model="claude-haiku-5-5", api_key="k")
     assert brain._plain is False
+
+
+def test_unknown_model_is_tried_in_the_plain_form_before_giving_up():
+    brain = Brain("drama3", BrainSettings(model="claude-sonnet-5-5", effort="low", fallbacks=True, provider="claude"))
+    client = FakeClient()
+    req = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+
+    def not_found(**kwargs):
+        client.full.append(kwargs)
+        raise anthropic.NotFoundError("model: not found", response=httpx.Response(404, request=req), body=None)
+
+    client.beta.messages.stream = not_found
+    brain._client = client  # type: ignore[assignment]
+    assert collect(brain) == "Hallo du."
+
+    def plain_not_found(**kwargs):
+        raise anthropic.NotFoundError("model: not found", response=httpx.Response(404, request=req), body=None)
+
+    client.messages.stream = plain_not_found
+    assert "claude-sonnet-5-5 gibt es für diesen Schlüssel nicht" in collect(brain)
