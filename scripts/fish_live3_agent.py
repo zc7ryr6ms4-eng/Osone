@@ -1,4 +1,4 @@
-"""Create or update Sone's Fish Live 3 agent and publish it.
+"""Create or update One's Fish Live 3 agent and publish it.
 
     python3 scripts/fish_live3_agent.py https://<brain-public-url>
 
@@ -49,7 +49,7 @@ def main() -> None:
         "llm": {"custom": {"base_url": f"{brain_url}/v1", "model": "samantha", "api_key": env("OS1_BRAIN_TOKEN")}},
         # The brain supplies persona and routing; Fish's own prompt stays minimal.
         "prompt": {
-            "system_prompt": "You are Sone.",
+            "system_prompt": "You are One.",
             "first_message_mode": "prompt",
             "first_message_prompt": "Open the conversation.",
         },
