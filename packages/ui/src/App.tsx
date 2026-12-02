@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { AppsSurface, BrowserPanel, browserAddress } from "./components/LocalApps";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { AmbientDock, PendingActionModal, RememberedShimmerBadge, UndoToastBar } from "./components/Modals";
 import { Boot, Conversation, Naming, Preflight, Setup, Waking, presenceFor } from "./screens/Screens";
@@ -8,7 +9,7 @@ import { CanvasSurface } from "./surfaces/CanvasSurface";
 import { HerComputerSurface, YourComputerSurface } from "./surfaces/ComputerSurfaces";
 import { HomeSurface, SwarmSurface } from "./surfaces/HomeAndSwarm";
 import { InboxSurface } from "./surfaces/InboxSurface";
-import { ConnectorsSurface, MemorySurface, VoiceSurface } from "./surfaces/SettingsSurfaces";
+import { MemorySurface, VoiceSurface } from "./surfaces/SettingsSurfaces";
 import type { ActiveSurface, OsoneBusState, OsoneConfig, OsoneState, Surface } from "./types";
 import { INITIAL_BUS, useOsone } from "./useOsone";
 
@@ -580,10 +581,10 @@ export function App({ config }: { config: OsoneConfig }) {
             />
           )}
           {surface === "connectors" && (
-            <ConnectorsSurface
-              connectors={bus.connectors}
-              onUpdate={(slug, patch) => void live.updateConnector(slug, patch)}
-              onConnect={live.connectConnector}
+            <AppsSurface
+              api={live.localApi}
+              preview={Boolean(preview)}
+              onOpenBrowser={(target) => live.setBrowserUrl(browserAddress(target))}
               onBack={() => onSelectSurface("conversation")}
             />
           )}
@@ -628,6 +629,8 @@ export function App({ config }: { config: OsoneConfig }) {
           }}
         />
       )}
+
+      {live.browserUrl && <BrowserPanel url={live.browserUrl} onNavigate={live.setBrowserUrl} onClose={() => live.setBrowserUrl(null)} />}
 
       {surface !== "startup" && surface !== "preflight" && <InfoCorner showDate={surface !== "conversation"} version={config.version} />}
 

@@ -7,8 +7,8 @@ Stimme laufen lokal. Hintergrundarbeit über den Hermes-Agenten (Stufe 3) fehlt 
 
 ## Installieren
 
-1. Auf der GitHub-Seite des Repos unter **Releases** `osone_0.2.0_amd64.deb` herunterladen.
-2. Die Datei doppelklicken und installieren (oder `sudo apt install ./osone_0.2.0_amd64.deb`).
+1. Auf der GitHub-Seite des Repos unter **Releases** `osone_0.3.0_amd64.deb` herunterladen.
+2. Die Datei doppelklicken und installieren (oder `sudo apt install ./osone_0.3.0_amd64.deb`).
 3. **OSone** aus dem Anwendungsmenü starten. Beim ersten Start führt ein Fenster durch die
    Einrichtung: „Einrichten" klicken, warten, „OSone starten".
 
@@ -97,6 +97,34 @@ mitgegeben. Ein neuer Eintrag gilt ab dem nächsten Satz, ein vergessener ist so
 auch diktieren: „Merk dir, dass …" legt einen Eintrag an. In das Modell selbst lässt sich nichts
 schreiben; es bekommt das Gedächtnis jedes Mal neu vorgelegt. Es zählen die 40 neuesten Einträge.
 
+## Apps auf diesem Rechner (ab 0.3.0)
+
+Der Reiter **Apps** zeigt, was One auf deinem Rechner benutzen kann. Alles läuft lokal; es gibt
+keinen Zwischendienst.
+
+| App | Was geht | Per Sprache |
+|---|---|---|
+| E-Mail (IONOS) | Posteingang lesen: Absender, Betreff, Datum, ungelesen. Nur lesen. | „Habe ich neue Mails?" |
+| Kalender | Termine aus der Ubuntu-App „Kalender" (auch dort eingebundene Online-Konten). Nur lesen. | „Was steht morgen an?" |
+| Musik (MMP-1) | Öffnen, Abspielen, Pause, nächstes und vorheriges Stück, was läuft. | „Spiel Musik", „Nächstes Lied", „Musik aus" |
+| Nachrichten | Schlagzeilen immer von n-tv.de, One liest sie vor. | „Lies mir die Nachrichten vor" |
+| Spotify | Öffnet die Spotify-App von Ubuntu. | „Öffne Spotify" |
+| Browser | Zeigt eine Seite oder eine Websuche in OSone an. | „Such im Internet nach …", „Öffne n-tv.de" |
+
+**E-Mail einrichten:** im Reiter Apps E-Mail-Adresse und Passwort eintragen (Server
+`imap.ionos.de`, Port `993` sind voreingestellt) und „Anmelden" wählen. Die Anmeldung wird einmal
+geprüft und nur gespeichert, wenn sie klappt: in `~/.osone/mail.json`, nur für dich lesbar. OSone
+öffnet das Postfach schreibgeschützt; es wird nichts gesendet, verschoben, gelöscht oder als
+gelesen markiert. „Abmelden" löscht die Zugangsdaten.
+
+**Internet:** E-Mail, Nachrichten und Browser gehen online. Per Sprache fragt One jedes Mal vorher
+und wartet auf dein Ja; im Reiter Apps ist dein Klick die Erlaubnis. Kalender, Musik und Spotify
+brauchen kein Internet und werden sofort ausgeführt.
+
+**Browser:** Seiten laufen in einem abgeschotteten Bereich: kein Zugriff auf OSone oder deine
+Dateien, keine Kamera, kein Mikrofon, keine Downloads. One kann eine Seite anzeigen, aber ihren
+Inhalt nicht selbst lesen.
+
 ## One und das Internet
 
 One kommt nur über das Werkzeug `osone_web` ins Internet: eine Seite lesen oder eine Websuche.
@@ -130,8 +158,8 @@ liegt als `osone-uninstall.sh` beim Release.
 
 ## Versionsnummer
 
-Die Version steht in der Datei `VERSION` (z. B. `0.2.0`) und gilt für alles: das Paket
-(`osone_0.2.0_amd64.deb`, `dpkg -s osone`), das Release (`v0.2.0`) und die Anzeige in der App
+Die Version steht in der Datei `VERSION` (z. B. `0.3.0`) und gilt für alles: das Paket
+(`osone_0.3.0_amd64.deb`, `dpkg -s osone`), das Release (`v0.3.0`) und die Anzeige in der App
 (unten links und im Einrichtungsfenster). Für eine neue Version diese Datei ändern und pushen.
 
 ## Selbst bauen

@@ -135,5 +135,18 @@ class OrchestratorClient:
             log.debug("remember skipped: %s", exc)
             return False
 
+    async def local(
+        self, method: str, path: str, *, json: dict[str, Any] | None = None, params: dict[str, Any] | None = None
+    ) -> dict[str, Any] | None:
+        """Apps on this computer (mail, calendar, music, news, Spotify, browser). None when it cannot be reached."""
+        try:
+            r = await self._http.request(method, f"/osone/local/{path}", json=json, params=params, timeout=30.0)
+            if r.is_success:
+                return dict(r.json())
+            log.warning("local/%s: HTTP %s", path, r.status_code)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("local/%s failed: %s", path, exc)
+        return None
+
     async def aclose(self) -> None:
         await self._http.aclose()

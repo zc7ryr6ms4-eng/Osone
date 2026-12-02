@@ -47,6 +47,7 @@ function createWindow(): BrowserWindow {
       preload: join(__dirname, "../preload/index.js"),
       contextIsolation: true,
       sandbox: true,
+      webviewTag: true, // the in-app browser (Apps → Browser); guests are locked down in lockDownBrowserGuests()
       autoplayPolicy: "no-user-gesture-required", // startup sound plays before any click
     },
   });
@@ -59,6 +60,36 @@ function createWindow(): BrowserWindow {
   if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(process.env.ELECTRON_RENDERER_URL + (hash ? `#${hash}` : ""));
   else void win.loadFile(join(__dirname, "../renderer/index.html"), { hash });
   return win;
+}
+
+/** The in-app browser shows web pages in a <webview>. Pages there get no access to OSone or the computer:
+ *  no preload, no Node, their own storage, no permissions (camera, microphone, location, ...), web addresses only. */
+const BROWSER_PARTITION = "persist:osone-browser";
+const isWebAddress = (url: string): boolean => /^https?:\/\//i.test(url);
+
+function lockDownBrowserGuests(): void {
+  const guestSession = session.fromPartition(BROWSER_PARTITION);
+  guestSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+  guestSession.setPermissionCheckHandler(() => false);
+  guestSession.on("will-download", (event) => event.preventDefault());
+  app.on("web-contents-created", (_event, contents) => {
+    contents.on("will-attach-webview", (event, webPreferences, params) => {
+      delete webPreferences.preload;
+      webPreferences.nodeIntegration = false;
+      webPreferences.contextIsolation = true;
+      webPreferences.sandbox = true;
+      if (params.partition !== BROWSER_PARTITION || !isWebAddress(params.src ?? "")) event.preventDefault();
+    });
+    if (contents.getType() === "webview") {
+      contents.on("will-navigate", (event, url) => {
+        if (!isWebAddress(url)) event.preventDefault();
+      });
+      contents.setWindowOpenHandler(({ url }) => {
+        if (isWebAddress(url)) void contents.loadURL(url); // links that want a new window open in the same view
+        return { action: "deny" };
+      });
+    }
+  });
 }
 
 function buildMenu(): void {
@@ -103,6 +134,7 @@ app.whenReady().then(async () => {
   session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
     callback(permission === "media");
   });
+  lockDownBrowserGuests();
 
   ipcMain.handle("osone:config", () => ({
     orchestratorUrl: ORCHESTRATOR_URL,
