@@ -2,7 +2,7 @@
 
 Security controls (server-enforced, never trusted to model booleans):
 - EVERY run needs the user's OK. The first call only creates a PendingAction on the orchestrator;
-  the user answers it by voice ("Go ahead" / "Don't do it") or by tapping the same pill.
+  the user answers it by voice ("Mach das" / "Lass es") or by tapping the same pill.
 - The run then needs the server-minted, one-time `approval_id` (`/os1/approvals/{id}/verify`),
   and the approval is bound to the exact prompt + folder that was shown: a different task with
   the same approval is rejected.
@@ -112,11 +112,11 @@ def handle_claude(args: dict[str, Any], **_kwargs: Any) -> str:
             {
                 "source": SOURCE,
                 "title": f"Claude: {description[:90]}",
-                "summaryLines": [f"Task: {prompt[:220]}", f"Folder: {folder}"],
+                "summaryLines": [f"Aufgabe: {prompt[:220]}", f"Ordner: {folder}"],
                 "stakes": "computer",
                 "options": [
-                    {"phrase": "Go ahead", "choice": "allow"},
-                    {"phrase": "Don't do it", "choice": "deny"},
+                    {"phrase": "Mach das", "choice": "allow"},
+                    {"phrase": "Lass es", "choice": "deny"},
                 ],
                 "meta": {"digest": digest},
             },

@@ -15,18 +15,18 @@ export function PendingActionModal({
   const highStakes = action.stakes === "money" || action.stakes === "forget";
   const eyebrow =
     action.stakes === "forget"
-      ? "Really gone · read-back confirmation"
+      ? "Wirklich weg · Bestätigung mit Vorlesen"
       : action.stakes === "money"
-        ? "Money · read-back confirmation"
+        ? "Geld · Bestätigung mit Vorlesen"
         : action.source === "claude"
-          ? "Claude · needs your OK"
+          ? "Claude · braucht dein OK"
           : action.source === "web"
-            ? "Internet · needs your OK"
+            ? "Internet · braucht dein OK"
             : action.stakes === "computer"
-              ? "Your Ubuntu · bounded action"
+              ? "Dein Ubuntu · begrenzte Aktion"
           : action.source === "triage"
-            ? "Urgent interruption"
-            : "Checking with you first";
+            ? "Dringende Unterbrechung"
+            : "Ich frage dich zuerst";
 
   return (
     <div
@@ -96,7 +96,7 @@ export function PendingActionModal({
   );
 }
 
-/** 60-second Undo Toast ("Moved 4 newsletters to Trash · Say 'undo that'"). */
+/** 60-second Undo Toast ("4 Newsletter im Papierkorb · Sag »Mach das rückgängig«"). */
 export function UndoToastBar({ toast, onUndo }: { toast: UndoToast; onUndo: (id: string) => void }) {
   const [remaining, setRemaining] = useState(() => Math.max(0, Math.ceil(toast.expiresAt - Date.now() / 1000)));
   useEffect(() => {
@@ -136,7 +136,7 @@ export function UndoToastBar({ toast, onUndo }: { toast: UndoToast; onUndo: (id:
         style={{ padding: "5px 12px", fontSize: 12 }}
         onClick={() => onUndo(toast.id)}
       >
-        “Undo that”
+        “Mach das rückgängig”
       </button>
     </div>
   );
@@ -159,22 +159,22 @@ export function RememberedShimmerBadge({ shimmer }: { shimmer: RememberedShimmer
 }
 
 const DOCK_ITEMS: { surface: ActiveSurface; label: string }[] = [
-  { surface: "conversation", label: "Talk" },
-  { surface: "home", label: "Home" },
-  { surface: "inbox_cascade", label: "Inbox" },
+  { surface: "conversation", label: "Reden" },
+  { surface: "home", label: "Start" },
+  { surface: "inbox_cascade", label: "Post" },
   { surface: "her_computer", label: "Cloud" },
-  { surface: "your_computer", label: "My Ubuntu" },
-  { surface: "swarm", label: "Swarm" },
-  { surface: "made_just_now", label: "Canvas" },
-  { surface: "memory", label: "Memory" },
+  { surface: "your_computer", label: "Mein Ubuntu" },
+  { surface: "swarm", label: "Schwarm" },
+  { surface: "made_just_now", label: "Karten" },
+  { surface: "memory", label: "Gedächtnis" },
   { surface: "connectors", label: "Apps" },
-  { surface: "voice_picker", label: "Voice" },
+  { surface: "voice_picker", label: "Stimme" },
 ];
 
 /** Quiet bottom whisper dock so every Paper surface is reachable by voice OR pointer. */
 export function AmbientDock({ active, onSelect }: { active: ActiveSurface; onSelect: (s: ActiveSurface) => void }) {
   return (
-    <nav className="os1-dock" aria-label="OSone surfaces">
+    <nav className="os1-dock" aria-label="OSone-Oberflächen">
       {DOCK_ITEMS.map((item) => (
         <button
           key={item.surface}

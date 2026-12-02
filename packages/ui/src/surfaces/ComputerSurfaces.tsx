@@ -29,9 +29,9 @@ export function YourComputerSurface({
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 16 }}>
         <div>
           <div className="os1-label" style={{ color: "var(--on-coral-dim)" }}>
-            09 · Your computer · Cua Driver bounded
+            09 · Dein Computer · Cua-Treiber begrenzt
           </div>
-          <h2 style={{ margin: "6px 0 0", font: "200 40px/1.1 var(--font-sans)" }}>What I'm doing on your Ubuntu</h2>
+          <h2 style={{ margin: "6px 0 0", font: "200 40px/1.1 var(--font-sans)" }}>Was ich auf deinem Ubuntu mache</h2>
         </div>
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
           <button
@@ -48,10 +48,10 @@ export function YourComputerSurface({
               boxShadow: "0 10px 28px rgba(168, 39, 60, 0.35)",
             }}
           >
-            “Let me drive” · Revoke all
+            “Ich übernehme” · Alles entziehen
           </button>
           <button type="button" className="os1-pill" onClick={onBack}>
-            Back to talking
+            Zurück zum Gespräch
           </button>
         </div>
       </div>
@@ -61,7 +61,7 @@ export function YourComputerSurface({
         <div className="os1-paper-card os1-scroll" style={{ padding: 24, display: "grid", gap: 14, alignContent: "start" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <span className="os1-label" style={{ color: "var(--ink-dim)" }}>
-              Activity
+              Aktivität
             </span>
             <span
               className="os1-mono"
@@ -70,14 +70,13 @@ export function YourComputerSurface({
                 color: cua.connected ? "var(--teal)" : "var(--ink-dim)",
               }}
             >
-              ● {cua.connected ? cua.status : "Tunnel standby"}
+              ● {cua.connected ? cua.status : "Tunnel bereit"}
             </span>
           </div>
 
           {cua.recentActivity.length === 0 ? (
             <p style={{ margin: "12px 0", color: "var(--ink-dim)", font: "300 16px/1.5 var(--font-sans)" }}>
-              One hasn't touched your Ubuntu computer. She always prefers Composio and her own cloud computer first, and asks
-              before every action here.
+              One hat dein Ubuntu nicht angerührt. Sie nimmt immer zuerst Composio und ihren eigenen Computer und fragt hier vor jeder Aktion.
             </p>
           ) : (
             cua.recentActivity.map((act) => (
@@ -115,7 +114,7 @@ export function YourComputerSurface({
           </div>
           <div>
             <div className="os1-mono" style={{ fontSize: 11, color: "var(--teal)", marginBottom: 6 }}>
-              Allowed apps
+              Erlaubte Apps
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
               {cua.manifest.allowedApps.map((app) => (
@@ -135,7 +134,7 @@ export function YourComputerSurface({
           </div>
           <div>
             <div className="os1-mono" style={{ fontSize: 11, color: "var(--ink-dim)", marginBottom: 6 }}>
-              Allowed folders
+              Erlaubte Ordner
             </div>
             <div style={{ font: "400 13px/1.6 var(--font-mono)", color: "var(--ink)" }}>
               {cua.manifest.allowedPaths.join(" · ")}
@@ -143,20 +142,20 @@ export function YourComputerSurface({
           </div>
           <div>
             <div className="os1-mono" style={{ fontSize: 11, color: "var(--crimson)", marginBottom: 6 }}>
-              Always blocked
+              Immer gesperrt
             </div>
             <div style={{ font: "300 13px/1.6 var(--font-sans)", color: "var(--ink-dim)" }}>
               {cua.manifest.blockedApps.join(", ")} · Raw display capture off · Telemetry off
             </div>
           </div>
           <div className="os1-mono" style={{ fontSize: 11, color: "var(--ink-dim)" }}>
-            Global kill switch: say “Let me drive” or press Ctrl+Shift+Esc
+            Notaus: sag „Ich übernehme“ oder drück Strg+Umschalt+Esc
           </div>
         </div>
       </div>
 
       <div style={{ textAlign: "center" }} className="os1-mono">
-        Outbound authenticated tunnel · no local ports exposed
+        Ausgehender, angemeldeter Tunnel · keine offenen lokalen Ports
       </div>
     </div>
   );
@@ -164,7 +163,7 @@ export function YourComputerSurface({
 
 /**
  * Paper 10 — Her own computer (Orgo cloud VM): embedded noVNC viewer over orchestrator WSS proxy
- * (read-only by default, toggleable control) + "While you were away" log.
+ * (read-only by default, toggleable control) + "Während du weg warst" log.
  */
 export function HerComputerSurface({
   herComputer,
@@ -216,7 +215,7 @@ export function HerComputerSurface({
         rfb.addEventListener("disconnect", () => alive && setStatus("error"));
         rfb.addEventListener("securityfailure", () => {
           if (!alive) return;
-          setError("VNC authentication failed");
+          setError("VNC-Anmeldung fehlgeschlagen");
           setStatus("error");
         });
         rfbRef.current = rfb;
@@ -260,16 +259,16 @@ export function HerComputerSurface({
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 16 }}>
         <div>
           <div className="os1-label" style={{ color: "var(--on-coral-dim)" }}>
-            10 · Her own computer · Orgo cloud
+            10 · Ihr eigener Computer · Orgo-Cloud
           </div>
-          <h2 style={{ margin: "6px 0 0", font: "200 38px/1.1 var(--font-sans)" }}>One's desktop</h2>
+          <h2 style={{ margin: "6px 0 0", font: "200 38px/1.1 var(--font-sans)" }}>Ones Desktop</h2>
         </div>
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
           <button type="button" className="os1-pill" onClick={toggleControl}>
-            {viewOnly ? "“Take control” (watching)" : "“Watch only” (interactive)"}
+            {viewOnly ? "„Übernehmen“ (du siehst zu)" : "„Nur zusehen“ (du steuerst)"}
           </button>
           <button type="button" className="os1-pill" onClick={onBack}>
-            Back to talking
+            Zurück zum Gespräch
           </button>
         </div>
       </div>
@@ -302,10 +301,10 @@ export function HerComputerSurface({
               <div>
                 <div className="os1-mono" style={{ color: "var(--on-coral-dim)", marginBottom: 8 }}>
                   {status === "connecting"
-                    ? "Connecting to her cloud computer via noVNC…"
+                    ? "Verbinde mit ihrem Computer über noVNC…"
                     : status === "preview"
                       ? `Live noVNC stream · ${herComputer.resolution} · read-only`
-                      : "Desktop stream paused"}
+                      : "Bildübertragung angehalten"}
                 </div>
                 {error && <div style={{ fontSize: 13, color: "var(--studio)" }}>{error}</div>}
               </div>
@@ -324,18 +323,18 @@ export function HerComputerSurface({
               color: status === "connected" ? "#8fa88f" : "var(--on-coral-dim)",
             }}
           >
-            ● {status === "connected" ? (viewOnly ? "LIVE · WATCHING" : "LIVE · INTERACTIVE") : status.toUpperCase()}
+            ● {status === "connected" ? (viewOnly ? "LIVE · ZUSEHEN" : "LIVE · STEUERN") : status.toUpperCase()}
           </div>
         </div>
 
-        {/* "While you were away" log */}
+        {/* "Während du weg warst" log */}
         <div className="os1-studio-card os1-scroll" style={{ padding: 22, display: "grid", gap: 14, alignContent: "start" }}>
           <div className="os1-label" style={{ color: "var(--ink-dim)" }}>
-            While you were away
+            Während du weg warst
           </div>
           {herComputer.recentActivity.length === 0 ? (
             <p style={{ margin: 0, font: "300 15px/1.5 var(--font-sans)", color: "var(--ink-dim)" }}>
-              Her overnight research, scheduled jobs, and completed tasks appear here automatically.
+              Ihre nächtlichen Recherchen, geplanten Aufgaben und erledigten Arbeiten erscheinen hier von selbst.
             </p>
           ) : (
             herComputer.recentActivity.map((item) => (

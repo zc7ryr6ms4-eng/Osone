@@ -75,8 +75,8 @@ class OrchestratorClient:
                     "summaryLines": summary_lines,
                     "stakes": stakes,
                     "options": [
-                        {"phrase": "Go ahead", "choice": "once"},
-                        {"phrase": "Don't do it", "choice": "deny"},
+                        {"phrase": "Mach das", "choice": "once"},
+                        {"phrase": "Lass es", "choice": "deny"},
                     ],
                 },
             )

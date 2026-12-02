@@ -116,7 +116,7 @@ def test_connectors_policies_and_webhook_triage(client, monkeypatch):
 
     updated = client.patch("/os1/connectors/gmail", json={"connected": True, "policy": "read_only"}).json()
     assert updated["connected"] is True
-    assert updated["spoken_status"] == "Mail · read only"
+    assert updated["spoken_status"] == "Mail · nur lesen"
 
     body = json.dumps({"title": "Urgent message from Mom", "summary": "Flight moved up 2 hours"}).encode()
 
@@ -134,7 +134,7 @@ def test_connectors_policies_and_webhook_triage(client, monkeypatch):
     ).json()
     assert wh["urgency"] == "high"
     pa = client.get("/os1/state").json()["pendingAction"]
-    assert pa is not None and "interrupt" in pa["title"].lower()
+    assert pa is not None and "stören" in pa["title"].lower()
 
 
 def test_ws_events_and_cua_tunnel_revoke(client):

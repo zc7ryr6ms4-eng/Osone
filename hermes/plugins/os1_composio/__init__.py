@@ -176,8 +176,8 @@ def handle_composio_action(args: dict[str, Any], **_kwargs: Any) -> str:
                     "summaryLines": summary,
                     "stakes": stakes,
                     "options": [
-                        {"phrase": "Confirm it" if is_payment else "Go ahead", "choice": "allow"},
-                        {"phrase": "Don't do it", "choice": "deny"},
+                        {"phrase": "Ja, bestätigen" if is_payment else "Mach das", "choice": "allow"},
+                        {"phrase": "Lass es", "choice": "deny"},
                     ],
                 },
             )

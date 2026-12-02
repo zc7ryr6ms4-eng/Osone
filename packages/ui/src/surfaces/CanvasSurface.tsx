@@ -1,7 +1,7 @@
 import type { CanvasState, Os1Card, SpeakableAction } from "../types";
 
 /**
- * Paper 12 — Generative UI ("Made just now"): renders all 7 validated OS1 card types
+ * Paper 12 — Generative UI ("Gerade gemacht"): renders all 7 validated OS1 card types
  * with tactile warm paper styling and speakable phrases on every action.
  */
 export function CanvasSurface({
@@ -32,10 +32,10 @@ export function CanvasSurface({
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 16 }}>
         <div>
           <div className="os1-label" style={{ color: "var(--on-coral-dim)" }}>
-            12 · Made just now
+            12 · Gerade gemacht
           </div>
           <h2 style={{ margin: "6px 0 0", font: "200 40px/1.1 var(--font-sans)" }}>
-            {canvas?.title || "Made just now"}
+            {canvas?.title || "Gerade gemacht"}
           </h2>
           {canvas?.subtitle && (
             <div style={{ marginTop: 6, color: "var(--on-coral-dim)", font: "300 16px var(--font-sans)" }}>
@@ -44,7 +44,7 @@ export function CanvasSurface({
           )}
         </div>
         <button type="button" className="os1-pill" onClick={onBack}>
-          Back to talking
+          Zurück zum Gespräch
         </button>
       </div>
 
@@ -61,10 +61,10 @@ export function CanvasSurface({
         {cards.length === 0 ? (
           <div className="os1-glass" style={{ padding: 36, textAlign: "center" }}>
             <p className="os1-lead" style={{ margin: 0 }}>
-              Nothing laid out yet.
+              Noch nichts ausgelegt.
             </p>
             <p style={{ margin: "8px 0 0", color: "var(--on-coral-dim)" }}>
-              When comparing choices, drafting a letter, or reviewing a plan, One sketches cards here automatically.
+              Wenn du Möglichkeiten vergleichst, einen Brief entwirfst oder einen Plan durchgehst, legt One hier von selbst Karten aus.
             </p>
           </div>
         ) : (
@@ -100,7 +100,7 @@ function CardRenderer({ card, compact, onSay }: { card: Os1Card; compact?: boole
         <div className="os1-paper-card" style={{ padding: 26, display: "grid", gap: 18 }}>
           <div>
             <div className="os1-mono" style={{ fontSize: 11, color: "var(--coral)" }}>
-              Comparison
+              Vergleich
             </div>
             <h3 style={{ margin: "4px 0 0", font: "300 24px/1.2 var(--font-sans)" }}>{card.title}</h3>
             {card.subtitle && <p style={{ margin: "4px 0 0", color: "var(--ink-dim)", fontSize: 14 }}>{card.subtitle}</p>}

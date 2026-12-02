@@ -72,7 +72,7 @@ def test_ignore_stays_quiet():
 
 
 def test_hold_chip_interrupts_quietly():
-    eng, _ = engine(Route(kind="chip", chip="Hold on a sec"))
+    eng, _ = engine(Route(kind="chip", chip="Warte kurz"))
     result = run(eng.decide("hold on a sec"))
     assert result.note is None and result.interrupt
 
@@ -82,7 +82,7 @@ def test_work_starts_run_and_adds_chip():
     eng, ui = engine(Route(kind="work"), runs)
     result = run(eng.decide("book the ferry"))
     assert runs.started == ["book the ferry"] and result.note.startswith(ROUTE_NOTES["work"])
-    assert "How's it going?" in ui.chips
+    assert "Wie läuft's?" in ui.chips
 
 
 def test_work_unreachable_is_honest():
@@ -99,14 +99,14 @@ def test_background_update_skips_router():
 def test_first_meeting_overlay_until_named():
     eng, _ui = engine(Route(kind="chat"), user_name="Nick", first_meeting=True)
     assert "first time" in run(eng.decide("hi")).note
-    eng._router = FakeRouter(Route(kind="chip", chip="I love it"))
-    run(eng.decide("I love it"))
+    eng._router = FakeRouter(Route(kind="chip", chip="Gefällt mir"))
+    run(eng.decide("Gefällt mir"))
     eng._router = FakeRouter(Route(kind="chat"))
     assert "first time" not in run(eng.decide("so")).note
 
 
 def test_goodnight_sleeps_and_next_turn_wakes():
-    eng, ui = engine(Route(kind="chip", chip="Goodnight, One"))
+    eng, ui = engine(Route(kind="chip", chip="Gute Nacht, One"))
     run(eng.decide("goodnight samantha"))
     assert ui.phase == "asleep"
     eng._router = FakeRouter(Route(kind="chat"))

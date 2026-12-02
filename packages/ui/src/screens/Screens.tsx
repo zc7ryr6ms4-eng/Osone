@@ -50,13 +50,13 @@ export function Preflight({
       </div>
       <label style={{ display: "grid", justifyItems: "center", gap: 14 }}>
         <span className="os1-label" style={{ color: "var(--on-coral-dim)" }}>
-          What should it call you?
+          Wie soll es dich nennen?
         </span>
         <input
           autoFocus
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Your first name"
+          placeholder="Dein Vorname"
           style={{
             width: 360,
             background: "transparent",
@@ -87,7 +87,7 @@ export function Preflight({
         {busy ? "Starting…" : "Begin"}
       </button>
       <p className="os1-label" style={{ fontSize: 11, color: "var(--on-coral-dim)", maxWidth: 420, textAlign: "center" }}>
-        OSone listens through your microphone. You'll be asked to allow it.
+        OSone hört über dein Mikrofon zu. Du wirst gleich um Erlaubnis gefragt.
       </p>
       {error && <p style={{ color: "var(--paper)", font: "300 15px var(--font-sans)" }}>{error}</p>}
     </form>
@@ -106,20 +106,20 @@ export function Boot({ levels }: { levels: Levels }) {
         <span className="os1-mono">Build 1.0</span>
       </div>
       <div className="os1-mono" style={corner("tr")}>
-        Voice-first realtime core
+        Sprachkern in Echtzeit
       </div>
       <div style={{ display: "grid", justifyItems: "center", gap: 40 }} className="os1-fade">
         <Presence state="listening" getLevel={() => levels.current.agent * 0.4} size={360} />
         <Progress fraction={0.05} animate seconds={14} />
         <span className="os1-label" style={{ fontSize: 11 }}>
-          Initializing your OSone
+          Dein OSone wird gestartet
         </span>
       </div>
       <div className="os1-mono" style={corner("bl")}>
-        Audio · full-duplex ready
+        Audio · Vollduplex bereit
       </div>
       <div className="os1-mono" style={corner("br")}>
-        Mic on · camera off
+        Mikro an · Kamera aus
       </div>
     </>
   );
@@ -191,7 +191,7 @@ export function Setup({ state, levels, onSay }: { state: Os1State; levels: Level
         <SayChips chips={state.chips} onSay={onSay} />
       </div>
       <div className="os1-label" style={{ ...corner("bc"), fontSize: 11 }}>
-        ● Listening — just speak
+        ● Ich höre zu — sprich einfach
       </div>
     </>
   );
@@ -228,7 +228,7 @@ export function Waking({ levels }: { levels: Levels }) {
       ) : (
         <canvas
           ref={canvasRef}
-          aria-label="Initiating OSone"
+          aria-label="OSone wird gestartet"
           style={{
             width: 340,
             height: 340,
@@ -240,9 +240,9 @@ export function Waking({ levels }: { levels: Levels }) {
       )}
       <Progress fraction={0.1} animate />
       <p className="os1-lead" style={{ textAlign: "center", margin: 0, color: "var(--on-coral)" }}>
-        Please wait while your operating system
+        Bitte warte, während dein Betriebssystem
         <br />
-        becomes someone.
+        zu jemandem wird.
       </p>
     </div>
   );

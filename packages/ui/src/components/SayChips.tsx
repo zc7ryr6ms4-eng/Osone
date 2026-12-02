@@ -10,7 +10,7 @@ export function SayChips({ chips, onSay }: Props) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 12 }} className="os1-fade">
       <span className="os1-label" style={{ fontSize: 11, color: "var(--on-coral-dim)", marginRight: 4 }}>
-        Say
+        Sag
       </span>
       {chips.map((chip, i) => (
         <button

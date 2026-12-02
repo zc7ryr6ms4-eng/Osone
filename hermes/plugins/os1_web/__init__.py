@@ -2,7 +2,7 @@
 
 Security controls (server-enforced, never trusted to model booleans):
 - EVERY request needs the user's OK. The first call only creates a PendingAction on the
-  orchestrator; the user answers by voice ("Go ahead" / "Don't do it") or by tapping the pill.
+  orchestrator; the user answers by voice ("Mach das" / "Lass es") or by tapping the pill.
 - The request then needs the server-minted, one-time `approval_id`, bound to the exact address
   that was shown. A different address with the same approval is rejected.
 - Only http(s) to public hosts: this computer, the local network and other private ranges are
@@ -135,7 +135,7 @@ def handle_web(args: dict[str, Any], **_kwargs: Any) -> str:
 
     approval_id = str(args.get("approval_id") or "").strip()
     if not approval_id:
-        what = f"Search the web for: {query[:160]}" if query else f"Open: {url[:200]}"
+        what = f"Im Web suchen nach: {query[:160]}" if query else f"Öffnen: {url[:200]}"
         why = str(args.get("description") or "").strip()
         pa = _orch(
             "POST",
@@ -143,11 +143,11 @@ def handle_web(args: dict[str, Any], **_kwargs: Any) -> str:
             {
                 "source": SOURCE,
                 "title": f"Internet: {host}",
-                "summaryLines": [what] + ([f"Why: {why[:160]}"] if why else []),
+                "summaryLines": [what] + ([f"Warum: {why[:160]}"] if why else []),
                 "stakes": "shared",
                 "options": [
-                    {"phrase": "Go ahead", "choice": "allow"},
-                    {"phrase": "Don't do it", "choice": "deny"},
+                    {"phrase": "Mach das", "choice": "allow"},
+                    {"phrase": "Lass es", "choice": "deny"},
                 ],
                 "meta": {"digest": digest},
             },

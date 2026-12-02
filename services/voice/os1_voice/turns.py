@@ -27,20 +27,23 @@ from .router import Route, RunRef, TurnRouter
 
 log = logging.getLogger("os1.turns")
 
-ACTIVE_CHIPS = ["Show me", "Hold on a sec", "Goodnight, One"]
+ACTIVE_CHIPS = ["Zeig mal", "Warte kurz", "Gute Nacht, One"]
 
 ASSISTANT_NAME = "One"
 # "One" is also an ordinary word ("One second."), so only count it when she is plainly naming herself.
 _NAMES_HERSELF = re.compile(
     r"(?:\b(?:I'm|I am|call me|name is|name's|name could be|go with|how about|about)\s+One\b(?!\s+(?:of|more|thing|second|sec|moment)\b))"
-    r"|(?:(?:^|[.!?…]\s+)One[.!?…])"
+    r"|(?:\b(?:ich bin|nenn mich|nennst mich|ich heiße|name ist|name wäre|wie wäre es mit|wie wär's mit|nehme ich)\s+One\b)"
+    r"|(?:(?:^|[.!?…]\s+)One[.!?…])",
 )
 
 
 def names_herself(said: str) -> bool:
     """True when a spoken reply contains her choosing or stating her name (first meeting, Paper 05)."""
     return bool(_NAMES_HERSELF.search(said))
-WORK_CHIP = "How's it going?"
+
+
+WORK_CHIP = "Wie läuft's?"
 
 ROUTE_NOTES = {
     "work": "You've just asked your helpers to take care of this in the background. Acknowledge it in one "
@@ -301,21 +304,21 @@ class TurnEngine:
 
     async def _chip(self, chip: str) -> TurnResult:
         match chip:
-            case "Hold on a sec":
+            case "Warte kurz":
                 return TurnResult(None, interrupt=True)
-            case "Goodnight, One":
+            case "Gute Nacht, One":
                 if self._asleep is not None:
                     await self._ui.set_phase(self._asleep)
                 return TurnResult("Say a warm, brief goodnight.")
-            case "How's it going?":
+            case "Wie läuft's?":
                 return TurnResult(await self.work.control(Route(kind="control", control="status"), chip))
-            case "I love it":
+            case "Gefällt mir":
                 self.first_meeting, self._overlay = False, ""
                 await self._ui.set_chips(self.chips())
                 return TurnResult("They love the name. React with real delight, briefly.")
-            case "Let's pick another":
+            case "Lieber ein anderer":
                 return TurnResult("They'd like a different name. Play along and offer one or two you'd like.")
-            case "Show me":
+            case "Zeig mal":
                 if self._orch is not None:
                     await self._orch.show_surface("her_computer")
                 return TurnResult("You just pulled up your computer screen for them to watch. Mention it warmly in a few words.")
