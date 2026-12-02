@@ -19,6 +19,7 @@ mkdir -p "$payload/app"
 # Only what the services need at runtime; never .env or local state.
 git archive HEAD services hermes docs/ubuntu.md .env.example LICENSE | tar -x -C "$payload/app"
 cp installer/install.sh "$payload/install.sh"
+cp installer/uninstall.sh "$payload/uninstall.sh"
 echo "$(git rev-parse --short HEAD) $(git log -1 --format=%cI)" > "$payload/VERSION"
 
 targets=("$@")
