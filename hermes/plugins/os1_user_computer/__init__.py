@@ -1,4 +1,4 @@
-"""Hermes plugin: os1_user_computer — bounded Cua Driver bridge to the user's Mac."""
+"""Hermes plugin: os1_user_computer — bounded Cua Driver bridge to the user's Ubuntu computer."""
 
 from __future__ import annotations
 
@@ -40,10 +40,10 @@ def register(ctx: Any) -> None:
     ctx.register_tool(
         name="os1_user_computer",
         toolset="os1",
-        description="LAST RESORT ONLY: run a bounded Cua Driver action on the user's own Mac when a file/app exists only there. Always gated behind per-action approval and 'Let me drive' kill switch.",
+        description="LAST RESORT ONLY: run a bounded Cua Driver action on the user's own Ubuntu computer when a file/app exists only there. Always gated behind per-action approval and 'Let me drive' kill switch.",
         schema={
             "name": "os1_user_computer",
-            "description": "Run a bounded Cua Driver tool on the user's Mac over the outbound tunnel.",
+            "description": "Run a bounded Cua Driver tool on the user's Ubuntu computer over the outbound tunnel.",
             "parameters": {
                 "type": "object",
                 "properties": {

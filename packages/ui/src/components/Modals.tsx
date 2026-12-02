@@ -23,7 +23,7 @@ export function PendingActionModal({
           : action.source === "web"
             ? "Internet · needs your OK"
             : action.stakes === "computer"
-              ? "Your Mac · bounded action"
+              ? "Your Ubuntu · bounded action"
           : action.source === "triage"
             ? "Urgent interruption"
             : "Checking with you first";
@@ -163,7 +163,7 @@ const DOCK_ITEMS: { surface: ActiveSurface; label: string }[] = [
   { surface: "home", label: "Home" },
   { surface: "inbox_cascade", label: "Inbox" },
   { surface: "her_computer", label: "Cloud" },
-  { surface: "your_computer", label: "My Mac" },
+  { surface: "your_computer", label: "My Ubuntu" },
   { surface: "swarm", label: "Swarm" },
   { surface: "made_just_now", label: "Canvas" },
   { surface: "memory", label: "Memory" },

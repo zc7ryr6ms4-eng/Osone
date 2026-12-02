@@ -21,7 +21,7 @@ GLOBAL_PHRASES: list[dict[str, Any]] = [
     {"phrase": "let me drive", "aliases": ["take over", "stop computer use", "give me back my mouse", "hands off"], "target": "cua", "action": "revoke"},
     {"phrase": "undo that", "aliases": ["undo", "take that back", "reverse that"], "target": "undo", "action": "latest"},
     {"phrase": "show me your computer", "aliases": ["show me her computer", "open your computer", "let me watch your screen"], "target": "surface", "action": "her_computer"},
-    {"phrase": "show me my computer", "aliases": ["what are you doing on my mac", "show my screen activity"], "target": "surface", "action": "your_computer"},
+    {"phrase": "show me my computer", "aliases": ["what are you doing on my computer", "what are you doing on my ubuntu", "show my screen activity"], "target": "surface", "action": "your_computer"},
     {"phrase": "connect to gmail", "aliases": ["connect my email", "connect gmail", "link my gmail", "connect my gmail", "connect it to gmail", "connect mail"], "target": "connect", "action": "gmail"},
     {"phrase": "connect my calendar", "aliases": ["connect google calendar", "link my calendar", "connect calendar"], "target": "connect", "action": "googlecalendar"},
     {"phrase": "connect my drive", "aliases": ["connect google drive", "link my files", "connect files"], "target": "connect", "action": "googledrive"},

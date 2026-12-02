@@ -31,7 +31,7 @@ export function YourComputerSurface({
           <div className="os1-label" style={{ color: "var(--on-coral-dim)" }}>
             09 · Your computer · Cua Driver bounded
           </div>
-          <h2 style={{ margin: "6px 0 0", font: "200 40px/1.1 var(--font-sans)" }}>What I'm doing on your Mac</h2>
+          <h2 style={{ margin: "6px 0 0", font: "200 40px/1.1 var(--font-sans)" }}>What I'm doing on your Ubuntu</h2>
         </div>
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
           <button
@@ -76,7 +76,7 @@ export function YourComputerSurface({
 
           {cua.recentActivity.length === 0 ? (
             <p style={{ margin: "12px 0", color: "var(--ink-dim)", font: "300 16px/1.5 var(--font-sans)" }}>
-              One hasn't touched your Mac. She always prefers Composio and her own cloud computer first, and asks
+              One hasn't touched your Ubuntu computer. She always prefers Composio and her own cloud computer first, and asks
               before every action here.
             </p>
           ) : (
@@ -150,7 +150,7 @@ export function YourComputerSurface({
             </div>
           </div>
           <div className="os1-mono" style={{ fontSize: 11, color: "var(--ink-dim)" }}>
-            Global kill switch: say “Let me drive” or press ⌘⇧Esc
+            Global kill switch: say “Let me drive” or press Ctrl+Shift+Esc
           </div>
         </div>
       </div>

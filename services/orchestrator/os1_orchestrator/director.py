@@ -193,7 +193,7 @@ class JevDirector:
                 criteria={
                     "home": "Ambient desktop overview of running things",
                     "inbox_cascade": "Reading, triaging, archiving, or cleaning up emails",
-                    "your_computer": "Watching or stopping actions on the user's own Mac",
+                    "your_computer": "Watching or stopping actions on the user's own Ubuntu computer",
                     "her_computer": "Looking at One's cloud computer screen or what she did while away",
                     "swarm": "Viewing multiple background tasks running in parallel",
                     "made_just_now": "Showing a generated comparison, draft preview, timeline, or choice card",
@@ -266,7 +266,7 @@ class JevDirector:
         patterns: list[tuple[str, str]] = [
             (r"\b(inbox|email|mail|newsletters|messages)\b", "inbox_cascade"),
             (r"\b(her computer|your computer|your screen|while i was away|vnc)\b", "her_computer"),
-            (r"\b(my mac|my computer|my screen|let me drive|on my machine)\b", "your_computer"),
+            (r"\b(my ubuntu|my pc|my computer|my screen|let me drive|on my machine)\b", "your_computer"),
             (r"\b(swarm|running in the background|everything running|all tasks)\b", "swarm"),
             (r"\b(connector|permissions|connected apps|stripe|spotify|calendar access)\b", "connectors"),
             (r"\b(voice|warmer|brighter|slower|faster|sound like)\b", "voice_picker"),

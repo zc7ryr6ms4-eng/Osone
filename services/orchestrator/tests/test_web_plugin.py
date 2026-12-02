@@ -36,7 +36,7 @@ def plugin(monkeypatch):
         return {"ok": True, "url": url, "truncated": False, "text": "hello"}
 
     def fake_getaddrinfo(host, port, *a, **k):
-        ip = {"example.org": "93.184.216.34", "html.duckduckgo.com": "52.142.124.215", "intranet.test": "192.168.1.5"}[host]
+        ip = {"example.org": "93.184.216.34", "html.duckduckgo.com": "52.142.124.215", "intranet.test": "192.168.1.5"}.get(host, host)
         return [(2, 1, 6, "", (ip, port))]
 
     monkeypatch.setattr(mod, "_orch", fake_orch)

@@ -1080,7 +1080,7 @@ async def your_computer_call(req: CuaCallRequest) -> dict[str, Any]:
     if req.requireApproval:
         pa = await hub.create_pending_action(
             source="cua",
-            title=f"On your Mac: {req.tool}",
+            title=f"On your Ubuntu computer: {req.tool}",
             summary_lines=[req.description or json.dumps(req.arguments)[:160]],
             stakes="computer",
             options=[

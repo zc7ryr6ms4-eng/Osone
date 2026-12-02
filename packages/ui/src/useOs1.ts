@@ -52,9 +52,9 @@ export const INITIAL_BUS: Os1BusState = {
     manifest: {
       version: "3",
       mode: "bounded",
-      allowedApps: ["Finder", "Notes", "Calendar", "Safari", "Google Chrome", "Preview", "Music"],
+      allowedApps: ["Files", "Text Editor", "Calendar", "Firefox", "Google Chrome", "Document Viewer", "Rhythmbox"],
       allowedPaths: ["~/Desktop", "~/Documents", "~/Downloads"],
-      blockedApps: ["Terminal", "iTerm", "Keychain Access", "System Settings", "1Password", "Bitwarden"],
+      blockedApps: ["Terminal", "Console", "Passwords and Keys", "Settings", "1Password", "Bitwarden"],
       telemetryEnabled: false,
     },
     recentActivity: [],
