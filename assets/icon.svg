@@ -23,7 +23,7 @@
     stroke-linecap="round"
     transform="rotate(-5 64 64)"
   />
-  <!-- Primary luminous OS1 infinity ribbon -->
+  <!-- Primary luminous OSone infinity ribbon -->
   <path
     d="M24 64 C24 47, 46 47, 64 64 C82 81, 104 81, 104 64 C104 47, 82 47, 64 64 C46 81, 24 81, 24 64 Z"
     stroke="#fffdf9"

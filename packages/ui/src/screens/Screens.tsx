@@ -46,7 +46,7 @@ export function Preflight({
   return (
     <form onSubmit={submit} style={{ display: "grid", justifyItems: "center", gap: 36 }} className="os1-fade">
       <div className="os1-display" style={{ fontSize: 64 }}>
-        OS<sup style={{ fontSize: 22, verticalAlign: "top" }}>1</sup>
+        OSone
       </div>
       <label style={{ display: "grid", justifyItems: "center", gap: 14 }}>
         <span className="os1-label" style={{ color: "var(--on-coral-dim)" }}>
@@ -101,7 +101,7 @@ export function Boot({ levels }: { levels: Levels }) {
     <>
       <div style={{ ...corner("tl"), display: "flex", alignItems: "baseline", gap: 18, color: "var(--on-coral)" }}>
         <span style={{ font: "200 30px var(--font-sans)" }}>
-          OS<sup style={{ fontSize: 13 }}>1</sup>
+          OSone
         </span>
         <span className="os1-mono">Build 1.0</span>
       </div>

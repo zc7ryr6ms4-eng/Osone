@@ -291,7 +291,7 @@ export function StartupSequence({ onDone }: { onDone: () => void }) {
           pointerEvents: "none",
         }}
       >
-        OS<sup style={{ fontSize: 13, verticalAlign: "top", marginLeft: 1 }}>1</sup>
+        OSone
       </div>
       <div
         ref={veilRef}
