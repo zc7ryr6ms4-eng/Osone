@@ -266,7 +266,7 @@ export function Conversation({
     const id = setInterval(() => setClock(new Date()), 15_000);
     return () => clearInterval(id);
   }, []);
-  const statusWord = { asleep: "Asleep", listening: "Listening", thinking: "Thinking", speaking: "Speaking", working: "Working" }[
+  const statusWord = { asleep: "Schläft", listening: "Hört zu", thinking: "Denkt nach", speaking: "Spricht", working: "Arbeitet" }[
     presence
   ];
   return (
@@ -277,7 +277,7 @@ export function Conversation({
         <span>{statusWord}</span>
       </div>
       <div className="osone-label" style={corner("tr")}>
-        {clock.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}
+        {clock.toLocaleString("de-DE", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
       </div>
       <div style={{ display: "grid", justifyItems: "center", gap: 30, maxWidth: 1000, textAlign: "center" }}>
         <Presence state={presence} getLevel={levelGetter(levels, presence)} size={460} />

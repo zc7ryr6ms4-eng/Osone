@@ -245,6 +245,22 @@ function useSoundCues(state: OsoneState) {
   }, [state]);
 }
 
+/** Today's date and the time, bottom left on every surface (the conversation shows it top right). */
+function DateBadge() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 15_000);
+    return () => clearInterval(id);
+  }, []);
+  const date = now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const time = now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+  return (
+    <div className="osone-date">
+      {date} · {time}
+    </div>
+  );
+}
+
 export function App({ config }: { config: OsoneConfig }) {
   const live = useOsone(config);
   const preview = previewFixtures();
@@ -409,6 +425,8 @@ export function App({ config }: { config: OsoneConfig }) {
           }}
         />
       )}
+
+      {surface !== "startup" && surface !== "preflight" && surface !== "conversation" && <DateBadge />}
 
       {surface !== "startup" && surface !== "preflight" && (
         <button
