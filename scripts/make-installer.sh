@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Build the self-extracting terminal installer: it installs the .deb and runs the same setup
-# the app's guided first start runs. Usage: scripts/make-installer.sh [osone_amd64.deb] [output.run]
+# the app's guided first start runs. Usage: scripts/make-installer.sh [osone_<version>_amd64.deb] [output.run]
 set -euo pipefail
 cd "$(dirname "$0")/.."
-deb="${1:-apps/desktop/dist/osone_amd64.deb}"
+deb="${1:-$(ls apps/desktop/dist/osone_*_amd64.deb 2>/dev/null | head -n1)}"
 out="${2:-apps/desktop/dist/osone-installer.run}"
-[[ -f "$deb" ]] || { echo "missing $deb (run scripts/build-linux.sh deb first)" >&2; exit 1; }
+[[ -n "$deb" && -f "$deb" ]] || { echo "missing $deb (run scripts/build-linux.sh deb first)" >&2; exit 1; }
 
 cat > "$out" <<'HEADER'
 #!/usr/bin/env bash

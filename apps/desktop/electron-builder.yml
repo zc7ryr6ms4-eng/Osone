@@ -18,6 +18,7 @@ npmRebuild: false
 publish: null
 extraMetadata:
   name: osone
+  version: 0.2.0
   desktopName: osone.desktop
   description: OSone desktop client
   homepage: https://github.com/zc7ryr6ms4-eng/Osone
@@ -35,7 +36,7 @@ linux:
   synopsis: Voice-first personal operating system
   maintainer: OSone <osone@users.noreply.github.com>
 deb:
-  artifactName: osone_${arch}.${ext}
+  artifactName: osone_${version}_${arch}.${ext}
   # Electron's own libraries plus what the guided setup uses.
   depends:
     - libgtk-3-0
