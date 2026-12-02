@@ -501,7 +501,11 @@ export function App({ config }: { config: OsoneConfig }) {
   const onSelectSurface = (next: ActiveSurface) => {
     sound.tap();
     if (preview) setPreviewSurface(next);
-    else live.setSurface(next);
+    else {
+      // Opening the Post tab loads the mailbox set up under Apps (IMAP, read-only); the click is the permission.
+      live.setSurface(next);
+      if (next === "inbox_cascade") void live.dispatchAction({ target: "inbox", action: "refresh" });
+    }
   };
 
   const onSay = (phrase: string) => {
