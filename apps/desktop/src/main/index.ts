@@ -95,7 +95,7 @@ app.whenReady().then(() => {
 
   if (!process.env.OS1_PREVIEW) {
     cuaHost.start();
-    // Global kill switch: works even when another app is frontmost on macOS.
+    // Global kill switch: works even when another app is in front.
     try {
       globalShortcut.register("CommandOrControl+Shift+Escape", () => {
         void cuaHost.revokeAll();

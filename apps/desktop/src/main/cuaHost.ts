@@ -3,7 +3,7 @@
  *
  * Security boundaries:
  * - Never exposes a local HTTP port; connects OUTBOUND to the OS1 orchestrator over WSS with Bearer token.
- * - Strict v3 bounded manifest: desktop.display=false, allowlisted apps/folders only, blocked Terminal/Keychain/etc.
+ * - Strict v3 bounded manifest: desktop.display=false, allowlisted apps/folders only, blocked Terminal/Passwords and Keys/etc.
  * - Telemetry disabled (`CUA_DRIVER_RS_TELEMETRY_ENABLED=0`).
  * - Instant kill switch (`revokeAll()`): runs `cua-driver revoke --all` if installed and pauses tunnel execution.
  */
@@ -20,10 +20,21 @@ export const BOUNDED_MANIFEST = {
   version: "3",
   mode: "bounded",
   desktop: { display: false },
-  allowedApps: ["Finder", "Notes", "Calendar", "Safari", "Google Chrome", "Preview", "Music"],
+  allowedApps: ["Files", "Text Editor", "Calendar", "Firefox", "Google Chrome", "Document Viewer", "Rhythmbox"],
   allowedPaths: ["~/Desktop", "~/Documents", "~/Downloads"],
-  blockedApps: ["Terminal", "iTerm", "Keychain Access", "System Settings", "1Password", "Bitwarden"],
+  blockedApps: ["Terminal", "Console", "Passwords and Keys", "Settings", "1Password", "Bitwarden"],
   telemetryEnabled: false,
+};
+
+/** Desktop-entry ids per allowed app (deb, snap and Flatpak installs use different ids). */
+const LINUX_DESKTOP_IDS: Record<string, string[]> = {
+  Files: ["org.gnome.Nautilus"],
+  "Text Editor": ["org.gnome.TextEditor", "org.gnome.gedit"],
+  Calendar: ["org.gnome.Calendar"],
+  Firefox: ["firefox_firefox", "firefox", "org.mozilla.firefox"],
+  "Google Chrome": ["google-chrome", "com.google.Chrome"],
+  "Document Viewer": ["org.gnome.Papers", "org.gnome.Evince"],
+  Rhythmbox: ["org.gnome.Rhythmbox3", "rhythmbox_rhythmbox"],
 };
 
 function resolveAllowedPath(rawPath: string): string | null {
@@ -72,7 +83,7 @@ export class CuaTunnelHost {
 
   async revokeAll(): Promise<void> {
     this.revoked = true;
-    // Best-effort call to `cua-driver revoke --all` if installed on macOS.
+    // Best-effort call to `cua-driver revoke --all` if installed.
     try {
       await execFileAsync("cua-driver", ["revoke", "--all"], {
         env: { ...process.env, CUA_DRIVER_RS_TELEMETRY_ENABLED: "0" },
@@ -188,7 +199,19 @@ export class CuaTunnelHost {
           return { ok: false, error: err instanceof Error ? err.message : String(err) };
         }
       }
-      return { ok: false, error: "open_app is macOS only." };
+      if (process.platform === "linux") {
+        // GNOME: start the app through its desktop entry; the first installed candidate wins.
+        for (const desktopId of LINUX_DESKTOP_IDS[appName] ?? []) {
+          try {
+            await execFileAsync("gtk-launch", [desktopId], { timeout: 5000 });
+            return { ok: true, opened: appName };
+          } catch {
+            /* not installed under this id, try the next one */
+          }
+        }
+        return { ok: false, error: `'${appName}' is not installed on this computer.` };
+      }
+      return { ok: false, error: "open_app is not supported on this system." };
     }
 
     // Delegate general bounded GUI actions to `cua-driver` when installed.

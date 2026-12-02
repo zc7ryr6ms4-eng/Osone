@@ -86,9 +86,9 @@ darin die Chromium-Sandbox. Empfohlen ist der Installer bzw. das `.deb`.
 
 ## Bekannte Einschränkungen unter Linux
 
-- **„Dein Computer" (Cua-Treiber):** Dateizugriff auf `~/Desktop`, `~/Documents`, `~/Downloads`
-  funktioniert; Apps öffnen und GUI-Steuerung sind im Original nur für macOS umgesetzt. Die
-  Beschriftungen in der Oberfläche sagen noch „Mac".
+- **„Dein Ubuntu" (Cua-Treiber):** Dateizugriff auf `~/Desktop`, `~/Documents`, `~/Downloads` und das
+  Öffnen erlaubter Apps (Dateien, Texteditor, Kalender, Firefox, Chrome, Dokumentenbetrachter,
+  Rhythmbox) funktionieren. Klicken und Tippen in Apps braucht den Cua-Treiber, der für Linux noch fehlt.
 - **Globaler Notaus `Strg+Umschalt+Esc`:** Unter Wayland greifen globale Tastenkürzel von Electron
   nicht zuverlässig. Der Menüpunkt *Develop → Let Me Drive* und der Sprachbefehl funktionieren.
 - **Interne Namen:** Umgebungsvariablen (`OS1_*`), Python-Module (`os1_*`) und das Hermes-Profil

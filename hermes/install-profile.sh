@@ -20,7 +20,7 @@ cp "$here/profile/config.yaml" "$dest/config.yaml"
 cp "$here/profile/SOUL.md" "$dest/SOUL.md"
 cp -r "$here/plugins/"* "${hermes_root}/plugins/"
 
-# Build the profile .env safely via Python (portable macOS/Linux, immune to sed delimiters).
+# Build the profile .env safely via Python (portable, immune to sed delimiters).
 tmp="$(mktemp)"
 trap 'rm -f "${tmp:?}"' EXIT
 cp "$here/profile/env.example" "$tmp"

@@ -21,9 +21,9 @@ BOUNDED_CUA_MANIFEST: dict[str, Any] = {
     "version": "3",
     "mode": "bounded",
     "desktop": {"display": False},
-    "allowedApps": ["Finder", "Notes", "Calendar", "Safari", "Google Chrome", "Preview", "Music"],
+    "allowedApps": ["Files", "Text Editor", "Calendar", "Firefox", "Google Chrome", "Document Viewer", "Rhythmbox"],
     "allowedPaths": ["~/Desktop", "~/Documents", "~/Downloads"],
-    "blockedApps": ["Terminal", "iTerm", "Keychain Access", "System Settings", "1Password", "Bitwarden"],
+    "blockedApps": ["Terminal", "Console", "Passwords and Keys", "Settings", "1Password", "Bitwarden"],
     "telemetryEnabled": False,
 }
 
@@ -76,7 +76,7 @@ class StateHub:
         self.next_greeting_queue: list[dict[str, Any]] = []
         self.recent_actions: list[str] = []
 
-        # Cua Driver outbound tunnel state (user's Mac)
+        # Cua Driver outbound tunnel state (user's Ubuntu computer)
         self.cua_ws: WebSocket | None = None
         self.cua_status: str = "disconnected"
         self.cua_manifest: dict[str, Any] = dict(BOUNDED_CUA_MANIFEST)
