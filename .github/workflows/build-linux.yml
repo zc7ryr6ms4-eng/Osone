@@ -236,16 +236,19 @@ jobs:
             echo "main has moved on to ${head::7}; not publishing ${GITHUB_SHA::7}."
             exit 0
           fi
-          tag="build-${GITHUB_RUN_NUMBER}"
-          # Create the new release first, then remove older ones, so a download is always available.
+          version="$(sed -n 's/^  version: //p' apps/desktop/electron-builder.yml)"
+          test -n "$version"
+          tag="v${version}"
+          # A rebuild of the same version replaces its release; older versions and builds are removed after.
+          gh release delete "$tag" --cleanup-tag --yes 2>/dev/null || true
           gh release create "$tag" \
             apps/desktop/dist/osone_*_amd64.deb \
             apps/desktop/dist/osone-installer.run \
             apps/desktop/dist/osone-uninstall.sh \
             apps/desktop/dist/OSone-x86_64.AppImage \
             --target "$GITHUB_SHA" --latest \
-            --title "OSone 0.2.0 für Ubuntu (Build ${GITHUB_RUN_NUMBER})" \
-            --notes "Automatischer Build von ${GITHUB_SHA::7}. Installation: das .deb-Paket herunterladen, per Doppelklick installieren und OSone starten; der erste Start führt durch die Einrichtung. Alternative im Terminal: \`bash osone-installer.run\`."
+            --title "OSone ${version} für Ubuntu" \
+            --notes "OSone ${version}, gebaut aus ${GITHUB_SHA::7} (Build ${GITHUB_RUN_NUMBER}). Installation: das .deb-Paket herunterladen, per Doppelklick installieren und OSone starten; der erste Start führt durch die Einrichtung. Alternative im Terminal: \`bash osone-installer.run\`. Entfernen: \`bash osone-uninstall.sh\`."
           gh api "repos/${GITHUB_REPOSITORY}/releases" --jq '.[].tag_name' | grep -v -x "$tag" | while read -r old; do
             gh release delete "$old" --cleanup-tag --yes || true
           done
