@@ -166,6 +166,27 @@ jobs:
           test -s "$prefix/.setup-version"
           curl -fsS http://127.0.0.1:8787/health | grep '"ok":true'
 
+      - name: The AI runs only while the app is open
+        run: |
+          set -x
+          units="osone-ollama osone-speech osone-livekit osone-orchestrator osone-voice"
+          systemctl --user stop $units
+          sleep 3
+          if curl -fsS http://127.0.0.1:8787/health; then echo "still running before the app start"; exit 1; fi
+          test "$(systemctl --user is-enabled osone-orchestrator)" != enabled
+          DISPLAY=:99 osone --disable-gpu >/tmp/osone-run.log 2>&1 &
+          app=$!
+          for _ in $(seq 1 40); do curl -fsS http://127.0.0.1:8787/health && break; sleep 1; done
+          sleep 5
+          systemctl --user is-active $units
+          kill -TERM "$app"
+          for _ in $(seq 1 20); do systemctl --user is-active --quiet osone-orchestrator || break; sleep 1; done
+          sleep 3
+          if systemctl --user is-active $units; then echo "services still active after quitting"; exit 1; fi
+          if curl -fsS http://127.0.0.1:8787/health; then echo "orchestrator still answers"; exit 1; fi
+          if pgrep -f "ollama serve"; then echo "language model server still running"; exit 1; fi
+          tail -n 5 /tmp/osone-run.log || true
+
       - name: Launch the installed app (headless smoke test)
         run: |
           pgrep Xvfb >/dev/null || (Xvfb :99 -screen 0 1440x900x24 >/dev/null 2>&1 &)

@@ -21,7 +21,7 @@ legt alles in deinem Home-Verzeichnis ab:
 | Dienste, Python-Umgebungen, Ollama, Sprachdienst, Audio-Server | `~/.local/share/osone` |
 | Einstellungen | `~/.local/share/osone/.env` |
 | Verbindung App ↔ Orchestrator (Token wird erzeugt) | `~/.config/osone/desktop.env` |
-| Autostart der Dienste | `systemctl --user status 'osone-*'` |
+| Dienste (laufen nur, solange die App offen ist) | `systemctl --user status 'osone-*'` |
 
 Voraussetzung: Ubuntu 22.04 oder neuer, 64 Bit, Internetverbindung bei der Einrichtung. Nach einem
 Update der App läuft die Einrichtung einmal erneut und behält die `.env`.
@@ -38,8 +38,11 @@ dieselbe Einrichtung ohne Fenster.
 | Stimme | Speaches mit Piper | Ramona (`speaches-ai/piper-de_DE-ramona-low`) |
 | Audioverbindung | LiveKit-Server | nur auf diesem Rechner (`127.0.0.1:7880`) |
 
-Der Download ist mehrere GB groß; die erste Installation dauert entsprechend. Danach starten alle
-Dienste mit deiner Anmeldung: `systemctl --user status osone-speech osone-livekit osone-orchestrator osone-voice`.
+Der Download ist mehrere GB groß; die erste Einrichtung dauert entsprechend.
+
+**Die KI läuft nur, solange OSone geöffnet ist.** Die App startet Sprachmodell, Sprachdienst,
+Audio-Server und die OSone-Dienste beim Öffnen und stoppt sie beim Beenden; dann ist auch der
+Arbeitsspeicher wieder frei. Der Start dauert dadurch einige Sekunden länger.
 
 Anderes wählen: Variable vor dem Installer setzen, z. B.
 `OSONE_LOCAL_LLM_MODEL=qwen3.5:9b bash osone-installer.run` (besseres Deutsch, langsamer) oder

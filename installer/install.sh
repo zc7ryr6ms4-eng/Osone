@@ -4,7 +4,7 @@
 # Sets up the services with their Python environments, a generated client token, and the local
 # AI: Ollama with a language model, the Speaches speech server with German recognition and
 # One's voice, and a LiveKit server for the audio connection. Everything is installed into the
-# user's home, needs no password, runs on this computer and starts with the login.
+# user's home, needs no password, runs on this computer, and runs only while the app is open.
 # Safe to run again: existing settings in .env are kept.
 set -euo pipefail
 
@@ -78,8 +78,8 @@ mkdir -p "$CONFIG_DIR" "$UNIT_DIR" "$LOG_DIR"
 HAVE_SYSTEMD=0
 systemctl --user show-environment >/dev/null 2>&1 && HAVE_SYSTEMD=1
 
-# service <name> <description> <working dir> <command...>: a systemd user service that starts with
-# the login; without a user session (containers, CI) the command is started directly instead.
+# service <name> <description> <working dir> <command...>: a systemd user service that the app
+# starts and stops; without a user session (containers) the command is started directly instead.
 service() {
   local name="$1" desc="$2" dir="$3"; shift 3
   cat > "$UNIT_DIR/$name.service" <<UNIT
@@ -97,7 +97,8 @@ WantedBy=default.target
 UNIT
   if [[ "$HAVE_SYSTEMD" == 1 ]]; then
     systemctl --user daemon-reload
-    systemctl --user enable "$name.service" >/dev/null 2>&1
+    # Not started at login: the app starts the services when it opens and stops them when it quits.
+    systemctl --user disable "$name.service" >/dev/null 2>&1 || true
     systemctl --user restart "$name.service"
   else
     pkill -f -- "$1 $2" >/dev/null 2>&1 || true
@@ -256,7 +257,9 @@ OSone ist installiert.
   Audioverbindung:    $(state "$livekit_ok")
   One hört zu:        $([[ "$voice_on" == 1 ]] && echo "ja, der Voice-Dienst läuft" || echo "nein")
 
-Alles läuft auf diesem Rechner. Hintergrundarbeit (Hermes-Agent) ist noch nicht eingerichtet.
+Alles läuft auf diesem Rechner, und nur solange OSone geöffnet ist: Beim Beenden der App
+werden Sprachmodell, Sprachdienst und die übrigen Dienste gestoppt.
+Hintergrundarbeit (Hermes-Agent) ist noch nicht eingerichtet.
 DONE
 
 if [[ "$started" != 1 ]] || [[ "$LOCAL_AI" == "1" && "$llm_ok$speech_ok$livekit_ok" != "111" ]]; then
