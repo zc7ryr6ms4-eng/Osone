@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { BrowserWindow, Menu, app, globalShortcut, ipcMain, session, shell } from "electron";
 import { CuaTunnelHost } from "./cuaHost";
+import { startServices, stopServices } from "./services";
 import { openSetupWindow, setupNeeded } from "./setup";
 
 /**
@@ -27,6 +28,10 @@ const CLIENT_TOKEN = process.env.OSONE_CLIENT_TOKEN ?? "";
 const CORAL = "#cd4f33";
 
 const cuaHost = new CuaTunnelHost(ORCHESTRATOR_URL, CLIENT_TOKEN);
+// True once this app instance has started the background services and so must stop them again.
+let ownsServices = false;
+// A second OSone window would stop the first one's services when it closes.
+const isPrimaryInstance = app.requestSingleInstanceLock();
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -82,7 +87,19 @@ function buildMenu(): void {
   );
 }
 
-app.whenReady().then(() => {
+app.on("second-instance", () => {
+  const win = BrowserWindow.getAllWindows()[0];
+  if (win) {
+    if (win.isMinimized()) win.restore();
+    win.focus();
+  }
+});
+
+app.whenReady().then(async () => {
+  if (!isPrimaryInstance) {
+    app.quit();
+    return;
+  }
   session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
     callback(permission === "media");
   });
@@ -103,6 +120,9 @@ app.whenReady().then(() => {
   }
 
   if (!process.env.OSONE_PREVIEW) {
+    // The AI runs only while OSone is open: start it now, stop it when the app quits.
+    ownsServices = true;
+    await startServices(ORCHESTRATOR_URL);
     cuaHost.start();
     // Global kill switch: works even when another app is in front.
     try {
@@ -121,9 +141,15 @@ app.whenReady().then(() => {
   });
 });
 
+// Quit cleanly (and stop the services) when the session or a terminal asks the app to end.
+for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const) {
+  process.on(signal, () => app.quit());
+}
+
 app.on("will-quit", () => {
   globalShortcut.unregisterAll();
   cuaHost.stop();
+  if (ownsServices) stopServices();
 });
 
 app.on("window-all-closed", () => {
