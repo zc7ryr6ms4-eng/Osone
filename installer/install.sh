@@ -16,7 +16,7 @@ LOG_DIR="$PREFIX/logs"
 
 # Local AI choices (override by setting the variable before running the setup).
 LOCAL_AI="${OSONE_LOCAL_AI:-1}"
-LLM_MODEL="${OSONE_LOCAL_LLM_MODEL:-qwen3.5:9b}"
+LLM_MODEL="${OSONE_LOCAL_LLM_MODEL:-qwen3.5:4b}"
 LLM_FALLBACK="qwen3.5:4b"   # used when the chosen model cannot be loaded
 STT_MODEL="${OSONE_LOCAL_STT_MODEL:-Systran/faster-whisper-small}"
 TTS_MODEL="${OSONE_LOCAL_TTS_MODEL:-speaches-ai/piper-de_DE-ramona-low}"
@@ -114,7 +114,7 @@ wait_for() {  # wait_for <url> <seconds>
 
 speech_ok=0; llm_ok=0; livekit_ok=0
 if [[ "$LOCAL_AI" == "1" ]]; then
-  say "Lokales Sprachmodell: Ollama mit $LLM_MODEL (Download etwa 7 GB)"
+  say "Lokales Sprachmodell: Ollama mit $LLM_MODEL (Download einige GB)"
   # Use an Ollama that is already installed; otherwise put one into the user's home (no password).
   OLLAMA_BIN="$(command -v ollama || true)"
   if [[ -z "$OLLAMA_BIN" ]]; then
