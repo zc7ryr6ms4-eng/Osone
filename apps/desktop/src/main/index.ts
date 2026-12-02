@@ -1,6 +1,25 @@
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { BrowserWindow, Menu, app, globalShortcut, ipcMain, session, shell } from "electron";
 import { CuaTunnelHost } from "./cuaHost";
+
+/**
+ * A packaged app started from the desktop menu has no shell environment, so read OS1_* settings
+ * from ~/.config/os1/desktop.env (or $OS1_DESKTOP_ENV). Real environment variables win.
+ */
+function loadDesktopEnv(): void {
+  const file =
+    process.env.OS1_DESKTOP_ENV ??
+    join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "os1", "desktop.env");
+  if (!existsSync(file)) return;
+  for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
+    const m = /^\s*(OS1_[A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line);
+    if (!m || process.env[m[1]] !== undefined) continue;
+    process.env[m[1]] = m[2].replace(/^(["'])(.*)\1$/, "$2");
+  }
+}
+loadDesktopEnv();
 
 const ORCHESTRATOR_URL = process.env.OS1_ORCHESTRATOR_URL ?? "http://127.0.0.1:8787";
 const CLIENT_TOKEN = process.env.OS1_CLIENT_TOKEN ?? "";

@@ -140,6 +140,12 @@ npm run dev
 
 ---
 
+## Ubuntu / Linux
+
+Build `.deb` and AppImage packages with `scripts/build-linux.sh`. Setup, configuration and known limits: [`docs/ubuntu.md`](docs/ubuntu.md).
+
+---
+
 ## Deploying to a Cloud VM (Orgo)
 
 `scripts/deploy_orgo.py` defaults to a **safe dry-run** that prints the bundle file count and target VM without modifying anything:
