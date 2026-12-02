@@ -17,13 +17,25 @@ from .brain import Brain
 from .bus import Bus, Phase
 from .cues import strip_cues_stream
 from .onboarding import load_script
+from .memory import format_memories, guess_category, parse_remember
+from .orchestrator_client import OrchestratorClient
 from .turns import TurnEngine, names_herself
 
 log = logging.getLogger("osone.one")
 
 
 class OneAgent(Agent):
-    def __init__(self, *, engine: TurnEngine, brain: Brain, bus: Bus, tts: Any, voice_key: str) -> None:
+    def __init__(
+        self,
+        *,
+        engine: TurnEngine,
+        brain: Brain,
+        bus: Bus,
+        tts: Any,
+        voice_key: str,
+        orch: OrchestratorClient | None = None,
+        user_name: str = "",
+    ) -> None:
         super().__init__(instructions="(persona lives in osone_voice.brain)", tts=tts)
         self._engine = engine
         self._brain = brain
@@ -32,6 +44,9 @@ class OneAgent(Agent):
         self._script = load_script()
         self._spoke_since_hello = False
         self._next_note: str | None = None
+        self._orch = orch
+        self._user_name = user_name
+        self._memory_text = ""
         engine.work.narrate = self._narrate
 
     async def on_enter(self) -> None:
@@ -65,8 +80,26 @@ class OneAgent(Agent):
         result = await self._engine.decide(text)
         if result.interrupt:
             self.session.interrupt()
-        self._next_note = result.note
-        return result.note
+        note = result.note
+        # "Merk dir, dass …": store it in the memory ledger right away.
+        fact = parse_remember(text)
+        if fact and note is not None and self._orch is not None:
+            saved = await self._orch.remember(fact, guess_category(fact))
+            note = (
+                f"{note}\nYou have just saved this to your memory: \"{fact}\". Confirm it in a few warm words."
+                if saved
+                else f"{note}\nYou could not save \"{fact}\" to your memory just now. Say so honestly and briefly."
+            )
+        self._next_note = note
+        return note
+
+    async def _memory(self) -> str:
+        """The current memory ledger as text for the model; keeps the last good copy if it cannot be read."""
+        if self._orch is not None:
+            items = await self._orch.memories()
+            if items is not None:
+                self._memory_text = format_memories(items, self._user_name)
+        return self._memory_text
 
     # --- the words: our brain instead of an LLM plugin ---
 
@@ -79,7 +112,7 @@ class OneAgent(Agent):
             if isinstance(m, llm.ChatMessage) and m.role in ("user", "assistant")
         ]
         note, self._next_note = self._next_note, None
-        async for chunk in self._brain.stream(history, note):
+        async for chunk in self._brain.stream(history, note, await self._memory()):
             yield chunk
 
     async def transcription_node(self, text: AsyncIterable[str], model_settings: ModelSettings) -> AsyncIterable[str]:

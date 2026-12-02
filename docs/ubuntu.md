@@ -80,6 +80,13 @@ One kann Aufgaben an dein eigenes Claude Code auf diesem Rechner weitergeben (We
   weil die Abfrage ins Internet geht (Open-Meteo). Von selbst oder nach Zeitplan lädt es nicht.
   Über „Ort ändern" wählst du Stadt und Land frei; die Wahl bleibt gespeichert.
 
+## Gedächtnis
+
+Was im Bereich **Gedächtnis** steht, kennt One: Die Einträge werden dem Sprachmodell bei jedem Satz
+mitgegeben. Ein neuer Eintrag gilt ab dem nächsten Satz, ein vergessener ist sofort weg. Du kannst
+auch diktieren: „Merk dir, dass …" legt einen Eintrag an. In das Modell selbst lässt sich nichts
+schreiben; es bekommt das Gedächtnis jedes Mal neu vorgelegt. Es zählen die 40 neuesten Einträge.
+
 ## One und das Internet
 
 One kommt nur über das Werkzeug `osone_web` ins Internet: eine Seite lesen oder eine Websuche.
