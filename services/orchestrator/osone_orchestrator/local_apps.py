@@ -168,6 +168,27 @@ def fetch_inbox(cfg: dict[str, Any], limit: int = 8) -> dict[str, Any]:
             pass
 
 
+IMAP_ID_PREFIX = "msg_imap_"
+
+
+def inbox_tiles(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The fetched messages in the shape of the Post screen's tiles (unread ones stand out)."""
+    return [
+        {
+            "id": f"{IMAP_ID_PREFIX}{n}",
+            "number": n,
+            "sender": m.get("from") or "",
+            "subject": m.get("subject") or "",
+            "snippet": "",
+            "received_at": m.get("date") or "",
+            "keeper_score": 0.8 if m.get("unread") else 0.5,
+            "is_vip": False,
+            "category": "ungelesen" if m.get("unread") else "gelesen",
+        }
+        for n, m in enumerate(items, start=1)
+    ]
+
+
 # --------------------------------------------------------------------------- calendar (what GNOME Calendar stored)
 
 

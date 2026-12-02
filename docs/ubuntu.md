@@ -117,6 +117,10 @@ geprüft und nur gespeichert, wenn sie klappt: in `~/.osone/mail.json`, nur für
 öffnet das Postfach schreibgeschützt; es wird nichts gesendet, verschoben, gelöscht oder als
 gelesen markiert. „Abmelden" löscht die Zugangsdaten.
 
+**Reiter Post:** „Zeig mir meinen Posteingang" (auf Start oder gesprochen) und „Mails neu laden"
+zeigen dort die Nachrichten aus dem unter Apps eingerichteten Postfach, ungelesene hervorgehoben.
+Auch dort wird nur gelesen; Archivieren und Löschen gibt es für dieses Postfach nicht.
+
 **Internet:** E-Mail, Nachrichten und Browser gehen online. Per Sprache fragt One jedes Mal vorher
 und wartet auf dein Ja; im Reiter Apps ist dein Klick die Erlaubnis. Kalender, Musik und Spotify
 brauchen kein Internet und werden sofort ausgeführt.

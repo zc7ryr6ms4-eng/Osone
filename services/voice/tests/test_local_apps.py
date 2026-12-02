@@ -117,3 +117,17 @@ def test_calendar_is_told_in_spoken_german():
 def test_spoken_dates():
     assert spoken_day(NOW, NOW) == "heute"
     assert spoken_time(datetime(2026, 12, 3, 14, 0)) == "14 Uhr"
+
+
+def test_mail_also_goes_to_the_post_screen():
+    seen = {}
+
+    class Orch(FakeOrch):
+        async def local(self, method, path, *, json=None, params=None):
+            seen[path] = params
+            return await super().local(method, path, json=json, params=params)
+
+    apps = LocalApps(Orch())
+    run(apps.handle("Zeig mir meinen Posteingang", NOW))
+    note = run(apps.handle("Ja", NOW))
+    assert seen["mail/inbox"]["show"] == 1 and "Post" in note and "Anna" in note

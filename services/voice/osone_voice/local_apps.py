@@ -146,7 +146,10 @@ def describe(intent: Intent) -> tuple[str, str]:
 
 def mail_note(data: dict[str, Any], now: datetime) -> str:
     if not data.get("ok"):
-        return f'Reading the inbox did not work: "{data.get("message", "")}". Tell them that plainly.' + TELL
+        return (
+            f'Reading the inbox did not work: "{data.get("message", "")}". Tell them that plainly; if it is not '
+            "set up yet, the e-mail login is entered once in the Apps tab." + TELL
+        )
     items = data.get("items") or []
     if not items:
         return "You just looked into their inbox (read-only): it is empty." + TELL
@@ -156,7 +159,8 @@ def mail_note(data: dict[str, Any], now: datetime) -> str:
         day = f", {spoken_day(when, now)}" if when else ""
         lines.append(f'- {"UNREAD " if m.get("unread") else ""}from {m.get("from")}{day}: {m.get("subject")}')
     return (
-        f"You just looked into their inbox (read-only, nothing was changed). Unread: {data.get('unread', 0)}. "
+        f"You just looked into their inbox (read-only, nothing was changed); the list is now on screen in the Post "
+        f"tab. Unread: {data.get('unread', 0)}. "
         "Newest first:\n" + "\n".join(lines) + "\nTell them how many are unread and who wrote about what, "
         "the most recent three or four." + TELL
     )
@@ -252,7 +256,7 @@ class LocalApps:
         now = now or datetime.now().astimezone()
         match intent.kind:
             case "mail":
-                data = await self._orch.local("GET", "mail/inbox", params={"limit": 8})
+                data = await self._orch.local("GET", "mail/inbox", params={"limit": 12, "show": 1})
                 return mail_note(data, now) if data is not None else UNREACHABLE
             case "news":
                 data = await self._orch.local("GET", "news", params={"limit": 8})

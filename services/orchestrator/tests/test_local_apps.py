@@ -191,3 +191,24 @@ def test_endpoints(client, monkeypatch):
     assert c.post("/osone/local/browser", json={"query": "wetter"}).json()["url"].startswith("https://duckduckgo.com/?q=")
     assert c.post("/osone/local/browser", json={"url": "file:///etc/passwd"}).status_code == 400
     assert c.post("/osone/local/music", json={"action": "tanzen"}).json()["ok"] is False
+
+
+def test_the_post_screen_shows_the_imap_inbox_and_stays_read_only(client, monkeypatch):
+    c, _ = client
+    monkeypatch.setattr(L.imaplib, "IMAP4_SSL", FakeImap)
+    c.put("/osone/local/mail", json={"user": "ich@example.de", "password": "richtig"})
+    assert c.get("/osone/local/mail/inbox").json()["ok"]
+    assert c.get("/osone/state").json()["inbox"] == []  # reading aloud alone does not fill the screen
+
+    out = c.post("/osone/actions", json={"phrase": "Zeig mir meinen Posteingang"}).json()
+    assert "2 Nachrichten, 1 ungelesen" in out["reply"]
+    state = c.get("/osone/state").json()
+    assert state["activeSurface"] == "inbox_cascade"
+    assert [(m["number"], m["sender"], m["subject"], m["category"]) for m in state["inbox"]] == [
+        (1, "Jürgen", "Grüße", "ungelesen"),
+        (2, "Anna", "Hallo", "gelesen"),
+    ]
+    FakeImap.log = []
+    refused = c.post("/osone/actions", json={"target": "inbox", "action": "trash", "payload": {"number": 1}}).json()
+    assert "nur zum Lesen" in refused["reply"] and FakeImap.log == []
+    assert len(c.get("/osone/state").json()["inbox"]) == 2

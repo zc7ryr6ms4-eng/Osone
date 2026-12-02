@@ -17,7 +17,16 @@ export function InboxSurface({
   onBack: () => void;
 }) {
   const shown = compact ? items.slice(0, 4) : items;
-  const newsletterCount = items.filter((m) => m.keeper_score < 0.35 || m.category === "newsletter").length;
+  // Messages from the mailbox set up under Apps (IMAP): read-only, so no archive or delete here.
+  const readOnly = items.length > 0 && items.every((m) => m.id.startsWith("msg_imap_"));
+  const unread = items.filter((m) => m.category === "ungelesen").length;
+  const newsletterCount = readOnly ? 0 : items.filter((m) => m.keeper_score < 0.35 || m.category === "newsletter").length;
+  const received = (iso: string) => {
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime())
+      ? ""
+      : new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(d);
+  };
 
   return (
     <div
@@ -38,7 +47,7 @@ export function InboxSurface({
             07 · Posteingang
           </div>
           <h2 style={{ margin: "6px 0 0", font: "200 40px/1.1 var(--font-sans)" }}>
-            {items.length} warten
+            {readOnly ? `${items.length} Nachrichten · ${unread} ungelesen` : `${items.length} warten`}
             {newsletterCount > 0 ? ` · ${newsletterCount} Newsletter` : ""}
           </h2>
         </div>
@@ -72,7 +81,8 @@ export function InboxSurface({
               Dein Posteingang ist leer.
             </p>
             <p style={{ margin: "8px 0 0", color: "var(--on-coral-dim)", fontSize: 15 }}>
-              Verbinde Mail bei den Verbindungen oder bitte One „schau meine Mails durch“, um den Posteingang zu füllen.
+              Richte dein Postfach im Reiter „Apps“ unter E-Mail ein. Danach zeigt „Mails neu laden“ oder „Zeig mir meinen
+              Posteingang“ hier deine Nachrichten.
             </p>
           </div>
         ) : (
@@ -122,6 +132,10 @@ export function InboxSurface({
                   </div>
                 </div>
 
+                {readOnly && received(msg.received_at) && (
+                  <div style={{ font: "300 13px/1.4 var(--font-sans)", color: "var(--ink-dim)" }}>{received(msg.received_at)}</div>
+                )}
+
                 {msg.snippet && (
                   <p
                     style={{
@@ -149,6 +163,7 @@ export function InboxSurface({
                   />
                 </div>
 
+                {!readOnly && (
                 <div style={{ display: "flex", gap: 8, marginTop: 2 }}>
                   <button
                     type="button"
@@ -175,6 +190,7 @@ export function InboxSurface({
                     Löschen
                   </button>
                 </div>
+                )}
               </div>
             );
           })
@@ -184,12 +200,15 @@ export function InboxSurface({
       <div style={{ display: "flex", justifyContent: "center" }}>
         <SayChips
           chips={
-            items.length > 0
-              ? [`Öffne Nummer ${items[0].number}`, "Lösch die Newsletter", "Zurück zum Gespräch"]
-              : ["Zeig die Verbindungen", "Zurück zum Gespräch"]
+            readOnly
+              ? ["Mails neu laden", "Zurück zum Gespräch"]
+              : items.length > 0
+                ? [`Öffne Nummer ${items[0].number}`, "Lösch die Newsletter", "Zurück zum Gespräch"]
+                : ["Mails neu laden", "Zurück zum Gespräch"]
           }
           onSay={(phrase) => {
-            if (phrase.toLowerCase().includes("lösch")) onAction("trash_newsletters");
+            if (phrase.toLowerCase().includes("neu laden")) onAction("refresh");
+            else if (phrase.toLowerCase().includes("lösch")) onAction("trash_newsletters");
             else if (phrase.toLowerCase().includes("öffne")) onAction("open", { number: items[0]?.number ?? 1 });
             else onBack();
           }}
