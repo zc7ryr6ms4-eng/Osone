@@ -330,7 +330,7 @@ export function MemorySurface({
         ) : (
           filtered.map((mem) => {
             const meta = MEMORY_META.find((m) => m.key === mem.category) ?? MEMORY_META[2];
-            const dateStr = new Date(mem.created_at * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+            const dateStr = new Date(mem.created_at * 1000).toLocaleDateString("de-DE", { month: "short", day: "numeric" });
             return (
               <div key={mem.id} className="osone-paper-card" style={{ padding: "18px 20px", display: "grid", gap: 10 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>

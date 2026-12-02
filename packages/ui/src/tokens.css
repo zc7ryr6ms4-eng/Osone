@@ -172,6 +172,13 @@ input::placeholder { color: var(--on-coral-faint); }
   z-index: 60;
 }
 
+/* Date and time, bottom left */
+.osone-date {
+  position: fixed; left: 24px; bottom: 26px; z-index: 55; pointer-events: none;
+  font: 500 11px var(--font-sans); letter-spacing: 0.16em; text-transform: uppercase;
+  color: var(--paper); opacity: 0.8;
+}
+
 /* Microphone switch: always reachable, bottom right */
 .osone-mic {
   position: fixed; right: 24px; bottom: 20px; z-index: 55;
