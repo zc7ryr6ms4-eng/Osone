@@ -13,9 +13,12 @@ import os
 import sys
 import traceback
 
+sys.path.insert(0, os.getcwd())  # run from services/voice: makes osone_voice importable
+
 BASE = os.environ.get("SPEACHES_BASE_URL", "http://127.0.0.1:8000").rstrip("/") + "/v1"
 TTS_MODEL = os.environ.get("PROBE_TTS_MODEL", "")
 TTS_VOICE = os.environ.get("PROBE_TTS_VOICE", "")
+TTS_RATE = int(os.environ.get("PROBE_TTS_RATE", "16000"))
 STT_MODEL = os.environ.get("PROBE_STT_MODEL", "Systran/faster-whisper-small")
 SENTENCE = "Hallo, ich bin One. Schön, dass du da bist."
 
@@ -27,7 +30,10 @@ async def speech() -> bool:
     print("TTS signature:", inspect.signature(lk_openai.TTS.__init__))
     print("STT signature:", inspect.signature(lk_openai.STT.__init__))
 
-    tts = lk_openai.TTS(model=TTS_MODEL, voice=TTS_VOICE, base_url=BASE, api_key="local", response_format="wav")
+    # Speaches streams raw samples at the voice's own rate, so ask for pcm and say which rate it is.
+    tts = lk_openai.TTS(
+        model=TTS_MODEL, voice=TTS_VOICE, base_url=BASE, api_key="local", response_format="pcm", sample_rate=TTS_RATE
+    )
     frames = []
     async for ev in tts.synthesize(SENTENCE):
         frames.append(ev.frame)
@@ -41,7 +47,11 @@ async def speech() -> bool:
     result = await stt.recognize(audio)
     text = result.alternatives[0].text if result.alternatives else ""
     print("STT heard:", repr(text))
-    ok = "one" in text.lower() or "hallo" in text.lower()
+    expected = float(os.environ.get("PROBE_TTS_SECONDS", "0") or 0)
+    if expected and abs(audio.duration - expected) > 0.25 * expected:
+        print(f"TTS duration {audio.duration:.2f}s does not match the server's own {expected:.2f}s: wrong sample rate?")
+        return False
+    ok = "hallo" in text.lower()
     print("ROUND TRIP", "OK" if ok else "MISMATCH")
     return ok
 

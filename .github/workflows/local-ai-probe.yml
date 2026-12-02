@@ -8,6 +8,7 @@ on:
     paths:
       - .github/workflows/local-ai-probe.yml
       - scripts/probe_local_ai.py
+      - scripts/make_voice_samples.py
 
 permissions:
   contents: read
@@ -16,6 +17,8 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    permissions:
+      contents: write   # pushes the voice samples to the "voice-samples" branch
     env:
       SPEACHES_BASE_URL: http://127.0.0.1:8000
     steps:
@@ -84,13 +87,32 @@ jobs:
           echo "PROBE_TTS_VOICE=$voice" >> "$GITHUB_ENV"
           curl -sS http://127.0.0.1:8000/v1/audio/speech -H "Content-Type: application/json" --output /tmp/one.wav \
             --data "{\"input\": \"Hallo, ich bin One. Schön, dass du da bist.\", \"model\": \"$PROBE_TTS_MODEL\", \"voice\": \"$voice\", \"response_format\": \"wav\"}"
-          file /tmp/one.wav; ls -la /tmp/one.wav; head -c 300 /tmp/one.wav | strings | head -5
+          file /tmp/one.wav; ls -la /tmp/one.wav
+          python3 -c "import wave; w=wave.open('/tmp/one.wav'); print(f'PROBE_TTS_RATE={w.getframerate()}'); print(f'PROBE_TTS_SECONDS={w.getnframes()/w.getframerate():.2f}')" | tee -a "$GITHUB_ENV"
           time curl -sS http://127.0.0.1:8000/v1/audio/transcriptions -F "file=@/tmp/one.wav" -F "model=Systran/faster-whisper-small" -F "language=de"
           echo
 
       - name: Same through One's own libraries
         working-directory: services/voice
         run: PROBE_SKIP=brain uv run python ../../scripts/probe_local_ai.py
+
+      - name: Voice samples to compare by ear
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/make_voice_samples.py /tmp/samples \
+            speaches-ai/piper-de_DE-kerstin-low speaches-ai/piper-de_DE-ramona-low speaches-ai/piper-de_DE-eva_k-x_low \
+            speaches-ai/piper-de_DE-mls-medium ufozone/piper-de_DE-miro-medium ufozone/piper-de_DE-dii-medium \
+            speaches-ai/piper-de_DE-thorsten-high
+          cd /tmp/samples
+          ls -la
+          git init -q -b voice-samples
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- *.mp3
+          git commit -q -m "Voice samples for ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" voice-samples
 
       - name: Server log
         if: always()
