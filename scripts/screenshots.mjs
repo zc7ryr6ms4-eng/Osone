@@ -32,6 +32,7 @@ const SHOTS = [
   ["14-voice", "voice_picker", 2500],
   ["15-memory", "memory", 2500],
   ["16-confirm-forget", "modal_forget", 2500],
+  ["17-dein-tag", "day", 2500],
 ];
 
 const server = createServer(async (req, res) => {

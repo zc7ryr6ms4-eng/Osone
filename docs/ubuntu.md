@@ -153,6 +153,9 @@ lassen sich nicht sinnvoll darstellen und werden nicht gezeigt.
 **Reiter Karten:** das Gespräch als Text, mit der KI, die geantwortet hat (lokales Modell oder
 Claude online), und einem Feld zum Schreiben statt Sprechen. Der Verlauf bleibt auf diesem Rechner.
 
+**Reiter Dein Tag:** die Termine von heute aus dem Ubuntu-Kalender auf einer Zeitleiste, mit
+Markierung der aktuellen Uhrzeit. Nur lesend.
+
 **Reiter Browser:** öffnet den Browser in OSone direkt aus der Leiste.
 
 **Regelmäßige Prüfungen (solange OSone läuft):** Neue E-Mails werden alle 30 Minuten geprüft; der

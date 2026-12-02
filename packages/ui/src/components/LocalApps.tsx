@@ -416,3 +416,110 @@ export function BrowserPanel({ url, onNavigate, onClose }: { url: string; onNavi
     </div>
   );
 }
+
+const longDay = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const SAMPLE_DAY: CalendarItem[] = [
+  { title: "Geburtstag Anna", start: "2026-12-03T00:00:00", end: "2026-12-04T00:00:00", all_day: true, location: "" },
+  { title: "Zahnarzt", start: "2026-12-03T09:30:00", end: "2026-12-03T10:15:00", all_day: false, location: "Bergheim" },
+  { title: "Mittag mit Jürgen", start: "2026-12-03T12:30:00", end: "2026-12-03T13:30:00", all_day: false, location: "" },
+  { title: "Konzert", start: "2026-12-03T20:00:00", end: "2026-12-03T22:30:00", all_day: false, location: "Köln" },
+];
+
+/**
+ * "Dein Tag": the Ubuntu calendar's appointments for today on a time line, with a line for now.
+ * Read from this computer; refreshed every few minutes while it is open.
+ */
+export function DayView({ api, onBack, preview = false }: { api: LocalApi; onBack: () => void; preview?: boolean }) {
+  const [items, setItems] = useState<CalendarItem[] | null>(preview ? SAMPLE_DAY : null);
+  const [now, setNow] = useState(() => (preview ? new Date("2026-12-03T11:10:00") : new Date()));
+  const FIRST = 6;
+  const LAST = 24;
+  const HOUR = 46; // pixels per hour
+
+  const load = useCallback(async () => {
+    if (preview) return;
+    const r = await api("GET", "calendar?days=1");
+    if (r) setItems((r.items as CalendarItem[]) ?? []);
+  }, [api, preview]);
+
+  useEffect(() => {
+    void load();
+    if (preview) return;
+    const reload = window.setInterval(() => void load(), 5 * 60_000);
+    const tick = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => {
+      window.clearInterval(reload);
+      window.clearInterval(tick);
+    };
+  }, [load, preview]);
+
+  const hours = (d: Date) => d.getHours() + d.getMinutes() / 60;
+  const sameDay = (d: Date) => d.toDateString() === now.toDateString();
+  const allDay = (items ?? []).filter((e) => e.all_day);
+  const timed = (items ?? []).filter((e) => !e.all_day);
+  const nowAt = hours(now);
+
+  return (
+    <div className="osone-day">
+      <div className="osone-apps-head">
+        <div>
+          <div className="osone-label" style={{ color: "var(--on-coral-dim)" }}>
+            Dein Tag
+          </div>
+          <h2>{longDay.format(now)}</h2>
+        </div>
+        <div style={{ display: "flex", gap: 10 }}>
+          <button type="button" className="osone-pill" onClick={() => void load()}>
+            Aktualisieren
+          </button>
+          <button type="button" className="osone-pill" onClick={onBack}>
+            Zurück zum Gespräch
+          </button>
+        </div>
+      </div>
+
+      <div className="osone-day-card osone-scroll">
+        {allDay.length > 0 && (
+          <div className="osone-day-allday">
+            {allDay.map((e, i) => (
+              <span key={`${e.title}-${i}`}>{e.title}</span>
+            ))}
+          </div>
+        )}
+        {items !== null && items.length === 0 && <p className="osone-day-empty">Heute steht nichts im Kalender.</p>}
+        <div className="osone-day-grid" style={{ height: (LAST - FIRST) * HOUR }}>
+          {Array.from({ length: LAST - FIRST }, (_, i) => (
+            <div key={i} className="osone-day-hour" style={{ top: i * HOUR, height: HOUR }}>
+              <span>{String(FIRST + i).padStart(2, "0")}:00</span>
+            </div>
+          ))}
+          {timed.map((e, i) => {
+            const start = new Date(e.start);
+            const end = new Date(e.end);
+            const from = sameDay(start) ? Math.max(hours(start), FIRST) : FIRST;
+            const to = sameDay(end) ? Math.max(hours(end), from + 0.5) : LAST;
+            return (
+              <div
+                key={`${e.start}-${i}`}
+                className={`osone-day-event ${to <= nowAt ? "past" : ""}`}
+                style={{ top: (from - FIRST) * HOUR, height: Math.max((to - from) * HOUR - 3, 22) }}
+              >
+                <b>{e.title}</b>
+                <small>
+                  {timeFmt.format(start)}–{timeFmt.format(end)} Uhr{e.location ? ` · ${e.location}` : ""}
+                </small>
+              </div>
+            );
+          })}
+          {nowAt >= FIRST && nowAt <= LAST && (
+            <div className="osone-day-now" style={{ top: (nowAt - FIRST) * HOUR }}>
+              <span>{timeFmt.format(now)}</span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="osone-apps-foot">Aus dem Ubuntu-Kalender, nur lesend. Wird alle fünf Minuten neu gelesen.</div>
+    </div>
+  );
+}

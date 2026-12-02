@@ -177,11 +177,15 @@ export function AmbientDock({
   onSelect,
   browserOpen = false,
   onBrowser,
+  dayOpen = false,
+  onDay,
 }: {
   active: ActiveSurface;
   onSelect: (s: ActiveSurface) => void;
   browserOpen?: boolean;
   onBrowser?: () => void;
+  dayOpen?: boolean;
+  onDay?: () => void;
 }) {
   return (
     <nav className="osone-dock" aria-label="OSone-Oberflächen">
@@ -189,14 +193,19 @@ export function AmbientDock({
         <button
           key={item.surface}
           type="button"
-          data-active={active === item.surface && !browserOpen}
+          data-active={active === item.surface && !browserOpen && !dayOpen}
           onClick={() => onSelect(item.surface)}
         >
           {item.label}
         </button>
       ))}
+      {onDay && (
+        <button type="button" data-active={dayOpen} onClick={onDay}>
+          Dein Tag
+        </button>
+      )}
       {onBrowser && (
-        <button type="button" data-active={browserOpen} onClick={onBrowser}>
+        <button type="button" data-active={browserOpen && !dayOpen} onClick={onBrowser}>
           Browser
         </button>
       )}
