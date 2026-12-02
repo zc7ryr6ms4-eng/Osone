@@ -104,6 +104,7 @@ class Brain:
         # The online client is only created when the online brain is actually used.
         self._client: AsyncAnthropic | None = None
         self._api_key = ""  # from Einstellungen; empty means ANTHROPIC_API_KEY from the environment
+        self._plain = False  # set once the API has turned the full request form down
 
     def configure(self, *, provider: str, claude_model: str = "", api_key: str = "") -> None:
         """Switch between the local model and Claude online (Einstellungen). Takes effect on the next turn."""
@@ -120,6 +121,7 @@ class Brain:
         )
         self._api_key = api_key
         self._client = None
+        self._plain = False
         log.info("brain switched to %s", "local model" if provider == "local" else f"Claude online ({model})")
 
     async def _stream_local(
@@ -198,55 +200,91 @@ class Brain:
         if memory:
             # After the cached persona, so the prompt cache holds while memories change.
             note = f"{memory}\n\n{note}" if note else memory
-        if note:
-            messages.append({"role": "system", "content": note})
 
+        # The full request first; if the API turns it down as malformed, the plain form from then on.
+        for plain in ((True,) if self._plain else (False, True)):
+            said = False
+            try:
+                async for text in self._stream_claude(messages, note, plain=plain):
+                    said = True
+                    yield text
+                return
+            except anthropic.RateLimitError:
+                log.warning("brain rate limited")
+                if not said:
+                    yield "Die Online-KI ist gerade am Limit. Versuch es gleich noch mal."
+                return
+            except anthropic.APIConnectionError as exc:
+                log.warning("brain connection error: %s", exc)
+                if not said:
+                    yield "Ich kann gerade nicht klar denken, meine Verbindung ist weg."
+                return
+            except (anthropic.APIStatusError, TypeError) as exc:
+                status = getattr(exc, "status_code", None)
+                log.warning("brain API error %s (%s request): %s", status, "plain" if plain else "full", exc)
+                if said:
+                    return
+                if status in (401, 403):
+                    yield "Die Online-KI nimmt den API-Schlüssel nicht an. Bitte prüf ihn in den Einstellungen."
+                    return
+                if status == 404:
+                    yield "Das eingestellte Online-Modell gibt es nicht. Bitte prüf den Modellnamen in den Einstellungen."
+                    return
+                if not plain and status in (None, 400, 422):
+                    self._plain = True
+                    log.info("brain: using the plain request form from now on")
+                    continue
+                yield "Die Online-KI hat einen Fehler gemeldet. Sagst du das noch mal?"
+                return
+
+    def _claude_request(self, messages: list[dict[str, Any]], note: str | None, *, plain: bool) -> dict[str, Any]:
+        """plain: only what every Claude model and key accepts (the same shape as the connection test)."""
         kwargs: dict[str, Any] = {
             "model": self.settings.model,
             "max_tokens": 1024,  # spoken turns are short; keeps a runaway answer from talking for minutes
             "system": self._system,
             "messages": messages,
-            "thinking": self._thinking(),
-            "output_config": {"effort": self.settings.effort},
         }
+        if plain:
+            if note:
+                kwargs["system"] = [*self._system, {"type": "text", "text": note}]
+            return kwargs
+        if note:
+            kwargs["messages"] = [*messages, {"role": "system", "content": note}]
+        kwargs["thinking"] = self._thinking()
+        kwargs["output_config"] = {"effort": self.settings.effort}
         if self.settings.fallbacks:
             kwargs["betas"] = ["server-side-fallback-2026-07-01"]
             kwargs["fallbacks"] = "default"
+        return kwargs
 
+    async def _stream_claude(
+        self, messages: list[dict[str, Any]], note: str | None, *, plain: bool
+    ) -> AsyncIterator[str]:
+        assert self._client is not None
+        kwargs = self._claude_request(messages, note, plain=plain)
+        api = self._client.messages if plain else self._client.beta.messages
         started = time.perf_counter()
         first = True
-        try:
-            async with self._client.beta.messages.stream(**kwargs) as stream:
-                async for text in stream.text_stream:
-                    if first:
-                        log.info("brain ttft %.0f ms (%s)", (time.perf_counter() - started) * 1000, self.settings.model)
-                        first = False
-                    yield text
-                final = await stream.get_final_message()
-            if final.stop_reason == "refusal":
-                log.warning("brain refusal: %s", getattr(final, "stop_details", None))
+        async with api.stream(**kwargs) as stream:
+            async for text in stream.text_stream:
                 if first:
-                    yield "Hm. Da möchte ich lieber nicht hin. Können wir über etwas anderes reden?"
-            u = final.usage
-            log.info(
-                "brain done %.0f ms in=%s cache_read=%s out=%s",
-                (time.perf_counter() - started) * 1000,
-                u.input_tokens,
-                getattr(u, "cache_read_input_tokens", None),
-                u.output_tokens,
-            )
-        except anthropic.RateLimitError:
-            log.warning("brain rate limited")
-            yield "Gib mir eine Sekunde, ich habe den Faden verloren."
-        except anthropic.APIStatusError as exc:
-            log.warning("brain API error %s: %s", exc.status_code, exc.message)
-            if exc.status_code in (401, 403):
-                yield "Die Online-KI nimmt den API-Schlüssel nicht an. Bitte prüf ihn in den Einstellungen."
-                return
-            yield "Entschuldige, ich hatte dich kurz verloren. Sagst du das noch mal?"
-        except anthropic.APIConnectionError as exc:
-            log.warning("brain connection error: %s", exc)
-            yield "Ich kann gerade nicht klar denken, meine Verbindung ist weg."
+                    log.info("brain ttft %.0f ms (%s)", (time.perf_counter() - started) * 1000, self.settings.model)
+                    first = False
+                yield text
+            final = await stream.get_final_message()
+        if final.stop_reason == "refusal":
+            log.warning("brain refusal: %s", getattr(final, "stop_details", None))
+            if first:
+                yield "Hm. Da möchte ich lieber nicht hin. Können wir über etwas anderes reden?"
+        u = final.usage
+        log.info(
+            "brain done %.0f ms in=%s cache_read=%s out=%s",
+            (time.perf_counter() - started) * 1000,
+            u.input_tokens,
+            getattr(u, "cache_read_input_tokens", None),
+            u.output_tokens,
+        )
 
 
 def local_request(
