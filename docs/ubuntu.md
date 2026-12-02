@@ -70,6 +70,13 @@ One kann Aufgaben an dein eigenes Claude Code auf diesem Rechner weitergeben (We
 - Voraussetzung: Claude Code ist installiert und angemeldet (`claude` im Terminal), und der
   Hermes-Agent läuft. Beides richtet der Installer noch nicht ein.
 
+## Mikrofon, Datum, Wetter
+
+- **Mikrofon-Schalter** unten rechts: „Mikro aus" heißt, dass kein Ton die App verlässt.
+- **Datum und Uhrzeit** stehen unten links (im Gespräch oben rechts).
+- **Wetter für Bergheim** unten links: Es wird nur geladen, wenn du es antippst, weil die Abfrage
+  ins Internet geht (Open-Meteo). Von selbst oder nach Zeitplan lädt es nicht.
+
 ## One und das Internet
 
 One kommt nur über das Werkzeug `osone_web` ins Internet: eine Seite lesen oder eine Websuche.
