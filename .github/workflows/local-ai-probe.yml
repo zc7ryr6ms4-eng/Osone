@@ -28,6 +28,7 @@ jobs:
 
       - name: Start Speaches
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg   # Speaches converts audio with ffmpeg
           git clone --depth 1 https://github.com/speaches-ai/speaches.git /tmp/speaches
           cd /tmp/speaches
           git log -1 --format='speaches %h %ad'
