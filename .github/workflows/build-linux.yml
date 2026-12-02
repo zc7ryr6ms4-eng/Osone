@@ -198,6 +198,21 @@ jobs:
           # 124 = still running when the timeout stopped it, i.e. it started and stayed up.
           test "$code" = 124
 
+      - name: The uninstaller removes everything again
+        run: |
+          set -x
+          prefix="$HOME/.local/share/osone"
+          cat "$prefix/.installed"
+          cp "$(dpkg -L osone | grep -m1 '/resources/setup/uninstall.sh$')" apps/desktop/dist/osone-uninstall.sh
+          bash "$(dpkg -L osone | grep -m1 '/resources/setup/uninstall.sh$')" --yes
+          test ! -e "$prefix"
+          test ! -e "$HOME/.config/osone"
+          test ! -e "$HOME/.ollama"
+          test ! -e "$HOME/.cache/huggingface/hub/models--Systran--faster-whisper-small"
+          if ls "$HOME"/.config/systemd/user/osone-*.service 2>/dev/null; then echo "units left behind"; exit 1; fi
+          if dpkg -s osone 2>/dev/null | grep -q "Status: install ok installed"; then echo "package still installed"; exit 1; fi
+          if curl -fsS http://127.0.0.1:8787/health || curl -fsS http://127.0.0.1:11434/api/version || curl -fsS http://127.0.0.1:8000/health; then echo "a service still answers"; exit 1; fi
+
       - name: Upload packages
         uses: actions/upload-artifact@v4
         with:
@@ -224,6 +239,7 @@ jobs:
           gh release create "$tag" \
             apps/desktop/dist/osone_amd64.deb \
             apps/desktop/dist/osone-installer.run \
+            apps/desktop/dist/osone-uninstall.sh \
             apps/desktop/dist/OSone-x86_64.AppImage \
             --target "$GITHUB_SHA" --latest \
             --title "OSone für Ubuntu (Build ${GITHUB_RUN_NUMBER})" \

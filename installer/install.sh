@@ -41,10 +41,18 @@ say "Dienste nach $PREFIX kopieren"
 mkdir -p "$PREFIX"
 cp -a "$SRC/app/." "$PREFIX/"
 
+# Note what this setup adds to the computer, so the uninstaller removes exactly that and nothing
+# that was here before. Written once; later runs only add downloaded models.
+MANIFEST="$PREFIX/.installed"
+note() { grep -q -x -F "$1" "$MANIFEST" 2>/dev/null || echo "$1" >> "$MANIFEST"; }
+first_setup=0
+[[ -f "$MANIFEST" ]] || first_setup=1
+
 say "Python-Werkzeug uv bereitstellen"
 export PATH="$HOME/.local/bin:$PATH"
 if ! command -v uv >/dev/null 2>&1; then
   curl -LsSf https://astral.sh/uv/install.sh | sh
+  [[ "$first_setup" == 1 ]] && note "UV_BY_OSONE=1"
 fi
 command -v uv >/dev/null 2>&1 || die "uv konnte nicht installiert werden."
 
@@ -121,6 +129,8 @@ if [[ "$LOCAL_AI" == "1" ]]; then
     OLLAMA_DIR="$PREFIX/ollama"
     OLLAMA_BIN="$OLLAMA_DIR/bin/ollama"
     if [[ ! -x "$OLLAMA_BIN" ]]; then
+      note "OLLAMA_BY_OSONE=1"
+      [[ -d "$HOME/.ollama" ]] || note "OLLAMA_HOME_BY_OSONE=1"
       mkdir -p "$OLLAMA_DIR"
       echo "Lade Ollama …"
       if curl -fsSL https://ollama.com/download/ollama-linux-amd64.tar.zst -o "$OLLAMA_DIR/ollama.tar.zst"; then
@@ -163,6 +173,8 @@ if [[ "$LOCAL_AI" == "1" ]]; then
   tts_voice=""; tts_rate=""
   if wait_for http://127.0.0.1:8000/health 120; then
     export SPEACHES_BASE_URL=http://127.0.0.1:8000
+    note "HF_MODEL=$STT_MODEL"
+    note "HF_MODEL=$TTS_MODEL"
     uvx speaches-cli model download "$STT_MODEL" >/dev/null
     before="$(curl -fsS http://127.0.0.1:8000/v1/audio/voices || echo '{}')"
     uvx speaches-cli model download "$TTS_MODEL" >/dev/null
@@ -266,6 +278,8 @@ OSone ist installiert.
 Alles läuft auf diesem Rechner, und nur solange OSone geöffnet ist: Beim Beenden der App
 werden Sprachmodell, Sprachdienst und die übrigen Dienste gestoppt.
 Hintergrundarbeit (Hermes-Agent) ist noch nicht eingerichtet.
+
+Alles wieder entfernen:  bash $SRC/uninstall.sh
 DONE
 
 if [[ "$started" != 1 ]] || [[ "$LOCAL_AI" == "1" && "$llm_ok$speech_ok$livekit_ok" != "111" ]]; then

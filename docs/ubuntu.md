@@ -100,11 +100,14 @@ nur der angezeigte Satz.
 ## Entfernen
 
 ```bash
-systemctl --user disable --now osone-orchestrator osone-voice osone-speech osone-livekit osone-ollama
-rm ~/.config/systemd/user/osone-*.service
-sudo apt remove osone
-rm -rf ~/.local/share/osone ~/.config/osone     # löscht auch die .env mit den Schlüsseln
+bash /opt/OSone/resources/setup/uninstall.sh
 ```
+
+Das entfernt nach einer Rückfrage alles, was OSone eingerichtet hat: Dienste, Sprachmodell,
+Sprachdienst, Stimmen, Audio-Server, Einstellungen, Ones Gedächtnis und am Ende das Programm selbst
+(dafür das Passwort). Was schon vorher auf dem Rechner war, etwa ein eigenes Ollama, bleibt.
+`--yes` überspringt die Rückfrage, `--keep-app` lässt das Programm installiert. Dieselbe Datei
+liegt als `osone-uninstall.sh` beim Release.
 
 ## Selbst bauen
 
