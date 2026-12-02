@@ -7,8 +7,8 @@ Stimme laufen lokal. Hintergrundarbeit über den Hermes-Agenten (Stufe 3) fehlt 
 
 ## Installieren
 
-1. Auf der GitHub-Seite des Repos unter **Releases** `osone_amd64.deb` herunterladen.
-2. Die Datei doppelklicken und installieren (oder `sudo apt install ./osone_amd64.deb`).
+1. Auf der GitHub-Seite des Repos unter **Releases** `osone_0.2.0_amd64.deb` herunterladen.
+2. Die Datei doppelklicken und installieren (oder `sudo apt install ./osone_0.2.0_amd64.deb`).
 3. **OSone** aus dem Anwendungsmenü starten. Beim ersten Start führt ein Fenster durch die
    Einrichtung: „Einrichten" klicken, warten, „OSone starten".
 

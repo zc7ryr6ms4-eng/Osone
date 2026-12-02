@@ -108,6 +108,8 @@ jobs:
         run: |
           set -euxo pipefail
           dpkg -s osone | grep -E '^(Package|Version|Status)'
+          dpkg -s osone | grep -q '^Version: 0.2.0'
+          ls apps/desktop/dist/osone_0.2.0_amd64.deb
           command -v osone
           ls /usr/share/applications | grep -i osone
           test -s "$HOME/.config/osone/desktop.env"
@@ -237,13 +239,13 @@ jobs:
           tag="build-${GITHUB_RUN_NUMBER}"
           # Create the new release first, then remove older ones, so a download is always available.
           gh release create "$tag" \
-            apps/desktop/dist/osone_amd64.deb \
+            apps/desktop/dist/osone_*_amd64.deb \
             apps/desktop/dist/osone-installer.run \
             apps/desktop/dist/osone-uninstall.sh \
             apps/desktop/dist/OSone-x86_64.AppImage \
             --target "$GITHUB_SHA" --latest \
-            --title "OSone für Ubuntu (Build ${GITHUB_RUN_NUMBER})" \
-            --notes "Automatischer Build von ${GITHUB_SHA::7}. Installation: \`osone_amd64.deb\` herunterladen, per Doppelklick installieren und OSone starten; der erste Start führt durch die Einrichtung. Alternative im Terminal: \`bash osone-installer.run\`."
+            --title "OSone 0.2.0 für Ubuntu (Build ${GITHUB_RUN_NUMBER})" \
+            --notes "Automatischer Build von ${GITHUB_SHA::7}. Installation: das .deb-Paket herunterladen, per Doppelklick installieren und OSone starten; der erste Start führt durch die Einrichtung. Alternative im Terminal: \`bash osone-installer.run\`."
           gh api "repos/${GITHUB_REPOSITORY}/releases" --jq '.[].tag_name' | grep -v -x "$tag" | while read -r old; do
             gh release delete "$old" --cleanup-tag --yes || true
           done
