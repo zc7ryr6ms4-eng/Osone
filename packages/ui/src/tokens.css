@@ -172,12 +172,21 @@ input::placeholder { color: var(--on-coral-faint); }
   z-index: 60;
 }
 
-/* Date and time, bottom left */
-.osone-date {
-  position: fixed; left: 24px; bottom: 26px; z-index: 55; pointer-events: none;
+/* Date, time and weather, bottom left */
+.osone-info {
+  position: fixed; left: 24px; bottom: 64px; z-index: 55;
+  display: grid; gap: 6px; justify-items: start;
   font: 500 11px var(--font-sans); letter-spacing: 0.16em; text-transform: uppercase;
-  color: var(--paper); opacity: 0.8;
+  color: var(--paper); opacity: 0.85;
 }
+.osone-weather {
+  font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; text-align: left;
+  background: rgba(29, 10, 5, 0.22); border: 1px solid rgba(255, 253, 249, 0.35); border-radius: 999px;
+  padding: 6px 12px; cursor: pointer; max-width: 40vw;
+}
+.osone-weather:hover { background: rgba(29, 10, 5, 0.34); }
+.osone-weather:disabled { cursor: progress; opacity: 0.7; }
+.osone-weather:focus-visible { outline: 2px solid var(--paper); outline-offset: 3px; }
 
 /* Microphone switch: always reachable, bottom right */
 .osone-mic {

@@ -245,18 +245,99 @@ function useSoundCues(state: OsoneState) {
   }, [state]);
 }
 
-/** Today's date and the time, bottom left on every surface (the conversation shows it top right). */
-function DateBadge() {
+const WEATHER_PLACE = { name: "Bergheim", latitude: 50.955, longitude: 6.64 };
+
+/** WMO weather codes as short German words. */
+function weatherWord(code: number): string {
+  if (code === 0) return "klar";
+  if (code === 1) return "überwiegend klar";
+  if (code === 2) return "teils bewölkt";
+  if (code === 3) return "bedeckt";
+  if (code === 45 || code === 48) return "Nebel";
+  if (code >= 51 && code <= 57) return "Nieselregen";
+  if (code === 61 || code === 80) return "leichter Regen";
+  if (code === 63 || code === 81) return "Regen";
+  if (code === 65 || code === 82) return "starker Regen";
+  if (code === 66 || code === 67) return "gefrierender Regen";
+  if (code >= 71 && code <= 77) return "Schnee";
+  if (code === 85 || code === 86) return "Schneeschauer";
+  if (code >= 95) return "Gewitter";
+  return "wechselhaft";
+}
+
+type Weather =
+  | { status: "idle" | "loading" | "error" }
+  | { status: "ok"; temperature: number; word: string; wind: number; at: string };
+
+/**
+ * Date and time plus the weather for Bergheim, bottom left. The weather goes out to the internet
+ * (Open-Meteo), so it is only fetched when the user taps it: never on its own, never on a timer.
+ */
+function InfoCorner({ showDate }: { showDate: boolean }) {
   const [now, setNow] = useState(() => new Date());
+  const [weather, setWeather] = useState<Weather>({ status: "idle" });
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 15_000);
     return () => clearInterval(id);
   }, []);
   const date = now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const time = now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+
+  const loadWeather = async () => {
+    setWeather({ status: "loading" });
+    try {
+      const url =
+        "https://api.open-meteo.com/v1/forecast" +
+        `?latitude=${WEATHER_PLACE.latitude}&longitude=${WEATHER_PLACE.longitude}` +
+        "&current=temperature_2m,weather_code,wind_speed_10m&timezone=Europe%2FBerlin";
+      const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+      if (!res.ok) throw new Error(String(res.status));
+      const cur = ((await res.json()) as { current?: Record<string, number> }).current;
+      if (!cur || typeof cur.temperature_2m !== "number") throw new Error("no data");
+      setWeather({
+        status: "ok",
+        temperature: Math.round(cur.temperature_2m),
+        word: weatherWord(cur.weather_code ?? -1),
+        wind: Math.round(cur.wind_speed_10m ?? 0),
+        at: new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }),
+      });
+    } catch {
+      setWeather({ status: "error" });
+    }
+  };
+
+  const label =
+    weather.status === "ok"
+      ? `${WEATHER_PLACE.name} · ${weather.temperature} °C · ${weather.word} · ${weather.at}`
+      : weather.status === "loading"
+        ? `Wetter ${WEATHER_PLACE.name} wird geladen …`
+        : weather.status === "error"
+          ? `Wetter ${WEATHER_PLACE.name} nicht erreichbar · erneut laden`
+          : `Wetter ${WEATHER_PLACE.name} laden`;
+
   return (
-    <div className="osone-date">
-      {date} · {time}
+    <div className="osone-info">
+      {showDate && (
+        <div>
+          {date} · {time}
+        </div>
+      )}
+      <button
+        type="button"
+        className="osone-weather"
+        title={
+          weather.status === "ok"
+            ? `Wind ${weather.wind} km/h · Stand ${weather.at} · antippen lädt neu aus dem Internet (Open-Meteo)`
+            : "Lädt das Wetter aus dem Internet (Open-Meteo)"
+        }
+        disabled={weather.status === "loading"}
+        onClick={() => {
+          sound.tap();
+          void loadWeather();
+        }}
+      >
+        {label}
+      </button>
     </div>
   );
 }
@@ -426,7 +507,7 @@ export function App({ config }: { config: OsoneConfig }) {
         />
       )}
 
-      {surface !== "startup" && surface !== "preflight" && surface !== "conversation" && <DateBadge />}
+      {surface !== "startup" && surface !== "preflight" && <InfoCorner showDate={surface !== "conversation"} />}
 
       {surface !== "startup" && surface !== "preflight" && (
         <button
