@@ -1,0 +1,68 @@
+"""The local brain: One answers from an Ollama server on this computer."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+
+import httpx
+from osone_voice.brain import Brain, BrainSettings, local_request
+
+
+def settings(**kw):
+    return BrainSettings(model="unused", effort="low", fallbacks=False, provider="local", **kw)
+
+
+def run(coro):
+    return asyncio.new_event_loop().run_until_complete(coro)
+
+
+async def collect(brain, history, note=None):
+    return [t async for t in brain.stream(history, note)]
+
+
+def brain_with(handler) -> Brain:
+    brain = Brain("drama3", settings(local_url="http://127.0.0.1:11434", local_model="test-model"))
+    brain._local_http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    return brain
+
+
+def test_request_shape_keeps_persona_first_and_note_last():
+    body = local_request(settings(), "PERSONA", [{"role": "user", "content": "Hallo"}], "NOTE")
+    assert body["stream"] is True and body["think"] is False
+    assert [m["role"] for m in body["messages"]] == ["system", "user", "system"]
+    assert body["messages"][0]["content"] == "PERSONA" and body["messages"][-1]["content"] == "NOTE"
+
+
+def test_streams_words_from_the_local_server_only():
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["url"] = str(request.url)
+        seen["body"] = json.loads(request.content)
+        lines = [
+            {"message": {"role": "assistant", "content": "Hallo, "}, "done": False},
+            {"message": {"role": "assistant", "content": "ich bin da."}, "done": False},
+            {"message": {"role": "assistant", "content": ""}, "done": True},
+        ]
+        return httpx.Response(200, text="\n".join(json.dumps(x) for x in lines) + "\n")
+
+    brain = brain_with(handler)
+    out = run(collect(brain, [{"role": "user", "content": "Bist du da?"}], note="Sei kurz."))
+    assert "".join(out) == "Hallo, ich bin da."
+    assert seen["url"] == "http://127.0.0.1:11434/api/chat"
+    assert seen["body"]["model"] == "test-model"
+    assert "bracketed stage directions" in seen["body"]["messages"][0]["content"]
+    assert seen["body"]["messages"][-1] == {"role": "system", "content": "Sei kurz."}
+    assert brain._client is None  # no cloud client exists in local mode
+
+
+def test_says_so_in_german_when_the_model_is_unreachable_or_fails():
+    def refuse(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("refused", request=request)
+
+    out = run(collect(brain_with(refuse), [{"role": "user", "content": "Hallo"}]))
+    assert out == ["Ich erreiche mein lokales Sprachmodell gerade nicht."]
+
+    out = run(collect(brain_with(lambda r: httpx.Response(404, text="model not found")), [{"role": "user", "content": "Hallo"}]))
+    assert out == ["Mein lokales Sprachmodell antwortet nicht richtig. Ist es geladen?"]
