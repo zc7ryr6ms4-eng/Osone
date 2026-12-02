@@ -291,6 +291,9 @@ export function useOsone(config: OsoneConfig) {
             const line = text.trim();
             setState((s) => (mine ? { ...s, userLine: line } : { ...s, agentLine: line }));
           }
+          // Interim guesses of the speech recogniser are not lines of the conversation.
+          const final = (reader as { info?: { attributes?: Record<string, string> } }).info?.attributes?.["lk.transcription_final"];
+          if (final === "false") return;
           if (mine) addChat("user", text);
           else addChat("one", text, await whichAi());
         });

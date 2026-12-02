@@ -7,8 +7,8 @@ Stimme laufen lokal. Hintergrundarbeit über den Hermes-Agenten (Stufe 3) fehlt 
 
 ## Installieren
 
-1. Auf der GitHub-Seite des Repos unter **Releases** `osone_0.3.1_amd64.deb` herunterladen.
-2. Die Datei doppelklicken und installieren (oder `sudo apt install ./osone_0.3.1_amd64.deb`).
+1. Auf der GitHub-Seite des Repos unter **Releases** `osone_0.4.0_amd64.deb` herunterladen.
+2. Die Datei doppelklicken und installieren (oder `sudo apt install ./osone_0.4.0_amd64.deb`).
 3. **OSone** aus dem Anwendungsmenü starten. Beim ersten Start führt ein Fenster durch die
    Einrichtung: „Einrichten" klicken, warten, „OSone starten".
 
@@ -72,6 +72,24 @@ One kann Aufgaben an dein eigenes Claude Code auf diesem Rechner weitergeben (We
 - Voraussetzung: Claude Code ist installiert und angemeldet (`claude` im Terminal), und der
   Hermes-Agent läuft. Beides richtet der Installer noch nicht ein.
 
+## Zuhören: Name, Mute, Computer (ab 0.4.0)
+
+- **Nur mit Namen:** One reagiert auf Gesprochenes nur, wenn ihr Name im Satz vorkommt („One, wie
+  spät ist es?"). Ein Satz ohne Namen ist kein Befehl und wird übergangen. Gilt der Name aus den
+  Einstellungen, dann dieser. Ausnahme: Hat One gerade etwas gefragt (zum Beispiel, ob sie online
+  gehen darf), zählt ein einfaches Ja oder Nein auch ohne Namen.
+- **Gute Nacht:** One verabschiedet sich nur, wenn du „One, gute Nacht" sagst.
+- **Mute:** Sagst du „Mute", antwortet One „Mute" und reagiert danach auf nichts mehr.
+- **Computer:** Das Wort „Computer" weckt sie wieder auf (oder der Knopf „Computer" im Fenster).
+  Während Mute hört die lokale Spracherkennung weiter mit, nur um dieses Wort zu erkennen; es
+  verlässt nichts den Rechner. Der Schalter „Mikro" unten rechts schaltet das Mikrofon ganz ab.
+- Geschriebenes im Reiter Karten braucht keinen Namen.
+- Die Erkennung verhört sich bei kurzen Namen gelegentlich; ähnlich klingende Schreibweisen von
+  „One" werden deshalb mit erkannt.
+
+**Vollbild:** OSone startet immer im Vollbild. F11 schaltet um, Strg+Q oder „OSone beenden" in den
+Einstellungen beendet das Programm.
+
 ## Mikrofon, Datum, Wetter
 
 - **Einstellungen** unten rechts: Name der KI ändern (One nennt sich ab dem nächsten Satz so, und
@@ -122,7 +140,7 @@ gelesen markiert. „Abmelden" löscht die Zugangsdaten.
 zeigen dort die Nachrichten aus dem unter Apps eingerichteten Postfach, ungelesene hervorgehoben.
 Auch dort wird nur gelesen; Archivieren und Löschen gibt es für dieses Postfach nicht.
 
-**Reiter Cloud (Bilder):** zeigt die Bilder aus `/run/media/tuxlux/Volume/bilder 2026` samt
+**Reiter Photos:** zeigt die Bilder aus `/run/media/tuxlux/Volume/bilder 2026` samt
 Unterordnern als Bibliothek: Raster mit Vorschaubildern, Lupe mit Filmstreifen, Pfeiltasten zum
 Blättern, Doppelklick oder Eingabe für die Lupe, Esc zurück zum Raster. Ein Klick auf den
 Ordnerpfad wählt einen anderen Ordner. Die Bilder werden nur gelesen; Vorschaubilder liegen in
@@ -179,8 +197,8 @@ liegt als `osone-uninstall.sh` beim Release.
 
 ## Versionsnummer
 
-Die Version steht in der Datei `VERSION` (z. B. `0.3.1`) und gilt für alles: das Paket
-(`osone_0.3.1_amd64.deb`, `dpkg -s osone`), das Release (`v0.3.1`) und die Anzeige in der App
+Die Version steht in der Datei `VERSION` (z. B. `0.4.0`) und gilt für alles: das Paket
+(`osone_0.4.0_amd64.deb`, `dpkg -s osone`), das Release (`v0.4.0`) und die Anzeige in der App
 (unten links und im Einrichtungsfenster). Für eine neue Version diese Datei ändern und pushen.
 
 ## Selbst bauen

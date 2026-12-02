@@ -3,7 +3,7 @@ import { ChatSurface, MemoryGraph } from "./components/Insight";
 import { AppsSurface, BrowserPanel, browserAddress } from "./components/LocalApps";
 import { PhotoLibrary } from "./components/PhotoLibrary";
 import { SettingsPanel } from "./components/SettingsPanel";
-import { AmbientDock, PendingActionModal, RememberedShimmerBadge, UndoToastBar } from "./components/Modals";
+import { AmbientDock, PendingActionModal, RememberedShimmerBadge, SurfaceBoundary, UndoToastBar } from "./components/Modals";
 import { Boot, Conversation, Naming, Preflight, Setup, Waking, presenceFor } from "./screens/Screens";
 import { StartupSequence } from "./screens/StartupSequence";
 import { sound } from "./sound";
@@ -527,6 +527,7 @@ export function App({ config }: { config: OsoneConfig }) {
 
       {surface !== "startup" && (
         <div key={surface} className="osone-surface">
+          <SurfaceBoundary name={surface} onBack={() => onSelectSurface("conversation")}>
           {surface === "preflight" && (
             <Preflight onBegin={(name) => void connect(name)} busy={state.connection === "connecting"} error={state.error} />
           )}
@@ -611,6 +612,7 @@ export function App({ config }: { config: OsoneConfig }) {
               onBack={() => onSelectSurface("conversation")}
             />
           )}
+          </SurfaceBoundary>
         </div>
       )}
 
