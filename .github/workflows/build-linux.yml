@@ -92,7 +92,14 @@ jobs:
       - name: Build installer
         run: scripts/make-installer.sh
 
+      - name: Free disk space for the local AI
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          df -h / | tail -n 1
+
       - name: Run the installer on this Ubuntu runner
+        env:
+          OSONE_LOCAL_LLM_MODEL: qwen3.5:0.8b   # tiny model keeps the test fast; real installs use the default
         run: |
           lsb_release -ds
           bash apps/desktop/dist/osone-installer.run
@@ -104,17 +111,37 @@ jobs:
           command -v osone
           ls /usr/share/applications | grep -i osone
           test -s "$HOME/.config/osone/desktop.env"
-          prefix="$HOME/.local/share/osone"
-          # Runners may have no systemd user session; start the orchestrator the way the unit does.
-          if ! curl -fsS http://127.0.0.1:8787/health; then
-            (cd "$prefix/services/orchestrator" && nohup .venv/bin/uvicorn osone_orchestrator.app:app --host 127.0.0.1 --port 8787 >/tmp/orchestrator.log 2>&1 &)
-            for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:8787/health && break; sleep 1; done
-          fi
           curl -fsS http://127.0.0.1:8787/health | grep '"ok":true'
           . "$HOME/.config/osone/desktop.env"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/osone/state)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $OSONE_CLIENT_TOKEN" http://127.0.0.1:8787/osone/state)" = 200
-          (cd "$prefix/services/voice" && .venv/bin/python -c "import osone_voice.worker")
+
+      - name: Verify the local AI the installer set up
+        run: |
+          set -euxo pipefail
+          prefix="$HOME/.local/share/osone"
+          grep -E '^(OSONE_BRAIN_PROVIDER|OSONE_SPEECH|OSONE_LOCAL_|OSONE_TURN|LIVEKIT_URL|JEV_TRANSPORT)' "$prefix/.env"
+          grep -q '^OSONE_BRAIN_PROVIDER=local' "$prefix/.env"
+          grep -q '^OSONE_SPEECH=local' "$prefix/.env"
+          grep -q '^OSONE_LOCAL_TTS_VOICE=ramona' "$prefix/.env"
+          curl -fsS http://127.0.0.1:11434/api/version
+          curl -fsS http://127.0.0.1:8000/health
+          curl -fsS http://127.0.0.1:7880
+          # One speaks, understands herself and answers, using only the installed local services.
+          cd "$prefix/services/voice"
+          PROBE_SKIP=speech PROBE_FORCE_LOCAL_BRAIN=0 .venv/bin/python "$GITHUB_WORKSPACE/scripts/probe_local_ai.py"
+          # The voice worker is running.
+          sleep 10
+          pgrep -f osone_voice.worker
+          tail -n 25 "$prefix/logs/osone-voice.log"
+          # A room token for the app comes from the local audio server settings.
+          . "$HOME/.config/osone/desktop.env"
+          curl -fsS -X POST -H "Authorization: Bearer $OSONE_CLIENT_TOKEN" -H "Content-Type: application/json" \
+            -d '{"name":"Test"}' http://127.0.0.1:8787/osone/token | grep -o '"url":"[^"]*"'
+
+      - name: Installer logs on failure
+        if: failure()
+        run: tail -n 40 "$HOME"/.local/share/osone/logs/*.log || true
 
       - name: Launch the installed app (headless smoke test)
         run: |
@@ -127,10 +154,6 @@ jobs:
           tail -n 30 /tmp/osone.log
           # 124 = still running when the timeout stopped it, i.e. it started and stayed up.
           test "$code" = 124
-
-      - name: Show orchestrator log on failure
-        if: failure()
-        run: cat /tmp/orchestrator.log 2>/dev/null || true
 
       - name: Upload packages
         uses: actions/upload-artifact@v4

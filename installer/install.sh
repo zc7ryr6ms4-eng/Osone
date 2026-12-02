@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # OSone installer for Ubuntu. Run through the self-extracting osone-installer.run:
 #   bash osone-installer.run
-# Installs the desktop app (.deb), the local services, their Python environments,
-# a generated client token and a systemd user service for the orchestrator.
+# Installs the desktop app (.deb), the services with their Python environments, a generated
+# client token, and the local AI: Ollama with a language model, the Speaches speech server
+# with German recognition and One's voice, and a LiveKit server for the audio connection.
+# Everything runs on this computer and starts with your login.
 # Safe to run again: existing settings in .env are kept.
 set -euo pipefail
 
@@ -10,6 +12,13 @@ SRC="${1:?usage: install.sh <extracted-payload-dir>}"
 PREFIX="${OSONE_HOME:-$HOME/.local/share/osone}"
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/osone"
 UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+LOG_DIR="$PREFIX/logs"
+
+# Local AI choices (override by setting the variable before running the installer).
+LOCAL_AI="${OSONE_LOCAL_AI:-1}"
+LLM_MODEL="${OSONE_LOCAL_LLM_MODEL:-qwen3.5:4b}"
+STT_MODEL="${OSONE_LOCAL_STT_MODEL:-Systran/faster-whisper-small}"
+TTS_MODEL="${OSONE_LOCAL_TTS_MODEL:-speaches-ai/piper-de_DE-ramona-low}"
 
 say()  { printf '\n\033[1;38;5;209m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33mHinweis:\033[0m %s\n' "$*" >&2; }
@@ -27,7 +36,7 @@ fi
 say "Desktop-App installieren (fragt ggf. nach dem Passwort)"
 chmod 755 "$SRC"   # lets apt read the package without a sandbox warning
 sudo apt-get update -qq
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y curl ca-certificates "$SRC/osone_amd64.deb"
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y curl ca-certificates git ffmpeg "$SRC/osone_amd64.deb"
 
 say "Dienste nach $PREFIX kopieren"
 mkdir -p "$PREFIX"
@@ -50,62 +59,168 @@ say "Einstellungen und Zugangstoken anlegen"
 ENV_FILE="$PREFIX/.env"
 [[ -f "$ENV_FILE" ]] || cp "$PREFIX/.env.example" "$ENV_FILE"
 chmod 600 "$ENV_FILE"
-token="$(sed -n 's/^OSONE_CLIENT_TOKEN=//p' "$ENV_FILE" | head -n1 | sed 's/[[:space:]]*#.*$//' | tr -d "\"' ")"
+
+get_env() { sed -n "s/^$1=//p" "$ENV_FILE" | head -n1 | sed 's/[[:space:]]*#.*$//' | tr -d "\"' "; }
+set_env() {
+  if grep -q "^$1=" "$ENV_FILE"; then
+    sed -i "s|^$1=.*|$1=$2|" "$ENV_FILE"
+  else
+    printf '%s=%s\n' "$1" "$2" >> "$ENV_FILE"
+  fi
+}
+
+token="$(get_env OSONE_CLIENT_TOKEN)"
 if [[ -z "$token" ]]; then
   token="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
-  if grep -q '^OSONE_CLIENT_TOKEN=' "$ENV_FILE"; then
-    sed -i "s|^OSONE_CLIENT_TOKEN=.*|OSONE_CLIENT_TOKEN=$token|" "$ENV_FILE"
-  else
-    printf '\nOSONE_CLIENT_TOKEN=%s\n' "$token" >> "$ENV_FILE"
-  fi
+  set_env OSONE_CLIENT_TOKEN "$token"
 fi
-mkdir -p "$CONFIG_DIR"
+mkdir -p "$CONFIG_DIR" "$UNIT_DIR" "$LOG_DIR"
 ( umask 077; printf 'OSONE_ORCHESTRATOR_URL=http://127.0.0.1:8787\nOSONE_CLIENT_TOKEN=%s\n' "$token" > "$CONFIG_DIR/desktop.env" )
 
-say "Hintergrunddienste einrichten"
-mkdir -p "$UNIT_DIR"
-cat > "$UNIT_DIR/osone-orchestrator.service" <<UNIT
+HAVE_SYSTEMD=0
+systemctl --user show-environment >/dev/null 2>&1 && HAVE_SYSTEMD=1
+
+# service <name> <description> <working dir> <command...>: a systemd user service that starts with
+# the login; without a user session (containers, CI) the command is started directly instead.
+service() {
+  local name="$1" desc="$2" dir="$3"; shift 3
+  cat > "$UNIT_DIR/$name.service" <<UNIT
 [Unit]
-Description=OSone orchestrator (state bus on 127.0.0.1:8787)
+Description=$desc
 
 [Service]
-WorkingDirectory=$PREFIX/services/orchestrator
-ExecStart=$PREFIX/services/orchestrator/.venv/bin/uvicorn osone_orchestrator.app:app --host 127.0.0.1 --port 8787
+WorkingDirectory=$dir
+ExecStart=$*
 Restart=on-failure
-RestartSec=3
+RestartSec=4
 
 [Install]
 WantedBy=default.target
 UNIT
-cat > "$UNIT_DIR/osone-voice.service" <<UNIT
-[Unit]
-Description=OSone voice worker
-After=osone-orchestrator.service
+  if [[ "$HAVE_SYSTEMD" == 1 ]]; then
+    systemctl --user daemon-reload
+    systemctl --user enable "$name.service" >/dev/null 2>&1
+    systemctl --user restart "$name.service"
+  else
+    pkill -f -- "$1 $2" >/dev/null 2>&1 || true
+    ( cd "$dir" && nohup "$@" > "$LOG_DIR/$name.log" 2>&1 & )
+  fi
+}
 
-[Service]
-WorkingDirectory=$PREFIX/services/voice
-ExecStart=$PREFIX/services/voice/.venv/bin/python -m osone_voice.worker start
-Restart=on-failure
-RestartSec=5
+wait_for() {  # wait_for <url> <seconds>
+  for _ in $(seq 1 "$2"); do curl -fsS "$1" >/dev/null 2>&1 && return 0; sleep 1; done
+  return 1
+}
 
-[Install]
-WantedBy=default.target
-UNIT
+speech_ok=0; llm_ok=0; livekit_ok=0
+if [[ "$LOCAL_AI" == "1" ]]; then
+  say "Lokales Sprachmodell: Ollama mit $LLM_MODEL (Download einige GB)"
+  if ! command -v ollama >/dev/null 2>&1; then
+    curl -fsSL https://ollama.com/install.sh | sh
+  fi
+  if ! wait_for http://127.0.0.1:11434/api/version 5; then
+    ( nohup ollama serve > "$LOG_DIR/ollama.log" 2>&1 & )
+  fi
+  if wait_for http://127.0.0.1:11434/api/version 30 && ollama pull "$LLM_MODEL"; then
+    llm_ok=1
+  else
+    warn "Das Sprachmodell $LLM_MODEL konnte nicht geladen werden."
+  fi
 
-started=0
-if systemctl --user show-environment >/dev/null 2>&1; then
-  systemctl --user daemon-reload
-  systemctl --user enable osone-orchestrator.service >/dev/null
-  systemctl --user restart osone-orchestrator.service
-  for _ in $(seq 1 20); do
-    if curl -fsS http://127.0.0.1:8787/health >/dev/null 2>&1; then started=1; break; fi
-    sleep 1
-  done
-  [[ "$started" == 1 ]] || warn "Der Orchestrator antwortet noch nicht. Prüfen mit: journalctl --user -u osone-orchestrator -e"
-else
-  warn "Keine systemd-Benutzersitzung gefunden; der Orchestrator wurde nicht automatisch gestartet."
+  say "Lokale Sprache: Speaches (Erkennung und Stimme)"
+  SPEACHES_DIR="$PREFIX/speaches"
+  if [[ ! -d "$SPEACHES_DIR/.git" ]]; then
+    git clone --depth 1 https://github.com/speaches-ai/speaches.git "$SPEACHES_DIR"
+  fi
+  (
+    cd "$SPEACHES_DIR"
+    uv python install
+    [[ -d .venv ]] || uv venv
+    uv sync
+    # The pinned ctranslate2 asks for an executable stack, which current Ubuntu kernels refuse.
+    uv pip install -U ctranslate2
+  )
+  service osone-speech "OSone speech server (Speaches on 127.0.0.1:8000)" "$SPEACHES_DIR" \
+    "$SPEACHES_DIR/.venv/bin/uvicorn" --factory --host 127.0.0.1 --port 8000 speaches.main:create_app
+  tts_voice=""; tts_rate=""
+  if wait_for http://127.0.0.1:8000/health 120; then
+    export SPEACHES_BASE_URL=http://127.0.0.1:8000
+    uvx speaches-cli model download "$STT_MODEL" >/dev/null
+    before="$(curl -fsS http://127.0.0.1:8000/v1/audio/voices || echo '{}')"
+    uvx speaches-cli model download "$TTS_MODEL" >/dev/null
+    # Voice name: the one this model added (or the name inside the model id); sample rate: from a test sentence.
+    tts_voice="$(curl -fsS http://127.0.0.1:8000/v1/audio/voices | BEFORE="$before" MODEL="$TTS_MODEL" python3 -c '
+import json, os, re, sys
+now = [v["id"] for v in json.load(sys.stdin).get("voices", [])]
+try:
+    old = {v["id"] for v in json.loads(os.environ["BEFORE"]).get("voices", [])}
+except ValueError:
+    old = set()
+new = [v for v in now if v not in old]
+m = re.search(r"piper-[a-z]{2}_[A-Z]{2}-(.+)-(?:x_low|low|medium|high)$", os.environ["MODEL"])
+guess = m.group(1) if m else ""
+print(new[0] if new else guess if guess in now else (now[0] if now else ""))
+')"
+    if [[ -n "$tts_voice" ]]; then
+      curl -fsS http://127.0.0.1:8000/v1/audio/speech -H "Content-Type: application/json" -o "$LOG_DIR/voice-test.wav" \
+        --data "{\"input\": \"Hallo, ich bin One.\", \"model\": \"$TTS_MODEL\", \"voice\": \"$tts_voice\", \"response_format\": \"wav\"}" || true
+      tts_rate="$(python3 -c 'import sys, wave; print(wave.open(sys.argv[1]).getframerate())' "$LOG_DIR/voice-test.wav" 2>/dev/null || true)"
+    fi
+    [[ -n "$tts_voice" && -n "$tts_rate" ]] && speech_ok=1
+  fi
+  [[ "$speech_ok" == 1 ]] || warn "Der Sprachdienst ist nicht bereit. Protokoll: $LOG_DIR/osone-speech.log bzw. journalctl --user -u osone-speech"
+
+  say "Audioverbindung: LiveKit-Server"
+  if ! command -v livekit-server >/dev/null 2>&1; then
+    curl -sSL https://get.livekit.io | sudo bash
+  fi
+  if command -v livekit-server >/dev/null 2>&1; then
+    service osone-livekit "OSone audio connection (LiveKit on 127.0.0.1:7880)" "$PREFIX" \
+      "$(command -v livekit-server)" --dev --bind 127.0.0.1
+    wait_for http://127.0.0.1:7880 30 && livekit_ok=1
+  fi
+  [[ "$livekit_ok" == 1 ]] || warn "Der LiveKit-Server läuft nicht."
+
+  # Point One at the local services. Cloud keys in the .env are left untouched but no longer used.
+  if [[ "$llm_ok" == 1 ]]; then
+    set_env OSONE_BRAIN_PROVIDER local
+    set_env OSONE_LOCAL_LLM_URL http://127.0.0.1:11434
+    set_env OSONE_LOCAL_LLM_MODEL "$LLM_MODEL"
+  fi
+  if [[ "$speech_ok" == 1 ]]; then
+    set_env OSONE_SPEECH local
+    set_env OSONE_SPEECH_URL http://127.0.0.1:8000
+    set_env OSONE_SPEECH_LANGUAGE de
+    set_env OSONE_LOCAL_STT_MODEL "$STT_MODEL"
+    set_env OSONE_LOCAL_TTS_MODEL "$TTS_MODEL"
+    set_env OSONE_LOCAL_TTS_VOICE "$tts_voice"
+    set_env OSONE_LOCAL_TTS_RATE "$tts_rate"
+    set_env OSONE_TURN_DETECTION vad
+  fi
+  if [[ "$livekit_ok" == 1 ]]; then
+    set_env LIVEKIT_URL ws://127.0.0.1:7880
+    set_env LIVEKIT_API_KEY devkey
+    set_env LIVEKIT_API_SECRET secret
+  fi
+  set_env JEV_TRANSPORT off
 fi
 
+say "OSone-Dienste starten"
+service osone-orchestrator "OSone orchestrator (state bus on 127.0.0.1:8787)" "$PREFIX/services/orchestrator" \
+  "$PREFIX/services/orchestrator/.venv/bin/uvicorn" osone_orchestrator.app:app --host 127.0.0.1 --port 8787
+started=0
+wait_for http://127.0.0.1:8787/health 30 && started=1
+[[ "$started" == 1 ]] || warn "Der Orchestrator antwortet nicht. Protokoll: $LOG_DIR/osone-orchestrator.log bzw. journalctl --user -u osone-orchestrator"
+
+voice_on=0
+if [[ "${OSONE_SKIP_VOICE:-0}" != "1" && "$llm_ok$speech_ok$livekit_ok" == "111" ]]; then
+  (cd "$PREFIX/services/voice" && .venv/bin/python -m osone_voice.worker download-files) || warn "Zusatzdateien für den Voice-Dienst konnten nicht geladen werden."
+  service osone-voice "OSone voice worker (One listens and speaks)" "$PREFIX/services/voice" \
+    "$PREFIX/services/voice/.venv/bin/python" -m osone_voice.worker start
+  voice_on=1
+fi
+
+state() { [[ "$1" == 1 ]] && echo "bereit" || echo "NICHT bereit"; }
 cat <<DONE
 
 OSone ist installiert.
@@ -113,9 +228,12 @@ OSone ist installiert.
   App starten:        Anwendungsmenü → "OSone"   (oder im Terminal: osone)
   Nur Oberfläche:     OSONE_PREVIEW=home osone
   Einstellungen:      $ENV_FILE
-  Orchestrator:       $([[ "$started" == 1 ]] && echo "läuft (startet bei jeder Anmeldung)" || echo "nicht gestartet")
 
-Sprache und Hintergrundarbeit brauchen noch Zugangsschlüssel in der .env
-(siehe docs/ubuntu.md). Danach den Sprachdienst einschalten mit:
-  systemctl --user enable --now osone-voice
+  Orchestrator:       $(state "$started")
+  Sprachmodell:       $(state "$llm_ok")  ($LLM_MODEL über Ollama)
+  Sprache:            $(state "$speech_ok")  (Stimme: ${tts_voice:-?})
+  Audioverbindung:    $(state "$livekit_ok")
+  One hört zu:        $([[ "$voice_on" == 1 ]] && echo "ja, der Voice-Dienst läuft" || echo "nein")
+
+Alles läuft auf diesem Rechner. Hintergrundarbeit (Hermes-Agent) ist noch nicht eingerichtet.
 DONE

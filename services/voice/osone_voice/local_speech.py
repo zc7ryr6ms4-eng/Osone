@@ -33,8 +33,8 @@ class LocalSpeech:
 
     @classmethod
     def from_env(cls) -> LocalSpeech:
-        tts_model = _env("OSONE_LOCAL_TTS_MODEL", "speaches-ai/piper-de_DE-kerstin-low")
-        tts_voice = _env("OSONE_LOCAL_TTS_VOICE", "kerstin")
+        tts_model = _env("OSONE_LOCAL_TTS_MODEL", "speaches-ai/piper-de_DE-ramona-low")
+        tts_voice = _env("OSONE_LOCAL_TTS_VOICE", "ramona")
         tts_rate = int(_env("OSONE_LOCAL_TTS_RATE", "16000"))
         return cls(
             enabled=_env("OSONE_SPEECH", "fish").lower() == "local",
