@@ -194,7 +194,7 @@ class TubeBuilder {
       const sinT = Math.sin(theta);
       const cosT = Math.cos(theta);
 
-      // 1) True 3D OS1 double-helix / infinity curve, spinning around X.
+      // 1) True 3D OSone double-helix / infinity curve, spinning around X.
       const hx = L * sinT;
       const hyRaw = R * Math.cos(3 * theta);
       const hzRaw = R * Math.sin(2 * theta);
@@ -417,7 +417,7 @@ export interface InfinityLoaderOptions {
   mode?: "startup" | "waking";
   /** Fixed square canvas size in CSS px; if omitted, scales responsively to viewport. */
   fixedSize?: number;
-  /** Filament tint hex (defaults to OS1 warm white #fffdf9). */
+  /** Filament tint hex (defaults to OSone warm white #fffdf9). */
   color?: number;
   /** Optional hook to read live playback time (in seconds from audio start) for 0ms drift sync. */
   getAudioTime?: () => number | null;
@@ -428,7 +428,7 @@ export interface InfinityLoaderOptions {
 }
 
 /**
- * Cinema-grade 3D OS1 infinity-helix → ring WebGL renderer.
+ * Cinema-grade 3D OSone infinity-helix → ring WebGL renderer.
  *
  * Uses a single continuous closed 3D parametric curve with rotation-minimizing (Bishop)
  * frames, custom filmic Fresnel/depth shaders, a volumetric glow halo, and a gossamer

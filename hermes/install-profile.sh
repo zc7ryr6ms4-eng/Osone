@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Install (or refresh) the `samantha` Hermes profile & OS1 plugins from this repo.
+# Install (or refresh) the `one` Hermes profile & OSone plugins from this repo.
 # Usage: hermes/install-profile.sh [path-to-repo-.env]
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 repo_env="${1:-$here/../.env}"
 hermes_root="${HERMES_HOME_ROOT:-${HOME:?HOME must be set}/.hermes}"
-dest="${hermes_root}/profiles/samantha"
+dest="${hermes_root}/profiles/one"
 
 mkdir -p "$dest" "${hermes_root}/plugins"
 real_root="$(realpath "$hermes_root")"
@@ -49,5 +49,5 @@ PY
 fi
 install -m 600 "$tmp" "$dest/.env"
 
-echo "Installed profile + OS1 plugins to $dest"
-echo "Next: hermes -p samantha gateway run   (API server on 127.0.0.1:8642)"
+echo "Installed profile + OSone plugins to $dest"
+echo "Next: hermes -p one gateway run   (API server on 127.0.0.1:8642)"

@@ -118,7 +118,7 @@ From [docs.typesafe.ai/model-jaggedness](https://docs.typesafe.ai/model-jaggedne
 | **`@json-render/core`** (v0.21+) | Composes validated flat UI `Spec` trees from app-owned atomic component candidates | `experimental_createEvaluator({ model: "typesafe-ai/jev" })`, `experimental_composeSpec` | ~0.88s batched 2-step layout composition vs ~3.68s LLM JSON streaming. Experimental API (`pin exact versions`); requires Vercel AI Gateway access (`AI_GATEWAY_API_KEY`); cannot invent open-ended prose/data. |
 | **`jev-ui`** | Declarative React GenUI primitives | `<JevProvider>`, `<Branch>`, `<Rank mode="compete\|grade">`, `<Gate>`, `useScore`, `useTimeOnScreen`, `JevCost` | Auto-batches all decisions in one render pass, semantic `time_spent` bucketing, built-in `live`/`record`/`replay`/`mock` transports for offline E2E testing. Great for React apps; abstracts away `Box`/vision. |
 | **`@attuneui/jev`** | Server-side realtime adaptive UI loop | `buildRound`, `readRound`, `askJev`, `createRealtimeJevClient` | Great reference pattern for strict `budgetMs`, `AbortSignal` cancellation, fallback logging, and standard UX judgments (`goal`, `rel_<panel>`, `struggling`, `layout`, `expertise`, `next_action`). |
-| **CopilotKit + AG-UI** | Agent-to-UI state transport | Shared state + `choosePanel` with `@typesafe-ai/sdk` | Useful if building on CopilotKit/AG-UI streams; unnecessary overhead if building a custom voice-first OS1 canvas. |
+| **CopilotKit + AG-UI** | Agent-to-UI state transport | Shared state + `choosePanel` with `@typesafe-ai/sdk` | Useful if building on CopilotKit/AG-UI streams; unnecessary overhead if building a custom voice-first OSone canvas. |
 
 ## 7. Primary Documentation Links
 

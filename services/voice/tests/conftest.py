@@ -12,7 +12,7 @@ URL_VARS = ("DATABASE_URL", "HERMES_API_URL", "ORCHESTRATOR_URL", "ORCHESTRATOR_
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    os.environ["OS1_SKIP_DOTENV"] = "1"
+    os.environ["OSONE_SKIP_DOTENV"] = "1"
     for var in URL_VARS:
         val = os.environ.get(var, "").strip()
         if not val:

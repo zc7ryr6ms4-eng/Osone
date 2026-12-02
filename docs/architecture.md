@@ -1,10 +1,10 @@
-# OS1 / Samantha — System Architecture
+# OSone / One — System Architecture
 
 *Version 2 · 2026-11-22 · merges the Claude and Gemini planning proposals*
 
-This is the working architecture for `os1-her`. It sits on top of the research in [`docs/research/`](research/), [`os1-generative-ui-architecture.md`](os1-generative-ui-architecture.md), [`jev-reference.md`](jev-reference.md) and [`composio-architecture.md`](composio-architecture.md). Where this doc and those disagree, this doc wins (see §15).
+This is the working architecture for `osone-her`. It sits on top of the research in [`docs/research/`](research/), [`osone-generative-ui-architecture.md`](osone-generative-ui-architecture.md), [`jev-reference.md`](jev-reference.md) and [`composio-architecture.md`](composio-architecture.md). Where this doc and those disagree, this doc wins (see §15).
 
-**Design source:** OS1 — Her design tokens: coral `#CD4F33`, studio cream `#EDD7BD`, paper `#FFFDF9`, ink `#38281E`; DM Sans, DM Mono, Mrs Saint Delafield.
+**Design source:** OSone — Her design tokens: coral `#CD4F33`, studio cream `#EDD7BD`, paper `#FFFDF9`, ink `#38281E`; DM Sans, DM Mono, Mrs Saint Delafield.
 
 ---
 
@@ -21,13 +21,13 @@ This is the working architecture for `os1-her`. It sits on top of the research i
 ## 2. System Diagram
 
 ```
- OS1 client (desktop app + Pocket; Paper design)
+ OSone client (desktop app + Pocket; Paper design)
   ├─ mic / speaker ────────────── LiveKit room (WebRTC audio) ──────────┐
-  ├─ renders UI state ◀── WS /os1/events ──┐                            │
-  ├─ sends taps/pills ─── POST /os1/actions┤                            │
+  ├─ renders UI state ◀── WS /osone/events ──┐                            │
+  ├─ sends taps/pills ─── POST /osone/actions┤                            │
   └─ Cua Driver (embedded, bounded) ───────┼── outbound tunnel ──┐      │
                                            │                     │      │
- ┌─ OS1 ORCHESTRATOR (state bus) ──────────┴───────┐             │      │
+ ┌─ OSone ORCHESTRATOR (state bus) ──────────┴───────┐             │      │
  │  UI state patches · speakable-pill resolver     │◀─ transcript/voice state ─┐
  │  Jev director tick + hysteresis choreographer   │             │      │     │
  │  PendingAction bus + 60 s undo queue            │             │      │     │
@@ -42,11 +42,11 @@ This is the working architecture for `os1-her`. It sits on top of the research i
                 │                                  │  Fish TTS WS (Voice I / II)     │
                 │                                  └───────────────┬─────────────────┘
                 ▼                                                  │ /v1/runs · /steer · /approval
- ┌─ ORGO VM "Samantha's computer" (always on) ─────────────────────▼──────────────┐
- │  HERMES — profile `samantha`                                                    │
+ ┌─ ORGO VM "One's computer" (always on) ─────────────────────▼──────────────┐
+ │  HERMES — profile `one`                                                    │
  │   SOUL.md · MEMORY.md/USER.md · skills · cron/heartbeat · delegate_tool         │
  │   native: computer_use + browser + terminal  → this VM's own desktop            │
- │   plugins: os1_ui · os1_memory · os1_composio · fish-audio (voice notes)        │
+ │   plugins: osone_ui · osone_memory · osone_composio · fish-audio (voice notes)        │
  │   MCP: user_computer  ◀──────────────────────── tunnel from the client ─────────┘
  └─────────────────────────────────────────────────────────────────────────────────┘
         ▲ webhooks
@@ -105,9 +105,9 @@ Spoken tweaks ("a little warmer", "slow down") adjust speed/temperature plus a s
 
 ---
 
-## 4b. Option: Fish Live 3 as Samantha's Voice (tested 2026-11-22)
+## 4b. Option: Fish Live 3 as One's Voice (tested 2026-11-22)
 
-**Verified:** a Fish Agent with `voice.engine: "live3"` and `llm.custom` calls our own OpenAI-compatible endpoint for every reply and speaks our exact words. Live 3 owns listening, turn-taking, backchannels ("mm-hmm") and voice; our endpoint owns the words. Test: greeting + one text turn both hit the probe endpoint (`model: "samantha"`, `session_id`, full message history, built-in `_end_call` tool); about 0.5 s from message to speech through a tunnel.
+**Verified:** a Fish Agent with `voice.engine: "live3"` and `llm.custom` calls our own OpenAI-compatible endpoint for every reply and speaks our exact words. Live 3 owns listening, turn-taking, backchannels ("mm-hmm") and voice; our endpoint owns the words. Test: greeting + one text turn both hit the probe endpoint (`model: "one"`, `session_id`, full message history, built-in `_end_call` tool); about 0.5 s from message to speech through a tunnel.
 
 | | Our cascade (current) | Fish Live 3 + our brain |
 |---|---|---|
@@ -130,19 +130,19 @@ Spoken tweaks ("a little warmer", "slow down") adjust speed/temperature plus a s
 
 ## 4c. The Brain and the Two Voice Engines (built 2026-11-22)
 
-Hermes is no longer in the per-turn path. Every spoken turn is answered by **the brain** (`services/voice/os1_voice/brain.py`): one streaming Claude call (`OS1_FAST_MODEL`, default `claude-sonnet-5-5`, thinking `between_tools`, effort `low`, server-side refusal fallback) with SOUL.md + voice rules as a frozen, cached system prompt and the per-turn routing note as a mid-conversation system message. Measured: first token ~0.56–0.7 s with a warm cache (vs ~12 s through Hermes). Hermes runs the work on Opus and receives each conversation's transcript at the end for long-term memory.
+Hermes is no longer in the per-turn path. Every spoken turn is answered by **the brain** (`services/voice/osone_voice/brain.py`): one streaming Claude call (`OSONE_FAST_MODEL`, default `claude-sonnet-5-5`, thinking `between_tools`, effort `low`, server-side refusal fallback) with SOUL.md + voice rules as a frozen, cached system prompt and the per-turn routing note as a mid-conversation system message. Measured: first token ~0.56–0.7 s with a warm cache (vs ~12 s through Hermes). Hermes runs the work on Opus and receives each conversation's transcript at the end for long-term memory.
 
-Turn decisions live in `turns.py` (`TurnEngine` + `WorkManager`), shared by both engines. `OS1_VOICE_ENGINE` picks the engine:
+Turn decisions live in `turns.py` (`TurnEngine` + `WorkManager`), shared by both engines. `OSONE_VOICE_ENGINE` picks the engine:
 
 | | `drama3` | `live3` |
 |---|---|---|
-| Runs in | `os1_voice.worker` (LiveKit Agents) | `os1_voice.brain_server` (Fish Live 3 custom LLM, public HTTPS) |
+| Runs in | `osone_voice.worker` (LiveKit Agents) | `osone_voice.brain_server` (Fish Live 3 custom LLM, public HTTPS) |
 | Voice | Exact Drama 3 clone, bracket cues | Live 3 recreation, full duplex + backchannels |
-| UI state | LiveKit participant attributes | app polls the brain server: `GET /os1/sessions/{id}/poll` (1 s; Cloudflare quick tunnels hold long-lived SSE bodies, so the SSE endpoint is for direct connections only) |
+| UI state | LiveKit participant attributes | app polls the brain server: `GET /osone/sessions/{id}/poll` (1 s; Cloudflare quick tunnels hold long-lived SSE bodies, so the SSE endpoint is for direct connections only) |
 | Run results | worker speaks them | app relays them as `user.message` |
-| Onboarding | worker (Operator → Samantha in one room) | worker, then `os1.handoff=live3` → app joins the Fish session |
+| Onboarding | worker (Operator → One in one room) | worker, then `osone.handoff=live3` → app joins the Fish session |
 
-**Deployed on Orgo VM (2026-11-22):** supervisor programs `os1-brain` (:8788) plus Cloudflare quick tunnels `os1-tunnel-orchestrator` / `os1-tunnel-brain`; `scripts/deploy_orgo.py` records the URLs and re-points the Fish agent when the brain URL changes. Both engines verified end to end there, including a background run on Opus narrated back. Quick-tunnel URLs change when a tunnel restarts; a named Cloudflare tunnel (or lifting the Orgo public-URL sign-in gate) makes them permanent.
+**Deployed on Orgo VM (2026-11-22):** supervisor programs `osone-brain` (:8788) plus Cloudflare quick tunnels `osone-tunnel-orchestrator` / `osone-tunnel-brain`; `scripts/deploy_orgo.py` records the URLs and re-points the Fish agent when the brain URL changes. Both engines verified end to end there, including a background run on Opus narrated back. Quick-tunnel URLs change when a tunnel restarts; a named Cloudflare tunnel (or lifting the Orgo public-URL sign-in gate) makes them permanent.
 
 Setup for `live3`: run the brain server behind public HTTPS, then `python3 scripts/fish_live3_agent.py https://<brain-url>` (creates/updates and publishes the Fish agent, writes `FISH_AGENT_ID`).
 
@@ -156,7 +156,7 @@ On each final STT utterance:
 1. **Orchestrator matches first** (normalized exact + fuzzy match against visible phrases). A confident match dispatches the action directly, with no LLM call: lowest latency, fully deterministic.
 2. Otherwise the utterance goes to the shell LLM, which also sees the visible phrases so it can resolve near-misses ("the later one").
 
-Taps on the same pills go through `POST /os1/actions` and take the identical path.
+Taps on the same pills go through `POST /osone/actions` and take the identical path.
 
 ---
 
@@ -166,23 +166,23 @@ Jev (~100 ms, typed answers, never acts) handles fast decisions so no LLM round 
 
 | Decision | Where | Fallback |
 |---|---|---|
-| **Turn routing**: `chat` / `work` / `control` / `chip` / `ignore`, plus run target, control action (status, change, stop, approve, deny) and warmth, in one speculative fan-out | `services/voice/os1_voice/router.py` | `chat` |
+| **Turn routing**: `chat` / `work` / `control` / `chip` / `ignore`, plus run target, control action (status, change, stop, approve, deny) and warmth, in one speculative fan-out | `services/voice/osone_voice/router.py` | `chat` |
 | **Addressed to her?** (always-on mic: ignore speech to someone else in the room) | router | treat as addressed |
 | **Onboarding**: Q1 hesitance, Q2 voice choice, Q3 "answer turned personal" cut-off | `onboarding.py` | filler/keyword heuristics, 12 s timer |
-| Tone hint from `warmth` → softer delivery cues for Drama 3 | `samantha.py` | none |
+| Tone hint from `warmth` → softer delivery cues for Drama 3 | `one.py` | none |
 | *Later:* surface timing + mood (§6), attention triage (§10), memory gating (§9), email keeper scoring (day one), "worth interrupting now?" for run results, approval stakes cross-check (§8), Opus vs. faster model for a delegated task | orchestrator / worker | — |
 
-Routing replaces the voice shell's 5 tools: the fast model only talks. `work` starts a Hermes run on Opus (`samantha-work` route) and she acknowledges in one line; results return as a `<background-update>` turn she narrates. Exact say-chip matches skip Jev entirely.
+Routing replaces the voice shell's 5 tools: the fast model only talks. `work` starts a Hermes run on Opus (`one-work` route) and she acknowledges in one line; results return as a `<background-update>` turn she narrates. Exact say-chip matches skip Jev entirely.
 
-## 5c. First Run (Operator → Samantha)
+## 5c. First Run (Operator → One)
 
-Phases (published as `os1.phase`): `preflight → operator_welcome → operator_q1 (→ operator_q1_hesitance) → operator_q2 → operator_q3 → initiating → samantha_first_meeting → active`.
+Phases (published as `osone.phase`): `preflight → operator_welcome → operator_q1 (→ operator_q1_hesitance) → operator_q2 → operator_q3 → initiating → one_first_meeting → active`.
 
-- The Operator is a deterministic LiveKit agent with its own Fish voice (`FISH_OPERATOR_VOICE_ID`); it never calls an LLM. Lines live in `services/voice/os1_voice/onboarding_script.yaml` (original OS1 wording following the film's beats).
-- Q2 picks Samantha's Drama 3 voice. The handoff is a LiveKit agent swap, so the room stays up while the TTS voice changes.
+- The Operator is a deterministic LiveKit agent with its own Fish voice (`FISH_OPERATOR_VOICE_ID`); it never calls an LLM. Lines live in `services/voice/osone_voice/onboarding_script.yaml` (original OSone wording following the film's beats).
+- Q2 picks One's Drama 3 voice. The handoff is a LiveKit agent swap, so the room stays up while the TTS voice changes.
 - During `initiating` (Paper 03, ~6 s): the profile is marked onboarded, and the interview dossier is written to Hermes memory via a background run.
-- Samantha wakes with "Hello, I'm here." and a first-meeting overlay on top of SOUL.md; when she names herself, the naming surface (Paper 05) appears.
-- Dev: Develop → Replay Onboarding resets the profile (`POST /os1/dev/reset-onboarding`).
+- One wakes with "Hello, I'm here." and a first-meeting overlay on top of SOUL.md; when she names herself, the naming surface (Paper 05) appears.
+- Dev: Develop → Replay Onboarding resets the profile (`POST /osone/dev/reset-onboarding`).
 
 **Day one (slices 3–4):** permission gate, bulk email audit with Jev keeper scoring and the inbox surfaces (07/08), contact sorting and VIP seeding, Drive/local folder plan with reversible moves only. Bulk delete goes to Gmail Trash behind one read-back confirmation plus the undo queue.
 
@@ -211,7 +211,7 @@ Three layers.
 | `camera` | P3 Show me — camera | Jev Box + vision model |
 | `modal_*` | S2 Modals (asking, interrupting, forgetting) | PendingAction + triage |
 
-**Layer 3 — "Made just now" cards (Paper 12).** A small, strict card catalog (`ComparisonCard`, `ChoicePairCard`, `QuickDecisionCard`, `AudioSketchCard`, `ReadbackConfirmCard`, `TimelineCard`, `DraftPreviewCard`), each with a schema and required `speakablePhrase` on every control. Hermes emits a card spec directly through the `os1_ui` plugin tool `present_canvas(cards[])`. The plugin validates it against the catalog schema; the orchestrator reads it from the run's `tool.completed` event and holds it as a *pending surface* until Jev / an explicit request shows it. `@json-render/core` is an optional later optimization (experimental, needs Vercel AI Gateway), not a dependency.
+**Layer 3 — "Made just now" cards (Paper 12).** A small, strict card catalog (`ComparisonCard`, `ChoicePairCard`, `QuickDecisionCard`, `AudioSketchCard`, `ReadbackConfirmCard`, `TimelineCard`, `DraftPreviewCard`), each with a schema and required `speakablePhrase` on every control. Hermes emits a card spec directly through the `osone_ui` plugin tool `present_canvas(cards[])`. The plugin validates it against the catalog schema; the orchestrator reads it from the run's `tool.completed` event and holds it as a *pending surface* until Jev / an explicit request shows it. `@json-render/core` is an optional later optimization (experimental, needs Vercel AI Gateway), not a dependency.
 
 ---
 
@@ -221,7 +221,7 @@ Three layers.
 |---|---|---|
 | 0 | Orchestrator | Pill resolution (no LLM) |
 | 1 | Voice shell | The 5 delegation tools only |
-| 2 | Hermes | Native tools, `computer_use`, `browser`, `terminal`, `delegate_tool`, cron, `os1_ui`, `os1_memory`, `os1_composio`, `user_computer` MCP, `fish_audio` |
+| 2 | Hermes | Native tools, `computer_use`, `browser`, `terminal`, `delegate_tool`, cron, `osone_ui`, `osone_memory`, `osone_composio`, `user_computer` MCP, `fish_audio` |
 
 **Routing ladder** (in `SOUL.md` or a Hermes skill): Composio API → browser on her computer → her desktop → **your computer (last resort, only for things that exist only there).**
 
@@ -256,11 +256,11 @@ Two stores of record, one optional model:
 
 | Store | Role | Delete ("Yes, forget it") |
 |---|---|---|
-| **OS1 memory ledger** (Postgres/SQLite, orchestrator) | What the user sees and controls. Dated moments in 5 categories: People, Places, Things you love, Things that hurt, Promises | Hard delete by id; cascade below |
-| **Hermes memory** (`MEMORY.md`, `USER.md`, session FTS) | Working facts and transcripts the agent uses | `os1_memory.forget` purges matching entries and redacts session records |
+| **OSone memory ledger** (Postgres/SQLite, orchestrator) | What the user sees and controls. Dated moments in 5 categories: People, Places, Things you love, Things that hurt, Promises | Hard delete by id; cascade below |
+| **Hermes memory** (`MEMORY.md`, `USER.md`, session FTS) | Working facts and transcripts the agent uses | `osone_memory.forget` purges matching entries and redacts session records |
 | **Honcho** (optional) | Dialectic user model across sessions | **Gate:** enable only if its API can delete messages *and* derived conclusions. Otherwise leave off; a model you can't forget breaks screen 15's promise |
 
-**Writing:** Jev's `worth_remembering` (≥ 0.7) + `memory_kind` decide *whether* and *which category*; Hermes writes the 1–2 sentence text through `os1_memory.remember` (Jev cannot write prose). The UI shows the "remembered" shimmer.
+**Writing:** Jev's `worth_remembering` (≥ 0.7) + `memory_kind` decide *whether* and *which category*; Hermes writes the 1–2 sentence text through `osone_memory.remember` (Jev cannot write prose). The UI shows the "remembered" shimmer.
 
 **Reading:** before each shell turn and Jev tick, the orchestrator sends a small pre-filtered shortlist (~300–500 tokens).
 
@@ -270,7 +270,7 @@ Two stores of record, one optional model:
 
 ## 10. Connectors (Composio)
 
-**Integration:** an `os1_composio` Hermes plugin wrapping the Composio Python SDK (one Tool Router session per user, sandbox on for bulk jobs). The plugin path is needed because Paper 13's per-app policy changes at runtime. The hosted MCP endpoint is fine for the first day of prototyping only.
+**Integration:** an `osone_composio` Hermes plugin wrapping the Composio Python SDK (one Tool Router session per user, sandbox on for bulk jobs). The plugin path is needed because Paper 13's per-app policy changes at runtime. The hosted MCP endpoint is fine for the first day of prototyping only.
 
 **Connector policy table** (orchestrator, per user), matching Paper 13:
 
@@ -301,7 +301,7 @@ Spoken changes ("stop reading my messages", "always ask before paying") update t
 - Keep your personal secrets off her desktop session; a prompt-injected page could read anything there.
 
 ### Your computer (Cua Driver)
-- The OS1 desktop app embeds `cua-driver` via `EmbeddedCuaDriverHost`, so macOS permissions belong to OS1.
+- The OSone desktop app embeds `cua-driver` via `EmbeddedCuaDriverHost`, so macOS permissions belong to OSone.
 - `bounded` mode with a v3 capability manifest (allowlisted apps/folders, `desktop.display: false`, no Terminal / Keychain / System Settings / password managers). `CUA_DRIVER_RS_TELEMETRY_ENABLED=0`.
 - The app opens an **outbound** authenticated tunnel; Hermes sees it as a separately named `user_computer` MCP server. The driver's HTTP port is never exposed.
 - **Paper 09:** activity events fill "What I'm doing"; "let me drive" (voice or hotkey) runs `cua-driver revoke --all`.
@@ -310,7 +310,7 @@ Spoken changes ("stop reading my messages", "always ask before paying") update t
 
 ## 12. Deployment Topology
 
-- **Orgo VM (always on):** Hermes gateway (`samantha`), optionally the orchestrator and voice worker too.
+- **Orgo VM (always on):** Hermes gateway (`one`), optionally the orchestrator and voice worker too.
 - **LiveKit:** LiveKit Cloud to start.
 - **Client:** desktop app on your machine (holds Cua + tunnel) and Pocket on the phone.
 - **Secrets** (`TYPESAFE_API_KEY`, `FISH_API_KEY`, `COMPOSIO_API_KEY`, `ORGO_API_KEY`, `API_SERVER_KEY`) live server-side only.
@@ -321,10 +321,10 @@ Hermes goes on Orgo from day one: running it locally first would let `computer_u
 
 ## 13. Build Order (vertical slices)
 
-1. **Voice + presence core.** `samantha` profile on Orgo; LiveKit worker with Fish TTS (both voices), STT, turn detection, LLM = Hermes chat completions for now; client shell with Paper tokens, `home` horizon, voice line, say chips.
+1. **Voice + presence core.** `one` profile on Orgo; LiveKit worker with Fish TTS (both voices), STT, turn detection, LLM = Hermes chat completions for now; client shell with Paper tokens, `home` horizon, voice line, say chips.
 2. **Dual brain + state bus.** Orchestrator; 5-tool shell over `/v1/runs`; swarm shapes from run events; PendingAction + undo; pill resolver.
 3. **Generative UI + memory.** Jev director (mock → live); `made_just_now` via `present_canvas`; `memory` surface + ledger + forget cascade.
-4. **Connectors + proactivity.** `os1_composio` plugin with policy table; Gmail / Calendar / Drive / Spotify; triggers → triage → interrupt modal; inbox cascade.
+4. **Connectors + proactivity.** `osone_composio` plugin with policy table; Gmail / Calendar / Drive / Spotify; triggers → triage → interrupt modal; inbox cascade.
 5. **Two computers.** Her computer surface + noVNC; then Cua embedded in the desktop app + tunnel + "let me drive".
 
 ---
@@ -332,7 +332,7 @@ Hermes goes on Orgo from day one: running it locally first would let `computer_u
 ## 14. Open Decisions & Things to Verify
 
 **Decided**
-- **Client: fresh Electron + React + TypeScript app.** UI lives in its own package (`packages/ui`) so the shell could later move to Tauri without touching surfaces. LiveKit JS SDK for audio, WebSocket for `/os1/events`, noVNC for "Show me". Cua embeds via the documented `@trycua/cua-driver` `EmbeddedCuaDriverHost` in the Electron main process (binary outside ASAR). iPhone Pocket app comes later (small SwiftUI or React Native app).
+- **Client: fresh Electron + React + TypeScript app.** UI lives in its own package (`packages/ui`) so the shell could later move to Tauri without touching surfaces. LiveKit JS SDK for audio, WebSocket for `/osone/events`, noVNC for "Show me". Cua embeds via the documented `@trycua/cua-driver` `EmbeddedCuaDriverHost` in the Electron main process (binary outside ASAR). iPhone Pocket app comes later (small SwiftUI or React Native app).
 - **Backend: Python** for the voice worker, orchestrator and Hermes plugins.
 - **Voice: Fish `drama-3`.**
 - **Models: hosted only, no local model.** Hermes main brain: Claude Opus 5.5 (`claude-opus-5-5`). Voice shell: whichever of Gemini Neon 4 / a fast Claude model has the lowest time-to-first-token with reasoning off (measure in slice 1). Thinking Machines Inkling was evaluated and dropped.
@@ -357,6 +357,6 @@ Hermes goes on Orgo from day one: running it locally first would let `computer_u
 ## 15. Supersedes
 
 - [`composio-architecture.md`](composio-architecture.md): no Composio tools on the voice model; no two-tier sessions; runtime is Hermes + LiveKit/Fish, not OpenAI Realtime / Gemini Live; plugin over hosted MCP; Hermes approvals instead of `requireApproval`.
-- [`os1-generative-ui-architecture.md`](os1-generative-ui-architecture.md): surface catalog replaced by §6 (from Paper); Jev memory feeds the ledger rather than being its own store; `json-render` optional.
+- [`osone-generative-ui-architecture.md`](osone-generative-ui-architecture.md): surface catalog replaced by §6 (from Paper); Jev memory feeds the ledger rather than being its own store; `json-render` optional.
 - [`research/cua-driver-mcp-computer-use.md`](research/cua-driver-mcp-computer-use.md): with Hermes on Orgo, its native `computer_use` drives *her* VM; your machine is always reached via Pattern D (embedded host + outbound tunnel).
 - [`research/README.md`](research/README.md) staged plan: replaced by §13.

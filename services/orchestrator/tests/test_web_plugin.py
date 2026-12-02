@@ -1,4 +1,4 @@
-"""os1_web: no request leaves the machine without a matching, user-given approval."""
+"""osone_web: no request leaves the machine without a matching, user-given approval."""
 
 from __future__ import annotations
 
@@ -8,19 +8,19 @@ from pathlib import Path
 
 import pytest
 
-PLUGIN = Path(__file__).resolve().parents[3] / "hermes" / "plugins" / "os1_web" / "__init__.py"
+PLUGIN = Path(__file__).resolve().parents[3] / "hermes" / "plugins" / "osone_web" / "__init__.py"
 
 
 @pytest.fixture
 def plugin(monkeypatch):
-    spec = importlib.util.spec_from_file_location("os1_web_plugin", PLUGIN)
+    spec = importlib.util.spec_from_file_location("osone_web_plugin", PLUGIN)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
 
     state = {"pending": {}, "approved": {}, "n": 0, "fetched": []}
 
     def fake_orch(method, path, payload=None):
-        if path == "/os1/approvals":
+        if path == "/osone/approvals":
             state["n"] += 1
             pid = f"pa_{state['n']}"
             state["pending"][pid] = payload
@@ -93,6 +93,6 @@ def test_no_fetch_without_or_with_wrong_approval(plugin):
 
 def test_local_and_non_http_addresses_are_refused(plugin):
     mod, _approve, state = plugin
-    for url in ("http://127.0.0.1:8787/os1/state", "http://intranet.test/", "file:///etc/passwd", "https://user:pw@example.org/"):
+    for url in ("http://127.0.0.1:8787/osone/state", "http://intranet.test/", "file:///etc/passwd", "https://user:pw@example.org/"):
         assert not call(mod, url=url)["ok"], url
     assert state["pending"] == {} and state["fetched"] == []

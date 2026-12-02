@@ -7,9 +7,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from os1_voice.cues import strip_cues, strip_cues_stream
-from os1_voice.onboarding import Dossier, judge_hesitant, judge_voice, load_script
-from os1_voice.router import Route, RunRef, TurnRouter
+from osone_voice.cues import strip_cues, strip_cues_stream
+from osone_voice.onboarding import Dossier, judge_hesitant, judge_voice, load_script
+from osone_voice.router import Route, RunRef, TurnRouter
 
 
 def run(coro):
@@ -137,8 +137,8 @@ def test_dossier_memory_text():
 def test_hermes_sse_event_name_inside_json():
     import httpx
 
-    from os1_voice.config import Settings
-    from os1_voice.hermes import HermesRuns
+    from osone_voice.config import Settings
+    from osone_voice.hermes import HermesRuns
 
     body = (
         'id: 1\ndata: {"event": "message.delta", "delta": "Hi"}\n\n'
@@ -157,7 +157,7 @@ def test_hermes_sse_event_name_inside_json():
 
 
 def test_names_herself_only_when_naming():
-    from os1_voice.turns import names_herself
+    from osone_voice.turns import names_herself
 
     assert names_herself("Hm. One. I just picked it.")
     assert names_herself("You can call me One.")

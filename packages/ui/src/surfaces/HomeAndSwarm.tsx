@@ -42,14 +42,14 @@ export function HomeSurface({
       />
 
       {/* Top corners */}
-      <div className="os1-label" style={{ position: "fixed", top: 44, left: 52, display: "flex", gap: 12, alignItems: "center" }}>
+      <div className="osone-label" style={{ position: "fixed", top: 44, left: 52, display: "flex", gap: 12, alignItems: "center" }}>
         <span style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--paper)" }} />
         <span>One</span>
         <span style={{ color: "var(--on-coral-dim)" }}>
           {activeRuns.length > 0 ? `${activeRuns.length} running` : "Ruhiger Horizont"}
         </span>
       </div>
-      <div className="os1-mono" style={{ position: "fixed", top: 44, right: 52, color: "var(--on-coral-dim)" }}>
+      <div className="osone-mono" style={{ position: "fixed", top: 44, right: 52, color: "var(--on-coral-dim)" }}>
         Warmth {Math.round(mood.warmth * 100)}%
       </div>
 
@@ -84,7 +84,7 @@ export function HomeSurface({
                   key={run.id}
                   type="button"
                   onClick={() => onOpenSurface("swarm")}
-                  className="os1-glass"
+                  className="osone-glass"
                   style={{
                     padding: "16px 22px",
                     borderRadius: isCircle ? 999 : 24,
@@ -92,7 +92,7 @@ export function HomeSurface({
                     alignItems: "center",
                     gap: 14,
                     cursor: "pointer",
-                    animation: `os1-float ${4.2 + idx * 0.7}s ease-in-out infinite`,
+                    animation: `osone-float ${4.2 + idx * 0.7}s ease-in-out infinite`,
                     textAlign: "left",
                   }}
                 >
@@ -108,7 +108,7 @@ export function HomeSurface({
                   />
                   <div>
                     <div style={{ font: "400 15px/1.25 var(--font-sans)", color: "var(--paper)" }}>{run.label}</div>
-                    <div className="os1-mono" style={{ fontSize: 10, color: "var(--on-coral-dim)", marginTop: 3 }}>
+                    <div className="osone-mono" style={{ fontSize: 10, color: "var(--on-coral-dim)", marginTop: 3 }}>
                       {run.status === "waiting" ? "Braucht dein OK" : "Arbeitet im Hintergrund"}
                     </div>
                   </div>
@@ -117,7 +117,7 @@ export function HomeSurface({
             })}
           </div>
         ) : (
-          <p className="os1-lead" style={{ margin: 0, color: "var(--on-coral-dim)", textAlign: "center" }}>
+          <p className="osone-lead" style={{ margin: 0, color: "var(--on-coral-dim)", textAlign: "center" }}>
             Alles ist ruhig. Sprich einfach, wenn du so weit bist.
           </p>
         )}
@@ -163,18 +163,18 @@ export function SwarmSurface({
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
         <div>
-          <div className="os1-label" style={{ color: "var(--on-coral-dim)" }}>
+          <div className="osone-label" style={{ color: "var(--on-coral-dim)" }}>
             11 · Schwarm
           </div>
           <h2 style={{ margin: "6px 0 0", font: "200 40px/1.1 var(--font-sans)" }}>Viele von ihr</h2>
         </div>
-        <button type="button" className="os1-pill" onClick={onBack}>
+        <button type="button" className="osone-pill" onClick={onBack}>
           Zurück zum Gespräch
         </button>
       </div>
 
       <div
-        className="os1-scroll"
+        className="osone-scroll"
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))",
@@ -183,8 +183,8 @@ export function SwarmSurface({
         }}
       >
         {runs.length === 0 ? (
-          <div className="os1-glass" style={{ padding: 28, gridColumn: "1 / -1", textAlign: "center" }}>
-            <p className="os1-lead" style={{ margin: 0, color: "var(--on-coral-dim)" }}>
+          <div className="osone-glass" style={{ padding: 28, gridColumn: "1 / -1", textAlign: "center" }}>
+            <p className="osone-lead" style={{ margin: 0, color: "var(--on-coral-dim)" }}>
               Gerade läuft nichts im Hintergrund. Bitte One, etwas nachzusehen, dann kreist es hier.
             </p>
           </div>
@@ -195,17 +195,17 @@ export function SwarmSurface({
             return (
               <div
                 key={run.id}
-                className="os1-paper-card"
+                className="osone-paper-card"
                 style={{
                   padding: 22,
                   display: "grid",
                   gap: 14,
-                  animation: running ? `os1-float ${4.5 + (idx % 3) * 0.8}s ease-in-out infinite` : undefined,
+                  animation: running ? `osone-float ${4.5 + (idx % 3) * 0.8}s ease-in-out infinite` : undefined,
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
                   <span
-                    className="os1-mono"
+                    className="osone-mono"
                     style={{
                       fontSize: 11,
                       color: waiting ? "var(--crimson)" : running ? "var(--coral)" : "var(--sage)",
@@ -213,7 +213,7 @@ export function SwarmSurface({
                   >
                     ● {run.status}
                   </span>
-                  <span className="os1-mono" style={{ fontSize: 10, color: "var(--ink-dim)" }}>
+                  <span className="osone-mono" style={{ fontSize: 10, color: "var(--ink-dim)" }}>
                     {run.id.slice(0, 10)}
                   </span>
                 </div>
@@ -221,7 +221,7 @@ export function SwarmSurface({
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   <button
                     type="button"
-                    className="os1-pill-ink"
+                    className="osone-pill-ink"
                     onClick={() => onSay(`How is ${run.label} going?`)}
                   >
                     “Wie läuft's?”
@@ -229,7 +229,7 @@ export function SwarmSurface({
                   {(running || waiting) && (
                     <button
                       type="button"
-                      className="os1-pill-ink danger"
+                      className="osone-pill-ink danger"
                       onClick={() => onSay(`Stop ${run.label}`)}
                     >
                       “Stopp”

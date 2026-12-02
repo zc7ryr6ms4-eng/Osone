@@ -1,0 +1,7 @@
+name: osone_user_computer
+title: OSone User Computer (Cua Driver Tunnel)
+version: "0.1.0"
+description: "Last-resort bounded computer use on the user's own Ubuntu computer via the outbound authenticated Cua Driver tunnel."
+capabilities:
+  provides_tools:
+    - osone_user_computer

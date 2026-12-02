@@ -1,0 +1,7 @@
+name: osone_claude
+title: OSone Claude Code Bridge
+version: "0.1.0"
+description: "Lets One hand a task to the user's own Claude Code on this computer. Every single run needs the user's spoken OK."
+capabilities:
+  provides_tools:
+    - osone_claude

@@ -1,4 +1,4 @@
-"""os1_claude: no run without a matching, user-given approval."""
+"""osone_claude: no run without a matching, user-given approval."""
 
 from __future__ import annotations
 
@@ -9,12 +9,12 @@ from pathlib import Path
 
 import pytest
 
-PLUGIN = Path(__file__).resolve().parents[3] / "hermes" / "plugins" / "os1_claude" / "__init__.py"
+PLUGIN = Path(__file__).resolve().parents[3] / "hermes" / "plugins" / "osone_claude" / "__init__.py"
 
 
 @pytest.fixture
 def plugin(tmp_path, monkeypatch):
-    spec = importlib.util.spec_from_file_location("os1_claude_plugin", PLUGIN)
+    spec = importlib.util.spec_from_file_location("osone_claude_plugin", PLUGIN)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
 
@@ -26,12 +26,12 @@ def plugin(tmp_path, monkeypatch):
     fake = tmp_path / "claude"
     fake.write_text(f'#!/bin/sh\necho "$PWD|$2" >> "{marker}"\necho \'{{"result": "done"}}\'\n')
     fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
-    monkeypatch.setenv("OS1_CLAUDE_BIN", str(fake))
+    monkeypatch.setenv("OSONE_CLAUDE_BIN", str(fake))
 
     state = {"pending": {}, "approved": {}, "n": 0}
 
     def fake_orch(method, path, payload=None):
-        if path == "/os1/approvals":
+        if path == "/osone/approvals":
             state["n"] += 1
             pid = f"pa_{state['n']}"
             state["pending"][pid] = payload

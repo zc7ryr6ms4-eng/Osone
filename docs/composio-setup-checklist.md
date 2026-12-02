@@ -1,6 +1,6 @@
-# Composio Project Setup Checklist (`os1-her`)
+# Composio Project Setup Checklist (`osone-her`)
 
-Follow this checklist to provision and configure the Composio project(s) for **OS1-HER**.
+Follow this checklist to provision and configure the Composio project(s) for **OSone**.
 
 ---
 
@@ -8,18 +8,18 @@ Follow this checklist to provision and configure the Composio project(s) for **O
 
 - [ ] Sign in to the [Composio Dashboard](https://app.composio.dev).
 - [ ] Create two isolated projects under your organization:
-  - `os1-her-dev` (local development & staging)
-  - `os1-her-prod` (production)
+  - `osone-her-dev` (local development & staging)
+  - `osone-her-prod` (production)
 - [ ] *(Optional)* For automated provisioning, save your Organization API Key (`Settings → Organization`) as `COMPOSIO_ORG_API_KEY` and create projects via `POST /api/v3.1/org/owner/project/new` with `should_create_api_key: true`.
 
 ---
 
-## 2. Configure White-Label Branding (OS1 Onboarding)
+## 2. Configure White-Label Branding (OSone Onboarding)
 
 In each project under **Project Settings → White Labeling**:
 
-- [ ] Set **App Title** to `OS1`.
-- [ ] Export `assets/icon.svg` to a square PNG (256×256 to 1024×1024 px) and upload as the project **Logo**.
+- [ ] Set **App Title** to `OSone`.
+- [ ] Export `assets/osone.svg` to a square PNG (256×256 to 1024×1024 px) and upload as the project **Logo**.
 - [ ] Configure the Connect Link theme colors (warm coral/cream *Her* palette).
 
 ---
@@ -28,7 +28,7 @@ In each project under **Project Settings → White Labeling**:
 
 In **Project Settings → API Keys**:
 
-- [ ] Create a **Scoped Project API Key** for the OS1 runtime with:
+- [ ] Create a **Scoped Project API Key** for the OSone runtime with:
   - **Session management**: `Write` (or `Read/Write` if reading saved session configs)
   - **Session tool execution**: `Write`
   - **Triggers / Webhooks**: `Read/Write` (if creating user triggers dynamically from the backend)
@@ -64,8 +64,8 @@ Create Auth Configs in the Dashboard and copy their `ac_*` IDs into `.env`:
 
 Under **Sessions → Configs** in the Dashboard (if Session Configs are enabled on your project):
 
-- [ ] Create `os1-voice-core`: allowlist only the low-latency everyday toolkits/tools (e.g., Gmail read/draft, Calendar read/create, Spotify playback, Tasks). Save ID as `COMPOSIO_VOICE_SESSION_CONFIG_ID`.
-- [ ] Create `os1-background-worker`: broader toolkit set for async Tool Router + Remote Sandbox tasks. Save ID as `COMPOSIO_WORKER_SESSION_CONFIG_ID`.
+- [ ] Create `osone-voice-core`: allowlist only the low-latency everyday toolkits/tools (e.g., Gmail read/draft, Calendar read/create, Spotify playback, Tasks). Save ID as `COMPOSIO_VOICE_SESSION_CONFIG_ID`.
+- [ ] Create `osone-background-worker`: broader toolkit set for async Tool Router + Remote Sandbox tasks. Save ID as `COMPOSIO_WORKER_SESSION_CONFIG_ID`.
 
 ---
 

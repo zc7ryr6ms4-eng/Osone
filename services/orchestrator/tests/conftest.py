@@ -14,7 +14,7 @@ URL_VARS = ("DATABASE_URL", "HERMES_API_URL", "ORCHESTRATOR_URL", "ORCHESTRATOR_
 
 
 def _assert_local_test_env() -> None:
-    os.environ["OS1_SKIP_DOTENV"] = "1"
+    os.environ["OSONE_SKIP_DOTENV"] = "1"
     for var in URL_VARS:
         val = os.environ.get(var, "").strip()
         if not val:
@@ -25,13 +25,13 @@ def _assert_local_test_env() -> None:
                 f"ABORTING TESTS: {var} points to non-local host {host!r}. "
                 "Unset remote/production URLs before running pytest."
             )
-    state_dir = os.environ.get("OS1_STATE_DIR", "").strip()
+    state_dir = os.environ.get("OSONE_STATE_DIR", "").strip()
     if state_dir:
         resolved = Path(state_dir).resolve()
         tmp_root = Path(tempfile.gettempdir()).resolve()
         if not str(resolved).startswith(str(tmp_root)):
             raise pytest.UsageError(
-                f"ABORTING TESTS: OS1_STATE_DIR={resolved} is outside system temp dir {tmp_root}."
+                f"ABORTING TESTS: OSONE_STATE_DIR={resolved} is outside system temp dir {tmp_root}."
             )
 
 

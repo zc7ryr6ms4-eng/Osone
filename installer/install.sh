@@ -50,17 +50,17 @@ say "Einstellungen und Zugangstoken anlegen"
 ENV_FILE="$PREFIX/.env"
 [[ -f "$ENV_FILE" ]] || cp "$PREFIX/.env.example" "$ENV_FILE"
 chmod 600 "$ENV_FILE"
-token="$(sed -n 's/^OS1_CLIENT_TOKEN=//p' "$ENV_FILE" | head -n1 | sed 's/[[:space:]]*#.*$//' | tr -d "\"' ")"
+token="$(sed -n 's/^OSONE_CLIENT_TOKEN=//p' "$ENV_FILE" | head -n1 | sed 's/[[:space:]]*#.*$//' | tr -d "\"' ")"
 if [[ -z "$token" ]]; then
   token="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
-  if grep -q '^OS1_CLIENT_TOKEN=' "$ENV_FILE"; then
-    sed -i "s|^OS1_CLIENT_TOKEN=.*|OS1_CLIENT_TOKEN=$token|" "$ENV_FILE"
+  if grep -q '^OSONE_CLIENT_TOKEN=' "$ENV_FILE"; then
+    sed -i "s|^OSONE_CLIENT_TOKEN=.*|OSONE_CLIENT_TOKEN=$token|" "$ENV_FILE"
   else
-    printf '\nOS1_CLIENT_TOKEN=%s\n' "$token" >> "$ENV_FILE"
+    printf '\nOSONE_CLIENT_TOKEN=%s\n' "$token" >> "$ENV_FILE"
   fi
 fi
 mkdir -p "$CONFIG_DIR"
-( umask 077; printf 'OS1_ORCHESTRATOR_URL=http://127.0.0.1:8787\nOS1_CLIENT_TOKEN=%s\n' "$token" > "$CONFIG_DIR/desktop.env" )
+( umask 077; printf 'OSONE_ORCHESTRATOR_URL=http://127.0.0.1:8787\nOSONE_CLIENT_TOKEN=%s\n' "$token" > "$CONFIG_DIR/desktop.env" )
 
 say "Hintergrunddienste einrichten"
 mkdir -p "$UNIT_DIR"
@@ -70,7 +70,7 @@ Description=OSone orchestrator (state bus on 127.0.0.1:8787)
 
 [Service]
 WorkingDirectory=$PREFIX/services/orchestrator
-ExecStart=$PREFIX/services/orchestrator/.venv/bin/uvicorn os1_orchestrator.app:app --host 127.0.0.1 --port 8787
+ExecStart=$PREFIX/services/orchestrator/.venv/bin/uvicorn osone_orchestrator.app:app --host 127.0.0.1 --port 8787
 Restart=on-failure
 RestartSec=3
 
@@ -84,7 +84,7 @@ After=osone-orchestrator.service
 
 [Service]
 WorkingDirectory=$PREFIX/services/voice
-ExecStart=$PREFIX/services/voice/.venv/bin/python -m os1_voice.worker start
+ExecStart=$PREFIX/services/voice/.venv/bin/python -m osone_voice.worker start
 Restart=on-failure
 RestartSec=5
 
@@ -111,7 +111,7 @@ cat <<DONE
 OSone ist installiert.
 
   App starten:        Anwendungsmenü → "OSone"   (oder im Terminal: osone)
-  Nur Oberfläche:     OS1_PREVIEW=home osone
+  Nur Oberfläche:     OSONE_PREVIEW=home osone
   Einstellungen:      $ENV_FILE
   Orchestrator:       $([[ "$started" == 1 ]] && echo "läuft (startet bei jeder Anmeldung)" || echo "nicht gestartet")
 

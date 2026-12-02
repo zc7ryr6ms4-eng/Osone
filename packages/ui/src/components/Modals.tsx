@@ -44,7 +44,7 @@ export function PendingActionModal({
       }}
     >
       <div
-        className="os1-paper-card os1-fade"
+        className="osone-paper-card osone-fade"
         style={{
           width: "100%",
           maxWidth: 540,
@@ -54,7 +54,7 @@ export function PendingActionModal({
           border: highStakes ? "2px solid var(--crimson)" : undefined,
         }}
       >
-        <div className="os1-mono" style={{ fontSize: 11, color: highStakes ? "var(--crimson)" : "var(--coral)" }}>
+        <div className="osone-mono" style={{ fontSize: 11, color: highStakes ? "var(--crimson)" : "var(--coral)" }}>
           {eyebrow}
         </div>
         <h3 style={{ margin: 0, font: "300 28px/1.2 var(--font-sans)", color: "var(--ink)" }}>{action.title}</h3>
@@ -83,7 +83,7 @@ export function PendingActionModal({
               <button
                 key={opt.choice}
                 type="button"
-                className={`os1-pill-ink ${isDanger ? "danger" : isPrimary ? "primary" : ""}`}
+                className={`osone-pill-ink ${isDanger ? "danger" : isPrimary ? "primary" : ""}`}
                 onClick={() => onRespond(action.id, opt.choice)}
               >
                 “{opt.phrase}”
@@ -109,7 +109,7 @@ export function UndoToastBar({ toast, onUndo }: { toast: UndoToast; onUndo: (id:
 
   return (
     <div
-      className="os1-fade"
+      className="osone-fade"
       style={{
         position: "fixed",
         bottom: 72,
@@ -127,12 +127,12 @@ export function UndoToastBar({ toast, onUndo }: { toast: UndoToast; onUndo: (id:
       }}
     >
       <span style={{ font: "400 14px var(--font-sans)" }}>{toast.label}</span>
-      <span className="os1-mono" style={{ fontSize: 11, color: "var(--ink-dim)" }}>
+      <span className="osone-mono" style={{ fontSize: 11, color: "var(--ink-dim)" }}>
         {remaining}s
       </span>
       <button
         type="button"
-        className="os1-pill-ink primary"
+        className="osone-pill-ink primary"
         style={{ padding: "5px 12px", fontSize: 12 }}
         onClick={() => onUndo(toast.id)}
       >
@@ -146,11 +146,11 @@ export function UndoToastBar({ toast, onUndo }: { toast: UndoToast; onUndo: (id:
 export function RememberedShimmerBadge({ shimmer }: { shimmer: RememberedShimmer }) {
   return (
     <div
-      className="os1-toast"
+      className="osone-toast"
       style={{
         background: "rgba(255, 253, 249, 0.22)",
         border: "1px solid rgba(255, 253, 249, 0.45)",
-        animation: "os1-fade 300ms var(--ease-soft) both, os1-pulse-ring 1.8s ease-out infinite",
+        animation: "osone-fade 300ms var(--ease-soft) both, osone-pulse-ring 1.8s ease-out infinite",
       }}
     >
       ✦ Remembered · {shimmer.summary.slice(0, 48)}
@@ -174,7 +174,7 @@ const DOCK_ITEMS: { surface: ActiveSurface; label: string }[] = [
 /** Quiet bottom whisper dock so every Paper surface is reachable by voice OR pointer. */
 export function AmbientDock({ active, onSelect }: { active: ActiveSurface; onSelect: (s: ActiveSurface) => void }) {
   return (
-    <nav className="os1-dock" aria-label="OSone-Oberflächen">
+    <nav className="osone-dock" aria-label="OSone-Oberflächen">
       {DOCK_ITEMS.map((item) => (
         <button
           key={item.surface}

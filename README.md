@@ -1,8 +1,8 @@
 > **OSone** is the Ubuntu fork of [nickvasilescu/os1-her](https://github.com/nickvasilescu/os1-her) (MIT). The assistant is called **One**. The text below is the upstream README and still uses the original names. Ubuntu install: [`docs/ubuntu.md`](docs/ubuntu.md).
 
 <div align="center">
-  <img src="assets/icon.svg" width="84" height="84" alt="OS1" />
-  <h1>OS<sup>1</sup></h1>
+  <img src="assets/osone.svg" width="84" height="84" alt="OSone" />
+  <h1>OSone</h1>
   <p>
     <strong>A <em>Her</em>-inspired, voice-first personal operating system.</strong><br />
     Dual-brain realtime voice · Three.js presence · Jev generative UI · Hermes background agent · Composio connectors · Bounded two-computer use
@@ -14,14 +14,14 @@
     <a href="docs/architecture.md"><img src="https://img.shields.io/badge/docs-Architecture-d4bc9a.svg" alt="Architecture" /></a>
   </p>
   <br />
-  <img src="assets/screenshots/01-startup.png" width="820" alt="OS1 3D Infinity Startup Sequence" />
+  <img src="assets/screenshots/01-startup.png" width="820" alt="OSone 3D Infinity Startup Sequence" />
 </div>
 
 ---
 
 ## Philosophy
 
-Most AI assistants look like chat logs with a microphone bolted on. **OS¹** is built around four principles:
+Most AI assistants look like chat logs with a microphone bolted on. **OSone** is built around four principles:
 
 1. **Three loops at three speeds.** *Presence* (100–600 ms: listening, speaking, interruptions, UI choreography), *Work* (seconds to minutes: deep background runs on Hermes + Claude Opus), and *Ambient* (async: Composio webhooks, scheduled jobs, memory curation). Presence never waits on Work.
 2. **Calm coral horizon by default.** The screen stays quiet while you talk. Tactile paper & studio surfaces materialize only when seeing something genuinely helps — driven by **Jev** (~100 ms System One judgments with anti-flicker hysteresis) — and dissolve cleanly when the conversation moves on.
@@ -34,14 +34,14 @@ Most AI assistants look like chat logs with a microphone bolted on. **OS¹** is 
 
 | Desktop Home (`06`) | Spatial Inbox (`07 / 08`) |
 | :---: | :---: |
-| <img src="assets/screenshots/07-home.png" width="420" alt="OS1 Desktop Home" /> | <img src="assets/screenshots/08-inbox.png" width="420" alt="OS1 Spatial Inbox" /> |
+| <img src="assets/screenshots/07-home.png" width="420" alt="OSone Desktop Home" /> | <img src="assets/screenshots/08-inbox.png" width="420" alt="OSone Spatial Inbox" /> |
 | **Made Just Now — Generative UI (`12`)** | **Memory Ledger (`15`)** |
-| <img src="assets/screenshots/12-canvas.png" width="420" alt="OS1 Generative UI Canvas" /> | <img src="assets/screenshots/15-memory.png" width="420" alt="OS1 Memory Ledger" /> |
+| <img src="assets/screenshots/12-canvas.png" width="420" alt="OSone Generative UI Canvas" /> | <img src="assets/screenshots/15-memory.png" width="420" alt="OSone Memory Ledger" /> |
 
 Also included in the desktop app:
 - **3D Infinity Startup & Waking Loop:** Continuous 260×10 Bishop-frame Three.js WebGL helix → circle morph with custom Fresnel/depth shaders, volumetric glow, gossamer echo filament, and live `AnalyserNode` audio reactivity.
-- **Movie-Style First-Run Onboarding:** Deterministic Operator agent (`01 Boot` → `02 Setup` Q1–Q3 with Jev hesitance & mid-answer cut-off → `03 Waking` → `05 Naming`) that hands off seamlessly into Samantha inside the same LiveKit room.
-- **Two Computers (`09` & `10`):** Watch Samantha's dedicated cloud VM live via embedded **noVNC** (`10 Her Computer`) with a *"While you were away"* log, while her access to your own Mac (`09 Your Computer`) runs strictly as a last resort through an outbound authenticated **Cua Driver** tunnel in `bounded` mode with a global **`Cmd+Shift+Escape` / *"Let me drive"*** kill switch.
+- **Movie-Style First-Run Onboarding:** Deterministic Operator agent (`01 Boot` → `02 Setup` Q1–Q3 with Jev hesitance & mid-answer cut-off → `03 Waking` → `05 Naming`) that hands off seamlessly into One inside the same LiveKit room.
+- **Two Computers (`09` & `10`):** Watch One's dedicated cloud VM live via embedded **noVNC** (`10 Her Computer`) with a *"While you were away"* log, while her access to your own Mac (`09 Your Computer`) runs strictly as a last resort through an outbound authenticated **Cua Driver** tunnel in `bounded` mode with a global **`Cmd+Shift+Escape` / *"Let me drive"*** kill switch.
 - **Swarm (`11`), Connectors (`13`), Voice (`14`), & S2 Modals:** Live parallel task cards, runtime per-app Composio policies (*"Mail · asks before sending"*), two-voice Fish Drama 3 presets & spoken tweaks (*"A little warmer"*, *"Slow down"*), and unified risk-tiered confirmation modals.
 
 ---
@@ -49,13 +49,13 @@ Also included in the desktop app:
 ## Architecture
 
 ```text
- OS¹ Desktop Client (Electron + React + Three.js + noVNC)
+ OSone Desktop Client (Electron + React + Three.js + noVNC)
   ├─ mic / speaker ────────────── LiveKit WebRTC room ─────────────────┐
-  ├─ live UI state ◀── WS /os1/events ───┐                             │
-  ├─ voice/tap pills ── POST /os1/actions┤                             │
+  ├─ live UI state ◀── WS /osone/events ───┐                             │
+  ├─ voice/tap pills ── POST /osone/actions┤                             │
   └─ Cua Driver (bounded, outbound WSS)──┼──────────┐                  │
                                          ▼          │                  ▼
- ┌─ OS¹ ORCHESTRATOR (:8787) ───────────────────────┼─┐  ┌─ VOICE STACK (:8788 / worker) ──┐
+ ┌─ OSone ORCHESTRATOR (:8787) ───────────────────────┼─┐  ┌─ VOICE STACK (:8788 / worker) ──┐
  │  SQLite Memory Ledger · Connector Policy Table   │ │  │  Dual-engine:                   │
  │  Zero-LLM Speakable-Pill Matcher                 │ │  │   • drama3 (LiveKit + Fish TTS) │
  │  Jev UI Director (hysteresis + mood + triage)    │ │  │   • live3  (Fish Live 3 + brain)│
@@ -66,7 +66,7 @@ Also included in the desktop app:
                             ▼                                           ▼
  ┌─ HERMES AGENT (Dedicated Cloud VM / Orgo, :8642) ───────────────────────────────────────┐
  │  Claude Opus main brain · SOUL.md · MEMORY.md / USER.md · cron · native computer_use    │
- │  Plugins: os1_ui · os1_memory · os1_composio · os1_user_computer                        │
+ │  Plugins: osone_ui · osone_memory · osone_composio · osone_user_computer                        │
  └─────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -82,7 +82,7 @@ Read the full system design in [`docs/architecture.md`](docs/architecture.md).
 | `packages/ui` | Reusable React + Three.js + noVNC surfaces (`StartupSequence`, `01`–`15`, `S2 Modals`) |
 | `services/orchestrator` | FastAPI state bus, SQLite ledger, zero-LLM pill matcher, Jev UI Director, Composio v3 client, VNC & Cua relays |
 | `services/voice` | LiveKit Agents worker (`drama3`), Fish Live 3 custom LLM brain server (`live3`), Operator onboarding, Jev turn router |
-| `hermes/` | `samantha` Hermes profile (`SOUL.md`, `config.yaml`), installer, and 4 Hermes plugins (`os1_ui`, `os1_memory`, `os1_composio`, `os1_user_computer`) |
+| `hermes/` | `one` Hermes profile (`SOUL.md`, `config.yaml`), installer, and 4 Hermes plugins (`osone_ui`, `osone_memory`, `osone_composio`, `osone_user_computer`) |
 | `scripts/` | Desktop launcher, dry-run-by-default Orgo deploy script, Fish Live 3 agent publisher |
 | `docs/` | Full architecture & research notes (Hermes, Fish Audio, Jev, Composio, Cua Driver) |
 
@@ -97,7 +97,7 @@ Read the full system design in [`docs/architecture.md`](docs/architecture.md).
 ### 1. Clone & enable the pre-commit secret guard
 ```bash
 git clone https://github.com/nickvasilescu/os1-her.git
-cd os1-her
+cd osone-her
 git config core.hooksPath .githooks
 cp .env.example .env    # fill in your keys (never commit .env)
 npm install
@@ -105,33 +105,33 @@ npm install
 
 ### 2. Preview any UI surface immediately (no API keys required)
 ```bash
-OS1_PREVIEW="startup&motion" npm run dev   # 3D infinity startup sequence
-OS1_PREVIEW=home npm run dev               # 06 Desktop Home
-OS1_PREVIEW=inbox_cascade npm run dev      # 07 Spatial Inbox
-OS1_PREVIEW=made_just_now npm run dev      # 12 Generative UI cards
-OS1_PREVIEW=her_computer npm run dev       # 10 Her Computer (noVNC)
-OS1_PREVIEW=your_computer npm run dev      # 09 Your Mac (Cua bounded fence)
-OS1_PREVIEW=memory npm run dev             # 15 Memory Ledger
-OS1_PREVIEW=connectors npm run dev         # 13 Connectors
-OS1_PREVIEW=voice_picker npm run dev       # 14 Voice
-OS1_PREVIEW=modal_forget npm run dev       # S2 Read-back Confirmation Modal
+OSONE_PREVIEW="startup&motion" npm run dev   # 3D infinity startup sequence
+OSONE_PREVIEW=home npm run dev               # 06 Desktop Home
+OSONE_PREVIEW=inbox_cascade npm run dev      # 07 Spatial Inbox
+OSONE_PREVIEW=made_just_now npm run dev      # 12 Generative UI cards
+OSONE_PREVIEW=her_computer npm run dev       # 10 Her Computer (noVNC)
+OSONE_PREVIEW=your_computer npm run dev      # 09 Your Mac (Cua bounded fence)
+OSONE_PREVIEW=memory npm run dev             # 15 Memory Ledger
+OSONE_PREVIEW=connectors npm run dev         # 13 Connectors
+OSONE_PREVIEW=voice_picker npm run dev       # 14 Voice
+OSONE_PREVIEW=modal_forget npm run dev       # S2 Read-back Confirmation Modal
 ```
 
 ### 3. Run the full stack locally
 ```bash
-# 1. Install the Hermes profile + 4 OS1 plugins and start Hermes API server (:8642)
+# 1. Install the Hermes profile + 4 OSone plugins and start Hermes API server (:8642)
 ./hermes/install-profile.sh
-hermes -p samantha gateway run
+hermes -p one gateway run
 
 # 2. Orchestrator state bus (:8787)
-(cd services/orchestrator && uv run uvicorn os1_orchestrator.app:app --port 8787)
+(cd services/orchestrator && uv run uvicorn osone_orchestrator.app:app --port 8787)
 
 # 3. Voice worker (Onboarding + Drama 3 voice engine)
-(cd services/voice && uv run python -m os1_voice.worker download-files)  # first run only
-(cd services/voice && uv run python -m os1_voice.worker dev)
+(cd services/voice && uv run python -m osone_voice.worker download-files)  # first run only
+(cd services/voice && uv run python -m osone_voice.worker dev)
 
 # 3b. Optional: Fish Live 3 brain server (:8788, requires public HTTPS)
-(cd services/voice && uv run uvicorn os1_voice.brain_server:app --host 127.0.0.1 --port 8788)
+(cd services/voice && uv run uvicorn osone_voice.brain_server:app --host 127.0.0.1 --port 8788)
 python3 scripts/fish_live3_agent.py https://<public-url-of-8788>
 
 # 4. Desktop app
@@ -162,8 +162,8 @@ python3 scripts/deploy_orgo.py --apply  # upload services/ + hermes/ + .env and 
 ## Security & Safety Controls
 
 See [`AGENTS.md`](AGENTS.md) for the full control matrix. Highlights:
-- **Fail-closed auth:** Orchestrator routes fail closed (`503`) if `OS1_CLIENT_TOKEN` is unset; Composio webhooks fail closed (`503`) if `COMPOSIO_WEBHOOK_SECRET` is unset.
-- **No model self-approval:** `os1_composio` rejects writes/messages/payments without a server-minted, one-time human-confirmed `approval_id`, enforces `OS1_MAX_PAYMENT_USD` with explicit `currency` + `amount_cents`/`amount_usd`, and checks `OS1_ALLOWED_RECIPIENTS`.
+- **Fail-closed auth:** Orchestrator routes fail closed (`503`) if `OSONE_CLIENT_TOKEN` is unset; Composio webhooks fail closed (`503`) if `COMPOSIO_WEBHOOK_SECRET` is unset.
+- **No model self-approval:** `osone_composio` rejects writes/messages/payments without a server-minted, one-time human-confirmed `approval_id`, enforces `OSONE_MAX_PAYMENT_USD` with explicit `currency` + `amount_cents`/`amount_usd`, and checks `OSONE_ALLOWED_RECIPIENTS`.
 - **Bounded Mac access:** `apps/desktop/src/main/cuaHost.ts` connects outbound only (zero local ports), restricts file access to `~/Desktop`, `~/Documents`, `~/Downloads`, blocks Terminal/Keychain/System Settings/password managers, disables telemetry, and binds **`Cmd+Shift+Escape`** globally to revoke all permissions immediately.
 - **Local-only test guards:** `conftest.py` in both Python services aborts pytest if any DB/service URL points to a non-local host.
 

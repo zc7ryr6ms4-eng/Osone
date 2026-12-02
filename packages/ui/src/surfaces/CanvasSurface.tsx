@@ -1,7 +1,7 @@
-import type { CanvasState, Os1Card, SpeakableAction } from "../types";
+import type { CanvasState, OsoneCard, SpeakableAction } from "../types";
 
 /**
- * Paper 12 — Generative UI ("Gerade gemacht"): renders all 7 validated OS1 card types
+ * Paper 12 — Generative UI ("Gerade gemacht"): renders all 7 validated OSone card types
  * with tactile warm paper styling and speakable phrases on every action.
  */
 export function CanvasSurface({
@@ -31,7 +31,7 @@ export function CanvasSurface({
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 16 }}>
         <div>
-          <div className="os1-label" style={{ color: "var(--on-coral-dim)" }}>
+          <div className="osone-label" style={{ color: "var(--on-coral-dim)" }}>
             12 · Gerade gemacht
           </div>
           <h2 style={{ margin: "6px 0 0", font: "200 40px/1.1 var(--font-sans)" }}>
@@ -43,13 +43,13 @@ export function CanvasSurface({
             </div>
           )}
         </div>
-        <button type="button" className="os1-pill" onClick={onBack}>
+        <button type="button" className="osone-pill" onClick={onBack}>
           Zurück zum Gespräch
         </button>
       </div>
 
       <div
-        className="os1-scroll"
+        className="osone-scroll"
         style={{
           display: "grid",
           gridTemplateColumns: cards.length > 1 ? "repeat(auto-fit, minmax(420px, 1fr))" : "minmax(0, 760px)",
@@ -59,8 +59,8 @@ export function CanvasSurface({
         }}
       >
         {cards.length === 0 ? (
-          <div className="os1-glass" style={{ padding: 36, textAlign: "center" }}>
-            <p className="os1-lead" style={{ margin: 0 }}>
+          <div className="osone-glass" style={{ padding: 36, textAlign: "center" }}>
+            <p className="osone-lead" style={{ margin: 0 }}>
               Noch nichts ausgelegt.
             </p>
             <p style={{ margin: "8px 0 0", color: "var(--on-coral-dim)" }}>
@@ -83,7 +83,7 @@ function ActionRow({ actions, compact, onSay }: { actions: SpeakableAction[]; co
         <button
           key={act.speakablePhrase}
           type="button"
-          className={`os1-pill-ink ${act.tone === "primary" ? "primary" : act.tone === "danger" ? "danger" : ""}`}
+          className={`osone-pill-ink ${act.tone === "primary" ? "primary" : act.tone === "danger" ? "danger" : ""}`}
           onClick={() => onSay(act.speakablePhrase)}
         >
           “{act.speakablePhrase}”
@@ -93,13 +93,13 @@ function ActionRow({ actions, compact, onSay }: { actions: SpeakableAction[]; co
   );
 }
 
-function CardRenderer({ card, compact, onSay }: { card: Os1Card; compact?: boolean; onSay: (p: string) => void }) {
+function CardRenderer({ card, compact, onSay }: { card: OsoneCard; compact?: boolean; onSay: (p: string) => void }) {
   switch (card.kind) {
     case "ComparisonCard":
       return (
-        <div className="os1-paper-card" style={{ padding: 26, display: "grid", gap: 18 }}>
+        <div className="osone-paper-card" style={{ padding: 26, display: "grid", gap: 18 }}>
           <div>
-            <div className="os1-mono" style={{ fontSize: 11, color: "var(--coral)" }}>
+            <div className="osone-mono" style={{ fontSize: 11, color: "var(--coral)" }}>
               Vergleich
             </div>
             <h3 style={{ margin: "4px 0 0", font: "300 24px/1.2 var(--font-sans)" }}>{card.title}</h3>
@@ -122,7 +122,7 @@ function CardRenderer({ card, compact, onSay }: { card: Os1Card; compact?: boole
                   <div style={{ font: "500 17px var(--font-sans)" }}>{opt.title}</div>
                   {opt.subtitle && <div style={{ fontSize: 13, color: "var(--ink-dim)", marginTop: 2 }}>{opt.subtitle}</div>}
                   {opt.meta && (
-                    <div className="os1-mono" style={{ fontSize: 11, color: "var(--coral)", marginTop: 6 }}>
+                    <div className="osone-mono" style={{ fontSize: 11, color: "var(--coral)", marginTop: 6 }}>
                       {opt.meta}
                     </div>
                   )}
@@ -134,7 +134,7 @@ function CardRenderer({ card, compact, onSay }: { card: Os1Card; compact?: boole
                     </ul>
                   )}
                 </div>
-                <button type="button" className="os1-pill-ink primary" onClick={() => onSay(opt.speakablePhrase)}>
+                <button type="button" className="osone-pill-ink primary" onClick={() => onSay(opt.speakablePhrase)}>
                   “{opt.speakablePhrase}”
                 </button>
               </div>
@@ -145,7 +145,7 @@ function CardRenderer({ card, compact, onSay }: { card: Os1Card; compact?: boole
 
     case "ChoicePairCard":
       return (
-        <div className="os1-paper-card" style={{ padding: 28, display: "grid", gap: 20 }}>
+        <div className="osone-paper-card" style={{ padding: 28, display: "grid", gap: 20 }}>
           <div style={{ font: "300 24px/1.3 var(--font-sans)", textAlign: "center" }}>{card.prompt}</div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
             {[card.left, card.right].map((item) => (
@@ -167,7 +167,7 @@ function CardRenderer({ card, compact, onSay }: { card: Os1Card; compact?: boole
               >
                 <div style={{ font: "300 28px/1.1 var(--font-sans)" }}>{item.title}</div>
                 {item.detail && <div style={{ font: "300 14px var(--font-sans)", color: "var(--ink-dim)" }}>{item.detail}</div>}
-                <div className="os1-mono" style={{ fontSize: 11, color: "var(--coral)", marginTop: 6 }}>
+                <div className="osone-mono" style={{ fontSize: 11, color: "var(--coral)", marginTop: 6 }}>
                   Say “{item.speakablePhrase}”
                 </div>
               </button>
@@ -178,9 +178,9 @@ function CardRenderer({ card, compact, onSay }: { card: Os1Card; compact?: boole
 
     case "QuickDecisionCard":
       return (
-        <div className="os1-paper-card" style={{ padding: 26, display: "grid", gap: 14 }}>
+        <div className="osone-paper-card" style={{ padding: 26, display: "grid", gap: 14 }}>
           {card.eyebrow && (
-            <div className="os1-mono" style={{ fontSize: 11, color: "var(--coral)" }}>
+            <div className="osone-mono" style={{ fontSize: 11, color: "var(--coral)" }}>
               {card.eyebrow}
             </div>
           )}
@@ -193,7 +193,7 @@ function CardRenderer({ card, compact, onSay }: { card: Os1Card; compact?: boole
     case "ReadbackConfirmCard":
       return (
         <div
-          className="os1-paper-card"
+          className="osone-paper-card"
           style={{
             padding: 26,
             display: "grid",
@@ -201,7 +201,7 @@ function CardRenderer({ card, compact, onSay }: { card: Os1Card; compact?: boole
             border: card.stakes === "money" || card.stakes === "forget" ? "2px solid var(--crimson)" : undefined,
           }}
         >
-          <div className="os1-mono" style={{ fontSize: 11, color: "var(--crimson)" }}>
+          <div className="osone-mono" style={{ fontSize: 11, color: "var(--crimson)" }}>
             Read-back confirmation · {card.stakes}
           </div>
           <h3 style={{ margin: 0, font: "400 24px/1.25 var(--font-sans)" }}>{card.title}</h3>
@@ -218,9 +218,9 @@ function CardRenderer({ card, compact, onSay }: { card: Os1Card; compact?: boole
 
     case "DraftPreviewCard":
       return (
-        <div className="os1-paper-card" style={{ padding: 26, display: "grid", gap: 14 }}>
+        <div className="osone-paper-card" style={{ padding: 26, display: "grid", gap: 14 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-            <span className="os1-mono" style={{ fontSize: 11, color: "var(--coral)" }}>
+            <span className="osone-mono" style={{ fontSize: 11, color: "var(--coral)" }}>
               Draft · To {card.recipient}
             </span>
           </div>
@@ -242,7 +242,7 @@ function CardRenderer({ card, compact, onSay }: { card: Os1Card; compact?: boole
 
     case "TimelineCard":
       return (
-        <div className="os1-paper-card" style={{ padding: 26, display: "grid", gap: 16 }}>
+        <div className="osone-paper-card" style={{ padding: 26, display: "grid", gap: 16 }}>
           <h3 style={{ margin: 0, font: "300 24px var(--font-sans)" }}>{card.title}</h3>
           <div style={{ display: "grid", gap: 12 }}>
             {card.steps.map((step) => (
@@ -257,7 +257,7 @@ function CardRenderer({ card, compact, onSay }: { card: Os1Card; compact?: boole
                   borderLeft: `2px solid ${step.status === "now" ? "var(--coral)" : step.status === "done" ? "var(--sage)" : "var(--ink-faint)"}`,
                 }}
               >
-                <span className="os1-mono" style={{ fontSize: 12, color: "var(--coral)" }}>
+                <span className="osone-mono" style={{ fontSize: 12, color: "var(--coral)" }}>
                   {step.time}
                 </span>
                 <div>
@@ -273,15 +273,15 @@ function CardRenderer({ card, compact, onSay }: { card: Os1Card; compact?: boole
 
     case "AudioSketchCard":
       return (
-        <div className="os1-studio-card" style={{ padding: 26, display: "grid", gap: 16 }}>
+        <div className="osone-studio-card" style={{ padding: 26, display: "grid", gap: 16 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
             <div>
-              <div className="os1-mono" style={{ fontSize: 11, color: "var(--coral)" }}>
+              <div className="osone-mono" style={{ fontSize: 11, color: "var(--coral)" }}>
                 Audio sketch {card.mood ? `· ${card.mood}` : ""}
               </div>
               <h3 style={{ margin: "4px 0 0", font: "300 24px var(--font-sans)" }}>{card.title}</h3>
             </div>
-            <span className="os1-mono" style={{ color: "var(--ink-dim)" }}>
+            <span className="osone-mono" style={{ color: "var(--ink-dim)" }}>
               {card.duration || "0:42"}
             </span>
           </div>

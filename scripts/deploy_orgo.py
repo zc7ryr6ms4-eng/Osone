@@ -1,12 +1,12 @@
-"""Deploy services/ + hermes/ + .env to your Orgo computer and restart OS1.
+"""Deploy services/ + hermes/ + .env to your Orgo computer and restart OSone.
 
     python3 scripts/deploy_orgo.py             # DRY RUN (safe default: lists bundle count & target)
     python3 scripts/deploy_orgo.py --apply     # live deploy: uploads bundle + .env, restarts services
     python3 scripts/deploy_orgo.py run 'cmd'   # run a shell command on the Orgo VM
 
 Reads ORGO_API_KEY and ORGO_COMPUTER_ID from .env. Uses Orgo's bash API, so no SSH is needed.
-On the VM: code in /opt/os1, Hermes home /root/.hermes, supervisor programs hermes-gateway,
-os1-orchestrator, os1-voice, os1-brain.
+On the VM: code in /opt/osone, Hermes home /root/.hermes, supervisor programs hermes-gateway,
+osone-orchestrator, osone-voice, osone-brain.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ENV_PATH = ROOT / ".env"
-ALLOWED_REMOTE_UPLOADS = {"/root/os1-deploy.tgz"}
+ALLOWED_REMOTE_UPLOADS = {"/root/osone-deploy.tgz"}
 
 
 def _read_env_text() -> str:
@@ -94,41 +94,41 @@ def bundle() -> tuple[bytes, int]:
 
 
 SUPERVISOR = """
-[program:os1-orchestrator]
-command=/root/.local/bin/uv run uvicorn os1_orchestrator.app:app --host 127.0.0.1 --port 8787
-directory=/opt/os1/services/orchestrator
+[program:osone-orchestrator]
+command=/root/.local/bin/uv run uvicorn osone_orchestrator.app:app --host 127.0.0.1 --port 8787
+directory=/opt/osone/services/orchestrator
 environment=HOME="/root",PATH="/root/.local/bin:/usr/local/bin:/usr/bin:/bin"
 autorestart=true
-stdout_logfile=/var/log/os1-orchestrator.log
+stdout_logfile=/var/log/osone-orchestrator.log
 redirect_stderr=true
 
-[program:os1-voice]
-command=/root/.local/bin/uv run python -m os1_voice.worker start
-directory=/opt/os1/services/voice
+[program:osone-voice]
+command=/root/.local/bin/uv run python -m osone_voice.worker start
+directory=/opt/osone/services/voice
 environment=HOME="/root",PATH="/root/.local/bin:/usr/local/bin:/usr/bin:/bin"
 autorestart=true
-stdout_logfile=/var/log/os1-voice.log
+stdout_logfile=/var/log/osone-voice.log
 redirect_stderr=true
 
-[program:os1-brain]
-command=/root/.local/bin/uv run uvicorn os1_voice.brain_server:app --host 127.0.0.1 --port 8788
-directory=/opt/os1/services/voice
+[program:osone-brain]
+command=/root/.local/bin/uv run uvicorn osone_voice.brain_server:app --host 127.0.0.1 --port 8788
+directory=/opt/osone/services/voice
 environment=HOME="/root",PATH="/root/.local/bin:/usr/local/bin:/usr/bin:/bin"
 autorestart=true
-stdout_logfile=/var/log/os1-brain.log
+stdout_logfile=/var/log/osone-brain.log
 redirect_stderr=true
 
 ; Public HTTPS (Cloudflare quick tunnels: no account needed, URL changes if the tunnel restarts).
-[program:os1-tunnel-orchestrator]
+[program:osone-tunnel-orchestrator]
 command=/usr/local/bin/cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8787
 autorestart=true
-stdout_logfile=/var/log/os1-tunnel-orchestrator.log
+stdout_logfile=/var/log/osone-tunnel-orchestrator.log
 redirect_stderr=true
 
-[program:os1-tunnel-brain]
+[program:osone-tunnel-brain]
 command=/usr/local/bin/cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8788
 autorestart=true
-stdout_logfile=/var/log/os1-tunnel-brain.log
+stdout_logfile=/var/log/osone-tunnel-brain.log
 redirect_stderr=true
 """
 
@@ -136,7 +136,7 @@ redirect_stderr=true
 def tunnel_urls() -> dict[str, str]:
     out = run(
         "for t in orchestrator brain; do echo \"$t $(grep -oE 'https://[a-z0-9-]+\\.trycloudflare\\.com' "
-        "/var/log/os1-tunnel-$t.log | tail -1)\"; done"
+        "/var/log/osone-tunnel-$t.log | tail -1)\"; done"
     )
     return dict(line.split(" ", 1) for line in out.strip().splitlines() if " https://" in line)
 
@@ -156,35 +156,35 @@ def deploy(*, apply: bool) -> None:
     computer = env("ORGO_COMPUTER_ID") or "<unset>"
     print(
         f"WARNING: Live deploy targets Orgo VM ({computer}). Applying will upload {count} files "
-        f"({len(data) // 1024} KB, including .env), overwrite /opt/os1 & /root/.hermes/config.yaml, "
-        "and restart all running OS1/Hermes services."
+        f"({len(data) // 1024} KB, including .env), overwrite /opt/osone & /root/.hermes/config.yaml, "
+        "and restart all running OSone/Hermes services."
     )
     if not apply:
         print("DRY RUN: no remote changes made. Re-run with `--apply` to execute live deploy.")
         return
 
     print("uploading bundle…")
-    upload(data, "/root/os1-deploy.tgz")
+    upload(data, "/root/osone-deploy.tgz")
     conf = base64.b64encode(SUPERVISOR.encode()).decode()
     print(
         run(
             f"""set -euo pipefail
 export PATH=/root/.local/bin:$PATH
-mkdir -p /opt/os1 && tar xzf /root/os1-deploy.tgz -C /opt/os1 && chmod 600 /opt/os1/.env
+mkdir -p /opt/osone && tar xzf /root/osone-deploy.tgz -C /opt/osone && chmod 600 /opt/osone/.env
 command -v uv >/dev/null || (curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null 2>&1)
 command -v cloudflared >/dev/null || (curl -sSL -o /usr/local/bin/cloudflared \\
   https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 && chmod +x /usr/local/bin/cloudflared)
-(cd /opt/os1/services/orchestrator && uv sync -q --frozen)
-(cd /opt/os1/services/voice && uv sync -q --frozen)
-cp /opt/os1/hermes/profile/config.yaml /root/.hermes/config.yaml
-cp /opt/os1/hermes/profile/SOUL.md /root/.hermes/SOUL.md
+(cd /opt/osone/services/orchestrator && uv sync -q --frozen)
+(cd /opt/osone/services/voice && uv sync -q --frozen)
+cp /opt/osone/hermes/profile/config.yaml /root/.hermes/config.yaml
+cp /opt/osone/hermes/profile/SOUL.md /root/.hermes/SOUL.md
 mkdir -p /root/.hermes/plugins
-cp -r /opt/os1/hermes/plugins/* /root/.hermes/plugins/
-echo {shlex.quote(conf)} | base64 -d > /etc/supervisor/conf.d/os1.conf
-rm -f /etc/supervisor/conf.d/os1-tunnel.conf
+cp -r /opt/osone/hermes/plugins/* /root/.hermes/plugins/
+echo {shlex.quote(conf)} | base64 -d > /etc/supervisor/conf.d/osone.conf
+rm -f /etc/supervisor/conf.d/osone-tunnel.conf
 supervisorctl reread >/dev/null; supervisorctl update >/dev/null
-supervisorctl restart hermes-gateway os1-orchestrator os1-voice os1-brain >/dev/null
-sleep 20; supervisorctl status | grep -E 'hermes-gateway|os1'"""
+supervisorctl restart hermes-gateway osone-orchestrator osone-voice osone-brain >/dev/null
+sleep 20; supervisorctl status | grep -E 'hermes-gateway|osone'"""
         )
     )
     urls = tunnel_urls()
@@ -199,12 +199,12 @@ sleep 20; supervisorctl status | grep -E 'hermes-gateway|os1'"""
         _update_env_file_atomically(ENV_PATH, updates)
         payload = base64.b64encode(json.dumps(updates).encode()).decode()
         run(
-            f"python3 -c 'import base64,json,re,pathlib; p=pathlib.Path(\"/opt/os1/.env\"); t=p.read_text(); "
+            f"python3 -c 'import base64,json,re,pathlib; p=pathlib.Path(\"/opt/osone/.env\"); t=p.read_text(); "
             f"u=json.loads(base64.b64decode({payload!r})); "
             f"[t:=re.sub(rf\"(?m)^{{re.escape(k)}}=.*$\",f\"{{k}}={{v}}\",t) if re.search(rf\"(?m)^{{re.escape(k)}}=\",t) else t+f\"\\n{{k}}={{v}}\" for k,v in u.items()]; "
             f"p.write_text(t)'"
         )
-    run("supervisorctl restart os1-orchestrator >/dev/null")
+    run("supervisorctl restart osone-orchestrator >/dev/null")
     if env("FISH_AGENT_ID") and urls.get("brain") and urls["brain"] != previous_brain:
         subprocess.run([sys.executable, str(ROOT / "scripts" / "fish_live3_agent.py"), urls["brain"]], check=False)
 

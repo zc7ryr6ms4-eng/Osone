@@ -1,8 +1,8 @@
 {
-  "name": "@os1/desktop",
+  "name": "@osone/desktop",
   "version": "0.1.0",
   "private": true,
-  "description": "OS1 desktop client",
+  "description": "OSone desktop client",
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@os1/ui": "^0.1.0"
+    "@osone/ui": "^0.1.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

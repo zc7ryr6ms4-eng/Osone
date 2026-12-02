@@ -8,8 +8,8 @@ interface Props {
 export function SayChips({ chips, onSay }: Props) {
   if (!chips.length) return null;
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 12 }} className="os1-fade">
-      <span className="os1-label" style={{ fontSize: 11, color: "var(--on-coral-dim)", marginRight: 4 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 12 }} className="osone-fade">
+      <span className="osone-label" style={{ fontSize: 11, color: "var(--on-coral-dim)", marginRight: 4 }}>
         Sag
       </span>
       {chips.map((chip, i) => (

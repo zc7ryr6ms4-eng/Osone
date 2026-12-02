@@ -1,10 +1,10 @@
 {
-  "name": "os1-her",
+  "name": "osone",
   "private": true,
   "workspaces": ["apps/*", "packages/*"],
   "scripts": {
-    "dev": "npm run dev -w @os1/desktop",
-    "build": "npm run build -w @os1/desktop",
-    "typecheck": "npm run typecheck -w @os1/ui && npm run typecheck -w @os1/desktop"
+    "dev": "npm run dev -w @osone/desktop",
+    "build": "npm run build -w @osone/desktop",
+    "typecheck": "npm run typecheck -w @osone/ui && npm run typecheck -w @osone/desktop"
   }
 }

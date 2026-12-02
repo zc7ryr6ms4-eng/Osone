@@ -52,17 +52,17 @@ export function ConnectorsSurface({
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
         <div>
-          <div className="os1-label" style={{ color: "var(--on-coral-dim)" }}>
+          <div className="osone-label" style={{ color: "var(--on-coral-dim)" }}>
             13 · Verbindungen · Composio
           </div>
           <h2 style={{ margin: "6px 0 0", font: "200 40px/1.1 var(--font-sans)" }}>Was sie erreichen kann</h2>
         </div>
-        <button type="button" className="os1-pill" onClick={onBack}>
+        <button type="button" className="osone-pill" onClick={onBack}>
           Zurück zum Gespräch
         </button>
       </div>
 
-      <div className="os1-paper-card os1-scroll" style={{ padding: "12px 26px", display: "grid", alignContent: "start" }}>
+      <div className="osone-paper-card osone-scroll" style={{ padding: "12px 26px", display: "grid", alignContent: "start" }}>
         {connectors.map((c, idx) => (
           <div
             key={c.slug}
@@ -77,20 +77,20 @@ export function ConnectorsSurface({
           >
             <div>
               <div style={{ font: "400 20px/1.2 var(--font-sans)", color: "var(--ink)" }}>{c.spoken_status}</div>
-              <div className="os1-mono" style={{ fontSize: 11, color: "var(--ink-dim)", marginTop: 4 }}>
+              <div className="osone-mono" style={{ fontSize: 11, color: "var(--ink-dim)", marginTop: 4 }}>
                 {c.slug} {c.account_label ? `· ${c.account_label}` : ""}
               </div>
             </div>
             <div style={{ display: "flex", gap: 10 }}>
-              <button type="button" className="os1-pill-ink" onClick={() => cyclePolicy(c)}>
+              <button type="button" className="osone-pill-ink" onClick={() => cyclePolicy(c)}>
                 Regel ändern
               </button>
               {!c.connected ? (
-                <button type="button" className="os1-pill-ink primary" onClick={() => void handleConnect(c.slug)}>
+                <button type="button" className="osone-pill-ink primary" onClick={() => void handleConnect(c.slug)}>
                   Verbinden
                 </button>
               ) : (
-                <button type="button" className="os1-pill-ink" onClick={() => onUpdate(c.slug, { connected: false })}>
+                <button type="button" className="osone-pill-ink" onClick={() => onUpdate(c.slug, { connected: false })}>
                   Trennen
                 </button>
               )}
@@ -141,12 +141,12 @@ export function VoiceSurface({
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
         <div>
-          <div className="os1-label" style={{ color: "var(--on-coral-dim)" }}>
+          <div className="osone-label" style={{ color: "var(--on-coral-dim)" }}>
             14 · Stimme
           </div>
           <h2 style={{ margin: "6px 0 0", font: "200 40px/1.1 var(--font-sans)" }}>Wie sie klingt</h2>
         </div>
-        <button type="button" className="os1-pill" onClick={onBack}>
+        <button type="button" className="osone-pill" onClick={onBack}>
           Zurück zum Gespräch
         </button>
       </div>
@@ -160,7 +160,7 @@ export function VoiceSurface({
                 key={p.key}
                 type="button"
                 onClick={() => onUpdate({ voiceKey: p.key, speed: p.speed, temperature: p.temperature })}
-                className={active ? "os1-paper-card" : "os1-glass"}
+                className={active ? "osone-paper-card" : "osone-glass"}
                 style={{
                   padding: 24,
                   textAlign: "left",
@@ -170,7 +170,7 @@ export function VoiceSurface({
                   border: active ? "2px solid var(--paper)" : undefined,
                 }}
               >
-                <div className="os1-mono" style={{ fontSize: 11, color: active ? "var(--coral)" : "var(--on-coral-dim)" }}>
+                <div className="osone-mono" style={{ fontSize: 11, color: active ? "var(--coral)" : "var(--on-coral-dim)" }}>
                   {active ? "● ACTIVE" : "PRESET"}
                 </div>
                 <div style={{ font: "300 28px var(--font-sans)" }}>{p.name}</div>
@@ -180,13 +180,13 @@ export function VoiceSurface({
           })}
         </div>
 
-        <div className="os1-paper-card" style={{ padding: 26, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 28 }}>
+        <div className="osone-paper-card" style={{ padding: 26, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 28 }}>
           <label style={{ display: "grid", gap: 10 }}>
             <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <span className="os1-label" style={{ color: "var(--ink-dim)" }}>
+              <span className="osone-label" style={{ color: "var(--ink-dim)" }}>
                 Tempo
               </span>
-              <span className="os1-mono">{voice.speed.toFixed(2)}×</span>
+              <span className="osone-mono">{voice.speed.toFixed(2)}×</span>
             </div>
             <input
               type="range"
@@ -200,10 +200,10 @@ export function VoiceSurface({
           </label>
           <label style={{ display: "grid", gap: 10 }}>
             <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <span className="os1-label" style={{ color: "var(--ink-dim)" }}>
+              <span className="osone-label" style={{ color: "var(--ink-dim)" }}>
                 Wärme / Ausdruck
               </span>
-              <span className="os1-mono">{Math.round(voice.temperature * 100)}%</span>
+              <span className="osone-mono">{Math.round(voice.temperature * 100)}%</span>
             </div>
             <input
               type="range"
@@ -275,12 +275,12 @@ export function MemorySurface({
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
         <div>
-          <div className="os1-label" style={{ color: "var(--on-coral-dim)" }}>
+          <div className="osone-label" style={{ color: "var(--on-coral-dim)" }}>
             15 · Gedächtnis · Vergessen heißt wirklich weg
           </div>
           <h2 style={{ margin: "6px 0 0", font: "200 40px/1.1 var(--font-sans)" }}>Was sie sich merkt</h2>
         </div>
-        <button type="button" className="os1-pill" onClick={onBack}>
+        <button type="button" className="osone-pill" onClick={onBack}>
           Zurück zum Gespräch
         </button>
       </div>
@@ -289,7 +289,7 @@ export function MemorySurface({
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <button
           type="button"
-          className="os1-pill"
+          className="osone-pill"
           style={{ background: cat === "all" ? "var(--paper)" : undefined, color: cat === "all" ? "var(--coral-deep)" : undefined }}
           onClick={() => setCat("all")}
         >
@@ -299,7 +299,7 @@ export function MemorySurface({
           <button
             key={m.key}
             type="button"
-            className="os1-pill"
+            className="osone-pill"
             style={{ background: cat === m.key ? "var(--paper)" : undefined, color: cat === m.key ? "var(--coral-deep)" : undefined }}
             onClick={() => setCat(m.key)}
           >
@@ -310,7 +310,7 @@ export function MemorySurface({
 
       {/* Ledger list */}
       <div
-        className="os1-scroll"
+        className="osone-scroll"
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))",
@@ -319,8 +319,8 @@ export function MemorySurface({
         }}
       >
         {filtered.length === 0 ? (
-          <div className="os1-glass" style={{ gridColumn: "1 / -1", padding: 32, textAlign: "center" }}>
-            <p className="os1-lead" style={{ margin: 0 }}>
+          <div className="osone-glass" style={{ gridColumn: "1 / -1", padding: 32, textAlign: "center" }}>
+            <p className="osone-lead" style={{ margin: 0 }}>
               Hier ist noch nichts gespeichert.
             </p>
             <p style={{ margin: "6px 0 0", color: "var(--on-coral-dim)" }}>
@@ -332,12 +332,12 @@ export function MemorySurface({
             const meta = MEMORY_META.find((m) => m.key === mem.category) ?? MEMORY_META[2];
             const dateStr = new Date(mem.created_at * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" });
             return (
-              <div key={mem.id} className="os1-paper-card" style={{ padding: "18px 20px", display: "grid", gap: 10 }}>
+              <div key={mem.id} className="osone-paper-card" style={{ padding: "18px 20px", display: "grid", gap: 10 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span className="os1-mono" style={{ fontSize: 10, color: meta.color }}>
+                  <span className="osone-mono" style={{ fontSize: 10, color: meta.color }}>
                     ● {meta.label}
                   </span>
-                  <span className="os1-mono" style={{ fontSize: 10, color: "var(--ink-dim)" }}>
+                  <span className="osone-mono" style={{ fontSize: 10, color: "var(--ink-dim)" }}>
                     {dateStr}
                   </span>
                 </div>
@@ -346,7 +346,7 @@ export function MemorySurface({
                 <div style={{ display: "flex", justifyContent: "flex-end" }}>
                   <button
                     type="button"
-                    className="os1-pill-ink"
+                    className="osone-pill-ink"
                     style={{ fontSize: 12, padding: "5px 12px" }}
                     onClick={() => onForget(mem.id)}
                   >
@@ -394,7 +394,7 @@ export function MemorySurface({
             outline: "none",
           }}
         />
-        <button type="submit" className="os1-pill">
+        <button type="submit" className="osone-pill">
           Merken
         </button>
       </form>

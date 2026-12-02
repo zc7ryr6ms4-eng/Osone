@@ -6,16 +6,16 @@
 
 ---
 
-## 1. Executive Summary (TL;DR for `os1-her`)
+## 1. Executive Summary (TL;DR for `osone-her`)
 
-1. **Cua Driver (`cua-driver`) is the right primitive for letting OS1/Samantha operate apps on a user's own computer — *without* taking over their mouse or keyboard.** Built in Rust and licensed under **MIT**, Cua Driver exposes an MCP server (`cua-driver mcp`), CLI (`cua-driver call`), and Python/TypeScript SDKs (`cua-driver` / `@trycua/cua-driver`) across **macOS, Windows, and Linux**. Its defining feature is **background-first delivery**: it reads OS accessibility trees and routes actions to specific windows behind the user's active window with its own tinted overlay cursor, so the user and Samantha can co-work on the same machine simultaneously.
+1. **Cua Driver (`cua-driver`) is the right primitive for letting OSone/One operate apps on a user's own computer — *without* taking over their mouse or keyboard.** Built in Rust and licensed under **MIT**, Cua Driver exposes an MCP server (`cua-driver mcp`), CLI (`cua-driver call`), and Python/TypeScript SDKs (`cua-driver` / `@trycua/cua-driver`) across **macOS, Windows, and Linux**. Its defining feature is **background-first delivery**: it reads OS accessibility trees and routes actions to specific windows behind the user's active window with its own tinted overlay cursor, so the user and One can co-work on the same machine simultaneously.
 2. **Avoid deprecated Cua packages from 2025 tutorials.** On **October 18, 2026**, Cua retired Cua Cloud & Fleets and deprecated `cuabot`, `cua-computer`, `cua-computer-server`, `cua-agent`, and `cua-mcp-server`. (`cuabot` also has known unpatched security issues and must not be run.) For driving a user's own machine today, **Cua Driver** is the sole active, maintained component.
-3. **Massive integration advantage for `os1-her`: Hermes Agent already ships Cua Driver natively.** Nous Research's Hermes Agent includes a built-in `computer_use` toolset that bundles and pins `cua-driver` (updated to **`0.52.0`** on Nov 19, 2026 via [`NousResearch/hermes-agent#157538`](https://github.com/NousResearch/hermes-agent/pull/157538)) and speaks MCP over stdio to it. Hermes adds Set-of-Marks (SOM) capture formatting, 4-layer screenshot token eviction (~30K vs. ~600K tokens over a 20-action session), voice/gateway approval gates, hard-blocked dangerous shortcuts/shell payloads, `hermes computer-use doctor`, and automatic telemetry suppression (`CUA_DRIVER_RS_TELEMETRY_ENABLED=0`).
-4. **How it fits `os1-her`'s existing architecture:**
+3. **Massive integration advantage for `osone-her`: Hermes Agent already ships Cua Driver natively.** Nous Research's Hermes Agent includes a built-in `computer_use` toolset that bundles and pins `cua-driver` (updated to **`0.52.0`** on Nov 19, 2026 via [`NousResearch/hermes-agent#157538`](https://github.com/NousResearch/hermes-agent/pull/157538)) and speaks MCP over stdio to it. Hermes adds Set-of-Marks (SOM) capture formatting, 4-layer screenshot token eviction (~30K vs. ~600K tokens over a 20-action session), voice/gateway approval gates, hard-blocked dangerous shortcuts/shell payloads, `hermes computer-use doctor`, and automatic telemetry suppression (`CUA_DRIVER_RS_TELEMETRY_ENABLED=0`).
+4. **How it fits `osone-her`'s existing architecture:**
    - **Composio (`docs/composio-architecture.md`)** owns **cloud APIs, OAuth custody, and proactive webhooks** (Gmail, Google Calendar, Drive, Spotify, Notion, Slack).
    - **Browser CDP (`browser_*` / Hermes `browser`)** owns **web apps** cleanly via DOM/CDP without pixel fragility.
    - **Cua Driver (`computer_use` / `cua-driver mcp`)** fills **Tier 3 — Local & OS-Native Surfaces** on the user's own computer (Apple Mail, Notes, Messages, Finder, spreadsheets, native desktop apps, and local Electron apps that have no cloud API).
-5. **For a shipping OS1 desktop product, embed the driver in the signed OS1 app.** Cua Driver's `EmbeddedCuaDriverHost` lets a signed OS1 desktop client own macOS Accessibility/Screen Recording TCC grants under its own bundle ID, expose a private MCP socket to the agent, intercept residual permission prompts via `DriverAuthorizationHost` (so Samantha can ask for voice confirmation), and stream content-free activity events via `DriverActivityObserver` into OS1's ambient UI.
+5. **For a shipping OSone desktop product, embed the driver in the signed OSone app.** Cua Driver's `EmbeddedCuaDriverHost` lets a signed OSone desktop client own macOS Accessibility/Screen Recording TCC grants under its own bundle ID, expose a private MCP socket to the agent, intercept residual permission prompts via `DriverAuthorizationHost` (so One can ask for voice confirmation), and stream content-free activity events via `DriverActivityObserver` into OSone's ambient UI.
 
 ---
 
@@ -27,14 +27,14 @@
 
 ### Active Cua Product Stack (Late 2026)
 
-| Component | Purpose | License | Relevance to `os1-her` |
+| Component | Purpose | License | Relevance to `osone-her` |
 | --- | --- | --- | --- |
-| **Cua Driver (`cua-driver`)** | Background-first desktop & browser automation runtime on a real host OS (macOS, Windows, Linux) via MCP, CLI, or SDK | **MIT** | **Primary target** — lets OS1 drive apps on the user's own computer |
-| **Cua SDK (`cua-sandbox`) & `cua` CLI** | Create and manage isolated local/cloud VM sandboxes (macOS via Lume, Linux, Windows via `ghcr.io/trycua/*`) | **MIT** | Useful only if OS1 needs *isolated* disposable desktops instead of the user's own desktop |
+| **Cua Driver (`cua-driver`)** | Background-first desktop & browser automation runtime on a real host OS (macOS, Windows, Linux) via MCP, CLI, or SDK | **MIT** | **Primary target** — lets OSone drive apps on the user's own computer |
+| **Cua SDK (`cua-sandbox`) & `cua` CLI** | Create and manage isolated local/cloud VM sandboxes (macOS via Lume, Linux, Windows via `ghcr.io/trycua/*`) | **MIT** | Useful only if OSone needs *isolated* disposable desktops instead of the user's own desktop |
 | **Lume** | Lightweight macOS/Linux VM manager using Apple `Virtualization.Framework` (~97% native CPU on Apple Silicon) | **MIT** | Optional local sandbox backend for unsafe/untrusted agent work |
 | **Cua Spaces** | Desktop app (macOS 26+) managing local/remote VM "Spaces" and bundling Cua Driver with menu-bar health/repair UI | **FSL-1.1-MIT** *(source-available; converts to MIT 2 yrs post-release; free personal, $18/mo Pro, $30/seat Teams)* | Optional convenience wrapper on macOS 26+; **not required** to use Cua Driver |
-| **Cua Bench / Cua Driver Bench** | Evaluation benchmarks for computer-use agents and driver harnesses | `cua-bench` MIT; `cua-driver-bench` FSL-1.1-MIT | Useful for regression testing OS1 computer-use reliability |
-| **`cua-perception` (Optional Extension)** | Local CPU screenshot parser (OmniParser icon detector + PP-OCR + ONNX Runtime) for canvas/game UIs lacking accessibility trees | **Mixed: OmniParser is AGPL-3.0-only**, PP-OCR Apache-2.0 | **Legal caution** — skip if distributing OS1 commercially without AGPL compliance; Cua Driver works fully without it |
+| **Cua Bench / Cua Driver Bench** | Evaluation benchmarks for computer-use agents and driver harnesses | `cua-bench` MIT; `cua-driver-bench` FSL-1.1-MIT | Useful for regression testing OSone computer-use reliability |
+| **`cua-perception` (Optional Extension)** | Local CPU screenshot parser (OmniParser icon detector + PP-OCR + ONNX Runtime) for canvas/game UIs lacking accessibility trees | **Mixed: OmniParser is AGPL-3.0-only**, PP-OCR Apache-2.0 | **Legal caution** — skip if distributing OSone commercially without AGPL compliance; Cua Driver works fully without it |
 
 ### Deprecated Packages (Do Not Use)
 Following the **October 18, 2026** shutdown of Cua Cloud and Fleets ([migration guide](https://cua.ai/docs/cua-sdk/guides/cua-cloud-ended)), the following packages are **unmaintained**:
@@ -51,13 +51,13 @@ Following the **October 18, 2026** shutdown of Cua Cloud and Fleets ([migration 
 
 ## 3. How Cua Driver Works Under the Hood
 
-Cua Driver is strictly the **UI observation and actuation layer**. It never calls an LLM API or owns the agent loop—your harness (Hermes Agent / OS1 runtime) owns reasoning, voice, memory, and planning:
+Cua Driver is strictly the **UI observation and actuation layer**. It never calls an LLM API or owns the agent loop—your harness (Hermes Agent / OSone runtime) owns reasoning, voice, memory, and planning:
 
 ```text
 User Voice / Intent
    │
    ▼
-OS1 / Hermes Agent Harness (LLM + Loop + Approvals + Memory)
+OSone / Hermes Agent Harness (LLM + Loop + Approvals + Memory)
    │  MCP (stdio / Unix socket / Named Pipe / optional Bearer HTTP)
    │  or UniFFI SDK (Python / TypeScript)
    ▼
@@ -95,10 +95,10 @@ A core design strength of Cua Driver is **anti-hallucination feedback**:
 - Ambiguous targets (e.g., a `pid` with multiple windows when `window_id` is omitted) refuse before sending input (`ambiguous_window_target`) and return the candidate window list.
 
 ### 3.4 Latency & Token Multipliers: `run_steps`, `run_script`, and `agent_display`
-For a realtime voice companion like OS1, multi-turn round-trips kill conversational flow. Cua Driver includes three standout tools:
+For a realtime voice companion like OSone, multi-turn round-trips kill conversational flow. Cua Driver includes three standout tools:
 - **`run_steps` (default recommended action tool):** Executes 1–64 ordered actions in **one MCP tool call**, stops on first failure, supports targeting by `{role, name, app, window}` without a prior snapshot, automatically retries stale tokens once on a unique role+label match, and with `observe: {}` returns a compact `since: "latest"` accessibility diff in the same response.
 - **`run_script`:** Executes a sandboxed **QuickJS** JavaScript program (no filesystem, network, process, timers, or env; 32 MiB heap; 64 KiB script; 30s default / 120s max timeout; 100 default / 500 max calls) that loops, branches, and reads/verifies state locally inside the driver, returning only the final result to the LLM. Every inner call still passes full permission & policy checks. *(Can be disabled via `CUA_DRIVER_DISABLE_RUN_SCRIPT=1`.)*
-- **`agent_display` (macOS):** Creates a **virtual display** for the agent so OS1 can move app windows completely off the user's physical monitor via `set_window_frame` while working on them cleanly (1:1 non-Retina coordinates).
+- **`agent_display` (macOS):** Creates a **virtual display** for the agent so OSone can move app windows completely off the user's physical monitor via `set_window_frame` while working on them cleanly (1:1 non-Retina coordinates).
 
 ### 3.5 Optional Local Vision Parsing (`cua-perception`)
 For apps with empty accessibility trees (custom canvas, remote desktops, games), the optional `cua-perception` extension runs **OmniParser + PP-OCR via ONNX Runtime on CPU** locally (no cloud upload, ~2–2.5s on macOS, ~3.5–4s on Linux, ~8–9s on Windows). Every perception click is bound to a single-use `capture_id` (60s TTL) to prevent stale-screen clicks. **License caveat:** OmniParser is **AGPL-3.0-only**; omit this extension if AGPL is unacceptable for your distribution model.
@@ -137,30 +137,30 @@ Where the runtime lives determines **who owns OS permissions (TCC on macOS, inte
 
 ---
 
-## 5. How `os1-her` Can Use Cua Driver for Users' Own Computers
+## 5. How `osone-her` Can Use Cua Driver for Users' Own Computers
 
-Depending on how we deploy `os1-her` (local personal Hermes companion vs. packaged OS1 desktop app vs. cloud-hosted OS1), there are **four concrete integration patterns**.
+Depending on how we deploy `osone-her` (local personal Hermes companion vs. packaged OSone desktop app vs. cloud-hosted OSone), there are **four concrete integration patterns**.
 
-### Pattern A: Hermes Agent Built-In `computer_use` Toolset *(Recommended Immediate Path for Local `os1-her`)*
+### Pattern A: Hermes Agent Built-In `computer_use` Toolset *(Recommended Immediate Path for Local `osone-her`)*
 
-Because `os1-her` is built on **Nous Research's Hermes Agent**, you **do not need to wire up a second raw MCP server** for local single-user setups. Hermes already bundles, pins, and wraps `cua-driver` (pinned at `0.52.0` as of Nov 2026) as its native `computer_use` toolset over stdio MCP.
+Because `osone-her` is built on **Nous Research's Hermes Agent**, you **do not need to wire up a second raw MCP server** for local single-user setups. Hermes already bundles, pins, and wraps `cua-driver` (pinned at `0.52.0` as of Nov 2026) as its native `computer_use` toolset over stdio MCP.
 
 **Why use Hermes's built-in wrapper instead of raw `cua-driver mcp` on Hermes:**
 - **Pinned & self-healing binary management:** Managed via `hermes pm` (`pm/lock.json`), verified via SHA-256, inspected via `hermes computer-use status` and `hermes computer-use doctor`.
 - **4-layer screenshot token optimization:** Automatic batch screenshot eviction (respecting Anthropic's 100-image `<=2000px` and 24 MB budgets while preserving prompt-cache prefixes), context-compressor pruning, image-aware token estimation (~1500 tokens/image), and Anthropic server-side `clear_tool_uses_20250919`. Reduces a 20-action session from **~600K tokens to ~30K tokens**.
-- **Hermes-native safety & approvals:** Maps clicks/typing/drags/keys into Hermes's approval flow (CLI dialog, messaging buttons, or API Server `POST /v1/runs/{id}/approval` for OS1 voice confirmation), keyed separately as `cua::background` vs. `cua::foreground`, plus hard-blocked dangerous key combos (empty trash, force delete, lock/logout) and shell-injection typing filters (`curl | bash`, `sudo rm -rf /`).
+- **Hermes-native safety & approvals:** Maps clicks/typing/drags/keys into Hermes's approval flow (CLI dialog, messaging buttons, or API Server `POST /v1/runs/{id}/approval` for OSone voice confirmation), keyed separately as `cua::background` vs. `cua::foreground`, plus hard-blocked dangerous key combos (empty trash, force delete, lock/logout) and shell-injection typing filters (`curl | bash`, `sudo rm -rf /`).
 - **Privacy by default:** Hermes automatically injects `CUA_DRIVER_RS_TELEMETRY_ENABLED=0` on every `cua-driver` invocation, disabling upstream PostHog telemetry.
 - **Platform stability fixes out of the box:** Automatically disables the overlay cursor where it causes known issues (macOS idle CPU burn, Linux X11 fullscreen-window wedging).
 
 > **Important:** Both Cua's docs and Hermes's docs explicitly recommend **not** adding a duplicate raw `cua-driver` MCP entry when Hermes's `computer_use` toolset is enabled.
 
-**Setup for the `samantha` Hermes profile (`~/.hermes/profiles/samantha/config.yaml`):**
+**Setup for the `one` Hermes profile (`~/.hermes/profiles/one/config.yaml`):**
 
 ```yaml
 # Add to config/hermes-profile-example/config.yaml
 computer_use:
   permission_mode: bounded                       # "standard" for interactive dev; "bounded" for hardened daily use
-  capability_manifest: ~/.hermes/profiles/samantha/cua-manifest.yaml
+  capability_manifest: ~/.hermes/profiles/one/cua-manifest.yaml
   cua_telemetry: false                           # default false; keeps PostHog telemetry disabled
   # no_overlay: false                            # uncomment only if you explicitly want the cursor overlay on macOS/X11
   # native_wayland: true                         # Linux Wayland opt-in (requires WAYLAND_DISPLAY)
@@ -169,41 +169,41 @@ computer_use:
 
 Enable and verify:
 ```bash
-hermes -p samantha computer-use install
-hermes -p samantha tools enable computer_use --platform cli
-hermes -p samantha computer-use doctor           # verifies binary, TCC grants, AX/UIA/AT-SPI, ScreenCaptureKit
+hermes -p one computer-use install
+hermes -p one tools enable computer_use --platform cli
+hermes -p one computer-use doctor           # verifies binary, TCC grants, AX/UIA/AT-SPI, ScreenCaptureKit
 ```
 
 ---
 
-### Pattern B: Signed OS1 Desktop App Hosting Cua Driver (`EmbeddedCuaDriverHost`) *(Recommended Product Path)*
+### Pattern B: Signed OSone Desktop App Hosting Cua Driver (`EmbeddedCuaDriverHost`) *(Recommended Product Path)*
 
-If `os1-her` ships a dedicated desktop app (e.g., an evolution of `nickvasilescu/hermes-desktop-os1`, or an Electron/Tauri/Swift OS1 client on the user's Mac/Windows/Linux laptop), asking end users to separately install `CuaDriver.app` and grant permissions to a third-party app breaks the seamless OS1 onboarding experience.
+If `osone-her` ships a dedicated desktop app (e.g., an evolution of `nickvasilescu/hermes-desktop-osone`, or an Electron/Tauri/Swift OSone client on the user's Mac/Windows/Linux laptop), asking end users to separately install `CuaDriver.app` and grant permissions to a third-party app breaks the seamless OSone onboarding experience.
 
 Cua Driver natively solves this via **`EmbeddedCuaDriverHost`**:
 
-1. Bundle the signed `cua-driver` binary inside your app (e.g., `OS1.app/Contents/Resources/cua-driver`, **outside** Electron's ASAR archive, with the executable bit set).
-2. The **permission-owning OS1 desktop app process** calls `EmbeddedCuaDriverHost.start()` (never via `open(1)` or `NSWorkspace`, which breaks macOS TCC responsibility attribution).
-3. macOS attributes Accessibility & Screen Recording grants directly to **`OS1.app`** (`com.os1.samantha`), and `check_permissions` reports `source.attribution: "host"` without spawning confusing third-party permission popups.
-4. Your OS1 app passes `connection.mcp` (`{ command, args, environment }`) to the local agent / MCP client—and can also connect directly via `CuaDriver.connect(connection.socketPath)` using the TypeScript/Python SDK.
+1. Bundle the signed `cua-driver` binary inside your app (e.g., `OSone.app/Contents/Resources/cua-driver`, **outside** Electron's ASAR archive, with the executable bit set).
+2. The **permission-owning OSone desktop app process** calls `EmbeddedCuaDriverHost.start()` (never via `open(1)` or `NSWorkspace`, which breaks macOS TCC responsibility attribution).
+3. macOS attributes Accessibility & Screen Recording grants directly to **`OSone.app`** (`com.osone.one`), and `check_permissions` reports `source.attribution: "host"` without spawning confusing third-party permission popups.
+4. Your OSone app passes `connection.mcp` (`{ command, args, environment }`) to the local agent / MCP client—and can also connect directly via `CuaDriver.connect(connection.socketPath)` using the TypeScript/Python SDK.
 5. Attach two native host callbacks:
-   - **`DriverAuthorizationHost`**: Intercepts residual `standard`-mode boundaries (e.g., attaching to a user's logged-in Chrome profile) so **Samantha asks verbally** (*"Want me to check your open Chrome tab?"*) and renders a Jev `confirm_action` card before approving.
-   - **`DriverActivityObserver`**: Emits content-free events (`tool`, `risk_class`, `refusal_code`—never screenshots or typed text) to gently animate the OS1 breathing presence shader / ambient activity rail.
+   - **`DriverAuthorizationHost`**: Intercepts residual `standard`-mode boundaries (e.g., attaching to a user's logged-in Chrome profile) so **One asks verbally** (*"Want me to check your open Chrome tab?"*) and renders a Jev `confirm_action` card before approving.
+   - **`DriverActivityObserver`**: Emits content-free events (`tool`, `risk_class`, `refusal_code`—never screenshots or typed text) to gently animate the OSone breathing presence shader / ambient activity rail.
 
 ```typescript
-// Inside the signed OS1 desktop main process (Node / Electron / Bun)
+// Inside the signed OSone desktop main process (Node / Electron / Bun)
 import { CuaDriver, EmbeddedCuaDriverHost } from "@trycua/cua-driver";
 
 const host = EmbeddedCuaDriverHost.withOptions(
-  "/Applications/OS1.app/Contents/Resources/cua-driver",
-  "com.os1.samantha",
+  "/Applications/OSone.app/Contents/Resources/cua-driver",
+  "com.osone.one",
   {
     noOverlay: false,
     captureStderr: true,
     environment: {
       CUA_DRIVER_RS_TELEMETRY_ENABLED: "0",
       CUA_DRIVER_PERMISSION_MODE: "bounded",
-      CUA_DRIVER_CAPABILITY_MANIFEST_FILE: "/Users/me/.os1/cua-manifest.yaml",
+      CUA_DRIVER_CAPABILITY_MANIFEST_FILE: "/Users/me/.osone/cua-manifest.yaml",
       CUA_DRIVER_CAPABILITY_MANIFEST_APPROVED: "1",
       // Optional snappier post-action window-change wait (default 1000ms on macOS)
       CUA_DRIVER_WINDOW_CHANGE_TIMEOUT_MS: "350",
@@ -224,7 +224,7 @@ const driver = CuaDriver.connect(connection.socketPath);
 
 ### Pattern C: Direct Raw `cua-driver mcp` (Non-Hermes / Custom MCP Orchestrator)
 
-If you build a standalone TypeScript/Python OS1 orchestrator (e.g., Vercel AI SDK + Composio + LiveKit without Hermes), or want to connect Claude Code / Codex / Cursor directly during development:
+If you build a standalone TypeScript/Python OSone orchestrator (e.g., Vercel AI SDK + Composio + LiveKit without Hermes), or want to connect Claude Code / Codex / Cursor directly during development:
 
 1. Install standalone Cua Driver:
    ```bash
@@ -239,11 +239,11 @@ If you build a standalone TypeScript/Python OS1 orchestrator (e.g., Vercel AI SD
      "mcpServers": {
        "cua-driver": {
          "command": "cua-driver",
-         "args": ["mcp", "--socket", "/tmp/os1-cua-driver.sock"],
+         "args": ["mcp", "--socket", "/tmp/osone-cua-driver.sock"],
          "env": {
            "CUA_DRIVER_RS_TELEMETRY_ENABLED": "0",
            "CUA_DRIVER_PERMISSION_MODE": "bounded",
-           "CUA_DRIVER_CAPABILITY_MANIFEST_FILE": "/Users/you/.os1/cua-manifest.yaml",
+           "CUA_DRIVER_CAPABILITY_MANIFEST_FILE": "/Users/you/.osone/cua-manifest.yaml",
            "CUA_DRIVER_CAPABILITY_MANIFEST_APPROVED": "1"
          }
        }
@@ -255,16 +255,16 @@ If you build a standalone TypeScript/Python OS1 orchestrator (e.g., Vercel AI SD
 
 ---
 
-### Pattern D: Cloud/Remote OS1 Brain Driving the User's Local Computer (Companion Bridge)
+### Pattern D: Cloud/Remote OSone Brain Driving the User's Local Computer (Companion Bridge)
 
-A critical architectural constraint: **`cua-driver` must always execute locally inside the user's interactive desktop session.** A cloud-hosted OS1 server cannot reach into a user's laptop by itself (and per Hermes docs, Hermes's `computer_use` drives whichever machine hosts the gateway/sandbox display, not a thin remote client).
+A critical architectural constraint: **`cua-driver` must always execute locally inside the user's interactive desktop session.** A cloud-hosted OSone server cannot reach into a user's laptop by itself (and per Hermes docs, Hermes's `computer_use` drives whichever machine hosts the gateway/sandbox display, not a thin remote client).
 
-If `os1-her` evolves into a multi-user cloud-hosted service where users want Samantha to control *their own personal computer*, use an **outbound local companion bridge**:
+If `osone-her` evolves into a multi-user cloud-hosted service where users want One to control *their own personal computer*, use an **outbound local companion bridge**:
 
 ```text
-User's Laptop (Interactive Desktop Session)                       OS1 Cloud Backend
+User's Laptop (Interactive Desktop Session)                       OSone Cloud Backend
 ┌──────────────────────────────────────────────┐                  ┌───────────────────────────────┐
-│ OS1 Local Companion App (signed, TCC owner)  │                  │ OS1 Voice Shell (LiveKit/Fish)│
+│ OSone Local Companion App (signed, TCC owner)  │                  │ OSone Voice Shell (LiveKit/Fish)│
 │  ├── EmbeddedCuaDriverHost (bounded mode +   │                  │  + System 2 Agent / Hermes    │
 │  │   user-editable app/folder manifest)      │   Outbound TLS   │  + Composio (Cloud OAuth)     │
 │  ├── Local Kill Switch (hotkey + menu bar)   │ ◀══ WebSocket / ▶│  + Remote MCP Client Proxy    │
@@ -280,24 +280,24 @@ User's Laptop (Interactive Desktop Session)                       OS1 Cloud Back
 
 ---
 
-### 5.1 How Cua Driver Fits `os1-her`'s Dual-Brain Voice UX, Composio & Jev
+### 5.1 How Cua Driver Fits `osone-her`'s Dual-Brain Voice UX, Composio & Jev
 
-| Capability / User Request | Best Tooling Layer in `os1-her` | Why |
+| Capability / User Request | Best Tooling Layer in `osone-her` | Why |
 | --- | --- | --- |
 | *"Check my Gmail for Catherine's note and schedule dinner Thursday"* | **Composio** (`GMAIL`, `GOOGLECALENDAR`) | Faster, zero UI fragility, OAuth-scoped, realtime webhook triggers |
 | *"Research flights on Google Flights and fill out this web form"* | **Browser CDP** (Hermes `browser` / Cua `browser_*`) | Structured DOM/accessibility refs, works in occluded tabs, origin-restricted |
 | *"Clean up my Desktop screenshots, open Apple Notes, grab that paragraph from my Pages doc, or tweak a chart in Excel/Keynote"* | **Cua Driver** (`computer_use` / `cua-driver mcp`) | Native local apps with no cloud API; runs in background while user keeps working |
 
-**Pairing with Dual-Brain Voice (`docs/research/architectures-and-ecosystem.md` — Arch 3) & Jev (`docs/os1-generative-ui-architecture.md`):**
-1. **Zero dead air while Samantha drives the desktop:** The sub-400 ms Voice Shell delegates desktop tasks to Hermes via `POST /v1/runs` (*"Let me pull that up in Notes in the background—keep going with what you were saying"*). Because Cua Driver works in the background (or on a macOS `agent_display`), the user's active window and cursor are undisturbed while they chat.
-2. **Voice-native approvals:** When Hermes pauses for a `cua::background` / `cua::foreground` approval (or `DriverAuthorizationHost` fires), the SSE `approval.request` event prompts Samantha to confirm aloud while Jev transitions the UI into `confirm_action`.
-3. **Calm ambient visibility:** Feed `DriverActivityObserver` events (or `tool.started` SSE events) into the OS1 breathing presence canvas / ambient rail so the user always knows *which* app Samantha is touching without intrusive chat chrome.
+**Pairing with Dual-Brain Voice (`docs/research/architectures-and-ecosystem.md` — Arch 3) & Jev (`docs/osone-generative-ui-architecture.md`):**
+1. **Zero dead air while One drives the desktop:** The sub-400 ms Voice Shell delegates desktop tasks to Hermes via `POST /v1/runs` (*"Let me pull that up in Notes in the background—keep going with what you were saying"*). Because Cua Driver works in the background (or on a macOS `agent_display`), the user's active window and cursor are undisturbed while they chat.
+2. **Voice-native approvals:** When Hermes pauses for a `cua::background` / `cua::foreground` approval (or `DriverAuthorizationHost` fires), the SSE `approval.request` event prompts One to confirm aloud while Jev transitions the UI into `confirm_action`.
+3. **Calm ambient visibility:** Feed `DriverActivityObserver` events (or `tool.started` SSE events) into the OSone breathing presence canvas / ambient rail so the user always knows *which* app One is touching without intrusive chat chrome.
 
 ---
 
 ## 6. Security, Permissions & Prompt-Injection Defense
 
-Giving an AI agent GUI control over a user's personal computer is the highest-privilege surface in `os1-her` (any malicious text in an email, Slack message, or webpage screenshot can attempt prompt injection). Cua Driver is unusually strong here because **authorization is enforced inside the Rust runtime below every transport (MCP, CLI, SDK, `run_script`) and is immutable after launch**—the agent cannot widen its own permissions via tool calls.
+Giving an AI agent GUI control over a user's personal computer is the highest-privilege surface in `osone-her` (any malicious text in an email, Slack message, or webpage screenshot can attempt prompt injection). Cua Driver is unusually strong here because **authorization is enforced inside the Rust runtime below every transport (MCP, CLI, SDK, `run_script`) and is immutable after launch**—the agent cannot widen its own permissions via tool calls.
 
 ### 6.1 The 7-Layer Fail-Closed Authorization Stack
 Every tool call must pass all 7 narrowing layers:
@@ -311,18 +311,18 @@ Every tool call must pass all 7 narrowing layers:
 
 ### 6.2 Permission Modes
 
-| Mode | Behavior | Recommendation for `os1-her` |
+| Mode | Behavior | Recommendation for `osone-her` |
 | --- | --- | --- |
 | **`standard`** *(default)* | Allows observe/click/type/scroll/drag, isolated browser, validated file transfer, killing driver-launched processes. Denies killing foreign processes, OS permission prompts, and requires explicit grant for logged-in browser profiles. Refuses input onto macOS security/password/Gatekeeper prompts (`security_prompt_protected`). | Good for local developer testing paired with Hermes `approvals.mode: manual`. |
-| **`bounded`** | **Deny-by-default.** Requires a v3 capability manifest with mandatory `expires_after` and `idle_timeout`. Out-of-scope apps, origins, or paths return `bounded_resource_outside_manifest`. | **Strongly recommended for daily OS1 use and any unattended/background runs.** |
+| **`bounded`** | **Deny-by-default.** Requires a v3 capability manifest with mandatory `expires_after` and `idle_timeout`. Out-of-scope apps, origins, or paths return `bounded_resource_outside_manifest`. | **Strongly recommended for daily OSone use and any unattended/background runs.** |
 | **`unrestricted`** | Bypasses Cua approval checks and allows clicking OS security prompts (`--dangerously-bypass-approvals`). Zero prompt-injection protection. | **NEVER use on a user's personal computer.** Only for disposable VMs/sandboxes. |
 
-### 6.3 Recommended Starter Capability Manifest for OS1 (`cua-manifest.yaml`)
+### 6.3 Recommended Starter Capability Manifest for OSone (`cua-manifest.yaml`)
 
 > **Critical Cua Rule:** A manifest that specifies `resources.browser.origins` may **only** allow typed `browser_*` tools (combining browser origin restrictions with generic `click`/`get_window_state` is refused at startup, because generic desktop input could target another browser tab). Keep native-app desktop work and origin-scoped browser work in **separate runtimes/manifests**, and set `desktop.display: false` on the desktop manifest.
 
 ```yaml
-# ~/.hermes/profiles/samantha/cua-manifest.yaml (Native Desktop Apps — macOS example)
+# ~/.hermes/profiles/one/cua-manifest.yaml (Native Desktop Apps — macOS example)
 version: 3
 expires_after: 8h
 idle_timeout: 30m
@@ -362,10 +362,10 @@ resources:
 
   files:
     read:
-      - dir: /Users/you/Documents/OS1-Shared
+      - dir: /Users/you/Documents/OSone-Shared
         recursive: true
     write:
-      - dir: /Users/you/Documents/OS1-Shared
+      - dir: /Users/you/Documents/OSone-Shared
         recursive: true
 
   desktop:
@@ -376,7 +376,7 @@ resources:
 - **YAML / OPA Rego Policy (`CUA_DRIVER_POLICY_FILE`):** Restrict `click` to `delivery_mode: [background]` and `scope: [window]` (preventing unexpected focus-stealing foreground clicks), cap `type_text` length (`max_length: 500`), and explicitly deny sensitive tools (`kill_app`, `clipboard_read`, `run_script` if unwanted).
 - **Disable `run_script` if you want strict per-step visibility:** Set `CUA_DRIVER_DISABLE_RUN_SCRIPT=1` so every individual action passes through Hermes's per-tool logging/approval loop.
 - **No password typing:** Never feed user passwords into `type_text`; rely on OS autofill (Keychain / Credential Manager / GNOME Keyring) or OAuth via Composio.
-- **Instant user kill switch:** Bind a global shortcut or OS1 UI button to `cua-driver revoke --all` (or `cua-driver revoke --session <label>`).
+- **Instant user kill switch:** Bind a global shortcut or OSone UI button to `cua-driver revoke --all` (or `cua-driver revoke --session <label>`).
 - **Telemetry off:** Always set `CUA_DRIVER_RS_TELEMETRY_ENABLED=0` (or `DO_NOT_TRACK=1` / `cua-driver telemetry disable`) when running standalone outside Hermes.
 
 ---
@@ -385,7 +385,7 @@ resources:
 
 Cua Driver validates every supported capability cell against real fixture apps in a Rust test harness and returns explicit structured refusals rather than silent false positives. Still, real-world OS constraints matter when targeting users' personal computers:
 
-| Platform | Mechanisms | Status | Key Limits & Gotchas for OS1 Users |
+| Platform | Mechanisms | Status | Key Limits & Gotchas for OSone Users |
 | --- | --- | --- | --- |
 | **macOS** (14+; 26+ for Spaces) | AX API, SkyLight (`SLPSPostEventRecordTo`), CoreGraphics, ScreenCaptureKit | **Supported** (AppKit, SwiftUI, Electron, Tauri, WKWebView) | • Requires user-granted **Accessibility + Screen Recording** TCC permissions.<br>• Uses private SkyLight SPIs (Apple OS updates can break older driver builds—keep pinned driver updated).<br>• **Stale TCC rows after updates:** System Settings may show ON while `doctor` fails; fix with `tccutil reset Accessibility com.trycua.driver` & `tccutil reset ScreenCapture com.trycua.driver`.<br>• **Off-Space SwiftUI windows** lose their AX tree (`off_space: true`; AppKit unaffected).<br>• **Minimized windows** drop Return/Space/Tab commits (use `set_value` or element click).<br>• **Chromium pixel `right_click`** fires left-click on macOS (use `element_token` or foreground).<br>• Agent cursor overlay causes idle CPU burn on macOS (Hermes disables it by default). |
 | **Windows** (10 / 11) | Win32, UI Automation (UIA), HWND `PostMessage` / `SendInput` | **Supported** (Electron, Tauri, WPF, WinUI 3, WebView2) | • **UIPI elevation wall:** A normal (Medium-integrity) agent cannot read UIA or click inside Administrator (High-integrity) windows.<br>• **SSH / Session 0:** On-demand MCP over SSH has no interactive desktop; requires opt-in interactive Scheduled Task (`cua-driver-serve`).<br>• **`WindowsApps` install trap:** A binary under `C:\Program Files\WindowsApps` can trigger WinError 5 from Python venvs; install to user profile instead. |
@@ -395,20 +395,20 @@ Cua Driver validates every supported capability cell against real fixture apps i
 
 ---
 
-## 8. Recommended Staged Rollout for `os1-her`
+## 8. Recommended Staged Rollout for `osone-her`
 
 1. **Stage 1 — Local Prototype via Hermes `computer_use` (Day 1)**
-   - Keep `os1-her` running locally on the developer's machine with the `samantha` Hermes profile.
-   - Enable Hermes's built-in `computer_use` toolset (`hermes -p samantha computer-use install && hermes -p samantha tools enable computer_use`), grant OS permissions, and verify with `hermes computer-use doctor`.
-   - Test co-working: have Samantha read/edit Apple Notes or Calculator in the background while you keep typing in your active editor, routed via Arch 3 (`/v1/runs` + voice approval).
+   - Keep `osone-her` running locally on the developer's machine with the `one` Hermes profile.
+   - Enable Hermes's built-in `computer_use` toolset (`hermes -p one computer-use install && hermes -p one tools enable computer_use`), grant OS permissions, and verify with `hermes computer-use doctor`.
+   - Test co-working: have One read/edit Apple Notes or Calculator in the background while you keep typing in your active editor, routed via Arch 3 (`/v1/runs` + voice approval).
 2. **Stage 2 — Harden for Daily Personal Use (`bounded` Mode + Policy)**
    - Author a narrow v3 `cua-manifest.yaml` allowlisting only benign personal productivity apps (Notes, Calendar, Music, spreadsheets—explicitly excluding Terminal, System Settings, Password Managers, and browsers) with `desktop.display: false`.
    - Attach a `CUA_DRIVER_POLICY_FILE` restricting `click` to `background` + `window` scope and capping `type_text` length.
    - Keep web workflows on Composio (API/OAuth) and Hermes `browser` (CDP) so Cua Driver is strictly reserved for native desktop apps.
-3. **Stage 3 — End-User Distribution (Signed OS1 Desktop App / Companion)**
-   - Package `cua-driver` inside a signed `OS1.app` using `EmbeddedCuaDriverHost` so users grant permissions once to **OS1** (never a separate daemon install).
-   - Wire `DriverAuthorizationHost` into Samantha's spoken confirmation + Jev `confirm_action` card, wire `DriverActivityObserver` into the OS1 presence shader, and add a one-tap menu-bar / voice kill switch (`cua-driver revoke --all`).
-   - If moving OS1's brain to the cloud later, keep the `EmbeddedCuaDriverHost` inside the local OS1 Companion App connected over an outbound authenticated tunnel—never expose raw Cua Driver HTTP directly.
+3. **Stage 3 — End-User Distribution (Signed OSone Desktop App / Companion)**
+   - Package `cua-driver` inside a signed `OSone.app` using `EmbeddedCuaDriverHost` so users grant permissions once to **OSone** (never a separate daemon install).
+   - Wire `DriverAuthorizationHost` into One's spoken confirmation + Jev `confirm_action` card, wire `DriverActivityObserver` into the OSone presence shader, and add a one-tap menu-bar / voice kill switch (`cua-driver revoke --all`).
+   - If moving OSone's brain to the cloud later, keep the `EmbeddedCuaDriverHost` inside the local OSone Companion App connected over an outbound authenticated tunnel—never expose raw Cua Driver HTTP directly.
 
 ---
 

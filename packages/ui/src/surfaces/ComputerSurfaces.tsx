@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { CuaState, HerComputerState, Os1Config } from "../types";
+import type { CuaState, HerComputerState, OsoneConfig } from "../types";
 
 /**
  * Paper 09 — Computer use on YOUR machine (embedded Cua Driver in bounded mode + instant kill switch).
@@ -28,7 +28,7 @@ export function YourComputerSurface({
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 16 }}>
         <div>
-          <div className="os1-label" style={{ color: "var(--on-coral-dim)" }}>
+          <div className="osone-label" style={{ color: "var(--on-coral-dim)" }}>
             09 · Dein Computer · Cua-Treiber begrenzt
           </div>
           <h2 style={{ margin: "6px 0 0", font: "200 40px/1.1 var(--font-sans)" }}>Was ich auf deinem Ubuntu mache</h2>
@@ -50,7 +50,7 @@ export function YourComputerSurface({
           >
             “Ich übernehme” · Alles entziehen
           </button>
-          <button type="button" className="os1-pill" onClick={onBack}>
+          <button type="button" className="osone-pill" onClick={onBack}>
             Zurück zum Gespräch
           </button>
         </div>
@@ -58,13 +58,13 @@ export function YourComputerSurface({
 
       <div style={{ display: "grid", gridTemplateColumns: "1.35fr 1fr", gap: 20, minHeight: 0 }}>
         {/* Live activity stream */}
-        <div className="os1-paper-card os1-scroll" style={{ padding: 24, display: "grid", gap: 14, alignContent: "start" }}>
+        <div className="osone-paper-card osone-scroll" style={{ padding: 24, display: "grid", gap: 14, alignContent: "start" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span className="os1-label" style={{ color: "var(--ink-dim)" }}>
+            <span className="osone-label" style={{ color: "var(--ink-dim)" }}>
               Aktivität
             </span>
             <span
-              className="os1-mono"
+              className="osone-mono"
               style={{
                 fontSize: 11,
                 color: cua.connected ? "var(--teal)" : "var(--ink-dim)",
@@ -99,7 +99,7 @@ export function YourComputerSurface({
                     </div>
                   )}
                 </div>
-                <span className="os1-mono" style={{ fontSize: 10, color: "var(--coral)", alignSelf: "center" }}>
+                <span className="osone-mono" style={{ fontSize: 10, color: "var(--coral)", alignSelf: "center" }}>
                   {act.status}
                 </span>
               </div>
@@ -108,12 +108,12 @@ export function YourComputerSurface({
         </div>
 
         {/* Bounded v3 capability manifest */}
-        <div className="os1-studio-card os1-scroll" style={{ padding: 24, display: "grid", gap: 16, alignContent: "start" }}>
-          <div className="os1-label" style={{ color: "var(--ink-dim)" }}>
+        <div className="osone-studio-card osone-scroll" style={{ padding: 24, display: "grid", gap: 16, alignContent: "start" }}>
+          <div className="osone-label" style={{ color: "var(--ink-dim)" }}>
             Bounded safety fence · v{cua.manifest.version}
           </div>
           <div>
-            <div className="os1-mono" style={{ fontSize: 11, color: "var(--teal)", marginBottom: 6 }}>
+            <div className="osone-mono" style={{ fontSize: 11, color: "var(--teal)", marginBottom: 6 }}>
               Erlaubte Apps
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
@@ -133,7 +133,7 @@ export function YourComputerSurface({
             </div>
           </div>
           <div>
-            <div className="os1-mono" style={{ fontSize: 11, color: "var(--ink-dim)", marginBottom: 6 }}>
+            <div className="osone-mono" style={{ fontSize: 11, color: "var(--ink-dim)", marginBottom: 6 }}>
               Erlaubte Ordner
             </div>
             <div style={{ font: "400 13px/1.6 var(--font-mono)", color: "var(--ink)" }}>
@@ -141,20 +141,20 @@ export function YourComputerSurface({
             </div>
           </div>
           <div>
-            <div className="os1-mono" style={{ fontSize: 11, color: "var(--crimson)", marginBottom: 6 }}>
+            <div className="osone-mono" style={{ fontSize: 11, color: "var(--crimson)", marginBottom: 6 }}>
               Immer gesperrt
             </div>
             <div style={{ font: "300 13px/1.6 var(--font-sans)", color: "var(--ink-dim)" }}>
               {cua.manifest.blockedApps.join(", ")} · Raw display capture off · Telemetry off
             </div>
           </div>
-          <div className="os1-mono" style={{ fontSize: 11, color: "var(--ink-dim)" }}>
+          <div className="osone-mono" style={{ fontSize: 11, color: "var(--ink-dim)" }}>
             Notaus: sag „Ich übernehme“ oder drück Strg+Umschalt+Esc
           </div>
         </div>
       </div>
 
-      <div style={{ textAlign: "center" }} className="os1-mono">
+      <div style={{ textAlign: "center" }} className="osone-mono">
         Ausgehender, angemeldeter Tunnel · keine offenen lokalen Ports
       </div>
     </div>
@@ -172,7 +172,7 @@ export function HerComputerSurface({
   onBack,
 }: {
   herComputer: HerComputerState;
-  config: Os1Config;
+  config: OsoneConfig;
   fetchVncSession: () => Promise<{ wsPath: string; password: string; readOnlyDefault: boolean; resolution: string }>;
   onBack: () => void;
 }) {
@@ -258,16 +258,16 @@ export function HerComputerSurface({
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 16 }}>
         <div>
-          <div className="os1-label" style={{ color: "var(--on-coral-dim)" }}>
+          <div className="osone-label" style={{ color: "var(--on-coral-dim)" }}>
             10 · Ihr eigener Computer · Orgo-Cloud
           </div>
           <h2 style={{ margin: "6px 0 0", font: "200 38px/1.1 var(--font-sans)" }}>Ones Desktop</h2>
         </div>
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-          <button type="button" className="os1-pill" onClick={toggleControl}>
+          <button type="button" className="osone-pill" onClick={toggleControl}>
             {viewOnly ? "„Übernehmen“ (du siehst zu)" : "„Nur zusehen“ (du steuerst)"}
           </button>
-          <button type="button" className="os1-pill" onClick={onBack}>
+          <button type="button" className="osone-pill" onClick={onBack}>
             Zurück zum Gespräch
           </button>
         </div>
@@ -299,7 +299,7 @@ export function HerComputerSurface({
               }}
             >
               <div>
-                <div className="os1-mono" style={{ color: "var(--on-coral-dim)", marginBottom: 8 }}>
+                <div className="osone-mono" style={{ color: "var(--on-coral-dim)", marginBottom: 8 }}>
                   {status === "connecting"
                     ? "Verbinde mit ihrem Computer über noVNC…"
                     : status === "preview"
@@ -311,7 +311,7 @@ export function HerComputerSurface({
             </div>
           )}
           <div
-            className="os1-mono"
+            className="osone-mono"
             style={{
               position: "absolute",
               top: 14,
@@ -328,8 +328,8 @@ export function HerComputerSurface({
         </div>
 
         {/* "Während du weg warst" log */}
-        <div className="os1-studio-card os1-scroll" style={{ padding: 22, display: "grid", gap: 14, alignContent: "start" }}>
-          <div className="os1-label" style={{ color: "var(--ink-dim)" }}>
+        <div className="osone-studio-card osone-scroll" style={{ padding: 22, display: "grid", gap: 14, alignContent: "start" }}>
+          <div className="osone-label" style={{ color: "var(--ink-dim)" }}>
             Während du weg warst
           </div>
           {herComputer.recentActivity.length === 0 ? (

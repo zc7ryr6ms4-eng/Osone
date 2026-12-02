@@ -1,5 +1,5 @@
 /**
- * OS1 sound design — every sound is synthesized live with WebAudio (no audio files,
+ * OSone sound design — every sound is synthesized live with WebAudio (no audio files,
  * nothing to license). Warm just-intonation harmonics in D, a generated room reverb,
  * and quiet UI cues that stay under her voice.
  *
@@ -18,9 +18,9 @@ const D2 = 73.42;
 // Just-intonation ratios over D: unison, fifth, octave, major third, etc.
 const hz = (ratio: number, octave = 0) => D2 * ratio * 2 ** octave;
 
-const MUTE_KEY = "os1.sound.muted";
+const MUTE_KEY = "osone.sound.muted";
 
-export class Os1Sound {
+export class OsoneSound {
   private ctx: Ctx | null = null;
   private out: GainNode | null = null;
   private wet: GainNode | null = null;
@@ -281,4 +281,4 @@ function roomImpulse(ctx: Ctx, seconds: number, decay: number): AudioBuffer {
   return buf;
 }
 
-export const sound = new Os1Sound();
+export const sound = new OsoneSound();
