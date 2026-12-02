@@ -155,6 +155,12 @@ Claude online), und einem Feld zum Schreiben statt Sprechen. Der Verlauf bleibt 
 
 **Reiter Browser:** öffnet den Browser in OSone direkt aus der Leiste.
 
+**Regelmäßige Prüfungen (solange OSone läuft):** Neue E-Mails werden alle 30 Minuten geprüft; der
+Reiter Post ist dann aktuell, und bei neuer Post erscheint kurz ein Hinweis. Das ist die eine
+Ausnahme von „jedes Mal fragen": Diese Prüfung geht ohne Rückfrage zum Mailserver, weil du sie so
+bestellt hast. Der Kalender wird beim Start und alle 4 Stunden gelesen; beim Start nennt ein Hinweis
+die Termine von heute, später nur neu Hinzugekommenes.
+
 **Internet:** E-Mail, Nachrichten und Browser gehen online. Per Sprache fragt One jedes Mal vorher
 und wartet auf dein Ja; im Reiter Apps ist dein Klick die Erlaubnis. Kalender und die Steuerung von Spotify
 fragen nicht nach und werden sofort ausgeführt (Spotify selbst spielt natürlich aus dem Internet).

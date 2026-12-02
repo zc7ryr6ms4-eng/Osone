@@ -13,9 +13,11 @@ import json
 import logging
 import os
 import secrets
+import time
 import urllib.error
 import urllib.request
 import uuid
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -232,7 +234,14 @@ class BrowserRequest(BaseModel):
 @app.get("/osone/local/status", dependencies=authed)
 async def local_status() -> dict[str, Any]:
     """What the Apps screen shows. Nothing here goes online."""
-    return await asyncio.to_thread(local_apps.overview, mail_store.read())
+    out = await asyncio.to_thread(local_apps.overview, mail_store.read())
+    out["checks"] = {
+        "mail_last": _checks["mail_last"],
+        "mail_every_minutes": local_apps.MAIL_CHECK_MINUTES,
+        "calendar_last": _checks["calendar_last"],
+        "calendar_every_hours": local_apps.CALENDAR_CHECK_HOURS,
+    }
+    return out
 
 
 @app.put("/osone/local/mail", dependencies=authed)
@@ -298,6 +307,58 @@ async def local_news(limit: int = 8) -> dict[str, Any]:
 @app.post("/osone/local/spotify", dependencies=authed)
 async def local_spotify() -> dict[str, Any]:
     return await asyncio.to_thread(local_apps.open_spotify)
+
+
+# Regular checks while OSone is open, as the user asked: new mail every 30 minutes (a standing
+# permission to go online to the mail server for exactly this), the calendar at the start and
+# every 4 hours (stored on this computer, nothing goes online).
+_checks: dict[str, Any] = {"mail_last": None, "mail_known": None, "calendar_last": None, "calendar_known": None}
+
+
+async def check_mail_now() -> dict[str, Any]:
+    if not local_apps.mail_public(mail_store.read())["configured"]:
+        return {"ok": False, "new": 0}
+    result = await asyncio.to_thread(local_apps.fetch_inbox, mail_store.read(), 12)
+    if not result.get("ok"):
+        return {"ok": False, "new": 0}
+    fresh = local_apps.new_unread(_checks["mail_known"], result["items"])
+    _checks["mail_known"] = {local_apps.mail_key(m) for m in result["items"]}
+    _checks["mail_last"] = time.time()
+    store.set_inbox_items(local_apps.inbox_tiles(result["items"]))  # the Post tab is up to date; the open tab stays
+    await hub.broadcast()
+    if fresh:
+        await hub.broadcast({"type": "notice", "text": local_apps.mail_notice(fresh)})
+    return {"ok": True, "new": len(fresh)}
+
+
+async def check_calendar_now() -> dict[str, Any]:
+    data = await asyncio.to_thread(local_apps.read_calendar, 7)
+    now = datetime.now().astimezone()
+    text, _checks["calendar_known"] = local_apps.calendar_notice(data["items"], _checks["calendar_known"], now)
+    _checks["calendar_last"] = time.time()
+    if text:
+        await hub.broadcast({"type": "notice", "text": text})
+    return {"ok": True, "notice": text}
+
+
+async def _every(seconds: float, first_after: float, job: Any) -> None:
+    await asyncio.sleep(first_after)
+    while True:
+        try:
+            await job()
+        except Exception as exc:  # noqa: BLE001 - a failed check must not end the checking
+            log.warning("regular check failed: %s", exc)
+        await asyncio.sleep(seconds)
+
+
+@app.on_event("startup")
+async def _start_regular_checks() -> None:
+    if os.environ.get("OSONE_REGULAR_CHECKS", "1") != "1":
+        return
+    app.state.checks = [
+        asyncio.create_task(_every(local_apps.MAIL_CHECK_MINUTES * 60, 60, check_mail_now)),
+        asyncio.create_task(_every(local_apps.CALENDAR_CHECK_HOURS * 3600, 20, check_calendar_now)),
+    ]
 
 
 class PhotoFolder(BaseModel):

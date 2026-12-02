@@ -703,7 +703,7 @@ export function App({ config }: { config: OsoneConfig }) {
       )}
 
       {bus.rememberedShimmer && !toast && <RememberedShimmerBadge shimmer={bus.rememberedShimmer} />}
-      {toast && <div className="osone-toast">{toast}</div>}
+      {(toast || live.notice) && <div className="osone-toast">{toast || live.notice}</div>}
     </main>
   );
 }

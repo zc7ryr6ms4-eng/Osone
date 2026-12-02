@@ -14,6 +14,7 @@ interface Overview {
   music: MusicState;
   news: { source: string };
   spotify: { installed: boolean };
+  checks?: { mail_last: number | null; mail_every_minutes: number; calendar_last: number | null; calendar_every_hours: number };
 }
 
 /** Sample state for the layout pictures (`#preview=connectors`); nothing is fetched then. */
@@ -224,6 +225,12 @@ export function AppsSurface({
             </form>
           )}
           <small className="osone-app-note">{note.mail || "IMAP-Anmeldung wie im Mailprogramm. OSone liest nur: nichts wird gesendet, verschoben oder gelöscht."}</small>
+          {mail?.configured && (
+            <small className="osone-app-note">
+              Neue E-Mails werden alle {overview?.checks?.mail_every_minutes ?? 30} Minuten geprüft
+              {overview?.checks?.mail_last ? ` · zuletzt ${timeFmt.format(new Date(overview.checks.mail_last * 1000))} Uhr` : ""}.
+            </small>
+          )}
         </Card>
 
         <Card title="Kalender" sub="Ubuntu-Kalender · nächste 7 Tage">
@@ -247,6 +254,10 @@ export function AppsSurface({
               Aktualisieren
             </button>
           </div>
+          <small className="osone-app-note">
+            Wird beim Start und alle {overview?.checks?.calendar_every_hours ?? 4} Stunden geprüft
+            {overview?.checks?.calendar_last ? ` · zuletzt ${timeFmt.format(new Date(overview.checks.calendar_last * 1000))} Uhr` : ""}.
+          </small>
           <small className="osone-app-note">{note.calendar || "Liest, was die App „Kalender“ gespeichert hat, auch von dort eingebundenen Online-Konten. Nur lesen."}</small>
         </Card>
 
