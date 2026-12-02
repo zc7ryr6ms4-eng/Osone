@@ -124,9 +124,8 @@ keinen Zwischendienst.
 |---|---|---|
 | E-Mail (IONOS) | Posteingang lesen: Absender, Betreff, Datum, ungelesen. Nur lesen. | „Habe ich neue Mails?" |
 | Kalender | Termine aus der Ubuntu-App „Kalender" (auch dort eingebundene Online-Konten), nur lesen. Öffnet auf Wunsch die Kalender-App. | „Was steht morgen an?", „Öffne den Kalender" |
-| Musik (thisismade MMP-1 Rust) | Öffnen, Abspielen, Pause, nächstes und vorheriges Stück, was läuft. | „Spiel Musik", „Nächstes Lied", „Musik aus" |
 | Nachrichten | Schlagzeilen immer von n-tv.de, One liest sie vor. | „Lies mir die Nachrichten vor" |
-| Spotify | Öffnet die Spotify-App von Ubuntu. | „Öffne Spotify" |
+| Spotify (Musik) | Öffnen, Abspielen, Pause, nächstes und vorheriges Stück, was läuft. | „Spiel Musik", „Nächstes Lied", „Musik aus", „Öffne Spotify" |
 | Dateien | Öffnet den Dateimanager von Ubuntu. | „Zeig mir deinen Computer", „Öffne den Dateimanager" |
 | Browser | Zeigt eine Seite oder eine Websuche in OSone an. | „Such im Internet nach …", „Öffne n-tv.de" |
 
@@ -157,8 +156,8 @@ Claude online), und einem Feld zum Schreiben statt Sprechen. Der Verlauf bleibt 
 **Reiter Browser:** öffnet den Browser in OSone direkt aus der Leiste.
 
 **Internet:** E-Mail, Nachrichten und Browser gehen online. Per Sprache fragt One jedes Mal vorher
-und wartet auf dein Ja; im Reiter Apps ist dein Klick die Erlaubnis. Kalender, Musik und Spotify
-brauchen kein Internet und werden sofort ausgeführt.
+und wartet auf dein Ja; im Reiter Apps ist dein Klick die Erlaubnis. Kalender und die Steuerung von Spotify
+fragen nicht nach und werden sofort ausgeführt (Spotify selbst spielt natürlich aus dem Internet).
 
 **Browser:** Seiten laufen in einem abgeschotteten Bereich: kein Zugriff auf OSone oder deine
 Dateien, keine Kamera, kein Mikrofon, keine Downloads. One kann eine Seite anzeigen, aber ihren

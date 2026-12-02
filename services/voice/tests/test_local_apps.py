@@ -1,4 +1,4 @@
-"""Spoken commands for mail, calendar, music, news, Spotify and the browser."""
+"""Spoken commands for mail, calendar, music (Spotify), news and the browser."""
 
 from __future__ import annotations
 
@@ -27,8 +27,7 @@ NOW = datetime(2026, 12, 2, 23, 0, tzinfo=ZoneInfo("Europe/Berlin"))
         ("Nächstes Lied bitte", Intent("music", "next")),
         ("Vorheriger Titel", Intent("music", "previous")),
         ("Was läuft gerade?", Intent("music", "now")),
-        ("Öffne den MMP-1", Intent("music", "open")),
-        ("Öffne Spotify", Intent("spotify")),
+        ("Öffne Spotify", Intent("music", "open")),
         ("Öffne den Kalender", Intent("open_calendar")),
         ("Mach bitte den Kalender auf", Intent("open_calendar")),
         ("Zeig mir deinen Computer", Intent("files")),

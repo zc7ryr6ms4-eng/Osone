@@ -1,4 +1,4 @@
-"""Spoken commands for the apps on this computer: mail, calendar, MMP-1, news, Spotify, browser.
+"""Spoken commands for the apps on this computer: mail, calendar, music (Spotify), news, browser.
 
 Matched without a language model, so they work the same with the local model and with Claude.
 The work itself is done by the orchestrator (``/osone/local/...``); here is only: what was asked,
@@ -27,7 +27,7 @@ class Intent:
 
 
 _TRACK = r"(lied|song|titel|stück|track|musikstück)"
-_MUSIC = r"(musik|lied|song|wiedergabe|mmp|player|titel|stück)"
+_MUSIC = r"(musik|lied|song|wiedergabe|spotify|player|titel|stück)"
 _MAIL = r"(e-?mails?|mails?|posteingang|postfach)"
 _SITE = r"((?:https?://)?(?:[\w-]+\.)+(?:de|com|org|net|eu|io|info|tv|at|ch)(?:/\S*)?)"
 
@@ -40,7 +40,7 @@ _RULES: list[tuple[re.Pattern[str], str, str]] = [
         "",
     ),
     (re.compile(r"\b(öffne|starte)\b.*\bkalender\b|\bkalender\b.*\b(öffnen|starten|aufmachen)\b|\bmach\w*\b.*\bkalender\b.*\bauf\b"), "open_calendar", ""),
-    (re.compile(rf"\b(öffne|starte|zeig\w*|mach\w*)\b.*\bspotify\b|\bspotify\b.*\b(öffnen|starten|auf)\b"), "spotify", ""),
+    (re.compile(r"\b(öffne|starte|zeig\w*|mach\w*)\b.*\bspotify\b|\bspotify\b.*\b(öffnen|starten|auf)\b"), "music", "open"),
     (re.compile(rf"\b(über)?nächste[srn]?\s+{_TRACK}\b|\b{_TRACK}\s+(weiter|vor)\b|\büberspring\w*\b"), "music", "next"),
     (re.compile(rf"\b(vorherige[srn]?|letzte[srn]?|voriges?)\s+{_TRACK}\b|\b{_TRACK}\s+zurück\b"), "music", "previous"),
     (re.compile(rf"\b(was|welche[srn]?)\s+({_TRACK}\s+)?(läuft|spielt|höre ich)\b(?!.*\bbei (dir|euch|ihm|ihr|uns)\b)"), "music", "now"),
@@ -52,7 +52,7 @@ _RULES: list[tuple[re.Pattern[str], str, str]] = [
         "music",
         "pause",
     ),
-    (re.compile(r"\b(öffne|starte|zeig\w*)\b.*\b(mmp|musik ?player|musikspieler|musik-player)\b"), "music", "open"),
+    (re.compile(r"\b(öffne|starte|zeig\w*)\b.*\b(musik ?player|musikspieler|musik-player)\b"), "music", "open"),
     (re.compile(rf"\b(spiel\w*|starte|mach\w*|leg\w*)\b.*\b{_MUSIC}\b|\bmusik\s+(an|ab|weiter|bitte)\b|\bweiter\s*spielen\b"), "music", "play"),
     (re.compile(rf"\b{_MAIL}\b"), "mail", ""),
     (re.compile(r"\b(nachrichten|news|schlagzeilen|neuigkeiten)\b|\bn-?tv\b|\bwas gibt es neues\b|\bwas gibt's neues\b"), "news", ""),
@@ -219,12 +219,12 @@ def music_note(action: str, data: dict[str, Any]) -> str:
     playing = " – ".join(p for p in (data.get("artist"), data.get("title")) if p)
     if action == "now":
         if not data.get("running"):
-            return "Their music player (thisismade MMP-1 Rust, say just MMP-1) is not running, so nothing is playing." + TELL
+            return "Spotify on their computer is not running, so nothing is playing." + TELL
         state = {"playing": "is playing", "paused": "is paused", "stopped": "is stopped"}.get(data.get("state", ""), "is open")
-        return f"Their music player (thisismade MMP-1 Rust, say just MMP-1) {state}" + (f': "{playing}".' if playing else ", no title is shown.") + TELL
+        return f"Spotify on their computer {state}" + (f': "{playing}".' if playing else ", no title is shown.") + TELL
     if not data.get("ok"):
-        return f'You tried that on their music player (thisismade MMP-1 Rust, say just MMP-1), but: "{data.get("message", "")}". Tell them.' + TELL
-    did = {"open": "opened MMP-1", "play": "started the music in MMP-1", "pause": "paused the music", "next": "skipped to the next track",
+        return f'You tried that on Spotify on their computer, but: "{data.get("message", "")}". Tell them.' + TELL
+    did = {"open": "opened Spotify", "play": "started the music in Spotify", "pause": "paused the music", "next": "skipped to the next track",
            "previous": "went back to the previous track"}.get(action, "did that")  # fmt: skip
     return f"You just {did}" + (f'; now: "{playing}".' if playing and action != "pause" else ".") + " Confirm in a few words." + TELL
 
@@ -295,13 +295,6 @@ class LocalApps:
                 if data.get("ok"):
                     return "You just opened the calendar app of their Ubuntu computer (Kalender). Confirm in a few words." + TELL
                 return f'You tried to open Ubuntu\'s calendar app, but: "{data.get("message", "")}". Tell them.' + TELL
-            case "spotify":
-                data = await self._orch.local("POST", "spotify")
-                if data is None:
-                    return UNREACHABLE
-                if data.get("ok"):
-                    return "You just opened the Spotify app on their computer. Confirm in a few words." + TELL
-                return "Spotify is not installed on this computer, so you could not open it. Tell them." + TELL
             case _:
                 if intent.arg == "now":
                     data = await self._orch.local("GET", "music")
