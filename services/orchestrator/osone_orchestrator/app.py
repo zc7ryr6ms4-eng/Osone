@@ -27,6 +27,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from livekit import api
 from pydantic import BaseModel, Field
 
+from .brain_settings import BrainSettingsStore, public_view, check_claude
 from .bus import StateHub
 from .cards import CanvasPayload, validate_cards
 from .composio_client import ComposioClient
@@ -50,6 +51,7 @@ HERMES_API_KEY = os.environ.get("HERMES_API_KEY", "")
 VNC_UPSTREAM_WS = os.environ.get("OSONE_VNC_UPSTREAM_WS", "ws://127.0.0.1:6080/websockify")
 
 store = OsoneStore(STATE_DIR)
+brain_store = BrainSettingsStore(STATE_DIR)
 hub = StateHub(store)
 director = JevDirector()
 composio = ComposioClient()
@@ -160,7 +162,35 @@ async def system_status() -> dict[str, Any]:
     """For the Einstellungen panel: Ollama, the language model, speech and audio, plus the assistant's name."""
     status = await collect_status()
     status["assistant_name"] = str(read_profile().get("assistant_name") or "One")
+    status["brain_provider"] = brain_store.read()["provider"]
+    status["brain"] = public_view(brain_store.read())
     return status
+
+
+class BrainPatch(BaseModel):
+    provider: str | None = None
+    claude_model: str | None = None
+    api_key: str | None = None
+
+
+@app.get("/osone/brain", dependencies=authed)
+def get_brain(secret: bool = False) -> dict[str, Any]:
+    """Local or online brain. `secret=1` adds the API key; only the voice worker on this computer asks for it."""
+    settings = brain_store.read()
+    return {**public_view(settings), "api_key": settings["api_key"]} if secret else public_view(settings)
+
+
+@app.patch("/osone/brain", dependencies=authed)
+def patch_brain(req: BrainPatch) -> dict[str, Any]:
+    try:
+        return public_view(brain_store.write(provider=req.provider, claude_model=req.claude_model, api_key=req.api_key))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/osone/brain/test", dependencies=authed)
+async def test_brain() -> dict[str, Any]:
+    return await check_claude(brain_store.read())
 
 
 @app.post("/osone/dev/reset-onboarding", dependencies=authed)

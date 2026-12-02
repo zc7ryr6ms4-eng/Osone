@@ -66,3 +66,25 @@ def test_says_so_in_german_when_the_model_is_unreachable_or_fails():
 
     out = run(collect(brain_with(lambda r: httpx.Response(404, text="model not found")), [{"role": "user", "content": "Hallo"}]))
     assert out == ["Mein lokales Sprachmodell antwortet nicht richtig. Ist es geladen?"]
+
+
+def test_switching_between_local_and_online(monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    brain = Brain("drama3", settings(local_model="test-model"))
+    assert brain.settings.is_local and brain._client is None
+
+    # online chosen in Einstellungen, but no key yet: she says so instead of failing
+    brain.configure(provider="claude", claude_model="claude-sonnet-5-5", api_key="")
+    assert not brain.settings.is_local
+    out = run(collect(brain, [{"role": "user", "content": "Hallo"}]))
+    assert out == ["Für die Online-KI fehlt der API-Schlüssel. Trag ihn bitte in den Einstellungen ein."]
+    assert brain._client is None
+
+    # with a key the online client is prepared for that model
+    brain.configure(provider="claude", claude_model="claude-haiku-5-5", api_key="sk-ant-test")
+    assert brain.settings.model == "claude-haiku-5-5" and brain._api_key == "sk-ant-test"
+
+    # and back to local: no online client is kept
+    brain.configure(provider="local")
+    assert brain.settings.is_local and brain._client is None
+    assert brain.settings.local_model == "test-model"

@@ -19,7 +19,7 @@ import type {
   Phase,
   WorkItem,
 } from "./types";
-import type { SystemStatus } from "./components/SettingsPanel";
+import type { BrainPatch, SystemStatus } from "./components/SettingsPanel";
 
 export type { AgentState, OsoneBusState, OsoneConfig, OsoneState, Phase, WorkItem };
 
@@ -421,6 +421,27 @@ export function useOsone(config: OsoneConfig) {
     }
   }, [apiFetch]);
 
+  const saveBrain = useCallback(
+    async (patch: BrainPatch) => {
+      try {
+        const r = await apiFetch("/osone/brain", { method: "PATCH", body: JSON.stringify(patch) });
+        return r.ok;
+      } catch {
+        return false;
+      }
+    },
+    [apiFetch],
+  );
+
+  const testBrain = useCallback(async () => {
+    try {
+      const r = await apiFetch("/osone/brain/test", { method: "POST" });
+      return r.ok ? ((await r.json()) as { ok: boolean; message: string }) : null;
+    } catch {
+      return null;
+    }
+  }, [apiFetch]);
+
   const revokeCua = useCallback(async () => {
     // Also trigger local Electron kill switch if running inside Desktop app.
     try {
@@ -488,6 +509,8 @@ export function useOsone(config: OsoneConfig) {
     assistantName,
     saveAssistantName,
     fetchSystemStatus,
+    saveBrain,
+    testBrain,
     connect,
     say,
     disconnect,

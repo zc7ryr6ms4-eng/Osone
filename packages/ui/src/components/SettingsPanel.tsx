@@ -8,6 +8,13 @@ export interface SystemStatus {
   model: { name: string; installed: boolean; loaded: boolean };
   speech: { url: string; enabled: boolean; reachable: boolean; voice: string; stt_model: string };
   livekit: { url: string; reachable: boolean };
+  brain: { provider: "local" | "claude"; claude_model: string; has_key: boolean; key_hint: string };
+}
+
+export interface BrainPatch {
+  provider?: "local" | "claude";
+  claude_model?: string;
+  api_key?: string;
 }
 
 function Row({ label, ok, text }: { label: string; ok: boolean | null; text: string }) {
@@ -29,18 +36,26 @@ export function SettingsPanel({
   assistantName,
   loadStatus,
   saveName,
+  saveBrain,
+  testBrain,
   onClose,
 }: {
   version?: string;
   assistantName: string;
   loadStatus: () => Promise<SystemStatus | null>;
   saveName: (name: string) => Promise<boolean>;
+  saveBrain: (patch: BrainPatch) => Promise<boolean>;
+  testBrain: () => Promise<{ ok: boolean; message: string } | null>;
   onClose: () => void;
 }) {
   const [status, setStatus] = useState<SystemStatus | null>(null);
   const [failed, setFailed] = useState(false);
   const [name, setName] = useState(assistantName);
   const [saved, setSaved] = useState<"" | "ok" | "error">("");
+  const [apiKey, setApiKey] = useState("");
+  const [model, setModel] = useState("");
+  const [brainNote, setBrainNote] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const refresh = useCallback(async () => {
     const next = await loadStatus();
@@ -53,6 +68,45 @@ export function SettingsPanel({
     const id = setInterval(() => void refresh(), 4000);
     return () => clearInterval(id);
   }, [refresh]);
+
+  const choose = async (provider: "local" | "claude") => {
+    setBusy(true);
+    const ok = await saveBrain({ provider });
+    setBrainNote(
+      !ok
+        ? "Die Auswahl konnte nicht gespeichert werden."
+        : provider === "local"
+          ? "One antwortet ab dem nächsten Satz lokal."
+          : status?.brain.has_key
+            ? "One antwortet ab dem nächsten Satz online mit Claude."
+            : "Online gewählt. Es fehlt noch der API-Schlüssel.",
+    );
+    await refresh();
+    setBusy(false);
+  };
+
+  const saveOnline = async () => {
+    setBusy(true);
+    const patch: BrainPatch = {};
+    if (apiKey.trim()) patch.api_key = apiKey.trim();
+    if (model.trim()) patch.claude_model = model.trim();
+    const ok = await saveBrain(patch);
+    setBrainNote(ok ? "Gespeichert." : "Konnte nicht gespeichert werden.");
+    if (ok) {
+      setApiKey("");
+      setModel("");
+    }
+    await refresh();
+    setBusy(false);
+  };
+
+  const runTest = async () => {
+    setBusy(true);
+    setBrainNote("Teste die Verbindung zu Anthropic …");
+    const res = await testBrain();
+    setBrainNote(res ? res.message : "Der Test konnte nicht gestartet werden.");
+    setBusy(false);
+  };
 
   const local = status?.brain_provider === "local";
   return (
@@ -90,6 +144,70 @@ export function SettingsPanel({
         {saved === "error" && <span>Konnte nicht gespeichert werden.</span>}
       </form>
 
+      {status && (
+        <div className="osone-settings-brain">
+          <strong>Welche KI antwortet?</strong>
+          <label>
+            <input
+              type="radio"
+              name="osone-brain"
+              checked={status.brain.provider === "local"}
+              disabled={busy}
+              onChange={() => void choose("local")}
+            />
+            Lokal auf diesem Rechner ({status.model.name}). Nichts verlässt den Rechner.
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="osone-brain"
+              checked={status.brain.provider === "claude"}
+              disabled={busy}
+              onChange={() => void choose("claude")}
+            />
+            Online mit Claude. Jeder Satz und dein Gedächtnis gehen dafür an Anthropic.
+          </label>
+          <form
+            className="osone-settings-name"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void saveOnline();
+            }}
+          >
+            <label htmlFor="osone-claude-key">API-Schlüssel</label>
+            <input
+              id="osone-claude-key"
+              type="password"
+              autoComplete="off"
+              value={apiKey}
+              placeholder={status.brain.has_key ? `gespeichert ${status.brain.key_hint}` : "sk-ant-…"}
+              onChange={(e) => setApiKey(e.target.value)}
+              style={{ width: 210 }}
+            />
+            <label htmlFor="osone-claude-model">Modell</label>
+            <input
+              id="osone-claude-model"
+              value={model}
+              placeholder={status.brain.claude_model}
+              onChange={(e) => setModel(e.target.value)}
+              style={{ width: 150 }}
+            />
+            <button type="submit" disabled={busy || (!apiKey.trim() && !model.trim())}>
+              Speichern
+            </button>
+            <button type="button" disabled={busy || !status.brain.has_key} onClick={() => void runTest()}>
+              Verbindung testen
+            </button>
+          </form>
+          <div className="osone-settings-note">
+            Für die Online-KI brauchst du einen API-Schlüssel aus der Claude Console von Anthropic (ein eigenes Konto mit
+            Guthaben, getrennt von einem claude.ai-Abo). Der Schlüssel wird nur auf diesem Rechner gespeichert.
+            Spracherkennung und Stimme bleiben in beiden Fällen lokal.
+          </div>
+          {brainNote && <div className="osone-settings-note">{brainNote}</div>}
+        </div>
+      )}
+
       {failed && <div className="osone-settings-note">Der Status ist nicht abrufbar: Der OSone-Dienst antwortet nicht.</div>}
       {status && (
         <>
@@ -98,7 +216,7 @@ export function SettingsPanel({
             ok={local ? status.ollama.reachable : null}
             text={
               !local
-                ? "wird nicht verwendet (Cloud-Modell eingestellt)"
+                ? "wird gerade nicht verwendet (Online-KI gewählt)"
                 : status.ollama.reachable
                   ? `läuft · Version ${status.ollama.version ?? "?"} · ${status.ollama.kind} · ${status.ollama.url}`
                   : `nicht erreichbar · ${status.ollama.url}`
@@ -106,10 +224,10 @@ export function SettingsPanel({
           />
           <Row
             label="KI-Modell"
-            ok={local ? status.model.installed : null}
+            ok={local ? status.model.installed : status.brain.has_key}
             text={
               !local
-                ? "Cloud-Modell"
+                ? `Claude online · ${status.brain.claude_model}${status.brain.has_key ? "" : " · API-Schlüssel fehlt"}`
                 : !status.model.installed
                   ? `${status.model.name} · nicht installiert`
                   : status.model.loaded

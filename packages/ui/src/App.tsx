@@ -650,6 +650,8 @@ export function App({ config }: { config: OsoneConfig }) {
           assistantName={live.assistantName}
           loadStatus={live.fetchSystemStatus}
           saveName={live.saveAssistantName}
+          saveBrain={live.saveBrain}
+          testBrain={live.testBrain}
           onClose={() => setSettingsOpen(false)}
         />
       )}
