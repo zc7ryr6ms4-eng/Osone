@@ -1,4 +1,4 @@
-"""Apps on this computer that One can use: mail (read-only IMAP), the Ubuntu calendar, the MMP-1 Rust
+"""Apps on this computer that One can use: mail (read-only IMAP), the Ubuntu calendar, Spotify as the
 music player, news from n-tv.de and the Spotify app.
 
 Everything here runs on the user's computer. Only two functions reach the internet, and only when
@@ -434,13 +434,13 @@ def _local_zone() -> str:
     return "Europe/Berlin"
 
 
-# --------------------------------------------------------------------------- desktop apps (MMP-1, Spotify)
+# --------------------------------------------------------------------------- desktop apps (Spotify as the music player)
 
-# The user's player is "thisismade MMP-1 Rust" (the Rust edition, not the Python MMP-1 and not CDP-2).
-MMP1_NAME = "thisismade MMP-1 Rust"
-MMP1_DESKTOP_ID = "io.github.thisismade.mmp1r"
-MMP1_COMMAND = "mmp-1r"
-MMP1_BUS = "org.mpris.MediaPlayer2.mmp1r"
+# Music is played by the Spotify app on this computer, steered through the desktop's media-player
+# interface (MPRIS): play, pause, next, previous, and what is playing.
+PLAYER_NAME = "Spotify"
+PLAYER_COMMAND = "spotify"
+PLAYER_BUS = "org.mpris.MediaPlayer2.spotify"
 SPOTIFY_DESKTOP_IDS = ("spotify", "spotify_spotify", "com.spotify.Client", "spotify-client")
 MUSIC_ACTIONS = {"play": "Play", "pause": "Pause", "toggle": "PlayPause", "next": "Next", "previous": "Previous", "stop": "Stop"}
 
@@ -521,7 +521,7 @@ def _bus_running(name: str) -> bool:
 
 def _player(method: str) -> bool:
     ok, _ = _gdbus(
-        "--dest", MMP1_BUS, "--object-path", "/org/mpris/MediaPlayer2",
+        "--dest", PLAYER_BUS, "--object-path", "/org/mpris/MediaPlayer2",
         "--method", f"org.mpris.MediaPlayer2.Player.{method}",
     )  # fmt: skip
     return ok
@@ -529,7 +529,7 @@ def _player(method: str) -> bool:
 
 def _player_prop(prop: str) -> str:
     ok, out = _gdbus(
-        "--dest", MMP1_BUS, "--object-path", "/org/mpris/MediaPlayer2",
+        "--dest", PLAYER_BUS, "--object-path", "/org/mpris/MediaPlayer2",
         "--method", "org.freedesktop.DBus.Properties.Get", "org.mpris.MediaPlayer2.Player", prop,
     )  # fmt: skip
     return out if ok else ""
@@ -546,43 +546,43 @@ def parse_metadata(text: str) -> dict[str, str]:
 
 
 def music_status() -> dict[str, Any]:
-    installed = bool(find_desktop_id([MMP1_DESKTOP_ID]) or shutil.which(MMP1_COMMAND))
-    running = _bus_running(MMP1_BUS)
+    installed = bool(find_desktop_id(SPOTIFY_DESKTOP_IDS) or shutil.which(PLAYER_COMMAND))
+    running = _bus_running(PLAYER_BUS)
     state, meta = "", {"title": "", "artist": "", "album": ""}
     if running:
         m = re.search(r"'(\w+)'", _player_prop("PlaybackStatus"))
         state = {"Playing": "playing", "Paused": "paused", "Stopped": "stopped"}.get(m.group(1) if m else "", "")
         meta = parse_metadata(_player_prop("Metadata"))
-    return {"player": MMP1_NAME, "installed": installed, "running": running, "state": state, **meta}
+    return {"player": PLAYER_NAME, "installed": installed, "running": running, "state": state, **meta}
 
 
 def music(action: str) -> dict[str, Any]:
-    """open | play | pause | toggle | next | previous | stop, on the MMP-1 player."""
+    """open | play | pause | toggle | next | previous | stop, on the Spotify app."""
     if action != "open" and action not in MUSIC_ACTIONS:
         return {"ok": False, "message": f"Unbekannte Aktion: {action}", **music_status()}
-    running = _bus_running(MMP1_BUS)
+    running = _bus_running(PLAYER_BUS)
     if not running and action in ("pause", "stop"):
-        return {"ok": True, "message": "MMP-1 läuft gerade nicht.", **music_status()}
+        return {"ok": True, "message": "Spotify läuft gerade nicht.", **music_status()}
     if not running:
-        if not launch_app(find_desktop_id([MMP1_DESKTOP_ID]), MMP1_COMMAND):
-            return {"ok": False, "message": "thisismade MMP-1 Rust wurde auf diesem Rechner nicht gefunden.", **music_status()}
-        for _ in range(20):  # wait until the player answers
+        if not launch_app(find_desktop_id(SPOTIFY_DESKTOP_IDS), PLAYER_COMMAND):
+            return {"ok": False, "message": "Spotify ist auf diesem Rechner nicht installiert.", **music_status()}
+        for _ in range(50):  # Spotify takes a while to start; wait until it answers
             time.sleep(0.3)
-            if _bus_running(MMP1_BUS):
+            if _bus_running(PLAYER_BUS):
                 break
         else:
-            return {"ok": action == "open", "message": "MMP-1 wurde gestartet, antwortet aber noch nicht.", **music_status()}
+            return {"ok": action == "open", "message": "Spotify wurde gestartet, antwortet aber noch nicht.", **music_status()}
         if action == "open":
-            return {"ok": True, "message": "MMP-1 ist geöffnet.", **music_status()}
+            return {"ok": True, "message": "Spotify ist geöffnet.", **music_status()}
         time.sleep(0.6)
     elif action == "open":
-        _gdbus("--dest", MMP1_BUS, "--object-path", "/org/mpris/MediaPlayer2", "--method", "org.mpris.MediaPlayer2.Raise")
-        return {"ok": True, "message": "MMP-1 ist geöffnet.", **music_status()}
+        _gdbus("--dest", PLAYER_BUS, "--object-path", "/org/mpris/MediaPlayer2", "--method", "org.mpris.MediaPlayer2.Raise")
+        return {"ok": True, "message": "Spotify ist geöffnet.", **music_status()}
     ok = _player(MUSIC_ACTIONS[action])
     time.sleep(0.25)
     words = {"play": "Musik läuft.", "pause": "Musik pausiert.", "toggle": "Umgeschaltet.", "next": "Nächstes Stück.",
              "previous": "Vorheriges Stück.", "stop": "Musik gestoppt."}  # fmt: skip
-    return {"ok": ok, "message": words[action] if ok else "MMP-1 hat den Befehl nicht angenommen.", **music_status()}
+    return {"ok": ok, "message": words[action] if ok else "Spotify hat den Befehl nicht angenommen.", **music_status()}
 
 
 def spotify_status() -> dict[str, Any]:

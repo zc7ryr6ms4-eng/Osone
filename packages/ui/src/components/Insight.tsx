@@ -183,7 +183,7 @@ const SAMPLE_MEMORIES: MemoryItem[] = [
   ["people", "Jürgen ist ein Kollege und mag Jazz.", ""],
   ["places", "Bergheim ist das Zuhause.", "Spaziergänge an der Erft."],
   ["places", "Köln für Konzerte und den Dom.", ""],
-  ["things_you_love", "Musik hören mit dem MMP-1, am liebsten Jazz.", ""],
+  ["things_you_love", "Musik hören mit Spotify, am liebsten Jazz.", ""],
   ["things_you_love", "Fotografieren, Bilder liegen auf dem Laufwerk Volume.", ""],
   ["things_you_love", "Konzerte in kleinen Clubs.", ""],
   ["promises", "Anna zum Geburtstag anrufen.", ""],

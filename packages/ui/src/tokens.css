@@ -306,7 +306,7 @@ input::placeholder { color: var(--on-coral-faint); }
   .osone-fade, .osone-surface { animation: none; }
 }
 
-/* Apps on this computer (mail, calendar, MMP-1, news, Spotify, browser) */
+/* Apps on this computer (mail, calendar, Spotify, news, browser) */
 .osone-apps { position: fixed; inset: 0; padding: 52px 56px 96px; display: grid; grid-template-rows: auto 1fr auto; gap: 20px; max-width: 1120px; margin: 0 auto; }
 .osone-apps-head { display: flex; justify-content: space-between; align-items: flex-end; }
 .osone-apps-head h2 { margin: 6px 0 0; font: 200 40px/1.1 var(--font-sans); }

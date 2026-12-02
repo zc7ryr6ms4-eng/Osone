@@ -61,8 +61,8 @@ function Card({ title, sub, children }: { title: string; sub: string; children: 
 }
 
 /**
- * Apps: what One can use on this computer. Mail (read-only), the Ubuntu calendar, the MMP-1 music
- * player, news from n-tv.de, Spotify, and a browser. Online only on a tap here or after a spoken yes.
+ * Apps: what One can use on this computer. Mail (read-only), the Ubuntu calendar, music in Spotify,
+ * news from n-tv.de, and a browser. Online only on a tap here or after a spoken yes.
  */
 export function AppsSurface({
   api,
@@ -165,12 +165,6 @@ export function AppsSurface({
       say("calendar", r ? String(r.message ?? "") : "OSone antwortet gerade nicht.");
     });
 
-  const spotify = () =>
-    run("spotify", async () => {
-      const r = await api("POST", "spotify");
-      say("spotify", r ? String(r.message ?? "") : "OSone antwortet gerade nicht.");
-    });
-
   const mail = overview?.mail;
   const player = overview?.music;
   const playing = player ? [player.artist, player.title].filter(Boolean).join(" – ") : "";
@@ -256,32 +250,6 @@ export function AppsSurface({
           <small className="osone-app-note">{note.calendar || "Liest, was die App „Kalender“ gespeichert hat, auch von dort eingebundenen Online-Konten. Nur lesen."}</small>
         </Card>
 
-        <Card title="Musik" sub="thisismade MMP-1 Rust">
-          <p>
-            {!player?.installed && !player?.running
-              ? "thisismade MMP-1 Rust wurde auf diesem Rechner nicht gefunden."
-              : !player.running
-                ? "MMP-1 ist geschlossen."
-                : playing || (player.state === "playing" ? "Musik läuft." : "Bereit.")}
-            {player?.running && playing ? <small>{player.state === "playing" ? "läuft" : player.state === "paused" ? "pausiert" : "gestoppt"}</small> : null}
-          </p>
-          <div className="osone-app-row">
-            <button type="button" className="osone-pill-ink" aria-label="Vorheriges Stück" onClick={() => void music("previous")}>
-              ⏮
-            </button>
-            <button type="button" className="osone-pill-ink primary" aria-label="Wiedergabe oder Pause" onClick={() => void music("toggle")}>
-              {player?.state === "playing" ? "Pause" : "Abspielen"}
-            </button>
-            <button type="button" className="osone-pill-ink" aria-label="Nächstes Stück" onClick={() => void music("next")}>
-              ⏭
-            </button>
-            <button type="button" className="osone-pill-ink" onClick={() => void music("open")}>
-              MMP-1 öffnen
-            </button>
-          </div>
-          <small className="osone-app-note">{note.music || "Direkte Steuerung deines Players. Per Sprache: „Spiel Musik“, „Nächstes Lied“, „Musik aus“."}</small>
-        </Card>
-
         <Card title="Nachrichten" sub="n-tv.de">
           <div className="osone-app-row">
             <button type="button" className="osone-pill-ink primary" disabled={busy === "news"} onClick={() => void loadNews()}>
@@ -303,14 +271,30 @@ export function AppsSurface({
           <small className="osone-app-note">{note.news || "Per Sprache: „Lies mir die Nachrichten vor“. One fragt vorher, ob sie online gehen darf."}</small>
         </Card>
 
-        <Card title="Spotify" sub="App auf diesem Rechner">
-          <p>{overview && !overview.spotify.installed ? "Spotify ist auf diesem Rechner nicht installiert." : "Öffnet die Spotify-App von Ubuntu."}</p>
+        <Card title="Spotify" sub="Musik · App auf diesem Rechner">
+          <p>
+            {!player?.installed && !player?.running
+              ? "Spotify ist auf diesem Rechner nicht installiert."
+              : !player.running
+                ? "Spotify ist geschlossen."
+                : playing || (player.state === "playing" ? "Musik läuft." : "Bereit.")}
+            {player?.running && playing ? <small>{player.state === "playing" ? "läuft" : player.state === "paused" ? "pausiert" : "gestoppt"}</small> : null}
+          </p>
           <div className="osone-app-row">
-            <button type="button" className="osone-pill-ink primary" disabled={busy === "spotify"} onClick={() => void spotify()}>
+            <button type="button" className="osone-pill-ink" aria-label="Vorheriges Stück" onClick={() => void music("previous")}>
+              ⏮
+            </button>
+            <button type="button" className="osone-pill-ink primary" aria-label="Wiedergabe oder Pause" onClick={() => void music("toggle")}>
+              {player?.state === "playing" ? "Pause" : "Abspielen"}
+            </button>
+            <button type="button" className="osone-pill-ink" aria-label="Nächstes Stück" onClick={() => void music("next")}>
+              ⏭
+            </button>
+            <button type="button" className="osone-pill-ink" onClick={() => void music("open")}>
               Spotify öffnen
             </button>
           </div>
-          <small className="osone-app-note">{note.spotify || "Per Sprache: „Öffne Spotify“."}</small>
+          <small className="osone-app-note">{note.music || "Steuert die Spotify-App. Per Sprache: „Spiel Musik“, „Nächstes Lied“, „Musik aus“, „Öffne Spotify“."}</small>
         </Card>
 
         <Card title="Browser" sub="Internet in OSone anzeigen">
