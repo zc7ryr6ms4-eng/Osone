@@ -248,10 +248,20 @@ def local_mail_logout() -> dict[str, Any]:
     return {"ok": True, "mail": local_apps.mail_public(mail_store.read())}
 
 
+async def _fetch_local_inbox(limit: int, *, show: bool) -> dict[str, Any]:
+    """Read the IMAP inbox; with `show`, also put the result on the Post screen and open it."""
+    result = await asyncio.to_thread(local_apps.fetch_inbox, mail_store.read(), limit)
+    if show and result.get("ok"):
+        store.set_inbox_items(local_apps.inbox_tiles(result["items"]))
+        await hub.set_surface("inbox_cascade")
+    return result
+
+
 @app.get("/osone/local/mail/inbox", dependencies=authed)
-async def local_mail_inbox(limit: int = 8) -> dict[str, Any]:
-    """Read-only: newest messages (sender, subject, date). Goes online to the user's mail server."""
-    return await asyncio.to_thread(local_apps.fetch_inbox, mail_store.read(), limit)
+async def local_mail_inbox(limit: int = 8, show: bool = False) -> dict[str, Any]:
+    """Read-only: newest messages (sender, subject, date). Goes online to the user's mail server.
+    `show=1` also puts them on the Post screen."""
+    return await _fetch_local_inbox(limit, show=show)
 
 
 @app.get("/osone/local/calendar", dependencies=authed)
@@ -521,6 +531,13 @@ async def _start_connector_flow(slug: str) -> dict[str, Any]:
 
 async def _execute_inbox_action(action: str, payload: dict[str, Any]) -> dict[str, Any]:
     if action in ("open_inbox", "refresh"):
+        # The mailbox set up under Apps (IMAP, read-only) fills the Post screen.
+        if local_apps.mail_public(mail_store.read())["configured"]:
+            res = await _fetch_local_inbox(12, show=True)
+            if res.get("ok"):
+                return {"ok": True, "reply": f"Hier ist dein Posteingang: {len(res['items'])} Nachrichten, {res['unread']} ungelesen."}
+            await hub.set_surface("inbox_cascade")
+            return {"ok": False, "reply": str(res.get("message") or "Das Postfach konnte nicht gelesen werden.")}
         if composio.configured:
             active = await _sync_composio_statuses()
             if "gmail" in active:
@@ -553,6 +570,10 @@ async def _execute_inbox_action(action: str, payload: dict[str, Any]) -> dict[st
 
     num = payload.get("number")
     if isinstance(num, int):
+        if action in ("archive", "trash", "delete") and any(
+            m["number"] == num and str(m["id"]).startswith(local_apps.IMAP_ID_PREFIX) for m in store.list_inbox()
+        ):
+            return {"ok": False, "reply": "Dein Postfach ist nur zum Lesen eingerichtet. Ich ändere dort nichts."}
         if action in ("archive", "trash", "delete"):
             status = "trashed" if action in ("trash", "delete") else "archived"
             rows = store.update_inbox_status([num], status)
