@@ -19,6 +19,7 @@ import type {
   Phase,
   WorkItem,
 } from "./types";
+import type { SystemStatus } from "./components/SettingsPanel";
 
 export type { AgentState, OsoneBusState, OsoneConfig, OsoneState, Phase, WorkItem };
 
@@ -382,6 +383,44 @@ export function useOsone(config: OsoneConfig) {
     [apiFetch],
   );
 
+  // --- Einstellungen: the assistant's name and the state of the local services ---
+  const [assistantName, setAssistantName] = useState("One");
+  useEffect(() => {
+    let alive = true;
+    void apiFetch("/osone/profile")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((p: { assistant_name?: string } | null) => {
+        if (alive && p?.assistant_name) setAssistantName(p.assistant_name);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [apiFetch]);
+
+  const saveAssistantName = useCallback(
+    async (name: string) => {
+      try {
+        const r = await apiFetch("/osone/profile", { method: "PATCH", body: JSON.stringify({ assistant_name: name }) });
+        if (!r.ok) return false;
+        setAssistantName(name);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [apiFetch],
+  );
+
+  const fetchSystemStatus = useCallback(async () => {
+    try {
+      const r = await apiFetch("/osone/system/status");
+      return r.ok ? ((await r.json()) as SystemStatus) : null;
+    } catch {
+      return null;
+    }
+  }, [apiFetch]);
+
   const revokeCua = useCallback(async () => {
     // Also trigger local Electron kill switch if running inside Desktop app.
     try {
@@ -446,6 +485,9 @@ export function useOsone(config: OsoneConfig) {
     levels,
     micOn,
     setMic,
+    assistantName,
+    saveAssistantName,
+    fetchSystemStatus,
     connect,
     say,
     disconnect,

@@ -17,7 +17,9 @@ export function HomeSurface({
   levels,
   onOpenSurface,
   onSay,
+  assistantName = "One",
 }: {
+  assistantName?: string;
   runs: WorkItem[];
   mood: MoodState;
   presence: PresenceState;
@@ -44,7 +46,7 @@ export function HomeSurface({
       {/* Top corners */}
       <div className="osone-label" style={{ position: "fixed", top: 44, left: 52, display: "flex", gap: 12, alignItems: "center" }}>
         <span style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--paper)" }} />
-        <span>One</span>
+        <span>{assistantName}</span>
         <span style={{ color: "var(--on-coral-dim)" }}>
           {activeRuns.length > 0 ? `${activeRuns.length} running` : "Ruhiger Horizont"}
         </span>

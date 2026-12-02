@@ -33,6 +33,7 @@ from .composio_client import ComposioClient
 from .director import MEMORY_THRESHOLD, JevDirector
 from .pills import match_pill
 from .store import CONNECTOR_POLICIES, DEFAULT_PROFILE, MEMORY_CATEGORIES, OsoneStore
+from .system_status import collect_status
 
 if os.environ.get("OSONE_SKIP_DOTENV") != "1":
     load_dotenv(Path(__file__).resolve().parents[3] / ".env")
@@ -152,6 +153,14 @@ async def patch_profile(fields: dict[str, Any]) -> dict[str, Any]:
     updated = store.patch_profile(fields)
     await hub.broadcast()
     return updated
+
+
+@app.get("/osone/system/status", dependencies=authed)
+async def system_status() -> dict[str, Any]:
+    """For the Einstellungen panel: Ollama, the language model, speech and audio, plus the assistant's name."""
+    status = await collect_status()
+    status["assistant_name"] = str(read_profile().get("assistant_name") or "One")
+    return status
 
 
 @app.post("/osone/dev/reset-onboarding", dependencies=authed)

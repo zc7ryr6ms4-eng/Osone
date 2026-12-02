@@ -71,3 +71,14 @@ def guess_category(fact: str) -> str:
     if re.search(r"\b(hasse|mag kein\w*|mag nicht|nicht mag|angst|tut weh|allergi\w*|vertrage)\b", f):
         return "things_that_hurt"
     return "things_you_love"
+
+
+def name_note(name: str) -> str:
+    """Tells the model which name the user gave it in Einstellungen (empty for the built-in name)."""
+    name = name.strip()
+    if not name or name == "One":
+        return ""
+    return (
+        f"# Your name\nThe user has named you {name}. That is your name now: answer to it and use it when you "
+        "speak about yourself. You are still the same person described above."
+    )
