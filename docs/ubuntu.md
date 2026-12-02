@@ -37,6 +37,9 @@ os1                               # oder über das Anwendungsmenü: „OS1"
 OS1_PREVIEW=home os1              # Vorschau auch in der installierten App
 ```
 
+Ohne eigenen Build: Der GitHub-Workflow *Build Linux packages* baut beide Pakete bei jedem Push
+und legt sie im jeweiligen Lauf unter *Artifacts* als `os1-linux` ab.
+
 **Empfohlen ist das .deb.** Das AppImage braucht `libfuse2`, und ab Ubuntu 24.04 blockiert AppArmor
 die Chromium-Sandbox in AppImages; es startet dort nur mit `--no-sandbox`, was die Sicherheit senkt.
 
