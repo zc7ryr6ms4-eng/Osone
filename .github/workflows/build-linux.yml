@@ -33,6 +33,8 @@ jobs:
   screenshots:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: write   # force-pushes the PNGs to the "screenshots" branch
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -52,6 +54,18 @@ jobs:
         with:
           name: osone-screenshots
           path: screenshots/*.png
+      - name: Publish to the screenshots branch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd screenshots
+          git init -q -b screenshots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- *.png
+          git commit -q -m "Screenshots for ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" screenshots
 
   build:
     runs-on: ubuntu-latest
