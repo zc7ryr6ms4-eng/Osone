@@ -124,51 +124,91 @@ wait_for() {  # wait_for <url> <seconds>
   return 1
 }
 
-speech_ok=0; llm_ok=0; livekit_ok=0
+speech_ok=0; llm_ok=0; livekit_ok=0; ollama_kind=""; LLM_ERROR=""
 if [[ "$LOCAL_AI" == "1" ]]; then
-  say "Lokales Sprachmodell: Ollama mit $LLM_MODEL (Download einige GB)"
-  # OSone brings its own Ollama: in the user's home, on its own port, with its own model folder.
-  # An Ollama that is already on the computer is neither used nor touched.
-  OLLAMA_DIR="$PREFIX/ollama"
-  OLLAMA_BIN="$OLLAMA_DIR/bin/ollama"
-  OLLAMA_URL="http://127.0.0.1:11435"
-  export OLLAMA_HOST=127.0.0.1:11435
-  if [[ ! -x "$OLLAMA_BIN" || ! -e "$OLLAMA_DIR/lib/ollama" ]]; then
-    note "OLLAMA_BY_OSONE=1"
-    [[ -d "$HOME/.ollama" ]] || note "OLLAMA_HOME_BY_OSONE=1"
-    mkdir -p "$OLLAMA_DIR"
-    echo "Lade Ollama …"
-    if curl -fsSL https://ollama.com/download/ollama-linux-amd64.tar.zst -o "$OLLAMA_DIR/ollama.tar.zst"; then
-      tar --zstd -xf "$OLLAMA_DIR/ollama.tar.zst" -C "$OLLAMA_DIR" || true
-    elif curl -fsSL https://ollama.com/download/ollama-linux-amd64.tgz -o "$OLLAMA_DIR/ollama.tgz"; then
-      tar -xzf "$OLLAMA_DIR/ollama.tgz" -C "$OLLAMA_DIR" || true
+  say "Lokales Sprachmodell: $LLM_MODEL über Ollama"
+  # Which Ollama? An Ollama that is already installed is reused when it is running, already has
+  # the model and really answers (so OSone acts as a pure update and downloads nothing). Otherwise
+  # OSone brings its own: in the user's home, on its own port, with its own model folder.
+  # OSONE_OLLAMA=system forces the installed one (loads the model if missing), =own forces the own one.
+  OLLAMA_MODE="${OSONE_OLLAMA:-auto}"
+  SYSTEM_URL="http://127.0.0.1:11434"
+  OLLAMA_URL=""
+  ollama_kind=""
+
+  llm_answers() {  # llm_answers <url> <model>: one real request; a broken install shows up here
+    local answer
+    answer="$(curl -sS --max-time 300 "$1/api/generate" \
+      -d "{\"model\": \"$2\", \"prompt\": \"Sag Hallo.\", \"stream\": false, \"think\": false, \"options\": {\"num_predict\": 8}}" 2>&1 || true)"
+    if python3 -c 'import json, sys; d = json.loads(sys.argv[1]); sys.exit(0 if "response" in d and not d.get("error") else 1)' "$answer" 2>/dev/null; then
+      return 0
     fi
-    rm -f "$OLLAMA_DIR"/ollama.tar.zst "$OLLAMA_DIR"/ollama.tgz
-  fi
-  if [[ -x "$OLLAMA_BIN" ]]; then
-    SERVICE_ENV=("OLLAMA_HOST=127.0.0.1:11435" "OLLAMA_MODELS=$OLLAMA_DIR/models")
-    service osone-ollama "OSone language model server (Ollama on 127.0.0.1:11435)" "$PREFIX" "$OLLAMA_BIN" serve
-  fi
-  if [[ -x "$OLLAMA_BIN" ]] && wait_for "$OLLAMA_URL/api/version" 40; then
-    pulled=0
-    if "$OLLAMA_BIN" pull "$LLM_MODEL"; then
-      pulled=1
-    elif [[ "$LLM_MODEL" != "$LLM_FALLBACK" ]] && "$OLLAMA_BIN" pull "$LLM_FALLBACK"; then
-      warn "$LLM_MODEL ließ sich nicht laden; stattdessen wird $LLM_FALLBACK verwendet."
-      LLM_MODEL="$LLM_FALLBACK"
-      pulled=1
+    LLM_ERROR="${answer:0:300}"
+    return 1
+  }
+  has_model() {  # has_model <url> <model>
+    curl -fsS "$1/api/tags" 2>/dev/null | python3 -c 'import json, sys; sys.exit(0 if any(m.get("name") == sys.argv[1] for m in json.load(sys.stdin).get("models", [])) else 1)' "$2" 2>/dev/null
+  }
+
+  if [[ "$OLLAMA_MODE" != "own" ]] && command -v ollama >/dev/null 2>&1 && wait_for "$SYSTEM_URL/api/version" 3; then
+    if [[ "$OLLAMA_MODE" == "system" ]] && ! has_model "$SYSTEM_URL" "$LLM_MODEL"; then
+      OLLAMA_HOST=127.0.0.1:11434 ollama pull "$LLM_MODEL" || true
     fi
-    # Loading is not enough: ask the model for one word, so a broken install shows up here and not later.
-    if [[ "$pulled" == 1 ]]; then
-      echo "Teste das Sprachmodell mit einer Anfrage …"
-      answer="$(curl -sS --max-time 300 "$OLLAMA_URL/api/generate" \
-        -d "{\"model\": \"$LLM_MODEL\", \"prompt\": \"Sag Hallo.\", \"stream\": false, \"think\": false, \"options\": {\"num_predict\": 8}}" || true)"
-      if python3 -c 'import json, sys; d = json.loads(sys.argv[1]); sys.exit(0 if "response" in d and not d.get("error") else 1)' "$answer" 2>/dev/null; then
-        llm_ok=1
+    if has_model "$SYSTEM_URL" "$LLM_MODEL"; then
+      echo "Vorhandenes Ollama mit $LLM_MODEL gefunden; teste es mit einer Anfrage …"
+      if llm_answers "$SYSTEM_URL" "$LLM_MODEL"; then
+        OLLAMA_URL="$SYSTEM_URL"; ollama_kind="vorhandenes Ollama"; llm_ok=1
       else
-        warn "Das Sprachmodell antwortet nicht: ${answer:0:300}"
+        warn "Das vorhandene Ollama antwortet nicht ($LLM_ERROR)."
       fi
     fi
+  fi
+  if [[ "$llm_ok" == 1 ]]; then
+    # The own server is not needed (any more).
+    systemctl --user stop osone-ollama.service >/dev/null 2>&1 || true
+    rm -f "$UNIT_DIR/osone-ollama.service"
+  elif [[ "$OLLAMA_MODE" == "system" ]]; then
+    warn "OSONE_OLLAMA=system: es wird kein eigenes Ollama eingerichtet."
+  else
+    OLLAMA_DIR="$PREFIX/ollama"
+    OLLAMA_BIN="$OLLAMA_DIR/bin/ollama"
+    OLLAMA_URL="http://127.0.0.1:11435"; ollama_kind="eigenes Ollama"
+    export OLLAMA_HOST=127.0.0.1:11435
+    if [[ ! -x "$OLLAMA_BIN" || ! -e "$OLLAMA_DIR/lib/ollama" ]]; then
+      note "OLLAMA_BY_OSONE=1"
+      [[ -d "$HOME/.ollama" ]] || note "OLLAMA_HOME_BY_OSONE=1"
+      mkdir -p "$OLLAMA_DIR"
+      echo "Lade Ollama …"
+      if curl -fsSL https://ollama.com/download/ollama-linux-amd64.tar.zst -o "$OLLAMA_DIR/ollama.tar.zst"; then
+        tar --zstd -xf "$OLLAMA_DIR/ollama.tar.zst" -C "$OLLAMA_DIR" || true
+      elif curl -fsSL https://ollama.com/download/ollama-linux-amd64.tgz -o "$OLLAMA_DIR/ollama.tgz"; then
+        tar -xzf "$OLLAMA_DIR/ollama.tgz" -C "$OLLAMA_DIR" || true
+      fi
+      rm -f "$OLLAMA_DIR"/ollama.tar.zst "$OLLAMA_DIR"/ollama.tgz
+    fi
+    if [[ -x "$OLLAMA_BIN" ]]; then
+      SERVICE_ENV=("OLLAMA_HOST=127.0.0.1:11435" "OLLAMA_MODELS=$OLLAMA_DIR/models")
+      service osone-ollama "OSone language model server (Ollama on 127.0.0.1:11435)" "$PREFIX" "$OLLAMA_BIN" serve
+    fi
+    if [[ -x "$OLLAMA_BIN" ]] && wait_for "$OLLAMA_URL/api/version" 40; then
+      pulled=0
+      if has_model "$OLLAMA_URL" "$LLM_MODEL" || "$OLLAMA_BIN" pull "$LLM_MODEL"; then
+        pulled=1
+      elif [[ "$LLM_MODEL" != "$LLM_FALLBACK" ]] && "$OLLAMA_BIN" pull "$LLM_FALLBACK"; then
+        warn "$LLM_MODEL ließ sich nicht laden; stattdessen wird $LLM_FALLBACK verwendet."
+        LLM_MODEL="$LLM_FALLBACK"
+        pulled=1
+      fi
+      if [[ "$pulled" == 1 ]]; then
+        echo "Teste das Sprachmodell mit einer Anfrage …"
+        if llm_answers "$OLLAMA_URL" "$LLM_MODEL"; then
+          llm_ok=1
+        else
+          warn "Das Sprachmodell antwortet nicht: $LLM_ERROR"
+        fi
+      fi
+    fi
+    unset OLLAMA_HOST
   fi
   [[ "$llm_ok" == 1 ]] || warn "Das Sprachmodell $LLM_MODEL konnte nicht geladen werden."
 
@@ -287,7 +327,7 @@ OSone ist installiert.
   Einstellungen:      $ENV_FILE
 
   Orchestrator:       $(state "$started")
-  Sprachmodell:       $(state "$llm_ok")  ($LLM_MODEL über Ollama)
+  Sprachmodell:       $(state "$llm_ok")  ($LLM_MODEL, ${ollama_kind:-kein Ollama})
   Sprache:            $(state "$speech_ok")  (Stimme: ${tts_voice:-?})
   Audioverbindung:    $(state "$livekit_ok")
   One hört zu:        $([[ "$voice_on" == 1 ]] && echo "ja, der Voice-Dienst läuft" || echo "nein")
