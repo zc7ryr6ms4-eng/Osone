@@ -72,7 +72,7 @@ export function InboxSurface({
               Your inbox is clear.
             </p>
             <p style={{ margin: "8px 0 0", color: "var(--on-coral-dim)", fontSize: 15 }}>
-              Connect Mail in Connectors or ask Sonne “look through my email” to populate your spatial inbox.
+              Connect Mail in Connectors or ask Sone “look through my email” to populate your spatial inbox.
             </p>
           </div>
         ) : (

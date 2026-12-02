@@ -106,7 +106,7 @@ def test_first_meeting_overlay_until_named():
 
 
 def test_goodnight_sleeps_and_next_turn_wakes():
-    eng, ui = engine(Route(kind="chip", chip="Goodnight, Sonne"))
+    eng, ui = engine(Route(kind="chip", chip="Goodnight, Sone"))
     run(eng.decide("goodnight samantha"))
     assert ui.phase == "asleep"
     eng._router = FakeRouter(Route(kind="chat"))

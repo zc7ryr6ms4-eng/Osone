@@ -1,6 +1,6 @@
 # OSone auf Ubuntu
 
-OSone ist der Ubuntu-Ableger von [os1-her](https://github.com/nickvasilescu/os1-her). Die Assistentin heißt **Sonne**.
+OSone ist der Ubuntu-Ableger von [os1-her](https://github.com/nickvasilescu/os1-her). Die Assistentin heißt **Sone**.
 
 Stand: Stufe 1. App, Installer und Dienste laufen auf Ubuntu; die KI dahinter sind noch die
 Cloud-Dienste des Originals. Stufe 2 und 3 ersetzen sie durch lokale Modelle.

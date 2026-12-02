@@ -1,6 +1,6 @@
 """Drama 3 delivery cues: performed by Fish, never shown on screen.
 
-Sonne's text can contain plain-language directions like ``[softly, amused]`` or
+Sone's text can contain plain-language directions like ``[softly, amused]`` or
 ``[small laugh]``. The TTS path keeps them; the caption path strips them.
 """
 
