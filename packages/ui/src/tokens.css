@@ -188,6 +188,22 @@ input::placeholder { color: var(--on-coral-faint); }
 .osone-weather:disabled { cursor: progress; opacity: 0.7; }
 .osone-weather:focus-visible { outline: 2px solid var(--paper); outline-offset: 3px; }
 
+.osone-place {
+  display: grid; gap: 6px; justify-items: start; padding: 12px; border-radius: 14px; width: min(320px, 40vw);
+  background: rgba(29, 10, 5, 0.5); backdrop-filter: blur(14px); border: 1px solid rgba(255, 253, 249, 0.3);
+}
+.osone-place input {
+  font: 500 13px var(--font-sans); letter-spacing: 0.02em; text-transform: none; color: var(--ink);
+  background: var(--paper); border: 0; border-radius: 8px; padding: 7px 10px; width: 100%; box-sizing: border-box;
+}
+.osone-place button {
+  font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--paper); cursor: pointer; text-align: left;
+  background: rgba(255, 253, 249, 0.14); border: 1px solid rgba(255, 253, 249, 0.35); border-radius: 999px; padding: 6px 12px;
+}
+.osone-place button:hover:not(:disabled) { background: rgba(255, 253, 249, 0.26); }
+.osone-place button:disabled { opacity: 0.6; cursor: default; }
+.osone-place .osone-place-hit { width: 100%; border-radius: 10px; text-transform: none; letter-spacing: 0.02em; font-size: 12px; }
+
 /* Microphone switch: always reachable, bottom right */
 .osone-mic {
   position: fixed; right: 24px; bottom: 20px; z-index: 55;

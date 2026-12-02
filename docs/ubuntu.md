@@ -74,8 +74,9 @@ One kann Aufgaben an dein eigenes Claude Code auf diesem Rechner weitergeben (We
 
 - **Mikrofon-Schalter** unten rechts: „Mikro aus" heißt, dass kein Ton die App verlässt.
 - **Datum und Uhrzeit** stehen unten links (im Gespräch oben rechts).
-- **Wetter für Bergheim** unten links: Es wird nur geladen, wenn du es antippst, weil die Abfrage
-  ins Internet geht (Open-Meteo). Von selbst oder nach Zeitplan lädt es nicht.
+- **Wetter** unten links, voreingestellt für Bergheim: Es wird nur geladen, wenn du es antippst,
+  weil die Abfrage ins Internet geht (Open-Meteo). Von selbst oder nach Zeitplan lädt es nicht.
+  Über „Ort ändern" wählst du Stadt und Land frei; die Wahl bleibt gespeichert.
 
 ## One und das Internet
 

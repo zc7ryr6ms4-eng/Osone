@@ -245,7 +245,53 @@ function useSoundCues(state: OsoneState) {
   }, [state]);
 }
 
-const WEATHER_PLACE = { name: "Bergheim", latitude: 50.955, longitude: 6.64 };
+interface WeatherPlace {
+  name: string;
+  country: string;
+  latitude: number;
+  longitude: number;
+}
+
+const DEFAULT_PLACE: WeatherPlace = { name: "Bergheim", country: "Deutschland", latitude: 50.955, longitude: 6.64 };
+const PLACE_KEY = "osone.weather.place";
+
+function readPlace(): WeatherPlace {
+  try {
+    const p = JSON.parse(localStorage.getItem(PLACE_KEY) ?? "null") as Partial<WeatherPlace> | null;
+    if (p && typeof p.name === "string" && typeof p.latitude === "number" && typeof p.longitude === "number") {
+      return { name: p.name, country: typeof p.country === "string" ? p.country : "", latitude: p.latitude, longitude: p.longitude };
+    }
+  } catch {
+    /* nothing stored */
+  }
+  return DEFAULT_PLACE;
+}
+
+interface PlaceHit extends WeatherPlace {
+  region: string;
+}
+
+/** Looks a town up by name (Open-Meteo geocoding); `country` narrows the hits when it matches any. */
+async function searchPlaces(city: string, country: string): Promise<PlaceHit[]> {
+  const url =
+    "https://geocoding-api.open-meteo.com/v1/search" +
+    `?name=${encodeURIComponent(city.trim())}&count=10&language=de&format=json`;
+  const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+  if (!res.ok) throw new Error(String(res.status));
+  const raw = ((await res.json()) as { results?: Array<Record<string, unknown>> }).results ?? [];
+  const hits: PlaceHit[] = raw
+    .filter((r) => typeof r.latitude === "number" && typeof r.longitude === "number")
+    .map((r) => ({
+      name: String(r.name ?? ""),
+      country: String(r.country ?? ""),
+      region: String(r.admin1 ?? ""),
+      latitude: r.latitude as number,
+      longitude: r.longitude as number,
+    }));
+  const want = country.trim().toLowerCase();
+  const narrowed = want ? hits.filter((h) => h.country.toLowerCase().includes(want)) : hits;
+  return (narrowed.length > 0 ? narrowed : hits).slice(0, 6);
+}
 
 /** WMO weather codes as short German words. */
 function weatherWord(code: number): string {
@@ -276,6 +322,11 @@ type Weather =
 function InfoCorner({ showDate }: { showDate: boolean }) {
   const [now, setNow] = useState(() => new Date());
   const [weather, setWeather] = useState<Weather>({ status: "idle" });
+  const [place, setPlace] = useState<WeatherPlace>(() => readPlace());
+  const [picking, setPicking] = useState(false);
+  const [city, setCity] = useState("");
+  const [country, setCountry] = useState("");
+  const [hits, setHits] = useState<PlaceHit[] | "searching" | "error" | null>(null);
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 15_000);
     return () => clearInterval(id);
@@ -283,13 +334,13 @@ function InfoCorner({ showDate }: { showDate: boolean }) {
   const date = now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const time = now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 
-  const loadWeather = async () => {
+  const loadWeather = async (at: WeatherPlace = place) => {
     setWeather({ status: "loading" });
     try {
       const url =
         "https://api.open-meteo.com/v1/forecast" +
-        `?latitude=${WEATHER_PLACE.latitude}&longitude=${WEATHER_PLACE.longitude}` +
-        "&current=temperature_2m,weather_code,wind_speed_10m&timezone=Europe%2FBerlin";
+        `?latitude=${at.latitude}&longitude=${at.longitude}` +
+        "&current=temperature_2m,weather_code,wind_speed_10m&timezone=auto";
       const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
       if (!res.ok) throw new Error(String(res.status));
       const cur = ((await res.json()) as { current?: Record<string, number> }).current;
@@ -308,15 +359,70 @@ function InfoCorner({ showDate }: { showDate: boolean }) {
 
   const label =
     weather.status === "ok"
-      ? `${WEATHER_PLACE.name} · ${weather.temperature} °C · ${weather.word} · ${weather.at}`
+      ? `${place.name} · ${weather.temperature} °C · ${weather.word} · ${weather.at}`
       : weather.status === "loading"
-        ? `Wetter ${WEATHER_PLACE.name} wird geladen …`
+        ? `Wetter ${place.name} wird geladen …`
         : weather.status === "error"
-          ? `Wetter ${WEATHER_PLACE.name} nicht erreichbar · erneut laden`
-          : `Wetter ${WEATHER_PLACE.name} laden`;
+          ? `Wetter ${place.name} nicht erreichbar · erneut laden`
+          : `Wetter ${place.name} laden`;
+
+  const search = async () => {
+    if (!city.trim()) return;
+    setHits("searching");
+    try {
+      setHits(await searchPlaces(city, country));
+    } catch {
+      setHits("error");
+    }
+  };
+
+  const choose = (hit: PlaceHit) => {
+    const next: WeatherPlace = { name: hit.name, country: hit.country, latitude: hit.latitude, longitude: hit.longitude };
+    setPlace(next);
+    try {
+      localStorage.setItem(PLACE_KEY, JSON.stringify(next));
+    } catch {
+      /* storage unavailable: the choice lasts until the app closes */
+    }
+    setPicking(false);
+    setHits(null);
+    void loadWeather(next);
+  };
 
   return (
     <div className="osone-info">
+      {picking && (
+        <form
+          className="osone-place"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void search();
+          }}
+        >
+          <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="Stadt" aria-label="Stadt" autoFocus />
+          <input value={country} onChange={(e) => setCountry(e.target.value)} placeholder="Land (optional)" aria-label="Land" />
+          <button type="submit" disabled={hits === "searching" || !city.trim()}>
+            Suchen
+          </button>
+          {hits === "searching" && <span>Suche …</span>}
+          {hits === "error" && <span>Ortssuche nicht erreichbar</span>}
+          {Array.isArray(hits) && hits.length === 0 && <span>Nichts gefunden</span>}
+          {Array.isArray(hits) &&
+            hits.map((h) => (
+              <button
+                type="button"
+                key={`${h.latitude},${h.longitude}`}
+                className="osone-place-hit"
+                onClick={() => {
+                  sound.tap();
+                  choose(h);
+                }}
+              >
+                {[h.name, h.region, h.country].filter(Boolean).join(" · ")}
+              </button>
+            ))}
+        </form>
+      )}
       {showDate && (
         <div>
           {date} · {time}
@@ -337,6 +443,18 @@ function InfoCorner({ showDate }: { showDate: boolean }) {
         }}
       >
         {label}
+      </button>
+      <button
+        type="button"
+        className="osone-weather"
+        title="Stadt und Land für das Wetter wählen (die Ortssuche geht ins Internet)"
+        onClick={() => {
+          sound.tap();
+          setPicking((v) => !v);
+          setHits(null);
+        }}
+      >
+        {picking ? "Schließen" : `Ort ändern${place.country ? ` · ${place.country}` : ""}`}
       </button>
     </div>
   );
