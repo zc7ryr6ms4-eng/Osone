@@ -1,4 +1,4 @@
-> **OSone** is the Ubuntu fork of [nickvasilescu/os1-her](https://github.com/nickvasilescu/os1-her) (MIT). The assistant is called **Sone**. The text below is the upstream README and still uses the original names. Ubuntu install: [`docs/ubuntu.md`](docs/ubuntu.md).
+> **OSone** is the Ubuntu fork of [nickvasilescu/os1-her](https://github.com/nickvasilescu/os1-her) (MIT). The assistant is called **One**. The text below is the upstream README and still uses the original names. Ubuntu install: [`docs/ubuntu.md`](docs/ubuntu.md).
 
 <div align="center">
   <img src="assets/icon.svg" width="84" height="84" alt="OS1" />

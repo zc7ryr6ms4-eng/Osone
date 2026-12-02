@@ -1,4 +1,4 @@
-"""live3 engine: Sone's brain as an OpenAI-compatible endpoint for Fish Live 3.
+"""live3 engine: One's brain as an OpenAI-compatible endpoint for Fish Live 3.
 
 Fish Live 3 owns listening, turn-taking, backchannels and the voice; on every reply it
 calls our `POST /v1/chat/completions` (verified 2026-11-22: greeting + every user turn).
@@ -37,7 +37,7 @@ from .jev import Jev
 from .onboarding import load_script
 from .orchestrator_client import OrchestratorClient
 from .router import TurnRouter
-from .turns import TurnEngine, WorkManager
+from .turns import TurnEngine, WorkManager, names_herself
 
 log = logging.getLogger("os1.brain_server")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -208,7 +208,7 @@ async def chat_completions(request: Request, authorization: str = Header(default
             said += chunk
             yield chunk
         s.engine.heard_her(said)
-        if s.engine.first_meeting and "Sone" in said:
+        if s.engine.first_meeting and names_herself(said):
             await s.ui.set_chips(load_script()["chips"]["naming"])
 
     return sse(_reply(words()))

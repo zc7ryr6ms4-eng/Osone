@@ -44,7 +44,7 @@ export function HomeSurface({
       {/* Top corners */}
       <div className="os1-label" style={{ position: "fixed", top: 44, left: 52, display: "flex", gap: 12, alignItems: "center" }}>
         <span style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--paper)" }} />
-        <span>Sone</span>
+        <span>One</span>
         <span style={{ color: "var(--on-coral-dim)" }}>
           {activeRuns.length > 0 ? `${activeRuns.length} running` : "Calm horizon"}
         </span>
@@ -185,7 +185,7 @@ export function SwarmSurface({
         {runs.length === 0 ? (
           <div className="os1-glass" style={{ padding: 28, gridColumn: "1 / -1", textAlign: "center" }}>
             <p className="os1-lead" style={{ margin: 0, color: "var(--on-coral-dim)" }}>
-              No background runs right now. Ask Sone to look into something and it will orbit here.
+              No background runs right now. Ask One to look into something and it will orbit here.
             </p>
           </div>
         ) : (

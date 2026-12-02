@@ -154,3 +154,16 @@ def test_hermes_sse_event_name_inside_json():
         return [(e.event, e.data.get("output")) async for e in runs.events("r1")]
 
     assert run(collect()) == [("message.delta", None), ("run.completed", "done")]
+
+
+def test_names_herself_only_when_naming():
+    from os1_voice.turns import names_herself
+
+    assert names_herself("Hm. One. I just picked it.")
+    assert names_herself("You can call me One.")
+    assert names_herself("I think my name is One!")
+    assert names_herself("How about One?")
+    assert not names_herself("One second, let me look.")
+    assert not names_herself("One of those is from your sister.")
+    assert not names_herself("I found three, and the first one is cheapest.")
+    assert not names_herself("Give me one moment.")

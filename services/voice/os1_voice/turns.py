@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -26,7 +27,19 @@ from .router import Route, RunRef, TurnRouter
 
 log = logging.getLogger("os1.turns")
 
-ACTIVE_CHIPS = ["Show me", "Hold on a sec", "Goodnight, Sone"]
+ACTIVE_CHIPS = ["Show me", "Hold on a sec", "Goodnight, One"]
+
+ASSISTANT_NAME = "One"
+# "One" is also an ordinary word ("One second."), so only count it when she is plainly naming herself.
+_NAMES_HERSELF = re.compile(
+    r"(?:\b(?:I'm|I am|call me|name is|name's|name could be|go with|how about|about)\s+One\b(?!\s+(?:of|more|thing|second|sec|moment)\b))"
+    r"|(?:(?:^|[.!?…]\s+)One[.!?…])"
+)
+
+
+def names_herself(said: str) -> bool:
+    """True when a spoken reply contains her choosing or stating her name (first meeting, Paper 05)."""
+    return bool(_NAMES_HERSELF.search(said))
 WORK_CHIP = "How's it going?"
 
 ROUTE_NOTES = {
@@ -290,7 +303,7 @@ class TurnEngine:
         match chip:
             case "Hold on a sec":
                 return TurnResult(None, interrupt=True)
-            case "Goodnight, Sone":
+            case "Goodnight, One":
                 if self._asleep is not None:
                     await self._ui.set_phase(self._asleep)
                 return TurnResult("Say a warm, brief goodnight.")

@@ -273,7 +273,7 @@ export function Conversation({
     <>
       <div className="os1-label" style={{ ...corner("tl"), display: "flex", gap: 14, alignItems: "center" }}>
         <span style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--paper)" }} />
-        <span style={{ color: "var(--on-coral)" }}>Sone</span>
+        <span style={{ color: "var(--on-coral)" }}>One</span>
         <span>{statusWord}</span>
       </div>
       <div className="os1-label" style={corner("tr")}>
@@ -315,7 +315,7 @@ export function Naming({ state, onSay }: { state: Os1State; onSay: (p: string) =
       <div className="os1-lead" style={{ color: "var(--on-coral-dim)", fontSize: 26 }}>
         {state.userLine && `“${state.userLine}”`}
       </div>
-      <div style={{ font: "400 220px/1.1 var(--font-sign)", color: "var(--paper)", marginTop: -10 }}>Sone</div>
+      <div style={{ font: "400 220px/1.1 var(--font-sign)", color: "var(--paper)", marginTop: -10 }}>One</div>
       <div className="os1-lead" style={{ maxWidth: 560, color: "var(--on-coral)", minHeight: 64 }}>
         {state.agentLine}
       </div>

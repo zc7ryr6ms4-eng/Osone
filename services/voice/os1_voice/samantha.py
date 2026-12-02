@@ -1,4 +1,4 @@
-"""Sone on the drama3 engine: LiveKit turn-taking + our brain + Fish Drama 3 voice.
+"""One on the drama3 engine: LiveKit turn-taking + our brain + Fish Drama 3 voice.
 
 The words come from Brain (one fast Claude call, cached persona), not from Hermes.
 Turn decisions come from TurnEngine (shared with the live3 brain server).
@@ -17,7 +17,7 @@ from .brain import Brain
 from .bus import Bus, Phase
 from .cues import strip_cues_stream
 from .onboarding import load_script
-from .turns import TurnEngine
+from .turns import TurnEngine, names_herself
 
 log = logging.getLogger("os1.samantha")
 
@@ -89,7 +89,7 @@ class SamanthaAgent(Agent):
             yield chunk
         if said:
             self._engine.heard_her(said)
-            if self._engine.first_meeting and "Sone" in said and self._bus.phase is Phase.SAMANTHA_FIRST_MEETING:
+            if self._engine.first_meeting and names_herself(said) and self._bus.phase is Phase.SAMANTHA_FIRST_MEETING:
                 # She just named herself (Paper 05).
                 await self._bus.set_chips(self._script["chips"]["naming"])
                 await self._bus.set_phase(Phase.ACTIVE)
