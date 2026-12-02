@@ -202,6 +202,25 @@ jobs:
           # 124 = still running when the timeout stopped it, i.e. it started and stayed up.
           test "$code" = 124
 
+      - name: An Ollama that is already installed and working is reused (pure update)
+        env:
+          OSONE_LOCAL_LLM_MODEL: qwen3.5:0.8b
+        run: |
+          set -x
+          prefix="$HOME/.local/share/osone"
+          # Stand in for a system Ollama: the same binary and models, on Ollama's standard port, on the PATH.
+          mkdir -p "$HOME/.local/bin"
+          ln -sf "$prefix/ollama/bin/ollama" "$HOME/.local/bin/ollama"
+          OLLAMA_HOST=127.0.0.1:11434 OLLAMA_MODELS="$prefix/ollama/models" nohup "$prefix/ollama/bin/ollama" serve >/tmp/system-ollama.log 2>&1 &
+          for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:11434/api/version && break; sleep 1; done
+          bash "$(dpkg -L osone | grep -m1 '/resources/setup/install.sh$')" | tee /tmp/update-setup.log
+          grep -q "vorhandenes Ollama" /tmp/update-setup.log
+          grep -q '^OSONE_LOCAL_LLM_URL=http://127.0.0.1:11434' "$prefix/.env"
+          test ! -e "$HOME/.config/systemd/user/osone-ollama.service"
+          if grep -q "Lade Ollama" /tmp/update-setup.log; then echo "downloaded Ollama although one was there"; exit 1; fi
+          pkill -f "ollama serve" || true
+          rm -f "$HOME/.local/bin/ollama"
+
       - name: The uninstaller removes everything again
         run: |
           set -x
@@ -215,7 +234,7 @@ jobs:
           test ! -e "$HOME/.cache/huggingface/hub/models--Systran--faster-whisper-small"
           if ls "$HOME"/.config/systemd/user/osone-*.service 2>/dev/null; then echo "units left behind"; exit 1; fi
           if dpkg -s osone 2>/dev/null | grep -q "Status: install ok installed"; then echo "package still installed"; exit 1; fi
-          if curl -fsS http://127.0.0.1:8787/health || curl -fsS http://127.0.0.1:11435/api/version || curl -fsS http://127.0.0.1:8000/health; then echo "a service still answers"; exit 1; fi
+          if curl -fsS http://127.0.0.1:8787/health || curl -fsS http://127.0.0.1:11435/api/version || curl -fsS http://127.0.0.1:11434/api/version || curl -fsS http://127.0.0.1:8000/health; then echo "a service still answers"; exit 1; fi
 
       - name: Upload packages
         uses: actions/upload-artifact@v4
