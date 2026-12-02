@@ -176,7 +176,8 @@ def test_endpoints(client, monkeypatch):
     c, tmp = client
     assert c.get("/osone/local/status", headers={"Authorization": "Bearer wrong"}).status_code == 401
     status = c.get("/osone/local/status").json()
-    assert set(status) == {"mail", "calendar", "music", "news", "spotify"} and status["news"] == {"source": "n-tv.de"}
+    assert set(status) == {"mail", "calendar", "music", "news", "spotify", "checks"} and status["news"] == {"source": "n-tv.de"}
+    assert status["checks"]["mail_every_minutes"] == 30 and status["checks"]["calendar_every_hours"] == 4
 
     monkeypatch.setattr(L.imaplib, "IMAP4_SSL", FakeImap)
     bad = c.put("/osone/local/mail", json={"user": "ich@example.de", "password": "falsch"}).json()
@@ -264,3 +265,41 @@ def test_calendar_app_is_opened_or_its_absence_is_said(client, monkeypatch):
     out = c.post("/osone/local/calendar/open").json()
     assert not out["ok"] and "gnome-calendar" in out["message"]
     assert "app_installed" in c.get("/osone/local/status").json()["calendar"]
+
+
+def test_regular_mail_check_reports_only_what_is_new(client, monkeypatch):
+    import asyncio
+
+    import osone_orchestrator.app as app_module
+
+    c, _ = client
+    monkeypatch.setattr(L.imaplib, "IMAP4_SSL", FakeImap)
+    assert asyncio.run(app_module.check_mail_now()) == {"ok": False, "new": 0}  # no mailbox set up: nothing goes online
+    c.put("/osone/local/mail", json={"user": "ich@example.de", "password": "richtig"})
+    sent = []
+
+    async def record(event=None):
+        if event:
+            sent.append(event)
+
+    monkeypatch.setattr(app_module.hub, "broadcast", record)
+    assert asyncio.run(app_module.check_mail_now()) == {"ok": True, "new": 0}  # first check: nothing counts as new
+    assert sent == [] and len(c.get("/osone/state").json()["inbox"]) == 2
+    app_module._checks["mail_known"] = {"Anna|Hallo|2026-12-01T10:00:00+01:00"}
+    assert asyncio.run(app_module.check_mail_now())["new"] == 1
+    assert sent == [{"type": "notice", "text": "Neue E-Mail von Jürgen: Grüße"}]
+    assert c.get("/osone/local/status").json()["checks"]["mail_last"] is not None
+
+
+def test_calendar_notice_at_start_and_on_changes():
+    now = datetime(2026, 12, 3, 8, 0, tzinfo=TZ)
+    items = [
+        {"title": "Zahnarzt", "start": "2026-12-03T09:30:00+01:00", "all_day": False},
+        {"title": "Geburtstag Anna", "start": "2026-12-04T00:00:00+01:00", "all_day": True},
+    ]
+    text, known = L.calendar_notice(items, None, now)
+    assert text == "Heute im Kalender: Zahnarzt (09:30 Uhr)" and len(known) == 2
+    assert L.calendar_notice(items, known, now)[0] == ""
+    more = [*items, {"title": "Kino", "start": "2026-12-05T20:00:00+01:00", "all_day": False}]
+    assert L.calendar_notice(more, known, now)[0] == "Neu im Kalender: Kino (05.12.)"
+    assert L.new_unread(None, [{"unread": True}]) == []

@@ -136,6 +136,13 @@ export function useOsone(config: OsoneConfig) {
       /* ignore */
     }
   }, []);
+  // A short message from the regular checks (new mail, calendar), shown for a few seconds.
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (!notice) return;
+    const t = window.setTimeout(() => setNotice(null), 9000);
+    return () => window.clearTimeout(t);
+  }, [notice]);
   // The in-app browser: an address to show, or null when it is closed.
   const [browserUrl, setBrowserUrl] = useState<string | null>(null);
 
@@ -186,6 +193,7 @@ export function useOsone(config: OsoneConfig) {
           try {
             const data = JSON.parse(String(ev.data)) as Partial<OsoneBusState> & { type?: string; url?: string };
             if (data.type === "snapshot") applySnapshot(data);
+            else if (data.type === "notice" && typeof (data as { text?: unknown }).text === "string") setNotice((data as { text: string }).text);
             else if (data.type === "browser" && typeof data.url === "string" && /^https?:\/\//i.test(data.url)) setBrowserUrl(data.url);
             else if (data.type === "open_url" && typeof data.url === "string" && data.url.startsWith("https://connect.composio.dev/")) {
               window.open(data.url, "_blank", "noopener");
@@ -599,6 +607,7 @@ export function useOsone(config: OsoneConfig) {
     localBlob,
     chat,
     clearChat,
+    notice,
     browserUrl,
     setBrowserUrl,
     connect,

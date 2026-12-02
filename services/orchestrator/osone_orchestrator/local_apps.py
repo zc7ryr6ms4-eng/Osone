@@ -189,6 +189,45 @@ def inbox_tiles(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
+MAIL_CHECK_MINUTES = 30
+CALENDAR_CHECK_HOURS = 4
+
+
+def mail_key(m: dict[str, Any]) -> str:
+    return f"{m.get('from')}|{m.get('subject')}|{m.get('date')}"
+
+
+def new_unread(known: set[str] | None, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Unread messages that were not there at the previous check. Nothing counts as new on the first check."""
+    if known is None:
+        return []
+    return [m for m in items if m.get("unread") and mail_key(m) not in known]
+
+
+def mail_notice(fresh: list[dict[str, Any]]) -> str:
+    if not fresh:
+        return ""
+    first = f"{fresh[0].get('from')}: {fresh[0].get('subject')}"
+    return f"Neue E-Mail von {first}" if len(fresh) == 1 else f"{len(fresh)} neue E-Mails, zuletzt von {first}"
+
+
+def calendar_notice(items: list[dict[str, Any]], known: set[str] | None, now: datetime) -> tuple[str, set[str]]:
+    """(what to tell the user, what is known now). At the start: today's appointments; later: only what is new."""
+    keys = {f"{i['title']}|{i['start']}" for i in items}
+    today = [i for i in items if i["start"][:10] == now.date().isoformat()]
+
+    def say(ev: dict[str, Any]) -> str:
+        at = "ganztägig" if ev.get("all_day") else f"{ev['start'][11:16]} Uhr"
+        return f"{ev['title']} ({at})"
+
+    if known is None:
+        text = "Heute im Kalender: " + ", ".join(say(e) for e in today[:4]) if today else ""
+        return text, keys
+    added = [i for i in items if f"{i['title']}|{i['start']}" not in known]
+    text = "Neu im Kalender: " + ", ".join(f"{e['title']} ({e['start'][8:10]}.{e['start'][5:7]}.)" for e in added[:4]) if added else ""
+    return text, keys
+
+
 # --------------------------------------------------------------------------- calendar (what GNOME Calendar stored)
 
 
