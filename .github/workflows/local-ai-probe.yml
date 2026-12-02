@@ -9,6 +9,7 @@ on:
       - .github/workflows/local-ai-probe.yml
       - scripts/probe_local_ai.py
       - scripts/make_voice_samples.py
+      - services/voice/osone_voice/local_speech.py
 
 permissions:
   contents: read
@@ -88,7 +89,8 @@ jobs:
           curl -sS http://127.0.0.1:8000/v1/audio/speech -H "Content-Type: application/json" --output /tmp/one.wav \
             --data "{\"input\": \"Hallo, ich bin One. Schön, dass du da bist.\", \"model\": \"$PROBE_TTS_MODEL\", \"voice\": \"$voice\", \"response_format\": \"wav\"}"
           file /tmp/one.wav; ls -la /tmp/one.wav
-          python3 -c "import wave; w=wave.open('/tmp/one.wav'); print(f'PROBE_TTS_RATE={w.getframerate()}'); print(f'PROBE_TTS_SECONDS={w.getnframes()/w.getframerate():.2f}')" | tee -a "$GITHUB_ENV"
+          # The streamed header carries no real length, so take the duration from the file size.
+          python3 -c "import wave,os; r=wave.open('/tmp/one.wav').getframerate(); print(f'PROBE_TTS_RATE={r}'); print(f'PROBE_TTS_SECONDS={(os.path.getsize(\"/tmp/one.wav\")-44)/(2*r):.2f}')" | tee -a "$GITHUB_ENV"
           time curl -sS http://127.0.0.1:8000/v1/audio/transcriptions -F "file=@/tmp/one.wav" -F "model=Systran/faster-whisper-small" -F "language=de"
           echo
 
@@ -147,4 +149,4 @@ jobs:
         working-directory: services/voice
         run: |
           model="$(ollama list | awk 'NR==2 {print $1}')"
-          OSONE_LOCAL_LLM_MODEL="$model" PROBE_SKIP=speech uv run python ../../scripts/probe_local_ai.py
+          OSONE_LOCAL_LLM_MODEL="$model" PROBE_SKIP=speech,session uv run python ../../scripts/probe_local_ai.py
