@@ -33,7 +33,7 @@ dieselbe Einrichtung ohne Fenster.
 
 | Baustein | Programm | Voreinstellung |
 |---|---|---|
-| Sprachmodell | Ollama | `qwen3.5:4b` (etwa 3,5 GB) |
+| Sprachmodell | eigenes Ollama (Port 11435, getrennt von einem vorhandenen) | `qwen3.5:4b` (etwa 3,5 GB) |
 | Spracherkennung | Speaches mit faster-whisper | `Systran/faster-whisper-small`, Deutsch |
 | Stimme | Speaches mit Piper | Ramona (`speaches-ai/piper-de_DE-ramona-low`) |
 | Audioverbindung | LiveKit-Server | nur auf diesem Rechner (`127.0.0.1:7880`) |
