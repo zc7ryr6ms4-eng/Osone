@@ -1,0 +1,28 @@
+# Linux packaging for the OS1 desktop client (Ubuntu fork).
+# Used by scripts/build-linux.sh; the upstream macOS dev flow is unchanged.
+appId: com.os1.desktop
+productName: OS1
+directories:
+  output: dist
+  buildResources: build
+# The renderer is fully bundled by electron-vite and the main process only uses
+# Electron + Node built-ins, so no node_modules need to ship.
+files:
+  - out/**
+  - package.json
+  - "!node_modules/**"
+npmRebuild: false
+extraMetadata:
+  homepage: https://github.com/nickvasilescu/os1-her
+  author:
+    name: os1-her contributors
+    email: os1-her@users.noreply.github.com
+linux:
+  target:
+    - deb
+    - AppImage
+  executableName: os1
+  icon: build/icon.png
+  category: Utility
+  synopsis: Her-inspired, voice-first personal operating system
+  maintainer: os1-her contributors <os1-her@users.noreply.github.com>
