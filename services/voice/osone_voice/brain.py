@@ -13,8 +13,10 @@ goes in a mid-conversation system message after the user turn, so the cache hold
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
+import os
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
@@ -94,14 +96,31 @@ class Brain:
         self.engine = engine
         self.settings = settings or BrainSettings.from_env()
         self._local_http: httpx.AsyncClient | None = None
-        if self.settings.is_local:
-            self._client = None
-            self._persona = persona(engine, local=True)
-            self._system = []
-            return
-        self._client = AsyncAnthropic(max_retries=1)
+        # A local voice reads every character aloud, so no stage directions then, whichever brain answers.
+        plain_voice = self.settings.is_local or _env("OSONE_SPEECH", "fish").lower() == "local"
+        self._persona = persona(engine, local=plain_voice)
         # Frozen per engine: any byte change here would invalidate the prompt cache.
-        self._system = [{"type": "text", "text": persona(engine), "cache_control": {"type": "ephemeral"}}]
+        self._system = [{"type": "text", "text": self._persona, "cache_control": {"type": "ephemeral"}}]
+        # The online client is only created when the online brain is actually used.
+        self._client: AsyncAnthropic | None = None
+        self._api_key = ""  # from Einstellungen; empty means ANTHROPIC_API_KEY from the environment
+
+    def configure(self, *, provider: str, claude_model: str = "", api_key: str = "") -> None:
+        """Switch between the local model and Claude online (Einstellungen). Takes effect on the next turn."""
+        if provider not in ("local", "claude"):
+            provider = self.settings.provider
+        model = claude_model or self.settings.model
+        if (provider, model, api_key) == (self.settings.provider, self.settings.model, self._api_key):
+            return
+        self.settings = dataclasses.replace(
+            self.settings,
+            provider=provider,
+            model=model,
+            fallbacks=_env("OSONE_FAST_FALLBACKS", "1") == "1" and "haiku" not in model,
+        )
+        self._api_key = api_key
+        self._client = None
+        log.info("brain switched to %s", "local model" if provider == "local" else f"Claude online ({model})")
 
     async def _stream_local(
         self, messages: list[dict[str, Any]], note: str | None, memory: str | None = None
@@ -170,6 +189,12 @@ class Brain:
             async for text in self._stream_local(messages, note, memory):
                 yield text
             return
+        if self._client is None:
+            key = self._api_key or os.environ.get("ANTHROPIC_API_KEY", "").strip()
+            if not key:
+                yield "Für die Online-KI fehlt der API-Schlüssel. Trag ihn bitte in den Einstellungen ein."
+                return
+            self._client = AsyncAnthropic(api_key=key, max_retries=1)
         if memory:
             # After the cached persona, so the prompt cache holds while memories change.
             note = f"{memory}\n\n{note}" if note else memory
@@ -215,6 +240,9 @@ class Brain:
             yield "Gib mir eine Sekunde, ich habe den Faden verloren."
         except anthropic.APIStatusError as exc:
             log.warning("brain API error %s: %s", exc.status_code, exc.message)
+            if exc.status_code in (401, 403):
+                yield "Die Online-KI nimmt den API-Schlüssel nicht an. Bitte prüf ihn in den Einstellungen."
+                return
             yield "Entschuldige, ich hatte dich kurz verloren. Sagst du das noch mal?"
         except anthropic.APIConnectionError as exc:
             log.warning("brain connection error: %s", exc)

@@ -230,6 +230,9 @@ input::placeholder { color: var(--on-coral-faint); }
   font: 400 14px var(--font-sans); padding: 6px 10px; border-radius: 8px; width: 160px;
   border: 1px solid rgba(56, 40, 30, 0.3); background: #fff; color: var(--ink);
 }
+.osone-settings-brain { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid rgba(56, 40, 30, 0.14); border-bottom: 1px solid rgba(56, 40, 30, 0.14); }
+.osone-settings-brain label { display: flex; gap: 8px; align-items: baseline; }
+.osone-settings { max-height: calc(100vh - 130px); overflow: auto; }
 .osone-settings-row { display: grid; grid-template-columns: 12px 92px 1fr; gap: 10px; align-items: baseline; }
 .osone-settings-label { font-weight: 600; }
 .osone-settings-dot { width: 10px; height: 10px; border-radius: 50%; background: rgba(56, 40, 30, 0.25); align-self: center; }

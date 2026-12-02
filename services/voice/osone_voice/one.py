@@ -103,6 +103,13 @@ class OneAgent(Agent):
             name = await self._orch.assistant_name()
             if name is not None:
                 self._name_text = name_note(name)
+            chosen = await self._orch.brain_settings()
+            if chosen is not None:
+                self._brain.configure(
+                    provider=str(chosen.get("provider") or ""),
+                    claude_model=str(chosen.get("claude_model") or ""),
+                    api_key=str(chosen.get("api_key") or ""),
+                )
         return "\n\n".join(t for t in (self._name_text, self._memory_text) if t)
 
     # --- the words: our brain instead of an LLM plugin ---

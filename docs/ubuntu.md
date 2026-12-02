@@ -78,6 +78,12 @@ One kann Aufgaben an dein eigenes Claude Code auf diesem Rechner weitergeben (We
   die Anzeige oben links zeigt ihn) und den Zustand sehen: Ollama (läuft, Version, eigenes oder
   vorhandenes), KI-Modell (installiert, geladen), Sprache und Audio-Server. Die Anzeige fragt nur
   Dienste auf diesem Rechner ab und aktualisiert sich alle paar Sekunden.
+- **Lokal oder online:** In den Einstellungen wählst du, welche KI antwortet. *Lokal* ist das Modell
+  auf diesem Rechner. *Online mit Claude* schickt jeden Satz und dein Gedächtnis an Anthropic und
+  braucht einen API-Schlüssel aus der Claude Console (eigenes Konto mit Guthaben, kein claude.ai-Abo).
+  Schlüssel eintragen, speichern, „Verbindung testen". Die Umschaltung gilt ab dem nächsten Satz;
+  der Schlüssel liegt nur auf diesem Rechner (`~/.osone/brain.json`, nur für dich lesbar).
+  Spracherkennung und Stimme bleiben immer lokal.
 - **Mikrofon-Schalter** unten rechts: „Mikro aus" heißt, dass kein Ton die App verlässt.
 - **Datum und Uhrzeit** stehen unten links (im Gespräch oben rechts).
 - **Wetter** unten links, voreingestellt für Bergheim: Es wird nur geladen, wenn du es antippst,

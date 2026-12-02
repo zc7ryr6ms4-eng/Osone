@@ -115,6 +115,16 @@ class OrchestratorClient:
             log.debug("assistant_name skipped: %s", exc)
         return None
 
+    async def brain_settings(self) -> dict[str, Any] | None:
+        """Local or online brain as chosen in Einstellungen (with the API key). None when it cannot be read."""
+        try:
+            r = await self._http.get("/osone/brain", params={"secret": 1})
+            if r.is_success:
+                return dict(r.json())
+        except Exception as exc:  # noqa: BLE001
+            log.debug("brain_settings skipped: %s", exc)
+        return None
+
     async def remember(self, summary: str, category: str) -> bool:
         try:
             r = await self._http.post(
