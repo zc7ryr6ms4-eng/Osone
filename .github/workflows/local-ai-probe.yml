@@ -73,16 +73,8 @@ jobs:
       - name: Speak and listen with plain HTTP
         run: |
           set -x
-          voice="$(curl -s http://127.0.0.1:8000/v1/audio/voices | python3 -c "
-          import json,sys,os
-          try: d=json.load(sys.stdin)
-          except Exception: d=[]
-          items=d.get('voices', d.get('data', d)) if isinstance(d, dict) else d
-          m=os.environ['PROBE_TTS_MODEL']
-          names=[v.get('name') or v.get('voice_id') or v.get('id') for v in items if isinstance(v, dict) and m in json.dumps(v)]
-          print(names[0] if names else '')
-          " || true)"
-          [ -n "$voice" ] || voice="${PROBE_TTS_MODEL##*/}"
+          voice="$(curl -s http://127.0.0.1:8000/v1/audio/voices | python3 -c "import json,sys; v=json.load(sys.stdin).get('voices', []); print(v[0]['id'] if v else '')")"
+          test -n "$voice"
           echo "PROBE_TTS_VOICE=$voice" >> "$GITHUB_ENV"
           curl -sS http://127.0.0.1:8000/v1/audio/speech -H "Content-Type: application/json" --output /tmp/one.wav \
             --data "{\"input\": \"Hallo, ich bin One. Schön, dass du da bist.\", \"model\": \"$PROBE_TTS_MODEL\", \"voice\": \"$voice\", \"response_format\": \"wav\"}"
