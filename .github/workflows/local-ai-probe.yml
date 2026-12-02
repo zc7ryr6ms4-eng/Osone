@@ -34,14 +34,20 @@ jobs:
           uv python install
           uv venv
           uv sync
+          # The pinned ctranslate2 4.5.0 asks for an executable stack, which current Ubuntu kernels refuse.
+          uv pip install -U ctranslate2
+          uv pip list 2>/dev/null | grep -i -E "ctranslate2|faster-whisper|piper|kokoro|onnxruntime"
           nohup .venv/bin/uvicorn --factory --host 127.0.0.1 --port 8000 speaches.main:create_app >/tmp/speaches.log 2>&1 &
-          for _ in $(seq 1 60); do curl -fsS http://127.0.0.1:8000/health && break; sleep 2; done
-          echo; tail -n 5 /tmp/speaches.log
+          up=0
+          for _ in $(seq 1 60); do if curl -fsS http://127.0.0.1:8000/health; then up=1; break; fi; sleep 2; done
+          echo; tail -n 15 /tmp/speaches.log
+          test "$up" = 1
 
       - name: What German voices and speech models exist
         run: |
           uvx speaches-cli registry ls --task text-to-speech > /tmp/tts-registry.txt 2>&1 || true
           wc -l /tmp/tts-registry.txt
+          head -n 12 /tmp/tts-registry.txt
           grep -i -E "de_DE|german|kokoro" /tmp/tts-registry.txt | head -60 || true
           echo "--- speech recognition"
           uvx speaches-cli registry ls --task automatic-speech-recognition 2>&1 | grep -i -E "whisper-(small|medium|large-v3-turbo)|turbo|parakeet" | head -30 || true
