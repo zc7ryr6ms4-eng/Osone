@@ -172,6 +172,30 @@ input::placeholder { color: var(--on-coral-faint); }
   z-index: 60;
 }
 
+/* Microphone switch: always reachable, bottom right */
+.osone-mic {
+  position: fixed; right: 24px; bottom: 20px; z-index: 55;
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 7px 14px 7px 8px; border: 1px solid rgba(255, 253, 249, 0.35); border-radius: 999px;
+  background: rgba(29, 10, 5, 0.22); backdrop-filter: blur(12px); color: var(--paper); cursor: pointer;
+  font: 500 11px var(--font-sans); letter-spacing: 0.16em; text-transform: uppercase;
+  transition: background 200ms var(--ease-soft), opacity 200ms var(--ease-soft);
+}
+.osone-mic:hover { background: rgba(29, 10, 5, 0.34); }
+.osone-mic:focus-visible { outline: 2px solid var(--paper); outline-offset: 3px; }
+.osone-mic-track {
+  width: 34px; height: 18px; border-radius: 999px; background: rgba(255, 253, 249, 0.28);
+  display: inline-flex; align-items: center; padding: 2px; box-sizing: border-box;
+  transition: background 200ms var(--ease-soft);
+}
+.osone-mic-knob {
+  width: 14px; height: 14px; border-radius: 50%; background: var(--paper);
+  transition: transform 200ms var(--ease-soft);
+}
+.osone-mic.on .osone-mic-track { background: rgba(255, 253, 249, 0.75); }
+.osone-mic.on .osone-mic-knob { transform: translateX(16px); background: var(--coral-deep); }
+.osone-mic.off { opacity: 0.85; }
+
 /* Quiet bottom whisper dock so surfaces are reachable by voice OR pointer without cluttering coral */
 .osone-dock {
   position: fixed;

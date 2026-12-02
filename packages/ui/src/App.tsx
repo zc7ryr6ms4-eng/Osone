@@ -410,6 +410,27 @@ export function App({ config }: { config: OsoneConfig }) {
         />
       )}
 
+      {surface !== "startup" && surface !== "preflight" && (
+        <button
+          type="button"
+          role="switch"
+          aria-checked={live.micOn}
+          aria-label="Mikrofon"
+          className={`osone-mic ${live.micOn ? "on" : "off"}`}
+          onClick={() => {
+            sound.tap();
+            const next = !live.micOn;
+            void live.setMic(next);
+            showToast(next ? "Mikrofon an" : "Mikrofon aus");
+          }}
+        >
+          <span className="osone-mic-track">
+            <span className="osone-mic-knob" />
+          </span>
+          <span>{live.micOn ? "Mikro an" : "Mikro aus"}</span>
+        </button>
+      )}
+
       {bus.rememberedShimmer && !toast && <RememberedShimmerBadge shimmer={bus.rememberedShimmer} />}
       {toast && <div className="osone-toast">{toast}</div>}
     </main>

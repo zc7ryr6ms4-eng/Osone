@@ -72,6 +72,16 @@ function parseJson<T>(raw: string | undefined, fallback: T): T {
   }
 }
 
+const MIC_KEY = "osone.mic.on";
+
+function readMicChoice(): boolean {
+  try {
+    return localStorage.getItem(MIC_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
 interface TokenResponse {
   engine: "drama3" | "live3";
   url: string;
@@ -89,6 +99,9 @@ export function useOsone(config: OsoneConfig) {
   const events = useRef<{ close: () => void } | null>(null);
   const switching = useRef(false);
   const connectRef = useRef<(name?: string) => Promise<void>>(async () => {});
+  // Microphone switch: the choice is remembered and applied to every connection.
+  const [micOn, setMicOn] = useState<boolean>(() => readMicChoice());
+  const micWanted = useRef(micOn);
 
   const apiFetch = useCallback(
     async (path: string, init?: RequestInit) => {
@@ -228,7 +241,7 @@ export function useOsone(config: OsoneConfig) {
         });
 
         await r.connect(url, token);
-        await r.localParticipant.setMicrophoneEnabled(true);
+        await r.localParticipant.setMicrophoneEnabled(micWanted.current);
         r.remoteParticipants.forEach(readAgent);
         if (engine.current === "live3") {
           setState((s) => ({ ...s, phase: "active" }));
@@ -411,10 +424,28 @@ export function useOsone(config: OsoneConfig) {
     };
   }, []);
 
+  /** Turns the microphone on or off. Off means no audio leaves the app until it is switched on again. */
+  const setMic = useCallback(async (on: boolean) => {
+    micWanted.current = on;
+    setMicOn(on);
+    try {
+      localStorage.setItem(MIC_KEY, on ? "1" : "0");
+    } catch {
+      /* storage unavailable */
+    }
+    try {
+      await room.current?.localParticipant.setMicrophoneEnabled(on);
+    } catch {
+      /* not connected yet: applied on connect */
+    }
+  }, []);
+
   return {
     state,
     bus,
     levels,
+    micOn,
+    setMic,
     connect,
     say,
     disconnect,
