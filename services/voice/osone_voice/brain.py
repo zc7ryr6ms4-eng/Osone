@@ -231,13 +231,16 @@ class Brain:
                 if status in (401, 403):
                     yield "Die Online-KI nimmt den API-Schlüssel nicht an. Bitte prüf ihn in den Einstellungen."
                     return
-                if status == 404:
-                    yield "Das eingestellte Online-Modell gibt es nicht. Bitte prüf den Modellnamen in den Einstellungen."
-                    return
-                if not plain and status in (None, 400, 422):
+                if not plain and status in (None, 400, 404, 422):
                     self._plain = True
                     log.info("brain: using the plain request form from now on")
                     continue
+                if status == 404:
+                    yield (
+                        f"Das Online-Modell {self.settings.model} gibt es für diesen Schlüssel nicht. "
+                        "Bitte prüf den Modellnamen in den Einstellungen."
+                    )
+                    return
                 yield "Die Online-KI hat einen Fehler gemeldet. Sagst du das noch mal?"
                 return
 
