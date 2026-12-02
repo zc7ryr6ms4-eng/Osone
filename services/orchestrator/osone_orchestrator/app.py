@@ -290,6 +290,12 @@ async def local_spotify() -> dict[str, Any]:
     return await asyncio.to_thread(local_apps.open_spotify)
 
 
+@app.post("/osone/local/files", dependencies=authed)
+async def local_files() -> dict[str, Any]:
+    """Open Ubuntu's file manager."""
+    return await asyncio.to_thread(local_apps.open_files)
+
+
 @app.post("/osone/local/browser", dependencies=authed)
 async def local_browser(req: BrowserRequest) -> dict[str, Any]:
     """Show a page or a web search in the app's browser. The app loads the page; nothing is fetched here."""
@@ -630,6 +636,10 @@ SURFACE_NAMES_DE = {
 
 
 async def _dispatch_matched(target: str, action: str, payload: dict[str, Any], phrase: str = "") -> dict[str, Any]:
+    if target == "local" and action == "files":
+        res = await asyncio.to_thread(local_apps.open_files)
+        return {"matched": True, "target": target, "action": action, "result": res, "reply": res["message"]}
+
     if target == "surface":
         await hub.set_surface(action)
         return {"matched": True, "target": target, "action": action, "reply": f"Ich zeige {SURFACE_NAMES_DE.get(action, action.replace('_', ' '))}."}

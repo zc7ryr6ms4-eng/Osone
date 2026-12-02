@@ -600,6 +600,25 @@ def open_spotify() -> dict[str, Any]:
     }
 
 
+FILES_DESKTOP_IDS = ("org.gnome.Nautilus", "nautilus", "org.gnome.Files")
+
+
+def open_files() -> dict[str, Any]:
+    """Open Ubuntu's file manager (Dateien) in the user's home folder."""
+    if launch_app(find_desktop_id(FILES_DESKTOP_IDS), "nautilus"):
+        return {"ok": True, "message": "Der Dateimanager wird geöffnet."}
+    if shutil.which("xdg-open"):
+        try:
+            subprocess.Popen(  # noqa: S603
+                ["xdg-open", str(Path.home())], env=_desktop_env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )  # fmt: skip
+            return {"ok": True, "message": "Der Dateimanager wird geöffnet."}
+        except OSError:
+            pass
+    return {"ok": False, "message": "Der Dateimanager von Ubuntu wurde nicht gefunden."}
+
+
 # --------------------------------------------------------------------------- news (n-tv.de)
 
 NEWS_URL = "https://www.n-tv.de/rss"
