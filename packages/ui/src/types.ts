@@ -245,4 +245,6 @@ export interface OsoneState {
 export interface OsoneConfig {
   orchestratorUrl: string;
   clientToken?: string;
+  /** App version, e.g. "0.2.0" (shown in the interface). */
+  version?: string;
 }

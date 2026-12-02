@@ -319,7 +319,7 @@ type Weather =
  * Date and time plus the weather for Bergheim, bottom left. The weather goes out to the internet
  * (Open-Meteo), so it is only fetched when the user taps it: never on its own, never on a timer.
  */
-function InfoCorner({ showDate }: { showDate: boolean }) {
+function InfoCorner({ showDate, version }: { showDate: boolean; version?: string }) {
   const [now, setNow] = useState(() => new Date());
   const [weather, setWeather] = useState<Weather>({ status: "idle" });
   const [place, setPlace] = useState<WeatherPlace>(() => readPlace());
@@ -391,6 +391,7 @@ function InfoCorner({ showDate }: { showDate: boolean }) {
 
   return (
     <div className="osone-info">
+      {version && <div className="osone-version">OSone {version}</div>}
       {picking && (
         <form
           className="osone-place"
@@ -518,7 +519,7 @@ export function App({ config }: { config: OsoneConfig }) {
           {surface === "preflight" && (
             <Preflight onBegin={(name) => void connect(name)} busy={state.connection === "connecting"} error={state.error} />
           )}
-          {surface === "boot" && <Boot levels={levels} />}
+          {surface === "boot" && <Boot levels={levels} version={config.version} />}
           {surface === "setup" && <Setup state={state} levels={levels} onSay={onSay} />}
           {surface === "waking" && <Waking levels={levels} />}
           {surface === "naming" && <Naming state={state} onSay={onSay} />}
@@ -625,7 +626,7 @@ export function App({ config }: { config: OsoneConfig }) {
         />
       )}
 
-      {surface !== "startup" && surface !== "preflight" && <InfoCorner showDate={surface !== "conversation"} />}
+      {surface !== "startup" && surface !== "preflight" && <InfoCorner showDate={surface !== "conversation"} version={config.version} />}
 
       {surface !== "startup" && surface !== "preflight" && (
         <button

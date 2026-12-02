@@ -96,14 +96,14 @@ export function Preflight({
 
 /* ------------------------------------------------------------------ 01 boot */
 
-export function Boot({ levels }: { levels: Levels }) {
+export function Boot({ levels, version }: { levels: Levels; version?: string }) {
   return (
     <>
       <div style={{ ...corner("tl"), display: "flex", alignItems: "baseline", gap: 18, color: "var(--on-coral)" }}>
         <span style={{ font: "200 30px var(--font-sans)" }}>
           OSone
         </span>
-        <span className="osone-mono">Build 1.0</span>
+        <span className="osone-mono">{version ? `Version ${version}` : "Version"}</span>
       </div>
       <div className="osone-mono" style={corner("tr")}>
         Sprachkern in Echtzeit

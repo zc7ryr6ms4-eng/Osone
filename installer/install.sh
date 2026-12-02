@@ -320,7 +320,7 @@ fi
 state() { [[ "$1" == 1 ]] && echo "bereit" || echo "NICHT bereit"; }
 cat <<DONE
 
-OSone ist installiert.
+OSone ist installiert. (Version $(cut -d' ' -f1 "$SRC/VERSION" 2>/dev/null || echo unbekannt))
 
   App starten:        Anwendungsmenü → "OSone"   (oder im Terminal: osone)
   Nur Oberfläche:     OSONE_PREVIEW=home osone

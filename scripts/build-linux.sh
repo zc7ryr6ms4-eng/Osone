@@ -20,7 +20,11 @@ mkdir -p "$payload/app"
 git archive HEAD services hermes docs/ubuntu.md .env.example LICENSE | tar -x -C "$payload/app"
 cp installer/install.sh "$payload/install.sh"
 cp installer/uninstall.sh "$payload/uninstall.sh"
-echo "$(git rev-parse --short HEAD) $(git log -1 --format=%cI)" > "$payload/VERSION"
+# One version number for everything: the VERSION file at the top of the repository.
+version="$(tr -d '[:space:]' < VERSION)"
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "VERSION must look like 1.2.3 (got '$version')" >&2; exit 1; }
+# The setup runs again whenever this line changes, i.e. after every new build.
+echo "$version $(git rev-parse --short HEAD) $(git log -1 --format=%cI)" > "$payload/VERSION"
 
 targets=("$@")
 (( ${#targets[@]} )) || targets=(deb AppImage)
@@ -30,7 +34,8 @@ cd apps/desktop
 electron_version="$(node -p "require('electron/package.json').version")"
 npx --yes electron-builder@26 --linux "${targets[@]}" --publish never \
   --config electron-builder.yml \
-  -c.electronVersion="$electron_version"
+  -c.electronVersion="$electron_version" \
+  -c.extraMetadata.version="$version"
 
 echo
 echo "Done. Packages are in apps/desktop/dist/"

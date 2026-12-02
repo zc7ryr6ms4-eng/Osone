@@ -108,8 +108,10 @@ jobs:
         run: |
           set -euxo pipefail
           dpkg -s osone | grep -E '^(Package|Version|Status)'
-          dpkg -s osone | grep -q '^Version: 0.2.0'
-          ls apps/desktop/dist/osone_0.2.0_amd64.deb
+          version="$(tr -d '[:space:]' < VERSION)"
+          dpkg -s osone | grep -q "^Version: ${version}\$"
+          ls "apps/desktop/dist/osone_${version}_amd64.deb"
+          grep -q "^${version} " "$(dpkg -L osone | grep -m1 '/resources/setup/VERSION$')"
           command -v osone
           ls /usr/share/applications | grep -i osone
           test -s "$HOME/.config/osone/desktop.env"
@@ -257,7 +259,7 @@ jobs:
             echo "main has moved on to ${head::7}; not publishing ${GITHUB_SHA::7}."
             exit 0
           fi
-          version="$(sed -n 's/^  version: //p' apps/desktop/electron-builder.yml)"
+          version="$(tr -d '[:space:]' < VERSION)"
           test -n "$version"
           tag="v${version}"
           # A rebuild of the same version replaces its release; older versions and builds are removed after.

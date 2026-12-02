@@ -179,6 +179,7 @@ input::placeholder { color: var(--on-coral-faint); }
   font: 500 11px var(--font-sans); letter-spacing: 0.16em; text-transform: uppercase;
   color: var(--paper); opacity: 0.85;
 }
+.osone-version { opacity: 0.7; }
 .osone-weather {
   font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; text-align: left;
   background: rgba(29, 10, 5, 0.22); border: 1px solid rgba(255, 253, 249, 0.35); border-radius: 999px;
