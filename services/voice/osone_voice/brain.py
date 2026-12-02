@@ -13,6 +13,7 @@ goes in a mid-conversation system message after the user turn, so the cache hold
 
 from __future__ import annotations
 
+import json
 import logging
 import time
 from collections.abc import AsyncIterator
@@ -20,6 +21,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 import anthropic
+import httpx
 from anthropic import AsyncAnthropic
 
 from .config import REPO_ROOT, _env
@@ -47,6 +49,8 @@ CUES_DRAMA3 = (
     "sentence now and then, like [softly] or [small laugh]. Use them sparingly."
 )
 CUES_LIVE3 = "Never write bracketed stage directions such as [softly]; your voice performs tone on its own."
+# Local voices read every character aloud, so no stage directions at all.
+CUES_LOCAL = "Never write bracketed stage directions such as [softly]; they would be read aloud."
 
 
 @dataclass(frozen=True)
@@ -54,6 +58,11 @@ class BrainSettings:
     model: str
     effort: str
     fallbacks: bool
+    # "claude" (Anthropic API) or "local" (an Ollama server on this computer).
+    provider: str = "claude"
+    local_url: str = "http://127.0.0.1:11434"
+    local_model: str = "qwen3.5:4b"
+    local_max_tokens: int = 320
 
     @classmethod
     def from_env(cls) -> BrainSettings:
@@ -63,21 +72,80 @@ class BrainSettings:
             effort=_env("OSONE_FAST_EFFORT", "low"),
             # Server-side refusal fallback: Claude API, Sonnet/Opus only (Haiku 5.5 has none).
             fallbacks=_env("OSONE_FAST_FALLBACKS", "1") == "1" and "haiku" not in model,
+            provider=_env("OSONE_BRAIN_PROVIDER", "claude").lower(),
+            local_url=_env("OSONE_LOCAL_LLM_URL", "http://127.0.0.1:11434").rstrip("/"),
+            local_model=_env("OSONE_LOCAL_LLM_MODEL", "qwen3.5:4b"),
+            local_max_tokens=int(_env("OSONE_LOCAL_LLM_MAX_TOKENS", "320")),
         )
 
+    @property
+    def is_local(self) -> bool:
+        return self.provider == "local"
 
-def persona(engine: Engine) -> str:
+
+def persona(engine: Engine, *, local: bool = False) -> str:
     soul = SOUL_PATH.read_text() if SOUL_PATH.exists() else "You are One."
-    return f"{soul.strip()}\n\n{VOICE_RULES}\n- {CUES_DRAMA3 if engine == 'drama3' else CUES_LIVE3}"
+    cues = CUES_LOCAL if local else CUES_DRAMA3 if engine == "drama3" else CUES_LIVE3
+    return f"{soul.strip()}\n\n{VOICE_RULES}\n- {cues}"
 
 
 class Brain:
     def __init__(self, engine: Engine, settings: BrainSettings | None = None) -> None:
         self.engine = engine
         self.settings = settings or BrainSettings.from_env()
+        self._local_http: httpx.AsyncClient | None = None
+        if self.settings.is_local:
+            self._client = None
+            self._persona = persona(engine, local=True)
+            self._system = []
+            return
         self._client = AsyncAnthropic(max_retries=1)
         # Frozen per engine: any byte change here would invalidate the prompt cache.
         self._system = [{"type": "text", "text": persona(engine), "cache_control": {"type": "ephemeral"}}]
+
+    async def _stream_local(self, messages: list[dict[str, Any]], note: str | None) -> AsyncIterator[str]:
+        """One streaming chat call to the Ollama server on this computer. Nothing leaves the machine."""
+        if self._local_http is None:
+            self._local_http = httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=3.0))
+        body = local_request(self.settings, self._persona, messages, note)
+        started = time.perf_counter()
+        first = True
+        try:
+            async with self._local_http.stream("POST", f"{self.settings.local_url}/api/chat", json=body) as resp:
+                if resp.status_code != 200:
+                    detail = (await resp.aread()).decode(errors="replace")[:200]
+                    log.warning("local brain HTTP %s: %s", resp.status_code, detail)
+                    yield "Mein lokales Sprachmodell antwortet nicht richtig. Ist es geladen?"
+                    return
+                async for line in resp.aiter_lines():
+                    if not line.strip():
+                        continue
+                    try:
+                        chunk = json.loads(line)
+                    except ValueError:
+                        continue
+                    if chunk.get("error"):
+                        log.warning("local brain error: %s", chunk["error"])
+                        if first:
+                            yield "Mein lokales Sprachmodell hat einen Fehler gemeldet."
+                        return
+                    text = (chunk.get("message") or {}).get("content") or ""
+                    if text:
+                        if first:
+                            log.info(
+                                "local brain ttft %.0f ms (%s)",
+                                (time.perf_counter() - started) * 1000,
+                                self.settings.local_model,
+                            )
+                            first = False
+                        yield text
+                    if chunk.get("done"):
+                        break
+            log.info("local brain done %.0f ms", (time.perf_counter() - started) * 1000)
+        except httpx.HTTPError as exc:
+            log.warning("local brain connection error: %s", exc)
+            if first:
+                yield "Ich erreiche mein lokales Sprachmodell gerade nicht."
 
     def _thinking(self) -> dict[str, Any]:
         # Lowest-latency setting each model accepts (effort must be `high` or below for both).
@@ -93,6 +161,10 @@ class Brain:
         messages: list[dict[str, Any]] = _normalize(history)
         if not messages or messages[-1]["role"] != "user":
             messages.append({"role": "user", "content": "(silence)"})
+        if self.settings.is_local:
+            async for text in self._stream_local(messages, note):
+                yield text
+            return
         if note:
             messages.append({"role": "system", "content": note})
 
@@ -132,13 +204,28 @@ class Brain:
             )
         except anthropic.RateLimitError:
             log.warning("brain rate limited")
-            yield "Give me one second, I lost my train of thought."
+            yield "Gib mir eine Sekunde, ich habe den Faden verloren."
         except anthropic.APIStatusError as exc:
             log.warning("brain API error %s: %s", exc.status_code, exc.message)
-            yield "Sorry, I lost you for a second. Say that again?"
+            yield "Entschuldige, ich hatte dich kurz verloren. Sagst du das noch mal?"
         except anthropic.APIConnectionError as exc:
             log.warning("brain connection error: %s", exc)
-            yield "I can't think straight right now, my connection dropped."
+            yield "Ich kann gerade nicht klar denken, meine Verbindung ist weg."
+
+
+def local_request(settings: BrainSettings, system: str, messages: list[dict[str, Any]], note: str | None) -> dict[str, Any]:
+    """Body for Ollama's /api/chat: persona first, the per-turn note last, thinking off for speed."""
+    msgs = [{"role": "system", "content": system}, *messages]
+    if note:
+        msgs.append({"role": "system", "content": note})
+    return {
+        "model": settings.local_model,
+        "messages": msgs,
+        "stream": True,
+        "think": False,
+        "keep_alive": "30m",
+        "options": {"num_predict": settings.local_max_tokens, "temperature": 0.7},
+    }
 
 
 def _normalize(history: list[dict[str, str]]) -> list[dict[str, Any]]:

@@ -119,8 +119,10 @@ jobs:
       - name: Launch the installed app (headless smoke test)
         run: |
           sudo apt-get install -y -qq xvfb
+          Xvfb :99 -screen 0 1440x900x24 >/dev/null 2>&1 &
+          sleep 2
           set +e
-          OSONE_PREVIEW=home xvfb-run -a timeout 20 osone --disable-gpu >/tmp/osone.log 2>&1
+          DISPLAY=:99 OSONE_PREVIEW=home timeout 20 osone --disable-gpu >/tmp/osone.log 2>&1
           code=$?
           tail -n 30 /tmp/osone.log
           # 124 = still running when the timeout stopped it, i.e. it started and stayed up.
