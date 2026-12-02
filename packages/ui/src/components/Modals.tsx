@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Component, type ReactNode, useEffect, useState } from "react";
 import type { ActiveSurface, PendingAction, RememberedShimmer, UndoToast } from "../types";
 
 /**
@@ -162,7 +162,7 @@ const DOCK_ITEMS: { surface: ActiveSurface; label: string }[] = [
   { surface: "conversation", label: "Reden" },
   { surface: "home", label: "Start" },
   { surface: "inbox_cascade", label: "Post" },
-  { surface: "her_computer", label: "Cloud" },
+  { surface: "her_computer", label: "Photos" },
   { surface: "your_computer", label: "Mein Ubuntu" },
   { surface: "swarm", label: "Schwarm" },
   { surface: "made_just_now", label: "Karten" },
@@ -202,4 +202,33 @@ export function AmbientDock({
       )}
     </nav>
   );
+}
+
+
+/** Keeps one broken screen from blanking the whole app: shows what went wrong and a way back. */
+export class SurfaceBoundary extends Component<{ name: string; onBack: () => void; children: ReactNode }, { error: string | null }> {
+  state: { error: string | null } = { error: null };
+
+  static getDerivedStateFromError(error: unknown): { error: string } {
+    return { error: error instanceof Error ? `${error.name}: ${error.message}` : String(error) };
+  }
+
+  componentDidUpdate(prev: { name: string }): void {
+    if (prev.name !== this.props.name && this.state.error) this.setState({ error: null });
+  }
+
+  render(): ReactNode {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div style={{ position: "fixed", inset: 0, display: "grid", placeContent: "center", gap: 14, padding: 40, textAlign: "center" }}>
+        <h2 style={{ margin: 0, font: "200 34px/1.1 var(--font-sans)" }}>Diese Ansicht hat einen Fehler</h2>
+        <code style={{ maxWidth: 720, whiteSpace: "pre-wrap", opacity: 0.85 }}>{this.state.error}</code>
+        <div>
+          <button type="button" className="osone-pill" onClick={this.props.onBack}>
+            Zurück zum Gespräch
+          </button>
+        </div>
+      </div>
+    );
+  }
 }
