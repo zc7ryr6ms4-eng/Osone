@@ -31,6 +31,7 @@ from .brain_settings import BrainSettingsStore, public_view, check_claude
 from .bus import StateHub
 from .cards import CanvasPayload, validate_cards
 from .composio_client import ComposioClient
+from . import local_apps
 from .director import MEMORY_THRESHOLD, JevDirector
 from .pills import match_pill
 from .store import CONNECTOR_POLICIES, DEFAULT_PROFILE, MEMORY_CATEGORIES, OsoneStore
@@ -52,6 +53,7 @@ VNC_UPSTREAM_WS = os.environ.get("OSONE_VNC_UPSTREAM_WS", "ws://127.0.0.1:6080/w
 
 store = OsoneStore(STATE_DIR)
 brain_store = BrainSettingsStore(STATE_DIR)
+mail_store = local_apps.MailStore(STATE_DIR)
 hub = StateHub(store)
 director = JevDirector()
 composio = ComposioClient()
@@ -202,6 +204,90 @@ async def reset_onboarding() -> dict[str, Any]:
     updated = write_profile({**DEFAULT_PROFILE, "name": profile.get("name", "")})
     await hub.broadcast()
     return {**updated, "_warning": "WARNING: onboarding dossier and voice choice were reset."}
+
+
+# ------------------------------------------------------------------ Apps on this computer (mail, calendar, music, news, Spotify, browser)
+
+
+class MailLogin(BaseModel):
+    user: str = Field(min_length=3, max_length=200)
+    password: str = Field(min_length=1, max_length=500)
+    host: str = Field(default="", max_length=200)
+    port: int = Field(default=0, ge=0, le=65535)
+
+
+class MusicAction(BaseModel):
+    action: str
+
+
+class BrowserRequest(BaseModel):
+    query: str = Field(default="", max_length=500)
+    url: str = Field(default="", max_length=2000)
+
+
+@app.get("/osone/local/status", dependencies=authed)
+async def local_status() -> dict[str, Any]:
+    """What the Apps screen shows. Nothing here goes online."""
+    return await asyncio.to_thread(local_apps.overview, mail_store.read())
+
+
+@app.put("/osone/local/mail", dependencies=authed)
+async def local_mail_login(req: MailLogin) -> dict[str, Any]:
+    """IMAP login as in a mail program. The login is tried once; it is only stored when it works."""
+    cfg = {"host": req.host.strip() or local_apps.DEFAULT_IMAP_HOST, "port": req.port or local_apps.DEFAULT_IMAP_PORT,
+           "user": req.user.strip(), "password": req.password}  # fmt: skip
+    result = await asyncio.to_thread(local_apps.check_mail, cfg)
+    if result["ok"]:
+        mail_store.write(**cfg)
+    return {**result, "mail": local_apps.mail_public(mail_store.read())}
+
+
+@app.delete("/osone/local/mail", dependencies=authed)
+def local_mail_logout() -> dict[str, Any]:
+    mail_store.clear()
+    return {"ok": True, "mail": local_apps.mail_public(mail_store.read())}
+
+
+@app.get("/osone/local/mail/inbox", dependencies=authed)
+async def local_mail_inbox(limit: int = 8) -> dict[str, Any]:
+    """Read-only: newest messages (sender, subject, date). Goes online to the user's mail server."""
+    return await asyncio.to_thread(local_apps.fetch_inbox, mail_store.read(), limit)
+
+
+@app.get("/osone/local/calendar", dependencies=authed)
+async def local_calendar(days: int = 7) -> dict[str, Any]:
+    return await asyncio.to_thread(local_apps.read_calendar, days)
+
+
+@app.get("/osone/local/music", dependencies=authed)
+async def local_music_status() -> dict[str, Any]:
+    return await asyncio.to_thread(local_apps.music_status)
+
+
+@app.post("/osone/local/music", dependencies=authed)
+async def local_music(req: MusicAction) -> dict[str, Any]:
+    return await asyncio.to_thread(local_apps.music, req.action.strip().lower())
+
+
+@app.get("/osone/local/news", dependencies=authed)
+async def local_news(limit: int = 8) -> dict[str, Any]:
+    """Headlines from n-tv.de. Goes online."""
+    return await asyncio.to_thread(local_apps.fetch_news, limit)
+
+
+@app.post("/osone/local/spotify", dependencies=authed)
+async def local_spotify() -> dict[str, Any]:
+    return await asyncio.to_thread(local_apps.open_spotify)
+
+
+@app.post("/osone/local/browser", dependencies=authed)
+async def local_browser(req: BrowserRequest) -> dict[str, Any]:
+    """Show a page or a web search in the app's browser. The app loads the page; nothing is fetched here."""
+    target = local_apps.browser_target(req.query, req.url)
+    if target is None:
+        raise HTTPException(400, "Nur Web-Adressen (http/https) oder Suchbegriffe.")
+    await hub.broadcast({"type": "browser", "url": target})
+    return {"ok": True, "url": target}
 
 
 # ------------------------------------------------------------------ LiveKit / Fish tokens
@@ -516,7 +602,7 @@ SURFACE_NAMES_DE = {
     "your_computer": "dein Ubuntu",
     "swarm": "alles, was läuft",
     "made_just_now": "die Karten",
-    "connectors": "die Verbindungen",
+    "connectors": "die Apps",
     "voice_picker": "die Stimmen",
     "memory": "das Gedächtnis",
 }

@@ -17,6 +17,7 @@ from .brain import Brain
 from .bus import Bus, Phase
 from .cues import strip_cues_stream
 from .onboarding import load_script
+from .local_apps import LocalApps
 from .memory import format_memories, guess_category, name_note, parse_remember
 from .orchestrator_client import OrchestratorClient
 from .turns import TurnEngine, names_herself
@@ -48,6 +49,7 @@ class OneAgent(Agent):
         self._user_name = user_name
         self._memory_text = ""
         self._name_text = ""
+        self._apps = LocalApps(orch) if orch is not None else None
         engine.work.narrate = self._narrate
 
     async def on_enter(self) -> None:
@@ -78,6 +80,13 @@ class OneAgent(Agent):
 
     async def handle_text(self, text: str) -> str | None:
         self._spoke_since_hello = True
+        # Mail, calendar, music, news, Spotify, browser: done on this computer, online only after a spoken yes.
+        if self._apps is not None and text and not text.startswith("<background-update"):
+            app_note = await self._apps.handle(text)
+            if app_note is not None:
+                self._engine.recent.append(f"user: {text}")
+                self._next_note = app_note
+                return app_note
         result = await self._engine.decide(text)
         if result.interrupt:
             self.session.interrupt()

@@ -1,0 +1,192 @@
+"""Apps on this computer: calendar files, news feed, player metadata, mail login storage, browser target."""
+
+from __future__ import annotations
+
+import importlib
+import sqlite3
+import stat
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+import pytest
+from fastapi.testclient import TestClient
+
+from osone_orchestrator import local_apps as L
+
+TZ = ZoneInfo("Europe/Berlin")
+ICS = """BEGIN:VCALENDAR
+BEGIN:VEVENT
+UID:a
+SUMMARY:Zahnarzt\\, Kontrolle
+DTSTART;TZID=Europe/Berlin:20261203T093000
+DTEND;TZID=Europe/Berlin:20261203T101500
+LOCATION:Bergheim
+BEGIN:VALARM
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:b
+SUMMARY:Team
+DTSTART:20260105T090000Z
+DTEND:20260105T093000Z
+RRULE:FREQ=WEEKLY;BYDAY=MO,TH
+EXDATE:20261207T090000Z
+END:VEVENT
+BEGIN:VEVENT
+UID:c
+SUMMARY:Geburtstag Anna
+DTSTART;VALUE=DATE:20201204
+RRULE:FREQ=YEARLY
+END:VEVENT
+BEGIN:VEVENT
+UID:d
+SUMMARY:Alt
+DTSTART:20250101T100000Z
+END:VEVENT
+END:VCALENDAR
+"""
+
+
+def test_calendar_reads_local_and_cached_online_calendars(tmp_path, monkeypatch):
+    monkeypatch.delenv("XDG_DATA_HOME", raising=False)
+    monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
+    monkeypatch.setenv("TZ", "Europe/Berlin")
+    local = tmp_path / ".local/share/evolution/calendar/system"
+    local.mkdir(parents=True)
+    (local / "calendar.ics").write_text(ICS)
+    cache = tmp_path / ".cache/evolution/calendar/abc"
+    cache.mkdir(parents=True)
+    db = sqlite3.connect(cache / "cache.db")
+    db.execute("create table ECacheObjects(ECacheUID text, ECacheOBJ text)")
+    db.execute("insert into ECacheObjects values('x', 'BEGIN:VEVENT\r\nUID:x\r\nSUMMARY:Online-Termin\r\nDTSTART:20261204T140000Z\r\nEND:VEVENT')")
+    db.commit()
+    db.close()
+
+    out = L.read_calendar(7, home=tmp_path, now=datetime(2026, 12, 2, 23, 0, tzinfo=TZ))
+    assert out["available"] and out["sources"] == 2
+    assert [(i["start"][:16], i["title"]) for i in out["items"]] == [
+        ("2026-12-03T09:30", "Zahnarzt, Kontrolle"),
+        ("2026-12-03T10:00", "Team"),  # weekly on Monday and Thursday; Monday the 7th is an exception
+        ("2026-12-04T00:00", "Geburtstag Anna"),
+        ("2026-12-04T15:00", "Online-Termin"),
+    ]
+    assert out["items"][0]["location"] == "Bergheim" and out["items"][2]["all_day"]
+
+
+def test_no_calendar_yet(tmp_path, monkeypatch):
+    monkeypatch.delenv("XDG_DATA_HOME", raising=False)
+    monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
+    assert L.read_calendar(7, home=tmp_path) == {"ok": True, "available": False, "sources": 0, "days": 7, "items": []}
+
+
+def test_news_feed_is_parsed_and_entities_are_refused():
+    feed = (
+        "<rss><channel><item><title>A &amp; B</title><description>&lt;p&gt;Text hier&lt;/p&gt;</description>"
+        "<link>https://www.n-tv.de/x</link><pubDate>Wed, 02 Dec 2026 21:00:00 +0100</pubDate></item></channel></rss>"
+    )
+    (item,) = L.parse_news(feed)
+    assert item["title"] == "A & B" and item["summary"] == "Text hier" and item["link"] == "https://www.n-tv.de/x"
+    with pytest.raises(ValueError):
+        L.parse_news('<!DOCTYPE x [<!ENTITY a "b">]><rss/>')
+    assert L.NEWS_URL.startswith("https://www.n-tv.de/")
+
+
+def test_player_metadata():
+    text = "(<{'mpris:trackid': <objectpath '/t/1'>, 'xesam:title': <\"It's Fine\">, 'xesam:artist': <['Die Band']>}>,)"
+    assert L.parse_metadata(text) == {"title": "It's Fine", "artist": "Die Band", "album": ""}
+    assert L.MMP1_BUS == "org.mpris.MediaPlayer2.mmp1" and L.MMP1_DESKTOP_ID == "io.github.thisismade.mmp1"
+
+
+def test_browser_target_allows_only_web_addresses():
+    assert L.browser_target("wetter köln") == "https://duckduckgo.com/?q=wetter+k%C3%B6ln"
+    assert L.browser_target("n-tv.de") == "https://n-tv.de"
+    assert L.browser_target(url="https://www.n-tv.de/politik") == "https://www.n-tv.de/politik"
+    assert L.browser_target(url="file:///etc/passwd") is None
+    assert L.browser_target(url="javascript:alert(1)") is None
+    assert L.browser_target() is None
+
+
+def test_mail_store_is_private_and_the_password_is_never_shown(tmp_path):
+    store = L.MailStore(tmp_path)
+    assert L.mail_public(store.read()) == {"configured": False, "host": "imap.ionos.de", "port": 993, "user": ""}
+    store.write(user="ich@example.de", password="geheim")
+    assert stat.S_IMODE((tmp_path / "mail.json").stat().st_mode) == 0o600
+    assert "password" not in L.mail_public(store.read()) and L.mail_public(store.read())["configured"]
+    store.clear()
+    assert not L.mail_public(store.read())["configured"]
+
+
+class FakeImap:
+    """Stands in for the mail server and records what was asked of it."""
+
+    log: list[tuple] = []
+
+    def __init__(self, host, port, timeout=None):
+        FakeImap.log.append(("connect", host, port))
+
+    def login(self, user, password):
+        if password != "richtig":
+            raise L.imaplib.IMAP4.error("LOGIN failed")
+
+    def select(self, box, readonly=False):
+        FakeImap.log.append(("select", box, readonly))
+        return "OK", [b"2"]
+
+    def search(self, _charset, what):
+        return "OK", [b"2" if what == "UNSEEN" else b"1 2"]
+
+    def fetch(self, ids, what):
+        FakeImap.log.append(("fetch", what))
+        return "OK", [
+            (b"1 (BODY[HEADER.FIELDS (FROM SUBJECT DATE)] {80}", b"From: Anna <anna@example.de>\r\nSubject: Hallo\r\nDate: Tue, 01 Dec 2026 10:00:00 +0100\r\n\r\n"),
+            b")",
+            (b"2 (BODY[HEADER.FIELDS (FROM SUBJECT DATE)] {90}", b"From: =?utf-8?q?J=C3=BCrgen?= <j@example.de>\r\nSubject: =?utf-8?q?Gr=C3=BC=C3=9Fe?=\r\nDate: Wed, 02 Dec 2026 10:00:00 +0100\r\n\r\n"),
+            b")",
+        ]
+
+    def logout(self):
+        FakeImap.log.append(("logout",))
+
+
+def test_inbox_is_read_without_changing_anything(monkeypatch):
+    FakeImap.log = []
+    monkeypatch.setattr(L.imaplib, "IMAP4_SSL", FakeImap)
+    out = L.fetch_inbox({"host": "imap.ionos.de", "port": 993, "user": "ich@example.de", "password": "richtig"})
+    assert out["ok"] and out["unread"] == 1
+    assert [(m["from"], m["subject"], m["unread"]) for m in out["items"]] == [("Jürgen", "Grüße", True), ("Anna", "Hallo", False)]
+    assert ("select", "INBOX", True) in FakeImap.log  # opened read-only
+    assert all("PEEK" in entry[1] for entry in FakeImap.log if entry[0] == "fetch")  # nothing is marked as read
+    assert not L.check_mail({"host": "imap.ionos.de", "port": 993, "user": "ich@example.de", "password": "falsch"})["ok"]
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("OSONE_STATE_DIR", str(tmp_path))
+    monkeypatch.setenv("OSONE_CLIENT_TOKEN", "test-token")
+    monkeypatch.setenv("JEV_TRANSPORT", "mock")
+    monkeypatch.setenv("HERMES_API_URL", "")
+    import osone_orchestrator.app as app_module
+
+    importlib.reload(app_module)
+    return TestClient(app_module.app, headers={"Authorization": "Bearer test-token"}), tmp_path
+
+
+def test_endpoints(client, monkeypatch):
+    c, tmp = client
+    assert c.get("/osone/local/status", headers={"Authorization": "Bearer wrong"}).status_code == 401
+    status = c.get("/osone/local/status").json()
+    assert set(status) == {"mail", "calendar", "music", "news", "spotify"} and status["news"] == {"source": "n-tv.de"}
+
+    monkeypatch.setattr(L.imaplib, "IMAP4_SSL", FakeImap)
+    bad = c.put("/osone/local/mail", json={"user": "ich@example.de", "password": "falsch"}).json()
+    assert not bad["ok"] and not bad["mail"]["configured"] and not (tmp / "mail.json").exists()
+    good = c.put("/osone/local/mail", json={"user": "ich@example.de", "password": "richtig"}).json()
+    assert good["ok"] and good["mail"] == {"configured": True, "host": "imap.ionos.de", "port": 993, "user": "ich@example.de"}
+    assert "richtig" not in c.get("/osone/local/status").text
+    assert c.get("/osone/local/mail/inbox").json()["unread"] == 1
+    assert not c.delete("/osone/local/mail").json()["mail"]["configured"]
+
+    assert c.post("/osone/local/browser", json={"query": "wetter"}).json()["url"].startswith("https://duckduckgo.com/?q=")
+    assert c.post("/osone/local/browser", json={"url": "file:///etc/passwd"}).status_code == 400
+    assert c.post("/osone/local/music", json={"action": "tanzen"}).json()["ok"] is False

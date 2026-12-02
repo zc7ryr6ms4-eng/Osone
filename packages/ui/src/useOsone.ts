@@ -103,6 +103,8 @@ export function useOsone(config: OsoneConfig) {
   // Microphone switch: the choice is remembered and applied to every connection.
   const [micOn, setMicOn] = useState<boolean>(() => readMicChoice());
   const micWanted = useRef(micOn);
+  // The in-app browser: an address to show, or null when it is closed.
+  const [browserUrl, setBrowserUrl] = useState<string | null>(null);
 
   const apiFetch = useCallback(
     async (path: string, init?: RequestInit) => {
@@ -151,6 +153,7 @@ export function useOsone(config: OsoneConfig) {
           try {
             const data = JSON.parse(String(ev.data)) as Partial<OsoneBusState> & { type?: string; url?: string };
             if (data.type === "snapshot") applySnapshot(data);
+            else if (data.type === "browser" && typeof data.url === "string" && /^https?:\/\//i.test(data.url)) setBrowserUrl(data.url);
             else if (data.type === "open_url" && typeof data.url === "string" && data.url.startsWith("https://connect.composio.dev/")) {
               window.open(data.url, "_blank", "noopener");
             }
@@ -442,6 +445,19 @@ export function useOsone(config: OsoneConfig) {
     }
   }, [apiFetch]);
 
+  /** Apps on this computer (mail, calendar, music, news, Spotify, browser). null when it cannot be reached. */
+  const localApi = useCallback(
+    async (method: string, path: string, body?: unknown): Promise<Record<string, unknown> | null> => {
+      try {
+        const r = await apiFetch(`/osone/local/${path}`, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+        return r.ok ? ((await r.json()) as Record<string, unknown>) : null;
+      } catch {
+        return null;
+      }
+    },
+    [apiFetch],
+  );
+
   const revokeCua = useCallback(async () => {
     // Also trigger local Electron kill switch if running inside Desktop app.
     try {
@@ -511,6 +527,9 @@ export function useOsone(config: OsoneConfig) {
     fetchSystemStatus,
     saveBrain,
     testBrain,
+    localApi,
+    browserUrl,
+    setBrowserUrl,
     connect,
     say,
     disconnect,

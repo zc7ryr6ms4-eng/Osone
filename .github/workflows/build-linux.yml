@@ -119,6 +119,11 @@ jobs:
           . "$HOME/.config/osone/desktop.env"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/osone/state)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $OSONE_CLIENT_TOKEN" http://127.0.0.1:8787/osone/state)" = 200
+          # Apps on this computer: the overview and the calendar answer without going online.
+          curl -fsS -H "Authorization: Bearer $OSONE_CLIENT_TOKEN" http://127.0.0.1:8787/osone/local/status | tee /dev/stderr | grep -q '"source":"n-tv.de"'
+          curl -fsS -H "Authorization: Bearer $OSONE_CLIENT_TOKEN" "http://127.0.0.1:8787/osone/local/calendar?days=7" | grep -q '"ok":true'
+          # The news feed really is where the code expects it.
+          curl -fsS -H "Authorization: Bearer $OSONE_CLIENT_TOKEN" "http://127.0.0.1:8787/osone/local/news?limit=3" | tee /dev/stderr | grep -q '"ok":true'
 
       - name: Verify the local AI the installer set up
         run: |
