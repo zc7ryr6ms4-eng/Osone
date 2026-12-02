@@ -16,7 +16,8 @@ LOG_DIR="$PREFIX/logs"
 
 # Local AI choices (override by setting the variable before running the setup).
 LOCAL_AI="${OSONE_LOCAL_AI:-1}"
-LLM_MODEL="${OSONE_LOCAL_LLM_MODEL:-qwen3.5:4b}"
+LLM_MODEL="${OSONE_LOCAL_LLM_MODEL:-qwen3.5:9b}"
+LLM_FALLBACK="qwen3.5:4b"   # used when the chosen model cannot be loaded
 STT_MODEL="${OSONE_LOCAL_STT_MODEL:-Systran/faster-whisper-small}"
 TTS_MODEL="${OSONE_LOCAL_TTS_MODEL:-speaches-ai/piper-de_DE-ramona-low}"
 
@@ -113,7 +114,7 @@ wait_for() {  # wait_for <url> <seconds>
 
 speech_ok=0; llm_ok=0; livekit_ok=0
 if [[ "$LOCAL_AI" == "1" ]]; then
-  say "Lokales Sprachmodell: Ollama mit $LLM_MODEL (Download einige GB)"
+  say "Lokales Sprachmodell: Ollama mit $LLM_MODEL (Download etwa 7 GB)"
   # Use an Ollama that is already installed; otherwise put one into the user's home (no password).
   OLLAMA_BIN="$(command -v ollama || true)"
   if [[ -z "$OLLAMA_BIN" ]]; then
@@ -133,11 +134,16 @@ if [[ "$LOCAL_AI" == "1" ]]; then
   if [[ -x "$OLLAMA_BIN" ]] && ! wait_for http://127.0.0.1:11434/api/version 3; then
     service osone-ollama "OSone language model server (Ollama on 127.0.0.1:11434)" "$PREFIX" "$OLLAMA_BIN" serve
   fi
-  if [[ -x "$OLLAMA_BIN" ]] && wait_for http://127.0.0.1:11434/api/version 40 && "$OLLAMA_BIN" pull "$LLM_MODEL"; then
-    llm_ok=1
-  else
-    warn "Das Sprachmodell $LLM_MODEL konnte nicht geladen werden."
+  if [[ -x "$OLLAMA_BIN" ]] && wait_for http://127.0.0.1:11434/api/version 40; then
+    if "$OLLAMA_BIN" pull "$LLM_MODEL"; then
+      llm_ok=1
+    elif [[ "$LLM_MODEL" != "$LLM_FALLBACK" ]] && "$OLLAMA_BIN" pull "$LLM_FALLBACK"; then
+      warn "$LLM_MODEL ließ sich nicht laden; stattdessen wird $LLM_FALLBACK verwendet."
+      LLM_MODEL="$LLM_FALLBACK"
+      llm_ok=1
+    fi
   fi
+  [[ "$llm_ok" == 1 ]] || warn "Das Sprachmodell $LLM_MODEL konnte nicht geladen werden."
 
   say "Lokale Sprache: Speaches (Erkennung und Stimme)"
   SPEACHES_DIR="$PREFIX/speaches"

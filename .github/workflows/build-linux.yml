@@ -208,16 +208,26 @@ jobs:
             apps/desktop/dist/*.AppImage
           if-no-files-found: error
 
-      - name: Publish rolling release
+      - name: Publish release
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete latest --cleanup-tag --yes || true
-          gh release create latest \
-            apps/desktop/dist/osone-installer.run \
+          # Only the newest commit is published: an older build must not replace a newer release.
+          head="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "main has moved on to ${head::7}; not publishing ${GITHUB_SHA::7}."
+            exit 0
+          fi
+          tag="build-${GITHUB_RUN_NUMBER}"
+          # Create the new release first, then remove older ones, so a download is always available.
+          gh release create "$tag" \
             apps/desktop/dist/osone_amd64.deb \
+            apps/desktop/dist/osone-installer.run \
             apps/desktop/dist/OSone-x86_64.AppImage \
             --target "$GITHUB_SHA" --latest \
-            --title "OSone für Ubuntu (aktueller Build)" \
+            --title "OSone für Ubuntu (Build ${GITHUB_RUN_NUMBER})" \
             --notes "Automatischer Build von ${GITHUB_SHA::7}. Installation: \`osone_amd64.deb\` herunterladen, per Doppelklick installieren und OSone starten; der erste Start führt durch die Einrichtung. Alternative im Terminal: \`bash osone-installer.run\`."
+          gh api "repos/${GITHUB_REPOSITORY}/releases" --jq '.[].tag_name' | grep -v -x "$tag" | while read -r old; do
+            gh release delete "$old" --cleanup-tag --yes || true
+          done
