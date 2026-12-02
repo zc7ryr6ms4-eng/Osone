@@ -1,4 +1,4 @@
-"""Apps on this computer that One can use: mail (read-only IMAP), the Ubuntu calendar, the MMP-1
+"""Apps on this computer that One can use: mail (read-only IMAP), the Ubuntu calendar, the MMP-1 Rust
 music player, news from n-tv.de and the Spotify app.
 
 Everything here runs on the user's computer. Only two functions reach the internet, and only when
@@ -415,9 +415,11 @@ def _local_zone() -> str:
 
 # --------------------------------------------------------------------------- desktop apps (MMP-1, Spotify)
 
-MMP1_DESKTOP_ID = "io.github.thisismade.mmp1"
-MMP1_COMMAND = "mmp-1"
-MMP1_BUS = "org.mpris.MediaPlayer2.mmp1"
+# The user's player is "thisismade MMP-1 Rust" (the Rust edition, not the Python MMP-1 and not CDP-2).
+MMP1_NAME = "thisismade MMP-1 Rust"
+MMP1_DESKTOP_ID = "io.github.thisismade.mmp1r"
+MMP1_COMMAND = "mmp-1r"
+MMP1_BUS = "org.mpris.MediaPlayer2.mmp1r"
 SPOTIFY_DESKTOP_IDS = ("spotify", "spotify_spotify", "com.spotify.Client", "spotify-client")
 MUSIC_ACTIONS = {"play": "Play", "pause": "Pause", "toggle": "PlayPause", "next": "Next", "previous": "Previous", "stop": "Stop"}
 
@@ -530,7 +532,7 @@ def music_status() -> dict[str, Any]:
         m = re.search(r"'(\w+)'", _player_prop("PlaybackStatus"))
         state = {"Playing": "playing", "Paused": "paused", "Stopped": "stopped"}.get(m.group(1) if m else "", "")
         meta = parse_metadata(_player_prop("Metadata"))
-    return {"player": "MMP-1", "installed": installed, "running": running, "state": state, **meta}
+    return {"player": MMP1_NAME, "installed": installed, "running": running, "state": state, **meta}
 
 
 def music(action: str) -> dict[str, Any]:
@@ -542,7 +544,7 @@ def music(action: str) -> dict[str, Any]:
         return {"ok": True, "message": "MMP-1 läuft gerade nicht.", **music_status()}
     if not running:
         if not launch_app(find_desktop_id([MMP1_DESKTOP_ID]), MMP1_COMMAND):
-            return {"ok": False, "message": "MMP-1 wurde auf diesem Rechner nicht gefunden.", **music_status()}
+            return {"ok": False, "message": "thisismade MMP-1 Rust wurde auf diesem Rechner nicht gefunden.", **music_status()}
         for _ in range(20):  # wait until the player answers
             time.sleep(0.3)
             if _bus_running(MMP1_BUS):

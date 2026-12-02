@@ -247,10 +247,10 @@ export function AppsSurface({
           <small className="osone-app-note">Liest, was die App „Kalender“ gespeichert hat, auch von dort eingebundenen Online-Konten. Nur lesen.</small>
         </Card>
 
-        <Card title="Musik" sub="MMP-1">
+        <Card title="Musik" sub="thisismade MMP-1 Rust">
           <p>
             {!player?.installed && !player?.running
-              ? "MMP-1 wurde auf diesem Rechner nicht gefunden."
+              ? "thisismade MMP-1 Rust wurde auf diesem Rechner nicht gefunden."
               : !player.running
                 ? "MMP-1 ist geschlossen."
                 : playing || (player.state === "playing" ? "Musik läuft." : "Bereit.")}

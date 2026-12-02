@@ -207,11 +207,11 @@ def music_note(action: str, data: dict[str, Any]) -> str:
     playing = " – ".join(p for p in (data.get("artist"), data.get("title")) if p)
     if action == "now":
         if not data.get("running"):
-            return "Their music player MMP-1 is not running, so nothing is playing." + TELL
+            return "Their music player (thisismade MMP-1 Rust, say just MMP-1) is not running, so nothing is playing." + TELL
         state = {"playing": "is playing", "paused": "is paused", "stopped": "is stopped"}.get(data.get("state", ""), "is open")
-        return f"Their music player MMP-1 {state}" + (f': "{playing}".' if playing else ", no title is shown.") + TELL
+        return f"Their music player (thisismade MMP-1 Rust, say just MMP-1) {state}" + (f': "{playing}".' if playing else ", no title is shown.") + TELL
     if not data.get("ok"):
-        return f'You tried that on their music player MMP-1, but: "{data.get("message", "")}". Tell them.' + TELL
+        return f'You tried that on their music player (thisismade MMP-1 Rust, say just MMP-1), but: "{data.get("message", "")}". Tell them.' + TELL
     did = {"open": "opened MMP-1", "play": "started the music in MMP-1", "pause": "paused the music", "next": "skipped to the next track",
            "previous": "went back to the previous track"}.get(action, "did that")  # fmt: skip
     return f"You just {did}" + (f'; now: "{playing}".' if playing and action != "pause" else ".") + " Confirm in a few words." + TELL
