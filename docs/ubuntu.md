@@ -109,6 +109,7 @@ keinen Zwischendienst.
 | Musik (thisismade MMP-1 Rust) | Öffnen, Abspielen, Pause, nächstes und vorheriges Stück, was läuft. | „Spiel Musik", „Nächstes Lied", „Musik aus" |
 | Nachrichten | Schlagzeilen immer von n-tv.de, One liest sie vor. | „Lies mir die Nachrichten vor" |
 | Spotify | Öffnet die Spotify-App von Ubuntu. | „Öffne Spotify" |
+| Dateien | Öffnet den Dateimanager von Ubuntu. | „Zeig mir deinen Computer", „Öffne den Dateimanager" |
 | Browser | Zeigt eine Seite oder eine Websuche in OSone an. | „Such im Internet nach …", „Öffne n-tv.de" |
 
 **E-Mail einrichten:** im Reiter Apps E-Mail-Adresse und Passwort eintragen (Server

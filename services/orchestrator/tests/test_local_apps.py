@@ -212,3 +212,13 @@ def test_the_post_screen_shows_the_imap_inbox_and_stays_read_only(client, monkey
     refused = c.post("/osone/actions", json={"target": "inbox", "action": "trash", "payload": {"number": 1}}).json()
     assert "nur zum Lesen" in refused["reply"] and FakeImap.log == []
     assert len(c.get("/osone/state").json()["inbox"]) == 2
+
+
+def test_show_me_your_computer_opens_the_file_manager(client, monkeypatch):
+    c, _ = client
+    started = []
+    monkeypatch.setattr(L, "launch_app", lambda desktop_id, command=None: started.append((desktop_id, command)) or True)
+    out = c.post("/osone/actions", json={"phrase": "Zeig mir deinen Computer"}).json()
+    assert out["matched"] and out["reply"] == "Der Dateimanager wird geöffnet."
+    assert started and started[0][1] == "nautilus"
+    assert c.post("/osone/local/files").json()["ok"]

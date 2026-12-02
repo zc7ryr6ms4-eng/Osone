@@ -18,7 +18,7 @@ from typing import Any, Protocol
 
 @dataclass(frozen=True)
 class Intent:
-    kind: str  # mail | news | browser | calendar | music | spotify
+    kind: str  # mail | news | browser | calendar | music | spotify | files
     arg: str = ""
 
     @property
@@ -32,6 +32,13 @@ _MAIL = r"(e-?mails?|mails?|posteingang|postfach)"
 _SITE = r"((?:https?://)?(?:[\w-]+\.)+(?:de|com|org|net|eu|io|info|tv|at|ch)(?:/\S*)?)"
 
 _RULES: list[tuple[re.Pattern[str], str, str]] = [
+    (
+        re.compile(
+            r"\bzeig\w* mir deinen (computer|rechner)\b|\b(öffne|starte|zeig\w*)\b.*\b(dateimanager|dateien|nautilus|ordner)\b"
+        ),
+        "files",
+        "",
+    ),
     (re.compile(rf"\b(öffne|starte|zeig\w*|mach\w*)\b.*\bspotify\b|\bspotify\b.*\b(öffnen|starten|auf)\b"), "spotify", ""),
     (re.compile(rf"\b(über)?nächste[srn]?\s+{_TRACK}\b|\b{_TRACK}\s+(weiter|vor)\b|\büberspring\w*\b"), "music", "next"),
     (re.compile(rf"\b(vorherige[srn]?|letzte[srn]?|voriges?)\s+{_TRACK}\b|\b{_TRACK}\s+zurück\b"), "music", "previous"),
@@ -273,6 +280,13 @@ class LocalApps:
             case "calendar":
                 data = await self._orch.local("GET", "calendar", params={"days": 2 if intent.arg != "week" else 7})
                 return calendar_note(data, intent.arg, now) if data is not None else UNREACHABLE
+            case "files":
+                data = await self._orch.local("POST", "files")
+                if data is None:
+                    return UNREACHABLE
+                if data.get("ok"):
+                    return "You just opened the file manager of their Ubuntu computer (Dateien). Confirm in a few words." + TELL
+                return "You tried to open Ubuntu's file manager, but it was not found. Tell them." + TELL
             case "spotify":
                 data = await self._orch.local("POST", "spotify")
                 if data is None:
