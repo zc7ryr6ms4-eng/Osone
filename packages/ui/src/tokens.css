@@ -573,3 +573,27 @@ input::placeholder { color: var(--on-coral-faint); }
 .osone-weather-view .osone-day-card { display: flex; flex-direction: column; gap: 14px; }
 .osone-weather-view .osone-day-card > * { flex: 0 0 auto; }
 .osone-wx-chart { aspect-ratio: 960 / 190; min-height: 150px; }
+
+/* layout preview: programs on this computer, sorted by group */
+.osone-installed { grid-column: 1 / -1; display: grid; gap: 18px; padding: 10px 0 24px; }
+.osone-installed-rule { display: flex; align-items: center; gap: 16px; color: var(--on-coral-dim); font: 500 11px/1 var(--font-sans); letter-spacing: 0.16em; text-transform: uppercase; }
+.osone-installed-rule::before, .osone-installed-rule::after { content: ""; flex: 1; height: 1px; background: rgba(255, 253, 249, 0.45); }
+.osone-installed-group h3 { display: flex; align-items: center; gap: 8px; margin: 0; font: 500 12px/1 var(--font-sans); letter-spacing: 0.14em; text-transform: uppercase; }
+.osone-installed-tiles { display: flex; flex-wrap: wrap; gap: 6px 4px; }
+.osone-installed-tile { width: 92px; padding: 8px 4px; border: 0; border-radius: 14px; background: none; color: inherit; display: grid; justify-items: center; gap: 8px; cursor: pointer; font: 400 12.5px/1.25 var(--font-sans); }
+.osone-installed-badge { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; transition: transform 0.18s ease, box-shadow 0.18s ease; }
+.osone-installed-badge b { font: 500 17px/1 var(--font-sans); letter-spacing: 0.02em; }
+.osone-installed-tile:hover .osone-installed-badge, .osone-installed-tile:focus-visible .osone-installed-badge { transform: translateY(-2px) scale(1.06); }
+.osone-installed-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A: groups as rows on the coral ground, glass badges */
+.osone-installed-a .osone-installed-groups { display: grid; gap: 4px; }
+.osone-installed-a .osone-installed-group { display: grid; grid-template-columns: 170px 1fr; align-items: center; gap: 12px; padding: 6px 0; border-top: 1px solid rgba(255, 253, 249, 0.18); color: var(--paper); }
+.osone-installed-a .osone-installed-group:first-child { border-top: 0; }
+.osone-installed-a .osone-installed-group h3 { color: var(--on-coral-dim); }
+.osone-installed-a .osone-installed-badge { background: rgba(255, 253, 249, 0.8); color: var(--coral); backdrop-filter: blur(18px) saturate(1.15); -webkit-backdrop-filter: blur(18px) saturate(1.15); border: 1px solid rgba(255, 253, 249, 0.55); box-shadow: 0 8px 22px rgba(29, 10, 5, 0.16); }
+/* B: one glass card per group, coral badges */
+.osone-installed-b .osone-installed-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.osone-installed-b .osone-installed-group { display: grid; gap: 12px; align-content: start; padding: 16px 16px 10px; border-radius: 16px; color: var(--ink); background: rgba(255, 253, 249, 0.8); backdrop-filter: blur(18px) saturate(1.15); -webkit-backdrop-filter: blur(18px) saturate(1.15); border: 1px solid rgba(255, 253, 249, 0.55); box-shadow: 0 10px 32px rgba(29, 10, 5, 0.14); }
+.osone-installed-b .osone-installed-group h3 { color: var(--ink-dim); }
+.osone-installed-b .osone-installed-tile { width: 84px; }
+.osone-installed-b .osone-installed-badge { background: var(--coral); color: var(--paper); box-shadow: inset 0 0 0 1px rgba(255, 253, 249, 0.35), 0 6px 16px rgba(29, 10, 5, 0.14); }
