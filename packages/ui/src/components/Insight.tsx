@@ -116,6 +116,15 @@ const STOP = new Set(
     "unter viel vom wann warum weil wenn werden wieder will wird wurde zwischen liebsten lieber gern mag").split(" "),
 );
 
+/** The graph in OSone's own colours: paper white and warm tones on the coral ground. */
+const GRAPH_COLOURS = {
+  core: "#fffdf9",
+  model: "#ffe0a3",
+  category: "#5e2114",
+  memory: "rgba(255, 253, 249, 0.86)",
+  word: "rgba(255, 253, 249, 0.48)",
+} as const;
+
 interface GraphNode {
   id: string;
   label: string;
@@ -320,7 +329,7 @@ export function MemoryGraph({
       const lit = (i: number) => hover < 0 || i === hover || neighbours[hover].has(i);
       for (const l of links) {
         const on = hover >= 0 && (l.a === hover || l.b === hover);
-        ctx.strokeStyle = on ? "rgba(167, 139, 250, 0.9)" : hover >= 0 ? "rgba(120, 120, 120, 0.12)" : "rgba(150, 150, 150, 0.32)";
+        ctx.strokeStyle = on ? "rgba(255, 253, 249, 0.95)" : hover >= 0 ? "rgba(255, 253, 249, 0.1)" : "rgba(255, 253, 249, 0.3)";
         ctx.lineWidth = (on ? 1.4 : 0.8) / view.k;
         ctx.beginPath();
         ctx.moveTo(nodes[l.a].x, nodes[l.a].y);
@@ -329,15 +338,21 @@ export function MemoryGraph({
       }
       nodes.forEach((n, i) => {
         const on = lit(i);
-        const colour = { core: "#a78bfa", model: "#5fb3a1", category: "#d9a45b", memory: "#b9b9b9", word: "#7c8591" }[n.kind];
-        ctx.globalAlpha = on ? 1 : 0.18;
-        ctx.fillStyle = i === hover ? "#c4b5fd" : colour;
+        const colour = GRAPH_COLOURS[n.kind];
+        ctx.globalAlpha = on ? 1 : 0.2;
+        ctx.fillStyle = colour;
         ctx.beginPath();
         ctx.arc(n.x, n.y, radius(n), 0, Math.PI * 2);
         ctx.fill();
+        if (i === hover || n.kind === "category") {
+          // a paper ring: around the dark area nodes always, around the node under the pointer
+          ctx.strokeStyle = "#fffdf9";
+          ctx.lineWidth = (i === hover ? 2.4 : 1.2) / view.k;
+          ctx.stroke();
+        }
         const named = i === hover || (hover >= 0 && neighbours[hover].has(i)) || n.kind !== "memory" || view.k > 1.5;
         if (named && on) {
-          ctx.fillStyle = i === hover ? "#ffffff" : "#c8c8c8";
+          ctx.fillStyle = i === hover ? "#ffffff" : "rgba(255, 253, 249, 0.86)";
           ctx.font = `${(n.kind === "core" ? 14 : 11.5) / Math.max(view.k, 0.75)}px system-ui, sans-serif`;
           ctx.textAlign = "center";
           ctx.fillText(n.label, n.x, n.y + radius(n) + 13 / Math.max(view.k, 0.75));
@@ -424,11 +439,11 @@ export function MemoryGraph({
       </header>
       <aside>
         <div className="osone-graph-legend">
-          <i style={{ background: "#a78bfa" }} /> {assistantName}
-          <i style={{ background: "#5fb3a1" }} /> KI-Modell
-          <i style={{ background: "#d9a45b" }} /> Bereich
-          <i style={{ background: "#b9b9b9" }} /> Erinnerung
-          <i style={{ background: "#7c8591" }} /> gemeinsames Wort
+          <i style={{ background: GRAPH_COLOURS.core }} /> {assistantName}
+          <i style={{ background: GRAPH_COLOURS.model }} /> KI-Modell
+          <i style={{ background: GRAPH_COLOURS.category }} /> Bereich
+          <i style={{ background: GRAPH_COLOURS.memory }} /> Erinnerung
+          <i style={{ background: GRAPH_COLOURS.word }} /> gemeinsames Wort
         </div>
         {picked ? (
           <p>
