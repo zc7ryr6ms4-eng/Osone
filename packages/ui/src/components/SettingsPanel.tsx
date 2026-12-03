@@ -263,6 +263,13 @@ export function SettingsPanel({
       )}
       {children}
       <div className="osone-settings-note">OSone {version ?? ""} · Der Status kommt nur von diesem Rechner und aktualisiert sich von selbst.</div>
+      <div className="osone-settings-section osone-settings-credit">
+        <span className="osone-settings-label">Ursprung</span>
+        <span>
+          Erster Entwickler: <b>Nick Vasilescu</b> · GitHub: nickvasilescu · Ursprungsprojekt os1-her, MIT-Lizenz
+        </span>
+        <span>Ein Dank an Nick Vasilescu, dass er dieses Projekt zur Weiterentwicklung bereitgestellt hat.</span>
+      </div>
     </div>
   );
 }
