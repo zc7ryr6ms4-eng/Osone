@@ -183,6 +183,8 @@ try {
       }
       await page.getByRole("button", { name: "Aktualisieren" }).click();
     }
+    if ((await page.locator(".osone-wx-tile").count()) !== 8) throw new Error("the eight station values are missing");
+    if ((await page.locator(".osone-wx-chart .dot").count()) < 6) throw new Error("the 24-hour curve is missing");
     const days = await page.locator(".osone-wx-days > div").count();
     if (days !== 7) throw new Error(`expected 7 days, saw ${days}`);
     console.log("   now:", await page.locator(".osone-wx-now").innerText().then((t) => t.replace(/\n/g, " · ").slice(0, 120)));
