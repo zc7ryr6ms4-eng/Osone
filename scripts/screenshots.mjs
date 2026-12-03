@@ -69,6 +69,17 @@ for (const [name, key, wait] of SHOTS) {
   if (errors.length) failed.push(name);
   await page.close();
 }
+// Layout preview: the programs on this computer under Apps, in two looks.
+for (const variant of ["a", "b"]) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  await page.goto(`${base}#preview=connectors&applist=${variant}`, { waitUntil: "load" });
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path: join(outDir, `20-programme-${variant}-oben.png`) });
+  await page.locator(".osone-apps-grid").evaluate((el) => { el.scrollTop = el.querySelector(".osone-installed").offsetTop - el.offsetTop - 8; });
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: join(outDir, `20-programme-${variant}.png`) });
+  await page.close();
+}
 // Start screen: the thin line has to lie between the row above it (her work, or the calm sentence)
 // and the suggestions below, at every window size, with and without work in progress.
 for (const [width, height] of [[1024, 640], [1280, 720], [1440, 810], [1920, 1080], [1100, 1300], [820, 1180], [2560, 1440], [3840, 2160]]) {

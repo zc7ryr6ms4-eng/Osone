@@ -372,12 +372,100 @@ export function AppsSurface({
           </form>
           <small className="osone-app-note">Per Sprache: „Such im Internet nach …“ oder „Öffne n-tv.de“. One fragt vorher.</small>
         </Card>
+        {preview && /applist=([ab])/.test(window.location.hash) && (
+          <InstalledApps apps={SAMPLE_INSTALLED} variant={/applist=([ab])/.exec(window.location.hash)![1]} onStart={() => undefined} />
+        )}
       </div>
 
       <div className="osone-apps-foot">
         {unreachable ? "OSone antwortet gerade nicht." : "Online geht OSone nur auf deinen Klick hier oder nach deinem gesprochenen Ja."}
       </div>
     </div>
+  );
+}
+
+/* ---- Installed programs (layout preview) ---- */
+
+type AppGroup = "mail" | "browser" | "office" | "media" | "graphics" | "dev" | "system" | "tools" | "games";
+interface InstalledApp { id: string; name: string; group: AppGroup }
+
+const GROUP_NAMES: Record<AppGroup, string> = {
+  mail: "E-Mail",
+  browser: "Browser",
+  office: "Office",
+  media: "Musik & Video",
+  graphics: "Grafik & Photos",
+  dev: "Entwicklung",
+  system: "System",
+  tools: "Zubehör",
+  games: "Spiele",
+};
+const GROUP_ORDER: AppGroup[] = ["mail", "browser", "office", "media", "graphics", "dev", "system", "tools", "games"];
+
+const SAMPLE_INSTALLED: InstalledApp[] = [
+  ["Thunderbird", "mail"], ["Evolution", "mail"],
+  ["Firefox", "browser"], ["Chromium", "browser"],
+  ["Writer", "office"], ["Calc", "office"], ["Impress", "office"], ["Dokumente", "office"], ["Kalender", "office"],
+  ["Spotify", "media"], ["Rhythmbox", "media"], ["Videos", "media"], ["VLC", "media"],
+  ["GIMP", "graphics"], ["Inkscape", "graphics"], ["Darktable", "graphics"], ["Bildbetrachter", "graphics"],
+  ["Terminal", "dev"], ["Code", "dev"],
+  ["Dateien", "system"], ["Einstellungen", "system"], ["Systemüberwachung", "system"], ["Software", "system"], ["Laufwerke", "system"],
+  ["Taschenrechner", "tools"], ["Texteditor", "tools"], ["Uhren", "tools"], ["Bildschirmfoto", "tools"],
+  ["Mahjongg", "games"], ["Minen", "games"],
+].map(([name, group]) => ({ id: String(name), name: String(name), group: group as AppGroup }));
+
+/** Own drawings, one per group. */
+function GroupSymbol({ group, size = 24 }: { group: AppGroup; size?: number }) {
+  const shapes: Record<AppGroup, ReactNode> = {
+    mail: (<><rect x="3.5" y="6" width="17" height="12" rx="2.5" /><path d="M4.5 8l7.5 5.5L19.5 8" /></>),
+    browser: (<><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17" /></>),
+    office: (<><path d="M7 3.5h7l4 4v13H7z" /><path d="M14 3.5v4h4M9.5 12h6M9.5 15.5h6" /></>),
+    media: (<><path d="M9.5 17.5V6.5l9-2v11" /><circle cx="7.2" cy="17.5" r="2.3" /><circle cx="16.2" cy="15.5" r="2.3" /></>),
+    graphics: (<><rect x="3.5" y="5" width="17" height="14" rx="2.5" /><circle cx="9" cy="10" r="1.6" /><path d="M4.5 17l5-4.5 3.5 3 3-2.5 3.5 3.5" /></>),
+    dev: (<><rect x="3.5" y="5" width="17" height="14" rx="2.5" /><path d="M7.5 10l3 2.5-3 2.5M12.5 15.5h4" /></>),
+    system: (<><circle cx="12" cy="12" r="3" /><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.500 12h3M6 6l2.1 2.1M15.9 15.9L18 18M18 6l-2.1 2.1M8.1 15.9L6 18" /></>),
+    tools: (<><rect x="5.5" y="3.5" width="13" height="17" rx="2.5" /><path d="M8.5 7.5h7M8.500 12h1M11.5 12h1M14.5 12h1M8.500 16h1M11.5 16h1M14.5 16h1" /></>),
+    games: (<><rect x="4" y="4" width="16" height="16" rx="3.5" /><circle cx="9" cy="9" r="1" fill="currentColor" /><circle cx="15" cy="15" r="1" fill="currentColor" /><circle cx="12" cy="12" r="1" fill="currentColor" /></>),
+  };
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {shapes[group]}
+    </svg>
+  );
+}
+
+function initials(name: string): string {
+  const words = name.split(/\s+/).filter(Boolean);
+  return (words.length > 1 ? words[0][0] + words[1][0] : name.slice(0, 2)).replace(/^./, (c) => c.toUpperCase());
+}
+
+/** All programs on this computer, sorted by group. The symbol is the start button. */
+function InstalledApps({ apps, variant, onStart }: { apps: InstalledApp[]; variant: string; onStart: (app: InstalledApp) => void }) {
+  const groups = GROUP_ORDER.map((g) => ({ g, items: apps.filter((a) => a.group === g) })).filter((x) => x.items.length);
+  return (
+    <section className={`osone-installed osone-installed-${variant}`}>
+      <div className="osone-installed-rule">
+        <span>Programme auf diesem Rechner</span>
+      </div>
+      <div className="osone-installed-groups">
+        {groups.map(({ g, items }) => (
+          <div className="osone-installed-group" key={g}>
+            <h3>
+              <GroupSymbol group={g} size={16} />
+              {GROUP_NAMES[g]}
+            </h3>
+            <div className="osone-installed-tiles">
+              {items.map((a) => (
+                <button type="button" key={a.id} className="osone-installed-tile" title={`${a.name} starten`} onClick={() => onStart(a)}>
+                  <span className="osone-installed-badge">{variant === "b" ? <b>{initials(a.name)}</b> : <GroupSymbol group={a.group} size={26} />}</span>
+                  <span className="osone-installed-name">{a.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
