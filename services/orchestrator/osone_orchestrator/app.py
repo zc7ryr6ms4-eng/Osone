@@ -36,7 +36,7 @@ from .brain_settings import BrainSettingsStore, public_view, check_claude
 from .bus import StateHub
 from .cards import CanvasPayload, validate_cards
 from .composio_client import ComposioClient
-from . import local_apps, office, voice_quality
+from . import local_apps, office, voice_quality, web
 from .director import MEMORY_THRESHOLD, JevDirector
 from .pills import match_pill
 from .store import CONNECTOR_POLICIES, DEFAULT_PROFILE, MEMORY_CATEGORIES, OsoneStore
@@ -589,6 +589,20 @@ async def local_photo_thumb(path: str) -> FileResponse:
     async with _thumb_slots:
         thumb = await asyncio.to_thread(local_apps.photo_thumb, full, THUMB_DIR)
     return FileResponse(thumb, headers={"Cache-Control": "private, max-age=86400"})
+
+
+@app.get("/osone/local/search", dependencies=authed)
+async def local_search(q: str, limit: int = 5) -> dict[str, Any]:
+    """A web search for One. Goes online without asking (the user's order since 0.9.1)."""
+    async with going_online():
+        return await asyncio.to_thread(web.search, q, max(1, min(limit, 8)))
+
+
+@app.get("/osone/local/page", dependencies=authed)
+async def local_page(url: str) -> dict[str, Any]:
+    """The readable text of one public web page, for One."""
+    async with going_online():
+        return await asyncio.to_thread(web.read_page, url.strip()[:2000])
 
 
 @app.get("/osone/local/voice", dependencies=authed)

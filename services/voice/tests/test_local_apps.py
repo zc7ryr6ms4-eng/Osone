@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from osone_voice.local_apps import DENIED, Intent, LocalApps, calendar_note, detect, spoken_day, spoken_time
+from osone_voice.local_apps import Intent, LocalApps, calendar_note, detect, spoken_day, spoken_time
 
 NOW = datetime(2026, 12, 2, 23, 0, tzinfo=ZoneInfo("Europe/Berlin"))
 
@@ -52,6 +52,11 @@ def test_ordinary_talk_is_left_alone(said):
 class FakeOrch:
     def __init__(self) -> None:
         self.calls: list[tuple[str, str]] = []
+        self.search = {
+            "ok": True,
+            "source": "DuckDuckGo",
+            "items": [{"title": "Kölner Dom", "url": "https://de.wikipedia.org/wiki/K%C3%B6lner_Dom", "snippet": "Der Dom ist 157 Meter hoch."}],
+        }
 
     async def local(self, method, path, *, json=None, params=None):
         self.calls.append((method, path))
@@ -61,6 +66,10 @@ class FakeOrch:
             return {"ok": True, "unread": 1, "items": [{"from": "Anna", "subject": "Hallo", "date": "", "unread": True}]}
         if path == "music":
             return {"ok": True, "running": True, "state": "playing", "title": "Lied", "artist": "Band"}
+        if path == "search":
+            return self.search
+        if path == "page":
+            return {"ok": True, "title": "Seite", "text": "Seitentext"}
         return {"ok": True, "url": "https://duckduckgo.com/?q=x"}
 
 
@@ -68,34 +77,30 @@ def run(coro):
     return asyncio.run(coro)
 
 
-def test_internet_needs_a_spoken_yes_every_time():
+def test_going_online_happens_at_once_without_asking():
     orch = FakeOrch()
     apps = LocalApps(orch)
     note = run(apps.handle("Lies mir die Nachrichten vor", NOW))
-    assert "NOT done it yet" in note and "n-tv.de" in note
-    assert orch.calls == []  # nothing went online before the yes
-    note = run(apps.handle("Ja, mach das", NOW))
     assert orch.calls == [("GET", "news")] and "Schnee im Rheinland" in note
-    # The next request asks again.
-    run(apps.handle("Lies mir die Nachrichten vor", NOW))
-    assert orch.calls == [("GET", "news")]
+    note = run(apps.handle("Habe ich neue Mails?", NOW))
+    assert orch.calls[-1] == ("GET", "mail/inbox") and "Anna" in note
+    assert run(apps.handle("Ja, mach das", NOW)) is None  # a yes belongs to nothing any more
 
 
-def test_a_no_fetches_nothing():
+def test_a_web_search_is_run_shown_and_its_results_are_given_to_one():
     orch = FakeOrch()
-    apps = LocalApps(orch)
-    run(apps.handle("Habe ich neue Mails?", NOW))
-    assert run(apps.handle("Nein, lass es", NOW)) == DENIED
-    assert orch.calls == []
-    assert run(apps.handle("Ja", NOW)) is None  # a later yes belongs to nothing
+    note = run(LocalApps(orch).handle("Such im Internet nach der Höhe des Kölner Doms", NOW))
+    assert orch.calls == [("POST", "browser"), ("GET", "search")]
+    assert "157 Meter" in note and "wikipedia.org" in note and "laut Wikipedia" in note
 
 
-def test_something_else_cancels_the_question():
+def test_an_empty_search_is_admitted_and_a_page_is_read():
     orch = FakeOrch()
-    apps = LocalApps(orch)
-    run(apps.handle("Such im Internet nach Wetter", NOW))
-    assert run(apps.handle("Wie geht es dir eigentlich?", NOW)) is None
-    assert apps.pending is None and orch.calls == []
+    orch.search = {"ok": False, "items": [], "message": "keine Treffer"}
+    note = run(LocalApps(orch).handle("Such im Internet nach qqqq", NOW))
+    assert "returned nothing usable" in note and "do not make up" in note
+    note = run(LocalApps(orch).handle("Öffne n-tv.de", NOW))
+    assert orch.calls[-2:] == [("POST", "browser"), ("GET", "page")] and "Seitentext" in note
 
 
 def test_music_needs_no_internet_and_runs_at_once():

@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 import os
+import time
 import sys
 import traceback
 
@@ -103,6 +104,22 @@ async def brain() -> bool:
     print("BRAIN said:", repr(out[:400]))
     bad = ("erreiche mein lokales", "antwortet nicht richtig", "Fehler gemeldet")
     ok = bool(out.strip()) and not any(x in out for x in bad)
+    # One's own lookups with the local model: does it ask for a search when it should, and not for small talk?
+    asked: list = []
+
+    async def lookup(name, args):
+        asked.append((name, args))
+        return 'Results (via DuckDuckGo):\n1. Kölner Dom – Wikipedia\n   Der Kölner Dom ist 157,22 Meter hoch.\n   https://de.wikipedia.org/wiki/K%C3%B6lner_Dom'
+
+    b.lookup = lookup
+    small = "".join([t async for t in b.stream([{"role": "user", "content": "Hallo One, wie geht es dir?"}])])
+    print("BRAIN lookups on small talk:", asked, "| said:", repr(small[:160]))
+    asked.clear()
+    started = time.perf_counter()
+    found = "".join([t async for t in b.stream([{"role": "user", "content": "Schau bitte im Internet nach, wie hoch der Kölner Dom ist."}])])
+    print(f"BRAIN lookups on a question: {asked} | takes lookups: {not b._no_local_tools} | {time.perf_counter() - started:.1f}s")
+    print("BRAIN said after looking up:", repr(found[:400]))
+    ok = ok and bool(small.strip()) and bool(found.strip())
     print("BRAIN", "OK" if ok else "FAILED")
     return ok
 

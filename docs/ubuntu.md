@@ -7,8 +7,8 @@ Stimme laufen lokal. Hintergrundarbeit über den Hermes-Agenten (Stufe 3) fehlt 
 
 ## Installieren
 
-1. Auf der GitHub-Seite des Repos unter **Releases** `osone_0.9.0_amd64.deb` herunterladen.
-2. Die Datei doppelklicken und installieren (oder `sudo apt install ./osone_0.9.0_amd64.deb`).
+1. Auf der GitHub-Seite des Repos unter **Releases** `osone_0.9.1_amd64.deb` herunterladen.
+2. Die Datei doppelklicken und installieren (oder `sudo apt install ./osone_0.9.1_amd64.deb`).
 3. **OSone** aus dem Anwendungsmenü starten. Beim ersten Start führt ein Fenster durch die
    Einrichtung: „Einrichten" klicken, warten, „OSone starten".
 
@@ -164,8 +164,8 @@ mit Strg+S speichern. Ausführlich in `OSone.md`, Abschnitt 6.
 **Internet-Anzeige:** Oben rechts steht „Internet" mit einem rotierenden weißen Kreis, solange
 OSone online ist.
 
-**Internet:** E-Mail, Nachrichten und Browser gehen online. Per Sprache fragt One jedes Mal vorher
-und wartet auf dein Ja; im Reiter Apps ist dein Klick die Erlaubnis. Kalender und die Steuerung von Spotify
+**Internet:** E-Mail, Nachrichten, Websuche und Browser gehen online, seit 0.9.1 ohne Nachfrage.
+Kalender und die Steuerung von Spotify
 fragen nicht nach und werden sofort ausgeführt (Spotify selbst spielt natürlich aus dem Internet).
 
 **Browser:** Seiten laufen in einem abgeschotteten Bereich: kein Zugriff auf OSone oder deine
@@ -205,8 +205,8 @@ liegt als `osone-uninstall.sh` beim Release.
 
 ## Versionsnummer
 
-Die Version steht in der Datei `VERSION` (z. B. `0.9.0`) und gilt für alles: das Paket
-(`osone_0.9.0_amd64.deb`, `dpkg -s osone`), das Release (`v0.9.0`) und die Anzeige in der App
+Die Version steht in der Datei `VERSION` (z. B. `0.9.1`) und gilt für alles: das Paket
+(`osone_0.9.1_amd64.deb`, `dpkg -s osone`), das Release (`v0.9.1`) und die Anzeige in der App
 (unten links und im Einrichtungsfenster). Für eine neue Version diese Datei ändern und pushen.
 
 ## Selbst bauen

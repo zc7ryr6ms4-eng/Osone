@@ -4,8 +4,8 @@ Matched without a language model, so they work the same with the local model and
 The work itself is done by the orchestrator (``/osone/local/...``); here is only: what was asked,
 whether it needs the internet, and what One is told so she can answer in her own words.
 
-Rule from the user: OSone may go online, but has to ask every time. So anything that needs the
-internet (mail, news, browser) is first asked back, and only a spoken yes lets it happen.
+Rule from the user since 0.9.1: OSone and One may always go online, without asking. So mail, news,
+a web search or a web page are fetched at once, and One is told what came back.
 """
 
 from __future__ import annotations
@@ -68,13 +68,6 @@ _OPEN_SITE = re.compile(rf"\b(?:öffne|zeig\w*|geh\w* auf|ruf\w*)\b.*?{_SITE}")
 _OPEN_BROWSER = re.compile(r"\b(öffne|starte|zeig\w*)\b.*\bbrowser\b")
 _LEAD = re.compile(r"^(?:\s*(?:bitte|mal|doch|mir|nach|was|etwas|über|zu|zum|zur|an|für|ob|,|:)\b)+\s*|\s*(?:bitte|an|nach)?\s*[.?!]*$")
 
-YES = re.compile(
-    r"^\W*(ja+|jo|jep|jawohl|klar|sicher|gern\w*|okay|ok|o\.k\.|in ordnung|mach( das| ruhig| mal)?|tu das|bitte|"
-    r"einverstanden|erlaubt|darfst du|leg los|los|yes|go ahead)\b"
-)
-NO = re.compile(r"^\W*(nein|nee+|nö+|lass( es| das)?|nicht|stopp?|abbrechen|auf keinen fall|no|lieber nicht|doch nicht)\b")
-
-
 def norm(text: str) -> str:
     return re.sub(r"\s+", " ", text.lower().replace("’", "'")).strip()
 
@@ -132,25 +125,39 @@ def _dt(value: str) -> datetime | None:
 
 # --------------------------------------------------------------------------- the notes One gets
 
-ASK = (
-    "They asked for something that needs the internet: {what}. You have NOT done it yet and must not pretend you "
-    "have. The rule is that you ask before every trip online. Ask them, in one short German sentence, whether you "
-    "may go online to {where} for this."
-)
-DENIED = "They said no to going online. Nothing was fetched. Acknowledge that in a few friendly German words."
 UNREACHABLE = "The part of you that does this on the computer did not answer. Say so honestly and briefly, in German."
 TELL = " Say it in German, in your own words, naturally and briefly; no lists, no web addresses."
 
 
-def describe(intent: Intent) -> tuple[str, str]:
-    """(what, where) for the permission question."""
-    if intent.kind == "mail":
-        return "reading the newest e-mails in their inbox (read-only)", "their mail server"
-    if intent.kind == "news":
-        return "the current headlines", "n-tv.de"
-    if intent.arg:
-        return f'showing "{intent.arg}" in the browser', "the internet"
-    return "opening the browser", "the internet"
+def search_note(query: str, data: dict[str, Any], shown: bool) -> str:
+    on_screen = " The search is also on their screen in the browser inside OSone." if shown else ""
+    if not data.get("ok") or not data.get("items"):
+        return (
+            f'You just searched the web for "{query}", but the search returned nothing usable '
+            f'("{data.get("message", "")}").{on_screen} Say that honestly; do not make up an answer.' + TELL
+        )
+    lines = [f"- {r.get('title')} ({_host(r.get('url', ''))}): {r.get('snippet', '')[:300]}" for r in data["items"][:5]]
+    return (
+        f'You just searched the web for "{query}" (via {data.get("source", "a search engine")}). Results:\n'
+        + "\n".join(lines)
+        + f"\n{on_screen} Answer what they wanted to know from these results, in two to four sentences, and say "
+        "where it comes from by name (for example \"laut Wikipedia\"). If the results do not answer it, say so." + TELL
+    )
+
+
+def page_note(address: str, data: dict[str, Any] | None) -> str:
+    base = f'You just opened "{address}" in the browser inside OSone; the page is on their screen now.'
+    if not data or not data.get("ok") or not data.get("text"):
+        return base + " You could not read the page's text yourself. Tell them it is on screen, in a few words." + TELL
+    return (
+        f'{base} You have read it too. Title: "{data.get("title", "")}". Text of the page (beginning):\n'
+        f'{data["text"][:2500]}\nTell them in one or two sentences what the page shows.' + TELL
+    )
+
+
+def _host(url: str) -> str:
+    m = re.match(r"https?://(?:www\.)?([^/]+)", url)
+    return m.group(1) if m else url
 
 
 def mail_note(data: dict[str, Any], now: datetime) -> str:
@@ -237,28 +244,16 @@ class Orch(Protocol):
 
 
 class LocalApps:
-    """One conversation's state: at most one question waiting for a yes or no."""
+    """Spoken commands for this conversation. Nothing waits for a yes any more: it is done at once."""
 
     def __init__(self, orch: Orch) -> None:
         self._orch = orch
-        self.pending: Intent | None = None
 
     async def handle(self, text: str, now: datetime | None = None) -> str | None:
         """A note for the brain when the turn was one of ours, else None."""
-        said = norm(text)
-        if self.pending is not None:
-            waiting, self.pending = self.pending, None
-            if YES.search(said) and detect(text) is None:
-                return await self._run(waiting, now)
-            if NO.search(said):
-                return DENIED
         intent = detect(text)
         if intent is None:
             return None
-        if intent.online:
-            self.pending = intent
-            what, where = describe(intent)
-            return ASK.format(what=what, where=where)
         return await self._run(intent, now)
 
     async def _run(self, intent: Intent, now: datetime | None) -> str:
@@ -271,14 +266,15 @@ class LocalApps:
                 data = await self._orch.local("GET", "news", params={"limit": 8})
                 return news_note(data) if data is not None else UNREACHABLE
             case "browser":
-                data = await self._orch.local("POST", "browser", json={"query": intent.arg or "https://duckduckgo.com"})
-                if data is None:
+                shown = await self._orch.local("POST", "browser", json={"query": intent.arg or "https://duckduckgo.com"})
+                if shown is None:
                     return UNREACHABLE
-                shown = f'"{intent.arg}"' if intent.arg else "the browser"
-                return (
-                    f"You just opened {shown} in the browser inside OSone; the page is on their screen now. You cannot "
-                    "see the page yourself. Tell them it is on screen, in a few words." + TELL
-                )
+                if not intent.arg:
+                    return "You just opened the browser inside OSone; it is on their screen now. Say so in a few words." + TELL
+                if re.fullmatch(_SITE, intent.arg):
+                    return page_note(intent.arg, await self._orch.local("GET", "page", params={"url": intent.arg}))
+                found = await self._orch.local("GET", "search", params={"q": intent.arg})
+                return search_note(intent.arg, found or {"ok": False, "message": "no answer"}, shown=True)
             case "calendar":
                 data = await self._orch.local("GET", "calendar", params={"days": 2 if intent.arg != "week" else 7})
                 return calendar_note(data, intent.arg, now) if data is not None else UNREACHABLE

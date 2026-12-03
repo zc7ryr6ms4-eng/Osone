@@ -18,7 +18,7 @@ import json
 import logging
 import os
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -31,6 +31,58 @@ from .config import REPO_ROOT, _env
 log = logging.getLogger("osone.brain")
 
 Engine = Literal["drama3", "live3"]
+# Carries out one lookup (name, arguments) and returns what was found as text. Set by the voice agent.
+Lookup = Callable[[str, dict[str, Any]], Awaitable[str]]
+MAX_LOOKUPS = 3
+
+_LOOKUPS: list[tuple[str, str, str, str]] = [
+    (
+        "web_search",
+        "Search the web. Use it for facts you are not sure of and for anything current. Returns titles, short "
+        "excerpts and addresses of the best results.",
+        "query",
+        "Search words, in the language that fits the topic.",
+    ),
+    (
+        "read_page",
+        "Read the text of one public web page, for example a search result whose excerpt was not enough.",
+        "url",
+        "The full http(s) address of the page.",
+    ),
+]
+
+
+def claude_tools() -> list[dict[str, Any]]:
+    return [
+        {"name": n, "description": d, "input_schema": {"type": "object", "properties": {a: {"type": "string", "description": ad}}, "required": [a]}}
+        for n, d, a, ad in _LOOKUPS
+    ]
+
+
+def local_tools() -> list[dict[str, Any]]:
+    return [
+        {
+            "type": "function",
+            "function": {"name": n, "description": d, "parameters": {"type": "object", "properties": {a: {"type": "string", "description": ad}}, "required": [a]}},
+        }
+        for n, d, a, ad in _LOOKUPS
+    ]
+
+
+def lookup_note(looked: list[tuple[str, str]], spoken: str) -> str:
+    """What One found so far, as a note for her next attempt at the same turn."""
+    if not looked:
+        return ""
+    parts = ["You have just looked this up yourself, a moment ago (the person did not see it):"]
+    parts += [f"## {what}\n{found}" for what, found in looked]
+    parts.append(
+        "Now answer them from this, briefly and in your own words, naming the source in passing. Only if it does not "
+        "answer the question, look once more with different words; if you still find nothing, say so honestly."
+    )
+    if spoken.strip():
+        parts.append(f'You have already said aloud: "{spoken.strip()}". Go on from there without repeating it.')
+    return "\n\n".join(parts)
+
 SOUL_PATH = REPO_ROOT / "hermes" / "profile" / "SOUL.md"
 
 VOICE_RULES = """
@@ -46,7 +98,11 @@ VOICE_RULES = """
 - On this computer you can also: read their e-mail inbox (read-only), look into their Ubuntu calendar, control
   the music in their Spotify app, read them the news from n-tv.de, and show web pages or a web
   search in the browser inside OSone. These are carried out for you; a system note tells you when one of them has
-  happened and what came back. Before anything goes online you ask, every time, and wait for their yes.
+  happened and what came back. You may go online whenever it helps; you do not ask for permission first.
+- When they want a fact you are not sure of, or anything that changes (news, prices, results, opening times,
+  people and events of today), look it up with web_search instead of guessing, and read a result with read_page
+  when the short excerpts are not enough. Not for small talk, feelings, or what you already know about them.
+  Then say what you found in your own words and name the source in passing. If you found nothing, say so.
 - Messages wrapped in <background-update> come from your helpers, not from the person. Tell the person what
   matters in your own words; never read out process details, sources, or the word "summary".
 """.strip()
@@ -110,6 +166,9 @@ class Brain:
         self._client: AsyncAnthropic | None = None
         self._api_key = ""  # from Einstellungen; empty means ANTHROPIC_API_KEY from the environment
         self._plain = False  # set once the API has turned the full request form down
+        self._no_tools = False  # set once the API has turned a request with lookups down
+        self._no_local_tools = False  # set once the local model has turned lookups down
+        self.lookup: Lookup | None = None  # web search and page reading, when the agent provides them
 
     def configure(self, *, provider: str, claude_model: str = "", api_key: str = "") -> None:
         """Switch between the local model and Claude online (Einstellungen). Takes effect on the next turn."""
@@ -127,22 +186,34 @@ class Brain:
         self._api_key = api_key
         self._client = None
         self._plain = False
+        self._no_tools = False
         log.info("brain switched to %s", "local model" if provider == "local" else f"Claude online ({model})")
 
     async def _stream_local(
-        self, messages: list[dict[str, Any]], note: str | None, memory: str | None = None
-    ) -> AsyncIterator[str]:
-        """One streaming chat call to the Ollama server on this computer. Nothing leaves the machine."""
+        self, messages: list[dict[str, Any]], note: str | None, memory: str | None = None, *, tools: bool = False
+    ) -> AsyncIterator[str | list[tuple[str, dict[str, Any]]]]:
+        """One streaming chat call to the Ollama server on this computer: the words, and last, if the
+        model wants to look something up, the list of lookups."""
         if self._local_http is None:
             self._local_http = httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=3.0))
         body = local_request(self.settings, self._persona, messages, note, memory)
+        if tools and not self._no_local_tools:
+            body["tools"] = local_tools()
         started = time.perf_counter()
         first = True
+        calls: list[tuple[str, dict[str, Any]]] = []
         try:
             async with self._local_http.stream("POST", f"{self.settings.local_url}/api/chat", json=body) as resp:
                 if resp.status_code != 200:
                     detail = (await resp.aread()).decode(errors="replace")[:200]
                     log.warning("local brain HTTP %s: %s", resp.status_code, detail)
+                    if "tools" in body and resp.status_code == 400:
+                        # This model cannot use tools: from now on without them, and this turn again.
+                        self._no_local_tools = True
+                        log.info("local brain: this model takes no lookups; going on without them")
+                        async for item in self._stream_local(messages, note, memory, tools=False):
+                            yield item
+                        return
                     yield "Mein lokales Sprachmodell antwortet nicht richtig. Ist es geladen?"
                     return
                 async for line in resp.aiter_lines():
@@ -157,6 +228,15 @@ class Brain:
                         if first:
                             yield "Mein lokales Sprachmodell hat einen Fehler gemeldet."
                         return
+                    for call in (chunk.get("message") or {}).get("tool_calls") or []:
+                        fn = call.get("function") or {}
+                        args = fn.get("arguments")
+                        if isinstance(args, str):
+                            try:
+                                args = json.loads(args)
+                            except ValueError:
+                                args = {}
+                        calls.append((str(fn.get("name") or ""), args if isinstance(args, dict) else {}))
                     text = (chunk.get("message") or {}).get("content") or ""
                     if text:
                         if first:
@@ -170,6 +250,8 @@ class Brain:
                     if chunk.get("done"):
                         break
             log.info("local brain done %.0f ms", (time.perf_counter() - started) * 1000)
+            if calls:
+                yield calls
         except httpx.HTTPError as exc:
             log.warning("local brain connection error: %s", exc)
             if first:
@@ -192,9 +274,22 @@ class Brain:
         messages: list[dict[str, Any]] = _normalize(history)
         if not messages or messages[-1]["role"] != "user":
             messages.append({"role": "user", "content": "(silence)"})
+        looked: list[tuple[str, str]] = []
+        spoken = ""
         if self.settings.is_local:
-            async for text in self._stream_local(messages, note, memory):
-                yield text
+            for round_no in range(MAX_LOOKUPS + 1):
+                turn_note = "\n\n".join(t for t in (note, lookup_note(looked, spoken)) if t) or None
+                calls: list[tuple[str, dict[str, Any]]] = []
+                use_tools = self.lookup is not None and round_no < MAX_LOOKUPS
+                async for item in self._stream_local(messages, turn_note, memory, tools=use_tools):
+                    if isinstance(item, list):
+                        calls = item
+                    else:
+                        spoken += item
+                        yield item
+                if not calls:
+                    return
+                looked += await self._look_up(calls)
             return
         if self._client is None:
             key = self._api_key or os.environ.get("ANTHROPIC_API_KEY", "").strip()
@@ -206,46 +301,82 @@ class Brain:
             # After the cached persona, so the prompt cache holds while memories change.
             note = f"{memory}\n\n{note}" if note else memory
 
-        # The full request first; if the API turns it down as malformed, the plain form from then on.
-        for plain in ((True,) if self._plain else (False, True)):
-            said = False
-            try:
-                async for text in self._stream_claude(messages, note, plain=plain):
-                    said = True
-                    yield text
-                return
-            except anthropic.RateLimitError:
-                log.warning("brain rate limited")
-                if not said:
-                    yield "Die Online-KI ist gerade am Limit. Versuch es gleich noch mal."
-                return
-            except anthropic.APIConnectionError as exc:
-                log.warning("brain connection error: %s", exc)
-                if not said:
-                    yield "Ich kann gerade nicht klar denken, meine Verbindung ist weg."
-                return
-            except (anthropic.APIStatusError, TypeError) as exc:
-                status = getattr(exc, "status_code", None)
-                log.warning("brain API error %s (%s request): %s", status, "plain" if plain else "full", exc)
-                if said:
+        for round_no in range(MAX_LOOKUPS + 1):
+            turn_note = "\n\n".join(t for t in (note, lookup_note(looked, spoken)) if t) or None
+            want_tools = self.lookup is not None and round_no < MAX_LOOKUPS
+            calls = []
+            # The full request first; if the API turns it down as malformed, the plain form from then on;
+            # and if it turns the lookups down, the plain form without them.
+            while True:
+                plain, tools = self._plain, want_tools and not self._no_tools
+                said = False
+                try:
+                    async for item in self._stream_claude(messages, turn_note, plain=plain, tools=tools):
+                        if isinstance(item, list):
+                            calls = item
+                        else:
+                            said = True
+                            spoken += item
+                            yield item
+                    break
+                except anthropic.RateLimitError:
+                    log.warning("brain rate limited")
+                    if not said:
+                        yield "Die Online-KI ist gerade am Limit. Versuch es gleich noch mal."
                     return
-                if status in (401, 403):
-                    yield "Die Online-KI nimmt den API-Schlüssel nicht an. Bitte prüf ihn in den Einstellungen."
+                except anthropic.APIConnectionError as exc:
+                    log.warning("brain connection error: %s", exc)
+                    if not said:
+                        yield "Ich kann gerade nicht klar denken, meine Verbindung ist weg."
                     return
-                if not plain and status in (None, 400, 404, 422):
-                    self._plain = True
-                    log.info("brain: using the plain request form from now on")
-                    continue
-                if status == 404:
-                    yield (
-                        f"Das Online-Modell {self.settings.model} gibt es für diesen Schlüssel nicht. "
-                        "Bitte prüf den Modellnamen in den Einstellungen."
+                except (anthropic.APIStatusError, TypeError) as exc:
+                    status = getattr(exc, "status_code", None)
+                    log.warning(
+                        "brain API error %s (%s request%s): %s", status, "plain" if plain else "full", ", with lookups" if tools else "", exc
                     )
+                    if said:
+                        return
+                    if status in (401, 403):
+                        yield "Die Online-KI nimmt den API-Schlüssel nicht an. Bitte prüf ihn in den Einstellungen."
+                        return
+                    if status in (None, 400, 404, 422):
+                        if not plain:
+                            self._plain = True
+                            log.info("brain: using the plain request form from now on")
+                            continue
+                        if tools and status != 404:
+                            self._no_tools = True
+                            log.info("brain: going on without lookups")
+                            continue
+                    if status == 404:
+                        yield (
+                            f"Das Online-Modell {self.settings.model} gibt es für diesen Schlüssel nicht. "
+                            "Bitte prüf den Modellnamen in den Einstellungen."
+                        )
+                        return
+                    yield "Die Online-KI hat einen Fehler gemeldet. Sagst du das noch mal?"
                     return
-                yield "Die Online-KI hat einen Fehler gemeldet. Sagst du das noch mal?"
+            if not calls:
                 return
+            looked += await self._look_up(calls)
 
-    def _claude_request(self, messages: list[dict[str, Any]], note: str | None, *, plain: bool) -> dict[str, Any]:
+    async def _look_up(self, calls: list[tuple[str, dict[str, Any]]]) -> list[tuple[str, str]]:
+        """Carry out the lookups the model asked for; a failure is reported to it as text, never raised."""
+        out: list[tuple[str, str]] = []
+        for name, args in calls[:3]:
+            what = f"{name}: {next(iter(args.values()), '') if args else ''}"[:300]
+            try:
+                found = await self.lookup(name, args) if self.lookup is not None else "Lookups are not available."
+            except Exception as exc:  # noqa: BLE001 - a broken lookup must not end the conversation
+                log.warning("lookup %s failed: %s", name, exc)
+                found = "This lookup failed."
+            log.info("lookup %s -> %d characters", what, len(found))
+            out.append((what, found[:5000]))
+        return out
+
+    def _claude_request(
+        self, messages: list[dict[str, Any]], note: str | None, *, plain: bool, tools: bool = False
+    ) -> dict[str, Any]:
         """plain: only what every Claude model and key accepts (the same shape as the connection test)."""
         kwargs: dict[str, Any] = {
             "model": self.settings.model,
@@ -253,6 +384,8 @@ class Brain:
             "system": self._system,
             "messages": messages,
         }
+        if tools:
+            kwargs["tools"] = claude_tools()
         if plain:
             if note:
                 kwargs["system"] = [*self._system, {"type": "text", "text": note}]
@@ -267,10 +400,11 @@ class Brain:
         return kwargs
 
     async def _stream_claude(
-        self, messages: list[dict[str, Any]], note: str | None, *, plain: bool
-    ) -> AsyncIterator[str]:
+        self, messages: list[dict[str, Any]], note: str | None, *, plain: bool, tools: bool = False
+    ) -> AsyncIterator[str | list[tuple[str, dict[str, Any]]]]:
+        """The words, and last, if Claude wants to look something up, the list of lookups."""
         assert self._client is not None
-        kwargs = self._claude_request(messages, note, plain=plain)
+        kwargs = self._claude_request(messages, note, plain=plain, tools=tools)
         api = self._client.messages if plain else self._client.beta.messages
         started = time.perf_counter()
         first = True
@@ -293,6 +427,14 @@ class Brain:
             getattr(u, "cache_read_input_tokens", None),
             u.output_tokens,
         )
+        if final.stop_reason == "tool_use":
+            calls = [
+                (str(block.name), dict(block.input or {}))
+                for block in getattr(final, "content", None) or []
+                if getattr(block, "type", "") == "tool_use"
+            ]
+            if calls:
+                yield calls
 
 
 def local_request(

@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 0.9.0 · 3. Dezember 2026
+Stand: Version 0.9.1 · 3. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch, läuft mit lokaler KI auf deinem Rechner und kann
@@ -23,7 +23,7 @@ liegt im privaten GitHub-Repo `zc7ryr6ms4-eng/Osone`.
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_0.9.0_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_0.9.1_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -143,11 +143,16 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
 
 ## 7. Regeln für Internet und Steuerung
 
-- **Internet nur mit Erlaubnis.** Per Sprache fragt One vor jedem Gang ins Internet und wartet
-  auf dein Ja (E-Mail, Nachrichten, Browser). Im Fenster ist dein Klick die Erlaubnis.
-- **Zwei Dauererlaubnisse**, weil du sie so bestellt hast: Neue E-Mails werden alle 30 Minuten
-  ohne Rückfrage geprüft (bei neuer Post erscheint kurz ein Hinweis), und das Wetter unten links
-  wird beim Start und alle 30 Minuten ohne Rückfrage geladen.
+- **Internet ohne Nachfrage** (seit 0.9.1, so von dir bestellt). OSone und One gehen ins Internet,
+  wann immer es nötig ist: E-Mail, Nachrichten, Websuche, Webseiten, Wetter. Rechts oben steht
+  dabei „Internet". Gelesen wird nur von öffentlichen Adressen; dein eigener Rechner und dein
+  Heimnetz werden auf diesem Weg nie abgerufen.
+- **Von selbst geprüft:** Neue E-Mails alle 30 Minuten (bei neuer Post erscheint kurz ein Hinweis),
+  das Wetter beim Start und alle 30 Minuten.
+- **One sucht selbst.** Braucht One für eine Antwort etwas Aktuelles oder ist sie unsicher, sucht
+  sie von sich aus im Web (DuckDuckGo, ersatzweise Wikipedia) und kann eine gefundene Seite lesen,
+  bis zu drei Mal je Antwort. Das gilt für Claude online und für das lokale Modell. Sagst du
+  „Such im Internet nach …", sucht sie, zeigt die Suche im Browser-Reiter und sagt dir das Ergebnis.
 - **Kalender:** wird beim Start und alle 4 Stunden gelesen (lokal, kein Internet). Beim Start
   nennt ein Hinweis die Termine von heute, später nur Neues.
 - **Browser:** Seiten laufen abgeschottet: kein Zugriff auf OSone oder deine Dateien, keine
@@ -247,6 +252,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.6.1 | Milchglas für alle Karten, Symbole in Apps, Dein Tag mit Tag links und Woche rechts samt Frage zum Kalender, Stationswerte und 24-Stunden-Kurve in Dein Wetter, Deine Photos im OSone-Design, alle Vorschläge auf Start in einer Zeile |
 | 0.7.0 | Apps: alle Programme des Rechners nach Gruppen mit OSone-Symbol als Startknopf, neue Programme werden bei jedem Start erkannt und markiert; Einstellungen: Ursprung und Dank an Nick Vasilescu |
 | 0.9.0 | High-Res-Stimmen mit 48 kHz (Silero) zur Wahl in den Einstellungen, mit Hörprobe; Ramona bleibt Standard und Rückfall |
+| 0.9.1 | Internet ohne Nachfrage; One sucht selbst im Web und liest Seiten (Claude online und lokales Modell); „Such im Internet nach …" liefert eine gesprochene Antwort |
 | 0.6.0 | Wetter automatisch neben Tag und Uhrzeit, Ort in den Einstellungen, neue Reihenfolge und Namen der Reiter, „Mein Ubuntu" und „Stimme" in den Einstellungen, Dein Tag von 08:00 bis 24:00 Uhr, Zahnrad bei Einstellungen, Mikrofon-Symbol mit Signalstärke, Linie auf Start immer zwischen den beiden Zeilen, Schwarm in den OSone-Farben |
 | 0.5.1 | Reiter Wetter, Euro-Office in eigenem Fenster, One antwortet wieder auf alles ohne Namen (Namen-Regel, Mute und Computer entfernt), Funktionsprüfung aller Reiter im Bau |
 | 0.5.0 | Reiter Office mit Euro-Office, Internet-Anzeige oben rechts, One tritt dem Gespräch immer bei (auch bei hoher Prozessorlast), Korrektur im Reiter Karten, Test des echten Fensters im Bau |
