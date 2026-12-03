@@ -69,15 +69,14 @@ for (const [name, key, wait] of SHOTS) {
   if (errors.length) failed.push(name);
   await page.close();
 }
-// Layout preview: the programs on this computer under Apps, in two looks.
-for (const variant of ["a", "b"]) {
+// The programs on this computer, further down under Apps.
+{
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-  await page.goto(`${base}#preview=connectors&applist=${variant}`, { waitUntil: "load" });
+  await page.goto(`${base}#preview=connectors`, { waitUntil: "load" });
   await page.waitForTimeout(2500);
-  await page.screenshot({ path: join(outDir, `20-programme-${variant}-oben.png`) });
   await page.locator(".osone-apps-grid").evaluate((el) => { el.scrollTop = el.querySelector(".osone-installed").offsetTop - el.offsetTop - 8; });
   await page.waitForTimeout(800);
-  await page.screenshot({ path: join(outDir, `20-programme-${variant}.png`) });
+  await page.screenshot({ path: join(outDir, "20-programme.png") });
   await page.close();
 }
 // Start screen: the thin line has to lie between the row above it (her work, or the calm sentence)

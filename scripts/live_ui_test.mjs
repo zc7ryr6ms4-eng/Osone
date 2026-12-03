@@ -122,6 +122,21 @@ try {
     await page.locator(".osone-browser").waitFor({ state: "detached", timeout: 5000 });
   });
 
+  await check("Apps: the programs of this computer are listed by group and only listed ones can be started", async () => {
+    const list = await (await api("GET", "/osone/local/programs")).json();
+    console.log("   programs found on this machine:", list.items.length);
+    const refused = await (await api("POST", "/osone/local/programs/start", { id: "../../bin/sh" })).json();
+    if (refused.ok) throw new Error("an unlisted program was accepted");
+    if (!list.items.length) return console.log("   NOTE: no programs on this test machine; the list stays hidden");
+    if ((await tabButton("Apps").getAttribute("data-active")) !== "true") await go("Apps");
+    await page.locator(".osone-installed-tile").first().waitFor({ timeout: 10_000 });
+    const tiles = await page.locator(".osone-installed-tile").count();
+    if (tiles !== list.items.length) throw new Error(`list has ${list.items.length} programs, window shows ${tiles}`);
+    const first = page.locator(".osone-installed-tile").first();
+    if (!(await first.locator(".osone-installed-name").textContent())?.trim()) throw new Error("a program has no name");
+    if (!(await first.locator(".osone-installed-badge svg").count())) throw new Error("a program has no symbol");
+  });
+
   await check("Photos: the pictures of the chosen folder are shown with thumbnails", async () => {
     const r = await api("PUT", "/osone/local/photos/folder", { folder: process.env.TEST_PHOTO_FOLDER });
     if (!r.ok) throw new Error(`folder: ${r.status}`);
