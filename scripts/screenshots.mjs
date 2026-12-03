@@ -34,6 +34,7 @@ const SHOTS = [
   ["16-confirm-forget", "modal_forget", 2500],
   ["17-dein-tag", "day", 2500],
   ["18-office", "office", 2500],
+  ["19-wetter", "weather", 2500],
 ];
 
 const server = createServer(async (req, res) => {

@@ -157,6 +157,11 @@ jobs:
           export OSONE_CLIENT_TOKEN
           npm install --no-save playwright
           npx playwright install --with-deps chromium
+          # Three small pictures for the Photos tab.
+          export TEST_PHOTO_FOLDER=/tmp/osone-test-photos
+          mkdir -p "$TEST_PHOTO_FOLDER/unterordner"
+          for n in 1 2; do ffmpeg -v error -y -f lavfi -i "testsrc=size=640x480:rate=1" -frames:v 1 "$TEST_PHOTO_FOLDER/bild-$n.jpg"; done
+          ffmpeg -v error -y -f lavfi -i "color=c=teal:size=800x600" -frames:v 1 "$TEST_PHOTO_FOLDER/unterordner/bild-3.png"
           node scripts/live_ui_test.mjs live-shots || { journalctl --user -u osone-voice -n 60 --no-pager; exit 1; }
           journalctl --user -u osone-voice -n 15 --no-pager || true
 

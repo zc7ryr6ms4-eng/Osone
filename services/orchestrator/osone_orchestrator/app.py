@@ -330,6 +330,17 @@ async def going_online() -> AsyncIterator[None]:
         await hub.broadcast({"type": "online", "active": _online["count"] > 0})
 
 
+class NoticeText(BaseModel):
+    text: str = Field(min_length=1, max_length=200)
+
+
+@app.post("/osone/local/notice", dependencies=authed)
+async def local_notice(req: NoticeText) -> dict[str, Any]:
+    """A short line shown in the window for a few seconds (for example: heard, but without the name)."""
+    await hub.broadcast({"type": "notice", "text": req.text})
+    return {"ok": True}
+
+
 class OnlineReport(BaseModel):
     active: bool
 

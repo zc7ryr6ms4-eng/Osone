@@ -77,6 +77,109 @@ try {
     await go(tab).catch((e) => fail(`leaving/entering via ${tab}: ${String(e).slice(0, 200)}`));
   }
 
+  // ---- One function after another. Each check reports on its own; none may take the others down.
+  const check = async (what, fn) => {
+    try {
+      await fn();
+      console.log(`ok: ${what}`);
+    } catch (e) {
+      fail(`${what}: ${String(e).split("\n")[0].slice(0, 220)}`);
+    }
+  };
+  const within = (card) => page.locator(".osone-app-card", { has: page.locator("header strong", { hasText: new RegExp(`^${card}$`) }) });
+
+  await go("Apps");
+  await check("Apps: the mail card offers the IMAP login with the IONOS server preset", async () => {
+    await within("E-Mail").getByPlaceholder("E-Mail-Adresse").waitFor({ timeout: 8000 });
+    if ((await within("E-Mail").getByLabel("IMAP-Server").inputValue()) !== "imap.ionos.de") throw new Error("server preset missing");
+  });
+  await check("Apps: a wrong mail login is refused and nothing is stored", async () => {
+    await within("E-Mail").getByPlaceholder("E-Mail-Adresse").fill("niemand@example.invalid");
+    await within("E-Mail").getByPlaceholder("Passwort").fill("falsch");
+    await within("E-Mail").getByLabel("IMAP-Server").fill("127.0.0.1");
+    await within("E-Mail").getByRole("button", { name: "Anmelden" }).click();
+    await within("E-Mail").getByText(/Keine Verbindung|abgelehnt/).waitFor({ timeout: 30_000 });
+    await within("E-Mail").getByPlaceholder("E-Mail-Adresse").waitFor();
+  });
+  await check("Apps: the calendar card answers", async () => {
+    await within("Kalender").getByText(/noch nichts gespeichert|Keine Termine|Uhr|ganztägig/).first().waitFor({ timeout: 10_000 });
+  });
+  await check("Apps: headlines come from n-tv.de", async () => {
+    await within("Nachrichten").getByRole("button", { name: "Schlagzeilen abrufen" }).click();
+    await within("Nachrichten").locator(".osone-app-list li").first().waitFor({ timeout: 30_000 });
+    console.log("   first headline:", (await within("Nachrichten").locator(".osone-app-link").first().textContent())?.slice(0, 80));
+  });
+  await check("Apps: the Spotify controls answer (Spotify is not installed on this test machine)", async () => {
+    await within("Spotify").getByRole("button", { name: /Abspielen|Pause/ }).click();
+    await within("Spotify").getByText(/nicht installiert|läuft|Umgeschaltet|gestartet/).first().waitFor({ timeout: 25_000 });
+  });
+  await check("Apps: the browser opens with a typed address and closes again", async () => {
+    await within("Browser").getByPlaceholder("Adresse oder Suchbegriff").fill("example.com");
+    await within("Browser").getByRole("button", { name: "Anzeigen" }).click();
+    await page.locator(".osone-browser").waitFor({ timeout: 8000 });
+    if (!(await page.locator(".osone-browser input").inputValue()).startsWith("https://example.com")) throw new Error("address not shown");
+    await page.locator(".osone-browser").getByRole("button", { name: "Schließen" }).click();
+    await page.locator(".osone-browser").waitFor({ state: "detached", timeout: 5000 });
+  });
+
+  await check("Photos: the pictures of the chosen folder are shown with thumbnails", async () => {
+    const r = await api("PUT", "/osone/local/photos/folder", { folder: process.env.TEST_PHOTO_FOLDER });
+    if (!r.ok) throw new Error(`folder: ${r.status}`);
+    await go("Photos");
+    await page.locator(".osone-photo-thumb img").first().waitFor({ timeout: 30_000 });
+    const count = await page.locator(".osone-photos-grid > button").count();
+    if (count !== 3) throw new Error(`expected 3 pictures, saw ${count}`);
+    await page.locator(".osone-photos-grid > button").first().dblclick();
+    await page.locator(".osone-photos-stage img").waitFor({ timeout: 15_000 });
+    await page.keyboard.press("Escape");
+  });
+  await check("Gedächtnis: a new entry is stored and shown", async () => {
+    await go("Gedächtnis");
+    const entry = `Testeintrag ${Date.now()}`;
+    await page.locator("form input").last().fill(entry);
+    await page.locator("form button[type=submit]").last().click();
+    await page.getByText(entry).first().waitFor({ timeout: 10_000 });
+    const saved = await (await api("GET", "/osone/memories")).json();
+    if (!JSON.stringify(saved).includes(entry)) throw new Error("not in the memory ledger");
+  });
+  await check("Schwarm: the memory graph is drawn and counts the memories", async () => {
+    await go("Schwarm");
+    await page.locator(".osone-graph canvas").waitFor({ timeout: 8000 });
+    const head = await page.locator(".osone-graph header span").textContent();
+    if (!/[1-9]\d* Erinnerungen/.test(head ?? "")) throw new Error(`header says: ${head}`);
+  });
+  await check("Dein Tag: the time line of today is there", async () => {
+    await go("Dein Tag");
+    await page.locator(".osone-day-grid").waitFor({ timeout: 8000 });
+    await page.locator(".osone-day-now").waitFor({ timeout: 8000 });
+  });
+  await check("Wetter: current weather and seven days are loaded", async () => {
+    await go("Wetter");
+    await page.locator(".osone-wx-now strong").waitFor({ timeout: 30_000 });
+    const days = await page.locator(".osone-wx-days > div").count();
+    if (days !== 7) throw new Error(`expected 7 days, saw ${days}`);
+    console.log("   now:", await page.locator(".osone-wx-now").innerText().then((t) => t.replace(/\n/g, " · ").slice(0, 120)));
+  });
+  await check("Office: the tab reports the state of Euro-Office", async () => {
+    await go("Office");
+    await page.locator(".osone-office-state").getByText(/eingerichtet|läuft|startet|angehalten|Podman/).waitFor({ timeout: 10_000 });
+  });
+  await check("Einstellungen: status of Ollama, model, speech and audio is shown", async () => {
+    await go("Reden");
+    await page.getByRole("button", { name: "Einstellungen" }).click();
+    for (const label of ["Ollama", "KI-Modell", "Sprache", "Audio"]) await page.locator(".osone-settings-row", { hasText: label }).first().waitFor({ timeout: 10_000 });
+    await page.locator(".osone-settings-row .osone-settings-dot.ok").first().waitFor({ timeout: 10_000 });
+    await page.locator(".osone-settings").getByRole("button", { name: "Schließen" }).click();
+  });
+  await check("Mikrofon: the switch turns off and on", async () => {
+    const mic = page.locator(".osone-mic");
+    const before = await mic.getAttribute("aria-checked");
+    await mic.click();
+    if ((await mic.getAttribute("aria-checked")) === before) throw new Error("did not change");
+    await mic.click();
+    if ((await mic.getAttribute("aria-checked")) !== before) throw new Error("did not change back");
+  });
+
   // Karten: write to One, her answer has to appear as text.
   await page.locator("nav.osone-dock button", { hasText: /^Karten$/ }).click();
   const field = page.getByPlaceholder(/Nachricht an .* schreiben/);
@@ -95,6 +198,21 @@ try {
     fail("One's answer did not appear in the Karten tab");
   }
   await page.screenshot({ path: `${outDir}/live-2-karten.png` });
+  await check("Karten: a written command for an app is answered (calendar, read on this computer)", async () => {
+    const before = await page.locator(".osone-chat-line.one").count();
+    await field.fill("Was steht heute an?");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction((n) => document.querySelectorAll(".osone-chat-line.one").length > n, before, { timeout: 180_000 });
+  });
+  await check("Karten: going online is asked first (news), and a no is respected", async () => {
+    const before = await page.locator(".osone-chat-line.one").count();
+    await field.fill("Lies mir die Nachrichten vor");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction((n) => document.querySelectorAll(".osone-chat-line.one").length > n, before, { timeout: 180_000 });
+    await field.fill("Nein, lass es");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction((n) => document.querySelectorAll(".osone-chat-line.one").length > n + 1, before, { timeout: 180_000 });
+  });
 
   // After a written exchange: leaving Karten still works, and the lines are there on return.
   await go("Start");

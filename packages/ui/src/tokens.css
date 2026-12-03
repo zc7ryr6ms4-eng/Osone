@@ -413,8 +413,6 @@ input::placeholder { color: var(--on-coral-faint); }
 .osone-office-state { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .osone-office-files { max-height: none; }
 .osone-office-files .osone-app-link:disabled { color: var(--ink-dim); cursor: default; text-decoration: none; }
-.osone-office.editor { padding: 0 0 64px; grid-template-rows: auto 1fr; gap: 0; background: #f4f4f4; }
-.osone-office.editor > * { max-width: none; }
 .osone-office-bar { display: flex; align-items: center; gap: 14px; padding: 6px 12px; background: #2b2b2b; color: #e4e4e4; font: 400 13px var(--font-sans); }
 .osone-office-bar strong { font-weight: 600; }
 .osone-office-bar span { flex: 1; color: #a8a8a8; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -425,3 +423,20 @@ input::placeholder { color: var(--on-coral-faint); }
 .osone-online { position: fixed; top: 14px; right: 20px; z-index: 80; display: flex; align-items: center; gap: 8px; color: #fff; font: 500 11px var(--font-sans); letter-spacing: 0.16em; text-transform: uppercase; pointer-events: none; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); }
 .osone-online i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.35); border-top-color: #fff; animation: osone-online-turn 0.9s linear infinite; }
 @keyframes osone-online-turn { to { transform: rotate(360deg); } }
+
+/* Wetter tab */
+.osone-weather-view .osone-day-card { display: grid; gap: 18px; align-content: start; }
+.osone-wx-now { display: flex; align-items: center; gap: 22px; }
+.osone-wx-now strong { font: 200 84px/1 var(--font-sans); }
+.osone-wx-now div { display: grid; gap: 4px; }
+.osone-wx-now b { font: 500 22px var(--font-sans); }
+.osone-wx-now span { color: var(--ink-dim); }
+.osone-wx-hours { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(84px, 1fr); gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.osone-wx-hours > div { display: grid; gap: 2px; justify-items: center; padding: 10px 6px; border-radius: 12px; background: rgba(56, 40, 30, 0.06); text-align: center; }
+.osone-wx-hours b { font: 500 18px var(--font-sans); }
+.osone-wx-hours span { font-size: 12px; }
+.osone-wx-hours small, .osone-wx-days small { color: var(--ink-dim); font-size: 11.5px; }
+.osone-wx-days { display: grid; gap: 0; }
+.osone-wx-days > div { display: grid; grid-template-columns: 130px 1fr 90px 80px; gap: 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid rgba(56, 40, 30, 0.12); }
+.osone-wx-place { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 6px; border-top: 1px solid rgba(56, 40, 30, 0.12); }
+.osone-wx-place input { flex: 1; min-width: 140px; padding: 8px 10px; border: 1px solid rgba(56, 40, 30, 0.25); border-radius: 10px; background: #fff; color: var(--ink); font: 400 14px var(--font-sans); }

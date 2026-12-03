@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ChatSurface, MemoryGraph } from "./components/Insight";
 import { AppsSurface, BrowserPanel, DayView, OfficeView, OnlineIndicator, browserAddress } from "./components/LocalApps";
 import { PhotoLibrary } from "./components/PhotoLibrary";
@@ -58,7 +58,7 @@ function previewFixtures(): { state: OsoneState; bus: OsoneBusState } | null {
   const key = m[1];
   const isSurface = ACTIVE_SURFACES.includes(key as ActiveSurface);
   const naming = key === "naming";
-  const phase = (isSurface || naming || key === "modal_forget" || key === "day" || key === "office" ? "active" : key) as OsoneState["phase"];
+  const phase = (isSurface || naming || key === "modal_forget" || key === "day" || key === "office" || key === "weather" ? "active" : key) as OsoneState["phase"];
 
   const state: OsoneState = {
     connection: "connected",
@@ -327,6 +327,209 @@ function weatherWord(code: number): string {
   return "wechselhaft";
 }
 
+interface Forecast {
+  now: { temperature: number; feels: number; humidity: number; wind: number; rain: number; code: number };
+  hours: { time: string; temperature: number; code: number; rainChance: number }[];
+  days: { date: string; code: number; max: number; min: number; rain: number; sunrise: string; sunset: string }[];
+}
+
+const SAMPLE_FORECAST: Forecast = {
+  now: { temperature: 4, feels: 1, humidity: 82, wind: 14, rain: 0, code: 3 },
+  hours: Array.from({ length: 12 }, (_, i) => ({ time: `2026-12-03T${String(11 + i).padStart(2, "0")}:00`, temperature: 4 + Math.round(Math.sin(i / 3) * 3), code: i > 7 ? 61 : 3, rainChance: i > 7 ? 60 : 10 })),
+  days: Array.from({ length: 7 }, (_, i) => ({ date: `2026-12-${String(3 + i).padStart(2, "0")}`, code: [3, 61, 2, 0, 71, 3, 45][i], max: 5 + (i % 3), min: -1 + (i % 2), rain: [0, 4.2, 0, 0, 1.5, 0, 0][i], sunrise: "2026-12-03T08:14", sunset: "2026-12-03T16:28" })),
+};
+
+/** The current weather and the next days for one place (Open-Meteo). One request to the internet. */
+async function loadForecast(at: WeatherPlace): Promise<Forecast> {
+  const url =
+    "https://api.open-meteo.com/v1/forecast" +
+    `?latitude=${at.latitude}&longitude=${at.longitude}` +
+    "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,precipitation" +
+    "&hourly=temperature_2m,weather_code,precipitation_probability" +
+    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,sunrise,sunset" +
+    "&forecast_days=7&timezone=auto";
+  const res = await onlineFetch(url);
+  if (!res.ok) throw new Error(String(res.status));
+  const raw = (await res.json()) as {
+    current: Record<string, number | string>;
+    hourly: Record<string, (number | string)[]>;
+    daily: Record<string, (number | string)[]>;
+  };
+  const c = raw.current;
+  const start = Math.max(0, raw.hourly.time.findIndex((t) => String(t) >= String(c.time)));
+  return {
+    now: {
+      temperature: Number(c.temperature_2m),
+      feels: Number(c.apparent_temperature),
+      humidity: Number(c.relative_humidity_2m),
+      wind: Number(c.wind_speed_10m),
+      rain: Number(c.precipitation),
+      code: Number(c.weather_code),
+    },
+    hours: raw.hourly.time.slice(start, start + 12).map((t, i) => ({
+      time: String(t),
+      temperature: Number(raw.hourly.temperature_2m[start + i]),
+      code: Number(raw.hourly.weather_code[start + i]),
+      rainChance: Number(raw.hourly.precipitation_probability?.[start + i] ?? 0),
+    })),
+    days: raw.daily.time.map((d, i) => ({
+      date: String(d),
+      code: Number(raw.daily.weather_code[i]),
+      max: Number(raw.daily.temperature_2m_max[i]),
+      min: Number(raw.daily.temperature_2m_min[i]),
+      rain: Number(raw.daily.precipitation_sum[i]),
+      sunrise: String(raw.daily.sunrise[i]),
+      sunset: String(raw.daily.sunset[i]),
+    })),
+  };
+}
+
+/**
+ * Wetter tab: now, the next hours and the next seven days for the chosen place.
+ * Opening the tab is the permission to fetch; it reloads only on "Aktualisieren" or a new place.
+ */
+function WeatherView({ onBack, preview }: { onBack: () => void; preview: boolean }) {
+  const [place, setPlace] = useState<WeatherPlace>(readPlace);
+  const [data, setData] = useState<Forecast | null>(preview ? SAMPLE_FORECAST : null);
+  const [state, setState] = useState<"loading" | "ok" | "error">(preview ? "ok" : "loading");
+  const [city, setCity] = useState("");
+  const [country, setCountry] = useState("");
+  const [hits, setHits] = useState<PlaceHit[] | "searching" | "none" | null>(null);
+
+  const load = async (at: WeatherPlace) => {
+    if (preview) return;
+    setState("loading");
+    try {
+      setData(await loadForecast(at));
+      setState("ok");
+    } catch {
+      setState("error");
+    }
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fetch once when the tab opens
+  useEffect(() => void load(place), []);
+
+  const search = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!city.trim() || preview) return;
+    setHits("searching");
+    try {
+      const found = await searchPlaces(city, country);
+      setHits(found.length ? found : "none");
+    } catch {
+      setHits("none");
+    }
+  };
+  const choose = (hit: PlaceHit) => {
+    const next = { name: hit.name, country: hit.country, latitude: hit.latitude, longitude: hit.longitude };
+    try {
+      localStorage.setItem(PLACE_KEY, JSON.stringify(next));
+    } catch {
+      /* the choice still holds for now */
+    }
+    setPlace(next);
+    setHits(null);
+    setCity("");
+    void load(next);
+  };
+
+  const hour = (iso: string) => `${iso.slice(11, 13)} Uhr`;
+  const day = (iso: string, i: number) => (i === 0 ? "Heute" : new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "numeric" }).format(new Date(`${iso}T12:00`)));
+  const deg = (n: number) => `${Math.round(n)}°`;
+
+  return (
+    <div className="osone-day osone-weather-view">
+      <div className="osone-apps-head">
+        <div>
+          <div className="osone-label" style={{ color: "var(--on-coral-dim)" }}>
+            Wetter
+          </div>
+          <h2>
+            {place.name}
+            {place.country ? `, ${place.country}` : ""}
+          </h2>
+        </div>
+        <div style={{ display: "flex", gap: 10 }}>
+          <button type="button" className="osone-pill" onClick={() => void load(place)}>
+            Aktualisieren
+          </button>
+          <button type="button" className="osone-pill" onClick={onBack}>
+            Zurück zum Gespräch
+          </button>
+        </div>
+      </div>
+
+      <div className="osone-day-card osone-scroll">
+        {state === "loading" && <p>Wetter wird geladen …</p>}
+        {state === "error" && <p>Das Wetter konnte nicht geladen werden. Ist das Internet erreichbar?</p>}
+        {data && state !== "loading" && (
+          <>
+            <div className="osone-wx-now">
+              <strong>{deg(data.now.temperature)}</strong>
+              <div>
+                <b>{weatherWord(data.now.code)}</b>
+                <span>
+                  gefühlt {deg(data.now.feels)} · Wind {Math.round(data.now.wind)} km/h · Luftfeuchte {Math.round(data.now.humidity)} %
+                  {data.now.rain > 0 ? ` · Niederschlag ${data.now.rain.toFixed(1)} mm` : ""}
+                </span>
+                {data.days[0] && (
+                  <span>
+                    Sonnenaufgang {data.days[0].sunrise.slice(11, 16)} · Sonnenuntergang {data.days[0].sunset.slice(11, 16)}
+                  </span>
+                )}
+              </div>
+            </div>
+            <div className="osone-wx-hours">
+              {data.hours.map((h) => (
+                <div key={h.time}>
+                  <small>{hour(h.time)}</small>
+                  <b>{deg(h.temperature)}</b>
+                  <span>{weatherWord(h.code)}</span>
+                  <small>{Math.round(h.rainChance)} % Regen</small>
+                </div>
+              ))}
+            </div>
+            <div className="osone-wx-days">
+              {data.days.map((d, i) => (
+                <div key={d.date}>
+                  <b>{day(d.date, i)}</b>
+                  <span>{weatherWord(d.code)}</span>
+                  <span>
+                    {deg(d.max)} / {deg(d.min)}
+                  </span>
+                  <small>{d.rain > 0 ? `${d.rain.toFixed(1)} mm` : "trocken"}</small>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+        <form className="osone-wx-place" onSubmit={search}>
+          <input placeholder="Anderer Ort" value={city} onChange={(e) => setCity(e.target.value)} />
+          <input placeholder="Land (optional)" value={country} onChange={(e) => setCountry(e.target.value)} />
+          <button type="submit" className="osone-pill-ink">
+            Ort suchen
+          </button>
+        </form>
+        {hits === "searching" && <small>Suche …</small>}
+        {hits === "none" && <small>Kein Ort gefunden.</small>}
+        {Array.isArray(hits) && (
+          <div className="osone-app-row">
+            {hits.slice(0, 6).map((h) => (
+              <button key={`${h.name}-${h.latitude}-${h.longitude}`} type="button" className="osone-pill-ink" onClick={() => choose(h)}>
+                {h.name}
+                {h.region ? `, ${h.region}` : ""}
+                {h.country ? ` · ${h.country}` : ""}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="osone-apps-foot">Quelle: Open-Meteo. Das Wetter wird nur geladen, wenn du diesen Reiter öffnest oder „Aktualisieren" wählst.</div>
+    </div>
+  );
+}
+
 type Weather =
   | { status: "idle" | "loading" | "error" }
   | { status: "ok"; temperature: number; word: string; wind: number; at: string };
@@ -494,6 +697,8 @@ export function App({ config }: { config: OsoneConfig }) {
   useEffect(() => {
     if (live.officeAsked > 0) setOfficeOpen(true);
   }, [live.officeAsked]);
+  // "Wetter": now and the next days. `#preview=weather` shows it with sample data.
+  const [weatherOpen, setWeatherOpen] = useState(() => window.location.hash.includes("preview=weather"));
   useSoundCues(state);
 
   const showToast = (msg: string) => {
@@ -640,20 +845,31 @@ export function App({ config }: { config: OsoneConfig }) {
             live.setBrowserUrl(null);
             setDayOpen(false);
             setOfficeOpen(false);
+            setWeatherOpen(false);
             onSelectSurface(next);
           }}
           browserOpen={Boolean(live.browserUrl)}
+          weatherOpen={weatherOpen}
+          onWeather={() => {
+            sound.tap();
+            live.setBrowserUrl(null);
+            setDayOpen(false);
+            setOfficeOpen(false);
+            setWeatherOpen((open) => !open);
+          }}
           officeOpen={officeOpen}
           onOffice={() => {
             sound.tap();
             live.setBrowserUrl(null);
             setDayOpen(false);
+            setWeatherOpen(false);
             setOfficeOpen((open) => !open);
           }}
           onBrowser={() => {
             sound.tap();
             setDayOpen(false);
             setOfficeOpen(false);
+            setWeatherOpen(false);
             live.setBrowserUrl(live.browserUrl ? null : BROWSER_HOME);
           }}
           dayOpen={dayOpen}
@@ -661,6 +877,7 @@ export function App({ config }: { config: OsoneConfig }) {
             sound.tap();
             live.setBrowserUrl(null);
             setOfficeOpen(false);
+            setWeatherOpen(false);
             setDayOpen((open) => !open);
           }}
         />
@@ -686,6 +903,8 @@ export function App({ config }: { config: OsoneConfig }) {
           }}
         />
       )}
+
+      {weatherOpen && surface !== "startup" && <WeatherView preview={Boolean(preview)} onBack={() => setWeatherOpen(false)} />}
 
       {officeOpen && surface !== "startup" && <OfficeView api={live.officeApi} preview={Boolean(preview)} onBack={() => setOfficeOpen(false)} />}
 

@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 0.5.0 · 3. Dezember 2026
+Stand: Version 0.5.1 · 3. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch, läuft mit lokaler KI auf deinem Rechner und kann
@@ -23,7 +23,7 @@ liegt im privaten GitHub-Repo `zc7ryr6ms4-eng/Osone`.
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_0.5.0_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_0.5.1_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -41,7 +41,7 @@ bash osone-uninstall.sh                      # alles wieder entfernen
 
 | Regel | Verhalten |
 |---|---|
-| Nur mit Namen | One reagiert auf Gesprochenes nur, wenn ihr Name im Satz vorkommt: „One, wie spät ist es?" Ein Satz ohne Namen ist kein Befehl. |
+| Nur mit Namen | One reagiert auf Gesprochenes nur, wenn ihr Name im Satz vorkommt: „One, wie spät ist es?" Ein Satz ohne Namen ist kein Befehl. Wird ein Satz ohne Namen gehört, zeigt das Fenster kurz einen Hinweis. |
 | Ja/Nein | Hat One gerade selbst gefragt (zum Beispiel, ob sie online gehen darf), zählt ein einfaches Ja oder Nein auch ohne Namen. |
 | Gute Nacht | One verabschiedet sich nur bei „One, gute Nacht". |
 | Mute | Auf „Mute" sagt One „Mute" und reagiert danach auf nichts mehr. |
@@ -69,6 +69,7 @@ Schreibweisen von „One" werden deshalb mit erkannt.
 | Apps | E-Mail, Kalender, Nachrichten, Spotify, Browser (siehe Abschnitt 5). |
 | Stimme | Stimmeinstellungen. |
 | Office | Euro-Office in OSone: Texte, Tabellen, Präsentationen und PDFs aus `Dokumente/OSone` (siehe Abschnitt 6). |
+| Wetter | Aktuelles Wetter, die nächsten Stunden und sieben Tage für den gewählten Ort; Ort frei wählbar. |
 | Dein Tag | Die Termine von heute auf einer Zeitleiste mit Markierung der aktuellen Uhrzeit. |
 | Browser | Der Browser in OSone. |
 
@@ -110,7 +111,7 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
 - **Laufzeit:** Der Server startet mit OSone (etwa eine Minute) und endet mit OSone. Er ist nur
   von diesem Rechner aus erreichbar und belegt im Leerlauf knapp 1 GB RAM.
 - **Dateien:** liegen als ganz normale Dateien in `Dokumente/OSone`. Der Reiter zeigt sie, legt
-  neue Texte, Tabellen und Präsentationen an und öffnet sie im Editor. Im Container wird nichts
+  neue Texte, Tabellen und Präsentationen an und öffnet jedes Dokument in einem eigenen Fenster. Im Container wird nichts
   aufbewahrt.
 - **Speichern:** Strg+S im Editor schreibt die Datei sofort in den Ordner; beim Schließen wird
   ebenfalls gespeichert. Ein kurzer Hinweis „Gespeichert: …" bestätigt es.
@@ -206,7 +207,8 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.3.0 | Reiter Apps: IONOS-Mail (nur lesen), Kalender, Musik, n-tv, Spotify; Browser in OSone |
 | 0.3.1 | Post zeigt das IONOS-Postfach, Dateimanager, Bildbibliothek, Gedächtnis-Graph, Gespräch als Text, Reiter Browser, Kalender-App öffnen |
 | 0.4.1 | Start als maximiertes Fenster statt Vollbild |
-| 0.5.0 | Reiter Office mit Euro-Office, Internet-Anzeige oben rechts, Korrektur im Reiter Karten, Test des echten Fensters im Bau |
+| 0.5.1 | Reiter Wetter, Euro-Office in eigenem Fenster, Hinweis bei Sätzen ohne Namen, verhörte Schreibweisen von „One" am Satzanfang, Funktionsprüfung aller Reiter im Bau |
+| 0.5.0 | Reiter Office mit Euro-Office, Internet-Anzeige oben rechts, One tritt dem Gespräch immer bei (auch bei hoher Prozessorlast), Korrektur im Reiter Karten, Test des echten Fensters im Bau |
 | 0.4.0 | Nur mit Namen, Mute/Computer, Gute Nacht nur mit Namen, Vollbild, Reiter Photos und Dein Tag, Spotify als Player, Mail-Prüfung alle 30 Minuten, Kalender-Prüfung beim Start und alle 4 Stunden |
 
 ## 13. Geplant

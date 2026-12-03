@@ -18,6 +18,9 @@ from difflib import SequenceMatcher
 # Ordinary German words that merely sound similar ("wann", "wen") are left out on purpose.
 ONE_SOUNDALIKES = {"one", "wan", "won", "van", "uan", "oan", "wane", "juan", "rune", "wun", "uane"}
 WAKE_WORDS = {"computer", "komputer", "kompjuter", "computa", "compute", "kompüter"}
+# At the very start of a sentence the recogniser's other spellings of "One" count too. Question
+# words ("wann", "wen") stay out even there: "Wann kommt der Bus?" must not wake her.
+ONE_AT_START = {"ohne", "on", "1", "eins", "oh", "wahn", "wonne", "wanne", "ohn", "ohni", "wonn", "vorn", "wow"}
 MUTE_WORDS = {"mute", "mjut", "mut", "stumm", "stummschalten", "muten", "gemutet", "miut", "mjute"}
 MUTE_FILLERS = {"bitte", "mal", "jetzt", "dich", "schalte", "schalt", "auf", "mach", "geh", "mikrofon", "mikro", "das", "aus", "kurz"}
 ANSWER = re.compile(
@@ -45,11 +48,13 @@ def _is_name(word: str, name: str) -> bool:
 
 def strip_name(text: str, name: str) -> tuple[bool, str]:
     """(was the name said, the sentence without it). Names of several words match word by word."""
-    parts = [p for p in _WORD.findall(name) if p] or ["one"]
+    parts = [p.lower() for p in _WORD.findall(name) if p] or ["one"]
     found = False
     out = text
-    for match in _WORD.finditer(text):
-        if any(_is_name(match.group(0), p) for p in parts):
+    for position, match in enumerate(_WORD.finditer(text)):
+        word = match.group(0)
+        at_start = position == 0 and parts == ["one"] and word.lower() in ONE_AT_START and len(_WORD.findall(text)) > 1
+        if at_start or any(_is_name(word, p) for p in parts):
             found = True
             out = text[: match.start()] + text[match.end() :]
             break

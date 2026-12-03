@@ -59,6 +59,22 @@ function createWindow(): BrowserWindow {
     win.show();
   });
   win.webContents.setWindowOpenHandler(({ url }) => {
+    // A document opens in a window of its own: the Euro-Office editor page served by the orchestrator.
+    if (url.startsWith(`${ORCHESTRATOR_URL.replace(/\/$/, "")}/osone/office/editor?`)) {
+      return {
+        action: "allow",
+        overrideBrowserWindowOptions: {
+          width: 1360,
+          height: 900,
+          minWidth: 800,
+          minHeight: 560,
+          title: "OSone Office",
+          autoHideMenuBar: true,
+          backgroundColor: "#f4f4f4",
+          webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
+        },
+      };
+    }
     void shell.openExternal(url);
     return { action: "deny" };
   });
