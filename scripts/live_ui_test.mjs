@@ -59,12 +59,22 @@ try {
   // Every tab opens without an error screen.
   const tabs = await page.locator("nav.osone-dock button").allTextContents();
   console.log("tabs:", tabs.join(" | "));
-  for (const tab of tabs) {
-    await page.locator("nav.osone-dock button", { hasText: new RegExp(`^${tab}$`) }).click();
+  const tabButton = (tab) => page.locator("nav.osone-dock button", { hasText: new RegExp(`^${tab}$`) });
+  const go = async (tab) => {
+    // A real click: fails when the tab bar is covered or does not react.
+    await tabButton(tab).click({ timeout: 8000 });
     await page.waitForTimeout(1200);
+    if ((await tabButton(tab).getAttribute("data-active")) !== "true") fail(`clicking "${tab}" did not switch to it`);
     const broken = await page.getByText("Diese Ansicht hat einen Fehler").count();
     if (broken) fail(`tab ${tab}: ${await page.locator("code").first().textContent()}`);
-    if (tab === "Browser") await page.locator("nav.osone-dock button", { hasText: /^Browser$/ }).click(); // close it again
+  };
+  for (const tab of tabs) {
+    await go(tab).catch((e) => fail(`tab ${tab}: ${String(e).slice(0, 200)}`));
+    if (tab === "Browser") await tabButton("Browser").click(); // close it again
+  }
+  // Leaving Karten has to work, in both directions and repeatedly.
+  for (const tab of ["Karten", "Start", "Karten", "Apps", "Karten", "Reden"]) {
+    await go(tab).catch((e) => fail(`leaving/entering via ${tab}: ${String(e).slice(0, 200)}`));
   }
 
   // Karten: write to One, her answer has to appear as text.
@@ -86,10 +96,14 @@ try {
   }
   await page.screenshot({ path: `${outDir}/live-2-karten.png` });
 
-  // The line is still there after leaving and coming back.
-  await page.locator("nav.osone-dock button", { hasText: /^Reden$/ }).click();
-  await page.locator("nav.osone-dock button", { hasText: /^Karten$/ }).click();
+  // After a written exchange: leaving Karten still works, and the lines are there on return.
+  await go("Start");
+  await go("Gedächtnis");
+  await go("Karten");
   if ((await page.locator(".osone-chat-line").count()) < 2) fail("the chat history was lost when switching tabs");
+  await page.getByRole("button", { name: "Zurück zum Gespräch" }).click();
+  await page.waitForTimeout(1000);
+  if ((await tabButton("Reden").getAttribute("data-active")) !== "true") fail("\"Zurück zum Gespräch\" did not leave Karten");
 } catch (e) {
   fail(String(e).slice(0, 400));
   await page.screenshot({ path: `${outDir}/live-failed.png` }).catch(() => undefined);
