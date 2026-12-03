@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { ChatSurface, MemoryGraph } from "./components/Insight";
 import { AppsSurface, BrowserPanel, DayView, OfficeView, OnlineIndicator, browserAddress } from "./components/LocalApps";
 import { PhotoLibrary } from "./components/PhotoLibrary";
@@ -351,25 +351,45 @@ function weatherWord(code: number): string {
 }
 
 interface Forecast {
-  now: { temperature: number; feels: number; humidity: number; wind: number; rain: number; code: number };
+  now: {
+    temperature: number; feels: number; humidity: number; wind: number; rain: number; code: number;
+    /** station values */
+    pressure: number; pressureTrend: number; dewPoint: number; clouds: number; visibility: number; uv: number; windDirection: number; gusts: number;
+  };
   hours: { time: string; temperature: number; code: number; rainChance: number }[];
-  days: { date: string; code: number; max: number; min: number; rain: number; sunrise: string; sunset: string }[];
+  days: { date: string; code: number; max: number; min: number; rain: number; sunrise: string; sunset: string; uvMax: number; sunshine: number; rainChance: number }[];
 }
 
 const SAMPLE_FORECAST: Forecast = {
-  now: { temperature: 4, feels: 1, humidity: 82, wind: 14, rain: 0, code: 3 },
-  hours: Array.from({ length: 12 }, (_, i) => ({ time: `2026-12-03T${String(11 + i).padStart(2, "0")}:00`, temperature: 4 + Math.round(Math.sin(i / 3) * 3), code: i > 7 ? 61 : 3, rainChance: i > 7 ? 60 : 10 })),
-  days: Array.from({ length: 7 }, (_, i) => ({ date: `2026-12-${String(3 + i).padStart(2, "0")}`, code: [3, 61, 2, 0, 71, 3, 45][i], max: 5 + (i % 3), min: -1 + (i % 2), rain: [0, 4.2, 0, 0, 1.5, 0, 0][i], sunrise: "2026-12-03T08:14", sunset: "2026-12-03T16:28" })),
+  now: { temperature: 4, feels: 1, humidity: 82, wind: 14, rain: 0, code: 3, pressure: 1016, pressureTrend: -1.8, dewPoint: 1, clouds: 88, visibility: 14, uv: 0.6, windDirection: 240, gusts: 31 },
+  hours: Array.from({ length: 24 }, (_, i) => ({
+    time: `2026-12-${i < 13 ? "03" : "04"}T${String((11 + i) % 24).padStart(2, "0")}:00`,
+    temperature: 4 + Math.round(Math.sin((i - 2) / 3.8) * 3.2 * 10) / 10 - (i > 12 ? 2 : 0),
+    code: i > 7 && i < 14 ? 61 : 3,
+    rainChance: i > 7 && i < 14 ? 65 : i > 18 ? 25 : 10,
+  })),
+  days: Array.from({ length: 7 }, (_, i) => ({
+    date: `2026-12-${String(3 + i).padStart(2, "0")}`,
+    code: [3, 61, 2, 0, 71, 3, 45][i],
+    max: 5 + (i % 3),
+    min: -1 + (i % 2),
+    rain: [0, 4.2, 0, 0, 1.5, 0, 0][i],
+    sunrise: "2026-12-03T08:14",
+    sunset: "2026-12-03T16:28",
+    uvMax: [0.8, 0.5, 1.1, 1.3, 0.4, 0.7, 0.6][i],
+    sunshine: [1.2, 0, 3.4, 5.6, 0, 0.8, 0.3][i],
+    rainChance: [20, 85, 15, 5, 70, 30, 25][i],
+  })),
 };
 
-/** The current weather and the next days for one place (Open-Meteo). One request to the internet. */
+/** The current weather, station values and the next days for one place (Open-Meteo). One request to the internet. */
 async function loadForecast(at: WeatherPlace): Promise<Forecast> {
   const url =
     "https://api.open-meteo.com/v1/forecast" +
     `?latitude=${at.latitude}&longitude=${at.longitude}` +
-    "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,precipitation" +
-    "&hourly=temperature_2m,weather_code,precipitation_probability" +
-    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,sunrise,sunset" +
+    "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,pressure_msl,cloud_cover" +
+    "&hourly=temperature_2m,weather_code,precipitation_probability,pressure_msl,dew_point_2m,visibility,uv_index" +
+    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,sunrise,sunset,uv_index_max,sunshine_duration,precipitation_probability_max" +
     "&forecast_days=7&timezone=auto";
   const res = await onlineFetch(url);
   if (!res.ok) throw new Error(String(res.status));
@@ -380,6 +400,7 @@ async function loadForecast(at: WeatherPlace): Promise<Forecast> {
   };
   const c = raw.current;
   const start = Math.max(0, raw.hourly.time.findIndex((t) => String(t) >= String(c.time)));
+  const at0 = (name: string, index = start) => Number(raw.hourly[name]?.[index] ?? 0);
   return {
     now: {
       temperature: Number(c.temperature_2m),
@@ -388,8 +409,17 @@ async function loadForecast(at: WeatherPlace): Promise<Forecast> {
       wind: Number(c.wind_speed_10m),
       rain: Number(c.precipitation),
       code: Number(c.weather_code),
+      pressure: Number(c.pressure_msl),
+      // change over the last three hours: falling pressure means the weather is turning
+      pressureTrend: Number(c.pressure_msl) - at0("pressure_msl", Math.max(0, start - 3)),
+      dewPoint: at0("dew_point_2m"),
+      clouds: Number(c.cloud_cover),
+      visibility: at0("visibility") / 1000,
+      uv: at0("uv_index"),
+      windDirection: Number(c.wind_direction_10m),
+      gusts: Number(c.wind_gusts_10m),
     },
-    hours: raw.hourly.time.slice(start, start + 12).map((t, i) => ({
+    hours: raw.hourly.time.slice(start, start + 24).map((t, i) => ({
       time: String(t),
       temperature: Number(raw.hourly.temperature_2m[start + i]),
       code: Number(raw.hourly.weather_code[start + i]),
@@ -403,13 +433,96 @@ async function loadForecast(at: WeatherPlace): Promise<Forecast> {
       rain: Number(raw.daily.precipitation_sum[i]),
       sunrise: String(raw.daily.sunrise[i]),
       sunset: String(raw.daily.sunset[i]),
+      uvMax: Number(raw.daily.uv_index_max?.[i] ?? 0),
+      sunshine: Number(raw.daily.sunshine_duration?.[i] ?? 0) / 3600,
+      rainChance: Number(raw.daily.precipitation_probability_max?.[i] ?? 0),
     })),
   };
 }
 
+const COMPASS = ["N", "NO", "O", "SO", "S", "SW", "W", "NW"];
+const compass = (degrees: number) => COMPASS[Math.round(degrees / 45) % 8];
+const uvWord = (uv: number) => (uv < 3 ? "niedrig" : uv < 6 ? "mäßig" : uv < 8 ? "hoch" : uv < 11 ? "sehr hoch" : "extrem");
+
+/** The next 24 hours as a curve: temperature as a line, the chance of rain as bars behind it. */
+function HoursChart({ hours }: { hours: Forecast["hours"] }) {
+  const W = 960;
+  const H = 190;
+  const pad = { left: 34, right: 12, top: 22, bottom: 30 };
+  const temps = hours.map((h) => h.temperature);
+  const low = Math.floor(Math.min(...temps) - 1);
+  const high = Math.ceil(Math.max(...temps) + 1);
+  const x = (i: number) => pad.left + (i * (W - pad.left - pad.right)) / Math.max(1, hours.length - 1);
+  const y = (t: number) => pad.top + ((high - t) * (H - pad.top - pad.bottom)) / Math.max(1, high - low);
+  const line = hours.map((h, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(h.temperature).toFixed(1)}`).join(" ");
+  const bar = (W - pad.left - pad.right) / hours.length;
+  return (
+    <svg className="osone-wx-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Temperatur und Regenwahrscheinlichkeit der nächsten 24 Stunden">
+      {[low, Math.round((low + high) / 2), high].map((t) => (
+        <g key={t}>
+          <line x1={pad.left} x2={W - pad.right} y1={y(t)} y2={y(t)} className="grid" />
+          <text x={pad.left - 6} y={y(t) + 4} textAnchor="end">
+            {t}°
+          </text>
+        </g>
+      ))}
+      {hours.map((h, i) => (
+        <rect key={h.time} className="rain" x={x(i) - bar * 0.32} width={bar * 0.64} y={H - pad.bottom - (h.rainChance / 100) * (H - pad.top - pad.bottom)} height={(h.rainChance / 100) * (H - pad.top - pad.bottom)} rx="2" />
+      ))}
+      <path d={line} className="temp" />
+      {hours.map((h, i) =>
+        i % 3 === 0 ? (
+          <g key={h.time}>
+            <circle cx={x(i)} cy={y(h.temperature)} r="3.2" className="dot" />
+            <text x={x(i)} y={y(h.temperature) - 9} textAnchor="middle" className="value">
+              {Math.round(h.temperature)}°
+            </text>
+            <text x={x(i)} y={H - 9} textAnchor="middle">
+              {h.time.slice(11, 13)} Uhr
+            </text>
+          </g>
+        ) : null,
+      )}
+    </svg>
+  );
+}
+
+/** A small wind rose: the arrow points where the wind blows to; the letters say where it comes from. */
+function WindRose({ from }: { from: number }) {
+  return (
+    <svg className="osone-wx-rose" viewBox="0 0 64 64" width="58" height="58" aria-hidden="true">
+      <circle cx="32" cy="32" r="26" />
+      {["N", "O", "S", "W"].map((d, i) => (
+        <text key={d} x={32 + [0, 21, 0, -21][i]} y={32 + [-17, 3.5, 24, 3.5][i]} textAnchor="middle">
+          {d}
+        </text>
+      ))}
+      <g transform={`rotate(${from + 180} 32 32)`}>
+        <path d="M32 13l6 15h-4.2v19h-3.6V28H26z" className="arrow" />
+      </g>
+    </svg>
+  );
+}
+
+function StationValue({ label, value, unit, note, children }: { label: string; value: string; unit?: string; note?: string; children?: ReactNode }) {
+  return (
+    <div className="osone-wx-tile">
+      <small>{label}</small>
+      <div>
+        <strong>
+          {value}
+          {unit && <span>{unit}</span>}
+        </strong>
+        {children}
+      </div>
+      {note && <em>{note}</em>}
+    </div>
+  );
+}
+
 /**
- * Wetter tab: now, the next hours and the next seven days for the chosen place.
- * Opening the tab is the permission to fetch; it reloads only on "Aktualisieren" or a new place.
+ * Dein Wetter: now, the values of a weather station, the next 24 hours as a curve, and seven days.
+ * The place is chosen in Einstellungen.
  */
 function WeatherView({ onBack, preview }: { onBack: () => void; preview: boolean }) {
   const place = usePlace();
@@ -429,9 +542,11 @@ function WeatherView({ onBack, preview }: { onBack: () => void; preview: boolean
   // biome-ignore lint/correctness/useExhaustiveDependencies: load when the tab opens and when the place changes
   useEffect(() => void load(place), [place.latitude, place.longitude]);
 
-  const hour = (iso: string) => `${iso.slice(11, 13)} Uhr`;
   const day = (iso: string, i: number) => (i === 0 ? "Heute" : new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "numeric" }).format(new Date(`${iso}T12:00`)));
   const deg = (n: number) => `${Math.round(n)}°`;
+  const one = (n: number) => n.toFixed(1).replace(".", ",");
+  const n = data?.now;
+  const trend = n ? (n.pressureTrend > 1 ? "steigt" : n.pressureTrend < -1 ? "fällt" : "gleichbleibend") : "";
 
   return (
     <div className="osone-day osone-weather-view">
@@ -458,33 +573,39 @@ function WeatherView({ onBack, preview }: { onBack: () => void; preview: boolean
       <div className="osone-day-card osone-scroll">
         {state === "loading" && <p>Wetter wird geladen …</p>}
         {state === "error" && <p>Das Wetter konnte nicht geladen werden. Ist das Internet erreichbar?</p>}
-        {data && state !== "loading" && (
+        {data && n && state !== "loading" && (
           <>
-            <div className="osone-wx-now">
-              <strong>{deg(data.now.temperature)}</strong>
-              <div>
-                <b>{weatherWord(data.now.code)}</b>
-                <span>
-                  gefühlt {deg(data.now.feels)} · Wind {Math.round(data.now.wind)} km/h · Luftfeuchte {Math.round(data.now.humidity)} %
-                  {data.now.rain > 0 ? ` · Niederschlag ${data.now.rain.toFixed(1)} mm` : ""}
-                </span>
-                {data.days[0] && (
-                  <span>
-                    Sonnenaufgang {data.days[0].sunrise.slice(11, 16)} · Sonnenuntergang {data.days[0].sunset.slice(11, 16)}
-                  </span>
-                )}
+            <div className="osone-wx-top">
+              <div className="osone-wx-now">
+                <strong>{deg(n.temperature)}</strong>
+                <div>
+                  <b>{weatherWord(n.code)}</b>
+                  <span>gefühlt {deg(n.feels)}</span>
+                  {data.days[0] && (
+                    <span>
+                      Sonne {data.days[0].sunrise.slice(11, 16)} – {data.days[0].sunset.slice(11, 16)} Uhr
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="osone-wx-station">
+                <StationValue label="Luftdruck" value={String(Math.round(n.pressure))} unit="hPa" note={`${trend} (${n.pressureTrend > 0 ? "+" : ""}${one(n.pressureTrend)} in 3 Std.)`} />
+                <StationValue label="Wind" value={String(Math.round(n.wind))} unit="km/h" note={`aus ${compass(n.windDirection)} · Böen ${Math.round(n.gusts)} km/h`}>
+                  <WindRose from={n.windDirection} />
+                </StationValue>
+                <StationValue label="Luftfeuchte" value={String(Math.round(n.humidity))} unit="%" note={`Taupunkt ${deg(n.dewPoint)}`} />
+                <StationValue label="Bewölkung" value={String(Math.round(n.clouds))} unit="%" note={`Sicht ${one(n.visibility)} km`} />
+                <StationValue label="Niederschlag" value={one(n.rain)} unit="mm" note={data.days[0] ? `heute ${one(data.days[0].rain)} mm · ${Math.round(data.days[0].rainChance)} % Risiko` : undefined} />
+                <StationValue label="UV-Index" value={one(n.uv)} note={`${uvWord(n.uv)}${data.days[0] ? ` · heute bis ${one(data.days[0].uvMax)}` : ""}`} />
+                <StationValue label="Sonnenschein" value={data.days[0] ? one(data.days[0].sunshine) : "–"} unit="Std." note="heute erwartet" />
+                <StationValue label="Gefühlt" value={deg(n.feels)} note={n.feels < n.temperature - 1 ? "kälter durch Wind" : n.feels > n.temperature + 1 ? "wärmer durch Feuchte" : "wie gemessen"} />
               </div>
             </div>
-            <div className="osone-wx-hours">
-              {data.hours.map((h) => (
-                <div key={h.time}>
-                  <small>{hour(h.time)}</small>
-                  <b>{deg(h.temperature)}</b>
-                  <span>{weatherWord(h.code)}</span>
-                  <small>{Math.round(h.rainChance)} % Regen</small>
-                </div>
-              ))}
-            </div>
+
+            <div className="osone-day-title">Die nächsten 24 Stunden · Temperatur und Regenrisiko</div>
+            <HoursChart hours={data.hours} />
+
+            <div className="osone-day-title">Sieben Tage</div>
             <div className="osone-wx-days">
               {data.days.map((d, i) => (
                 <div key={d.date}>
@@ -493,7 +614,9 @@ function WeatherView({ onBack, preview }: { onBack: () => void; preview: boolean
                   <span>
                     {deg(d.max)} / {deg(d.min)}
                   </span>
-                  <small>{d.rain > 0 ? `${d.rain.toFixed(1)} mm` : "trocken"}</small>
+                  <small>{d.rain > 0 ? `${one(d.rain)} mm` : "trocken"}</small>
+                  <small>{Math.round(d.rainChance)} % Regen</small>
+                  <small>{one(d.sunshine)} Std. Sonne</small>
                 </div>
               ))}
             </div>

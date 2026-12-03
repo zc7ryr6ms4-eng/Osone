@@ -518,3 +518,28 @@ input::placeholder { color: var(--on-coral-faint); }
   border: 1px solid rgba(255, 253, 249, 0.55);
 }
 .osone-chat-form input { background: rgba(255, 253, 249, 0.8); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+
+/* Dein Wetter (0.6.1): station values, a 24-hour curve, seven days */
+.osone-weather-view > * { max-width: 1180px; }
+.osone-wx-top { display: grid; grid-template-columns: auto 1fr; gap: 26px; align-items: start; }
+.osone-wx-now { align-self: center; }
+.osone-wx-station { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.osone-wx-tile { display: grid; gap: 2px; align-content: start; padding: 10px 12px; border-radius: 12px; background: rgba(56, 40, 30, 0.06); }
+.osone-wx-tile small { font: 500 10.5px var(--font-sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-dim); }
+.osone-wx-tile > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; }
+.osone-wx-tile strong { font: 300 28px/1.1 var(--font-sans); }
+.osone-wx-tile strong span { margin-left: 4px; font: 400 12px var(--font-sans); color: var(--ink-dim); }
+.osone-wx-tile em { font-style: normal; font-size: 12px; color: var(--ink-dim); }
+.osone-wx-rose circle { fill: none; stroke: rgba(56, 40, 30, 0.25); stroke-width: 1.2; }
+.osone-wx-rose text { font: 500 8px var(--font-sans); fill: var(--ink-dim); }
+.osone-wx-rose .arrow { fill: var(--coral); }
+.osone-wx-chart { width: 100%; height: auto; display: block; }
+.osone-wx-chart text { font: 400 11px var(--font-sans); fill: var(--ink-dim); }
+.osone-wx-chart .value { fill: var(--ink); font-weight: 600; }
+.osone-wx-chart .grid { stroke: rgba(56, 40, 30, 0.12); stroke-width: 1; }
+.osone-wx-chart .rain { fill: rgba(70, 130, 180, 0.28); }
+.osone-wx-chart .temp { fill: none; stroke: var(--coral); stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
+.osone-wx-chart .dot { fill: var(--paper); stroke: var(--coral); stroke-width: 2; }
+.osone-wx-days > div { grid-template-columns: 110px 1fr 80px 70px 90px 110px; }
+.osone-weather-view .osone-day-title { margin: 6px 0 0; }
+@media (max-width: 1000px) { .osone-wx-top { grid-template-columns: 1fr; } .osone-wx-station { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
