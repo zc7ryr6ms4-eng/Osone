@@ -114,15 +114,22 @@ export function HomeSurface({
 
         {/* The horizon line: always between the line above (her work, or the calm sentence) and the
             suggestions below. It is part of the layout, so it keeps its place at every window size. */}
-        <div
-          data-home="line"
-          style={{
-            width: "100vw",
-            height: 1,
-            background: "linear-gradient(90deg, transparent 5%, rgba(255,253,249,0.22) 50%, transparent 95%)",
-            pointerEvents: "none",
-          }}
-        />
+        <div style={{ position: "relative", width: "100%", height: 1 }}>
+          {/* As wide as the window, but outside the layout's width, so it cannot push the rows sideways. */}
+          <div
+            data-home="line"
+            style={{
+              position: "absolute",
+              top: 0,
+              left: "50%",
+              width: "100vw",
+              height: 1,
+              transform: "translateX(-50%)",
+              background: "linear-gradient(90deg, transparent 5%, rgba(255,253,249,0.22) 50%, transparent 95%)",
+              pointerEvents: "none",
+            }}
+          />
+        </div>
 
         <div data-home="below">
         <SayChips

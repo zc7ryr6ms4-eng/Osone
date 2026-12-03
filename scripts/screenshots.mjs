@@ -97,8 +97,18 @@ for (const [width, height] of [[1024, 640], [1280, 720], [1440, 810], [1920, 108
     const name = `07-home-${width}x${height}${variant.includes("calm") ? "-ruhig" : ""}`;
     await page.screenshot({ path: join(outDir, `${name}.png`) });
     const between = above && line && below && above.y + above.height + 8 <= line.y && line.y + 8 <= below.y;
-    console.log(`${name}: above ends ${Math.round(above.y + above.height)}, line ${Math.round(line.y)}, below starts ${Math.round(below.y)} -> ${between ? "between" : "NOT between"}`);
-    if (!between) failed.push(name);
+    // Looking at the pictures showed a second fault a height check cannot see: the rows pushed sideways.
+    const centre = (b) => b.x + b.width / 2;
+    const centred = Math.abs(centre(above) - width / 2) <= 2 && Math.abs(centre(below) - width / 2) <= 2 && Math.abs(centre(line) - width / 2) <= 2;
+    const inside = below.x >= 0 && below.x + below.width <= width && above.x >= 0 && above.x + above.width <= width;
+    const fullWidth = Math.abs(line.width - width) <= 2;
+    const good = between && centred && inside && fullWidth;
+    console.log(
+      `${name}: above ends ${Math.round(above.y + above.height)}, line ${Math.round(line.y)}, below starts ${Math.round(below.y)} -> ` +
+        `${between ? "between" : "NOT between"}, ${centred ? "centred" : `NOT centred (rows at ${Math.round(centre(above))}/${Math.round(centre(below))}, window centre ${width / 2})`}, ` +
+        `${inside ? "inside the window" : "NOT inside the window"}, ${fullWidth ? "line spans the window" : `line is ${Math.round(line.width)} wide`}`,
+    );
+    if (!good) failed.push(name);
     await page.close();
   }
 }

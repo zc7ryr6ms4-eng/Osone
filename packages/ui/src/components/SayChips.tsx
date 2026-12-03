@@ -8,7 +8,7 @@ interface Props {
 export function SayChips({ chips, onSay }: Props) {
   if (!chips.length) return null;
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 12 }} className="osone-fade">
+    <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 12, maxWidth: "100%" }} className="osone-fade">
       <span className="osone-label" style={{ fontSize: 11, color: "var(--on-coral-dim)", marginRight: 4 }}>
         Sag
       </span>

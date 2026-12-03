@@ -481,3 +481,7 @@ input::placeholder { color: var(--on-coral-faint); }
 @media (prefers-reduced-motion: reduce) {
   .osone-gear, .osone-mic.on .osone-mic-grille { animation: none; }
 }
+
+/* The tab bar keeps clear of the microphone on its right and scrolls sideways in a narrow window. */
+.osone-dock { left: 16px; right: 168px; transform: none; margin: 0 auto; width: fit-content; max-width: calc(100vw - 184px); overflow-x: auto; scrollbar-width: none; }
+.osone-dock::-webkit-scrollbar { display: none; }
