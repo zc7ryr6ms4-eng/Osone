@@ -504,6 +504,127 @@ def find_desktop_id(candidates: tuple[str, ...] | list[str]) -> str | None:
     return None
 
 
+# ---- Programs installed on this computer ----
+
+PROGRAM_GROUPS = ("mail", "browser", "office", "media", "graphics", "dev", "system", "tools", "games")
+# First match decides. The names are the categories of the freedesktop menu standard.
+_GROUP_RULES: tuple[tuple[str, frozenset[str]], ...] = (
+    ("mail", frozenset({"Email"})),
+    ("browser", frozenset({"WebBrowser"})),
+    ("games", frozenset({"Game"})),
+    ("office", frozenset({"Office", "Calendar", "WordProcessor", "Spreadsheet", "Presentation", "Viewer", "ContactManagement"})),
+    ("media", frozenset({"AudioVideo", "Audio", "Video", "Player", "Recorder", "Music", "TV"})),
+    ("graphics", frozenset({"Graphics", "Photography", "2DGraphics", "RasterGraphics", "VectorGraphics", "Scanning"})),
+    ("dev", frozenset({"Development", "IDE", "TerminalEmulator"})),
+    ("system", frozenset({"System", "Settings", "FileManager", "PackageManager", "Monitor", "Security", "HardwareSettings"})),
+)
+_DESKTOP_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
+
+
+def program_group(categories: list[str]) -> str:
+    have = set(categories)
+    for group, names in _GROUP_RULES:
+        if have & names:
+            return group
+    return "tools"
+
+
+def parse_desktop_entry(text: str) -> dict[str, str]:
+    """The [Desktop Entry] part of a .desktop file as a dict; a German name wins over the plain one."""
+    entry: dict[str, str] = {}
+    inside = False
+    for raw in text.splitlines():
+        line = raw.strip()
+        if line.startswith("["):
+            inside = line == "[Desktop Entry]"
+            continue
+        if not inside or not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        entry[key.strip()] = value.strip()
+    name = entry.get("Name[de]") or entry.get("Name[de_DE]") or entry.get("Name") or ""
+    entry["_name"] = name
+    return entry
+
+
+def _shown_here(entry: dict[str, str]) -> bool:
+    if entry.get("Type", "Application") != "Application" or not entry.get("_name") or not entry.get("Exec"):
+        return False
+    if entry.get("NoDisplay", "").lower() == "true" or entry.get("Hidden", "").lower() == "true":
+        return False
+    desktops = {d for d in os.environ.get("XDG_CURRENT_DESKTOP", "ubuntu:GNOME").split(":") if d}
+    only = {d for d in entry.get("OnlyShowIn", "").split(";") if d}
+    never = {d for d in entry.get("NotShowIn", "").split(";") if d}
+    if only and not (only & desktops):
+        return False
+    return not (never & desktops)
+
+
+def installed_programs() -> list[dict[str, str]]:
+    """Every program the app menu would show, read fresh from the .desktop files each time it is called."""
+    found: dict[str, dict[str, str]] = {}
+    for d in _app_dirs():
+        try:
+            files = sorted(d.glob("*.desktop"))
+        except OSError:
+            continue
+        for f in files:
+            ident = f.name[: -len(".desktop")]
+            if ident in found or not _DESKTOP_ID.match(ident):
+                continue  # an earlier folder (the user's own) overrides a later one
+            try:
+                entry = parse_desktop_entry(f.read_text(encoding="utf-8", errors="replace"))
+            except OSError:
+                continue
+            if not _shown_here(entry):
+                found[ident] = {}
+                continue
+            if ident.lower().startswith("osone"):
+                found[ident] = {}
+                continue
+            cats = [c for c in entry.get("Categories", "").split(";") if c]
+            found[ident] = {"id": ident, "name": entry["_name"], "group": program_group(cats)}
+    items = [v for v in found.values() if v]
+    items.sort(key=lambda a: (PROGRAM_GROUPS.index(a["group"]), a["name"].casefold()))
+    return items
+
+
+class ProgramStore:
+    """Remembers which programs were there at the last start, so new ones can be pointed out."""
+
+    def __init__(self, state_dir: Path) -> None:
+        self.path = state_dir / "programs.json"
+        self.new: set[str] = set()
+        self.scanned = False
+
+    def scan(self) -> list[dict[str, Any]]:
+        items = installed_programs()
+        ids = {a["id"] for a in items}
+        if not self.scanned:
+            self.scanned = True
+            try:
+                known = set(json.loads(self.path.read_text(encoding="utf-8")).get("ids", []))
+                self.new = ids - known
+            except (OSError, ValueError, AttributeError):
+                self.new = set()  # first start: nothing counts as new
+            try:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                self.path.write_text(json.dumps({"ids": sorted(ids)}), encoding="utf-8")
+            except OSError:
+                pass
+        return [{**a, "new": a["id"] in self.new} for a in items]
+
+
+def start_program(desktop_id: str) -> dict[str, Any]:
+    """Start one of the listed programs the way the app menu does. Only ids from the list are accepted."""
+    match = next((a for a in installed_programs() if a["id"] == desktop_id), None)
+    if match is None:
+        return {"ok": False, "message": "Dieses Programm steht nicht in der Liste."}
+    if launch_app(desktop_id):
+        return {"ok": True, "message": f"{match['name']} wird geöffnet."}
+    return {"ok": False, "message": f"{match['name']} ließ sich nicht starten."}
+
+
 def _desktop_env() -> dict[str, str]:
     """The service's environment plus the desktop session's, so started apps find the screen."""
     env = dict(os.environ)

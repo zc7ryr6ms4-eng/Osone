@@ -322,3 +322,52 @@ def test_the_window_is_told_while_osone_is_online(client, monkeypatch):
     c.post("/osone/local/online", json={"active": True})
     c.post("/osone/local/online", json={"active": False})
     assert sent == [True, False, True, False]
+
+
+def _desktop(folder, ident, body):
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{ident}.desktop").write_text("[Desktop Entry]\nType=Application\n" + body, encoding="utf-8")
+
+
+def test_installed_programs_are_listed_by_group_and_new_ones_marked(tmp_path, monkeypatch):
+    apps = tmp_path / "apps"
+    own = tmp_path / "own"
+    monkeypatch.setattr(L, "_app_dirs", lambda: [own, apps])
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "ubuntu:GNOME")
+    _desktop(apps, "firefox", "Name=Firefox\nExec=firefox %u\nCategories=Network;WebBrowser;\n")
+    _desktop(apps, "thunderbird", "Name=Thunderbird Mail\nName[de]=Thunderbird\nExec=thunderbird\nCategories=Network;Email;\n")
+    _desktop(apps, "writer", "Name=Writer\nExec=soffice --writer\nCategories=Office;WordProcessor;\n[Desktop Action New]\nName=Neu\nExec=x\n")
+    _desktop(apps, "hidden", "Name=Versteckt\nExec=x\nNoDisplay=true\n")
+    _desktop(apps, "kde-only", "Name=Nur KDE\nExec=x\nOnlyShowIn=KDE;\n")
+    _desktop(apps, "calc", "Name=Rechner\nExec=calc\nCategories=Utility;\n")
+    _desktop(own, "calc", "Name=Rechner\nExec=calc\nHidden=true\n")  # the user removed it from the menu
+    _desktop(apps, "osone", "Name=OSone\nExec=osone\n")
+
+    items = L.installed_programs()
+    assert [(a["id"], a["name"], a["group"]) for a in items] == [
+        ("thunderbird", "Thunderbird", "mail"),
+        ("firefox", "Firefox", "browser"),
+        ("writer", "Writer", "office"),
+    ]
+
+    store = L.ProgramStore(tmp_path / "state")
+    assert not any(a["new"] for a in store.scan())  # first start: nothing is new
+
+    _desktop(apps, "gimp", "Name=GIMP\nExec=gimp\nCategories=Graphics;\n")
+    assert [a["id"] for a in store.scan()] == ["thunderbird", "firefox", "writer", "gimp"]  # seen at once
+    again = L.ProgramStore(tmp_path / "state")  # the next start
+    _desktop(apps, "vlc", "Name=VLC\nExec=vlc\nCategories=AudioVideo;Player;\n")
+    assert {a["id"] for a in again.scan() if a["new"]} == {"gimp", "vlc"}
+    assert {a["id"] for a in again.scan() if a["new"]} == {"gimp", "vlc"}  # stays marked until the next start
+
+
+def test_only_listed_programs_can_be_started(tmp_path, monkeypatch):
+    apps = tmp_path / "apps"
+    monkeypatch.setattr(L, "_app_dirs", lambda: [apps])
+    _desktop(apps, "firefox", "Name=Firefox\nExec=firefox\nCategories=WebBrowser;\n")
+    started = []
+    monkeypatch.setattr(L, "launch_app", lambda ident, command=None: started.append(ident) or True)
+    assert L.start_program("firefox")["ok"] is True
+    assert L.start_program("../../bin/sh")["ok"] is False
+    assert L.start_program("nicht-da")["ok"] is False
+    assert started == ["firefox"]

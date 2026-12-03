@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 0.6.1 · 3. Dezember 2026
+Stand: Version 0.7.0 · 3. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch, läuft mit lokaler KI auf deinem Rechner und kann
@@ -23,7 +23,7 @@ liegt im privaten GitHub-Repo `zc7ryr6ms4-eng/Osone`.
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_0.6.1_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_0.7.0_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -67,7 +67,7 @@ In dieser Reihenfolge stehen sie in der Leiste unten:
 | 7 | Post | Posteingang des IONOS-Kontos, ungelesene hervorgehoben. Nur lesend. |
 | 8 | Gedächtnis | Was One sich merkt; Einträge hinzufügen und löschen. Das Modell bekommt sie bei jeder Antwort mit. |
 | 9 | Deine Photos | Bildbibliothek für `/run/media/tuxlux/Volume/bilder 2026` samt Unterordnern: Raster, Lupe mit Filmstreifen, Pfeiltasten. Ein Klick auf den Pfad wählt einen anderen Ordner. |
-| 10 | Apps | E-Mail, Kalender, Nachrichten, Spotify, Browser, jeweils mit eigenem Symbol (siehe Abschnitt 5). |
+| 10 | Apps | E-Mail, Kalender, Nachrichten, Spotify, Browser, jeweils mit eigenem Symbol (siehe Abschnitt 5). Darunter, nach einem Trennstrich, alle Programme dieses Rechners nach Gruppen. |
 | 11 | Office | Euro-Office in OSone: Texte, Tabellen, Präsentationen und PDFs aus `Dokumente/OSone` (siehe Abschnitt 6). |
 | 12 | Browser | Der Browser in OSone. |
 
@@ -109,6 +109,15 @@ sind in den OSone-Farben gehalten. Die Symbole in Apps sind eigene Zeichnungen, 
 Port 993 sind voreingestellt) → „Anmelden". Gespeichert wird nur bei erfolgreicher Anmeldung, in
 `~/.osone/mail.json`, nur für dich lesbar. Das Postfach wird schreibgeschützt geöffnet: nichts
 wird gesendet, verschoben, gelöscht oder als gelesen markiert.
+
+**Programme auf diesem Rechner:** Im Reiter Apps steht unter einem Trennstrich jedes Programm,
+das auch das Ubuntu-Menü zeigt, sortiert nach Gruppen: E-Mail, Browser, Office, Musik & Video,
+Grafik & Photos, Entwicklung, System, Zubehör, Spiele. Jedes Programm hat ein rundes
+Milchglas-Symbol mit der OSone-Zeichnung seiner Gruppe und den Namen darunter. Ein Klick auf das
+Symbol startet das Programm in seinem eigenen Fenster. Die Liste wird bei jedem Start von OSone
+und bei jedem Öffnen des Reiters neu eingelesen; was seit dem letzten Start dazugekommen ist,
+trägt die Marke „neu". Gelesen werden nur die Menüeinträge (`.desktop`-Dateien); gestartet werden
+kann nur, was in der Liste steht.
 
 **Spotify:** gesteuert wird die installierte, angemeldete Spotify-App. Einen bestimmten Titel
 oder eine Playlist per Sprache auswählen geht damit nicht.
@@ -161,6 +170,8 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
   Rechner und wird im Fenster nie angezeigt. Er gehört nicht in Chats oder ins Repo.
 - **Status:** Ollama, KI-Modell, Sprache, Audio; aktualisiert sich alle paar Sekunden.
 - **OSone beenden.**
+- **Ursprung:** ganz unten stehen der erste Entwickler Nick Vasilescu (GitHub `nickvasilescu`,
+  Ursprungsprojekt `os1-her`, MIT-Lizenz) und der Dank an ihn.
 
 ## 9. Wo was liegt
 
@@ -169,7 +180,7 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
 | `/opt/OSone` | das Programm |
 | `~/.local/share/osone` | Dienste, Sprachmodelle, Protokolle |
 | `~/.config/osone` | Verbindungsdaten der App |
-| `~/.osone` | Profil, Gedächtnis, Mail-Zugang (`mail.json`), KI-Wahl (`brain.json`), Bildordner (`photos.json`) |
+| `~/.osone` | Profil, Gedächtnis, Mail-Zugang (`mail.json`), KI-Wahl (`brain.json`), Bildordner (`photos.json`), bekannte Programme (`programs.json`) |
 | `~/.cache/osone/thumbs` | Vorschaubilder |
 | `Dokumente/OSone` | deine Office-Dokumente |
 
@@ -222,6 +233,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.3.1 | Post zeigt das IONOS-Postfach, Dateimanager, Bildbibliothek, Gedächtnis-Graph, Gespräch als Text, Reiter Browser, Kalender-App öffnen |
 | 0.4.1 | Start als maximiertes Fenster statt Vollbild |
 | 0.6.1 | Milchglas für alle Karten, Symbole in Apps, Dein Tag mit Tag links und Woche rechts samt Frage zum Kalender, Stationswerte und 24-Stunden-Kurve in Dein Wetter, Deine Photos im OSone-Design, alle Vorschläge auf Start in einer Zeile |
+| 0.7.0 | Apps: alle Programme des Rechners nach Gruppen mit OSone-Symbol als Startknopf, neue Programme werden bei jedem Start erkannt und markiert; Einstellungen: Ursprung und Dank an Nick Vasilescu |
 | 0.6.0 | Wetter automatisch neben Tag und Uhrzeit, Ort in den Einstellungen, neue Reihenfolge und Namen der Reiter, „Mein Ubuntu" und „Stimme" in den Einstellungen, Dein Tag von 08:00 bis 24:00 Uhr, Zahnrad bei Einstellungen, Mikrofon-Symbol mit Signalstärke, Linie auf Start immer zwischen den beiden Zeilen, Schwarm in den OSone-Farben |
 | 0.5.1 | Reiter Wetter, Euro-Office in eigenem Fenster, One antwortet wieder auf alles ohne Namen (Namen-Regel, Mute und Computer entfernt), Funktionsprüfung aller Reiter im Bau |
 | 0.5.0 | Reiter Office mit Euro-Office, Internet-Anzeige oben rechts, One tritt dem Gespräch immer bei (auch bei hoher Prozessorlast), Korrektur im Reiter Karten, Test des echten Fensters im Bau |

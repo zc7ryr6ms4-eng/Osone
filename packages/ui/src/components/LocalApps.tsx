@@ -157,6 +157,16 @@ export function AppsSurface({
     return () => window.clearInterval(t);
   }, [refresh, loadCalendar]);
 
+  // The programs on this computer are read anew each time OSone starts and each time this tab opens.
+  const [programs, setPrograms] = useState<InstalledApp[]>(preview ? SAMPLE_INSTALLED : []);
+  const [programNote, setProgramNote] = useState("");
+  useEffect(() => {
+    if (preview) return;
+    void api("GET", "programs").then((r) => {
+      if (r?.ok) setPrograms((r.items as InstalledApp[]) ?? []);
+    });
+  }, [api, preview]);
+
   const run = async (key: string, fn: () => Promise<void>) => {
     if (preview) return;
     setBusy(key);
@@ -214,6 +224,12 @@ export function AppsSurface({
       const r = await api("POST", "calendar/open");
       say("calendar", r ? String(r.message ?? "") : "OSone antwortet gerade nicht.");
     });
+
+  const startProgram = (app: InstalledApp) => {
+    if (preview) return;
+    setProgramNote(`${app.name} wird geöffnet …`);
+    void api("POST", "programs/start", { id: app.id }).then((r) => setProgramNote(r ? String(r.message ?? "") : "OSone antwortet gerade nicht."));
+  };
 
   const mail = overview?.mail;
   const player = overview?.music;
@@ -372,9 +388,7 @@ export function AppsSurface({
           </form>
           <small className="osone-app-note">Per Sprache: „Such im Internet nach …“ oder „Öffne n-tv.de“. One fragt vorher.</small>
         </Card>
-        {preview && /applist=([ab])/.test(window.location.hash) && (
-          <InstalledApps apps={SAMPLE_INSTALLED} variant={/applist=([ab])/.exec(window.location.hash)![1]} onStart={() => undefined} />
-        )}
+        {programs.length > 0 && <InstalledApps apps={programs} note={programNote} onStart={startProgram} />}
       </div>
 
       <div className="osone-apps-foot">
@@ -384,10 +398,10 @@ export function AppsSurface({
   );
 }
 
-/* ---- Installed programs (layout preview) ---- */
+/* ---- Programs installed on this computer ---- */
 
 type AppGroup = "mail" | "browser" | "office" | "media" | "graphics" | "dev" | "system" | "tools" | "games";
-interface InstalledApp { id: string; name: string; group: AppGroup }
+interface InstalledApp { id: string; name: string; group: AppGroup; new?: boolean }
 
 const GROUP_NAMES: Record<AppGroup, string> = {
   mail: "E-Mail",
@@ -412,7 +426,7 @@ const SAMPLE_INSTALLED: InstalledApp[] = [
   ["Dateien", "system"], ["Einstellungen", "system"], ["Systemüberwachung", "system"], ["Software", "system"], ["Laufwerke", "system"],
   ["Taschenrechner", "tools"], ["Texteditor", "tools"], ["Uhren", "tools"], ["Bildschirmfoto", "tools"],
   ["Mahjongg", "games"], ["Minen", "games"],
-].map(([name, group]) => ({ id: String(name), name: String(name), group: group as AppGroup }));
+].map(([name, group]) => ({ id: String(name), name: String(name), group: group as AppGroup, new: name === "Darktable" }));
 
 /** Own drawings, one per group. */
 function GroupSymbol({ group, size = 24 }: { group: AppGroup; size?: number }) {
@@ -434,19 +448,19 @@ function GroupSymbol({ group, size = 24 }: { group: AppGroup; size?: number }) {
   );
 }
 
-function initials(name: string): string {
-  const words = name.split(/\s+/).filter(Boolean);
-  return (words.length > 1 ? words[0][0] + words[1][0] : name.slice(0, 2)).replace(/^./, (c) => c.toUpperCase());
-}
-
 /** All programs on this computer, sorted by group. The symbol is the start button. */
-function InstalledApps({ apps, variant, onStart }: { apps: InstalledApp[]; variant: string; onStart: (app: InstalledApp) => void }) {
+function InstalledApps({ apps, note, onStart }: { apps: InstalledApp[]; note: string; onStart: (app: InstalledApp) => void }) {
   const groups = GROUP_ORDER.map((g) => ({ g, items: apps.filter((a) => a.group === g) })).filter((x) => x.items.length);
   return (
-    <section className={`osone-installed osone-installed-${variant}`}>
+    <section className="osone-installed">
       <div className="osone-installed-rule">
         <span>Programme auf diesem Rechner</span>
       </div>
+      {note && (
+        <div className="osone-installed-note" role="status">
+          {note}
+        </div>
+      )}
       <div className="osone-installed-groups">
         {groups.map(({ g, items }) => (
           <div className="osone-installed-group" key={g}>
@@ -457,7 +471,10 @@ function InstalledApps({ apps, variant, onStart }: { apps: InstalledApp[]; varia
             <div className="osone-installed-tiles">
               {items.map((a) => (
                 <button type="button" key={a.id} className="osone-installed-tile" title={`${a.name} starten`} onClick={() => onStart(a)}>
-                  <span className="osone-installed-badge">{variant === "b" ? <b>{initials(a.name)}</b> : <GroupSymbol group={a.group} size={26} />}</span>
+                  <span className="osone-installed-badge">
+                    <GroupSymbol group={a.group} size={26} />
+                    {a.new && <i>neu</i>}
+                  </span>
                   <span className="osone-installed-name">{a.name}</span>
                 </button>
               ))}

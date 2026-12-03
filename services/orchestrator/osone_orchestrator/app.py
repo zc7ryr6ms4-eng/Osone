@@ -59,6 +59,7 @@ VNC_UPSTREAM_WS = os.environ.get("OSONE_VNC_UPSTREAM_WS", "ws://127.0.0.1:6080/w
 store = OsoneStore(STATE_DIR)
 brain_store = BrainSettingsStore(STATE_DIR)
 mail_store = local_apps.MailStore(STATE_DIR)
+program_store = local_apps.ProgramStore(STATE_DIR)
 photo_store = local_apps.PhotoStore(STATE_DIR)
 THUMB_DIR = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "osone" / "thumbs"
 _thumb_slots = asyncio.Semaphore(3)
@@ -227,6 +228,10 @@ class MailLogin(BaseModel):
 
 class MusicAction(BaseModel):
     action: str
+
+
+class ProgramStart(BaseModel):
+    id: str
 
 
 class BrowserRequest(BaseModel):
@@ -578,6 +583,18 @@ async def local_photo_thumb(path: str) -> FileResponse:
     async with _thumb_slots:
         thumb = await asyncio.to_thread(local_apps.photo_thumb, full, THUMB_DIR)
     return FileResponse(thumb, headers={"Cache-Control": "private, max-age=86400"})
+
+
+@app.get("/osone/local/programs", dependencies=authed)
+async def local_programs() -> dict[str, Any]:
+    """The programs installed on this computer, read fresh; new ones since the last start are marked."""
+    items = await asyncio.to_thread(program_store.scan)
+    return {"ok": True, "items": items}
+
+
+@app.post("/osone/local/programs/start", dependencies=authed)
+async def local_program_start(req: ProgramStart) -> dict[str, Any]:
+    return await asyncio.to_thread(local_apps.start_program, req.id.strip())
 
 
 @app.post("/osone/local/files", dependencies=authed)
