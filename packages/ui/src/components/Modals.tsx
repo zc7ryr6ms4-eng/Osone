@@ -181,6 +181,8 @@ export function AmbientDock({
   onDay,
   officeOpen = false,
   onOffice,
+  weatherOpen = false,
+  onWeather,
 }: {
   active: ActiveSurface;
   onSelect: (s: ActiveSurface) => void;
@@ -190,6 +192,8 @@ export function AmbientDock({
   onDay?: () => void;
   officeOpen?: boolean;
   onOffice?: () => void;
+  weatherOpen?: boolean;
+  onWeather?: () => void;
 }) {
   return (
     <nav className="osone-dock" aria-label="OSone-Oberflächen">
@@ -197,12 +201,17 @@ export function AmbientDock({
         <button
           key={item.surface}
           type="button"
-          data-active={active === item.surface && !browserOpen && !dayOpen && !officeOpen}
+          data-active={active === item.surface && !browserOpen && !dayOpen && !officeOpen && !weatherOpen}
           onClick={() => onSelect(item.surface)}
         >
           {item.label}
         </button>
       ))}
+      {onWeather && (
+        <button type="button" data-active={weatherOpen} onClick={onWeather}>
+          Wetter
+        </button>
+      )}
       {onOffice && (
         <button type="button" data-active={officeOpen} onClick={onOffice}>
           Office

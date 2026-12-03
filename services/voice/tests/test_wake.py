@@ -57,3 +57,13 @@ def test_a_name_from_the_settings_is_used_and_heard_loosely():
     assert gate.hear("Samanta, wie geht es dir?", "Samantha").kind == "pass"
     assert gate.hear("One, wie geht es dir?", "Samantha").kind == "ignore"
     assert strip_name("Hallo Welt", "Samantha") == (False, "Hallo Welt")
+
+
+@pytest.mark.parametrize("said", ["Ohne, wie spät ist es?", "1, spiel Musik", "Eins, was steht heute an?", "On, gute Nacht"])
+def test_misheard_name_at_the_start_still_counts(said):
+    assert WakeGate().hear(said, "One").kind == "pass"
+
+
+@pytest.mark.parametrize("said", ["Wann kommt der Bus?", "Das geht nicht ohne dich", "Ohne", "Ich nehme eins davon"])
+def test_similar_words_elsewhere_do_not_wake_her(said):
+    assert WakeGate().hear(said, "One").kind == "ignore"

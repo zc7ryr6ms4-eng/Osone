@@ -325,15 +325,15 @@ def editor_page(config: dict[str, Any], server: str) -> str:
     """The page shown in the Office tab: it loads the editor from the document server."""
     blob = json.dumps(config).replace("</", "<\\/")
     return f"""<!doctype html>
-<html lang="de"><head><meta charset="utf-8"><title>{json.dumps(config["document"]["title"])[1:-1]}</title>
-<style>html,body{{margin:0;height:100%;background:#f4f4f4;font:15px system-ui,sans-serif;color:#333}}#note{{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:24px}}</style>
+<html lang="de"><head><meta charset="utf-8"><title>{json.dumps(config["document"]["title"])[1:-1]} – OSone Office</title>
+<style>html,body{{margin:0;height:100%;background:#f4f4f4;font:15px system-ui,sans-serif;color:#333}}#editor,iframe{{height:100vh!important}}#note{{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:24px}}</style>
 </head><body><div id="editor"></div><div id="note">Euro-Office wird geladen …</div>
 <script src="{server}/web-apps/apps/api/documents/api.js"></script>
 <script>
   var note = document.getElementById("note");
   var config = {blob};
   config.events = {{
-    onAppReady: function () {{ note.remove(); document.title = "bereit: " + config.document.title; }},
+    onAppReady: function () {{ note.remove(); }},
     onDocumentReady: function () {{ document.body.dataset.ready = "1"; }},
     onError: function (e) {{ document.body.dataset.error = JSON.stringify(e && e.data); }}
   }};

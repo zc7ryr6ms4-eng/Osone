@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import time
 from collections.abc import AsyncIterable
 from typing import Any
 
@@ -55,6 +56,7 @@ class OneAgent(Agent):
         # Spoken turns: only with her name; "Mute" silences her until "Computer" (see wake.py).
         self._gate = WakeGate()
         self._assistant_name = "One"
+        self._last_hint = 0.0
         engine.work.narrate = self._narrate
 
     async def on_enter(self) -> None:
@@ -81,6 +83,19 @@ class OneAgent(Agent):
 
     # --- turn entry points (spoken turns + typed/tapped input share one path) ---
 
+    async def _say_why_ignored(self, text: str) -> None:
+        """Silence looks like a fault. So the window says, now and then, why nothing happened."""
+        now = time.monotonic()
+        if self._orch is None or now - self._last_hint < 20 or len(text.split()) < 2:
+            return
+        self._last_hint = now
+        hint = (
+            f"Stumm – sag „Computer“, damit {self._assistant_name} wieder zuhört."
+            if self._gate.muted
+            else f"Gehört, aber ohne „{self._assistant_name}“ – sag den Namen dazu, zum Beispiel: „{self._assistant_name}, wie spät ist es?“"
+        )
+        await self._orch.local("POST", "notice", json={"text": hint})
+
     def _awaiting_answer(self) -> bool:
         """She asked something and waits for a yes or no (going online, a helper's permission)."""
         return (self._apps is not None and self._apps.pending is not None) or self._engine.work.pending() is not None
@@ -90,6 +105,7 @@ class OneAgent(Agent):
         if not self._engine.first_meeting:  # at the first meeting she has no name yet
             heard = self._gate.hear(text, self._assistant_name, awaiting_answer=self._awaiting_answer())
             if heard.kind == "ignore":
+                await self._say_why_ignored(text)
                 raise StopResponse()
             if heard.kind == "mute":
                 await self._bus.set_chips(["Computer"])

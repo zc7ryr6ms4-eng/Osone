@@ -556,7 +556,6 @@ export function OfficeView({ api, onBack, preview = false }: { api: LocalApi; on
     preview ? { podman: true, image: true, running: true, ready: true, busy: "", message: "", folder: "/home/du/Dokumente/OSone" } : null,
   );
   const [files, setFiles] = useState<OfficeFile[]>(preview ? SAMPLE_OFFICE : []);
-  const [open, setOpen] = useState<{ url: string; name: string } | null>(null);
   const [note, setNote] = useState("");
 
   const refresh = useCallback(async () => {
@@ -577,8 +576,10 @@ export function OfficeView({ api, onBack, preview = false }: { api: LocalApi; on
   const openFile = async (path: string) => {
     if (preview) return;
     const r = await api("POST", "open", { path });
-    if (r?.url) setOpen({ url: String(r.url), name: String(r.name) });
-    else setNote("Das Dokument konnte nicht geöffnet werden.");
+    if (!r?.url) return setNote("Das Dokument konnte nicht geöffnet werden.");
+    // Each document gets a window of its own.
+    window.open(String(r.url), `osone-office-${path}`);
+    setNote(`„${String(r.name)}“ ist in einem eigenen Fenster geöffnet. Speichern: Strg+S oder das Fenster schließen.`);
   };
 
   const create = async (kind: string) => {
@@ -594,27 +595,6 @@ export function OfficeView({ api, onBack, preview = false }: { api: LocalApi; on
     const s = (await api("POST", what)) as OfficeStatus | null;
     if (s) setStatus(s);
   };
-
-  if (open) {
-    return (
-      <div className="osone-office editor">
-        <div className="osone-office-bar">
-          <strong>{open.name}</strong>
-          <span>Speichern: Strg+S · liegt in {status?.folder ?? "Dokumente/OSone"}</span>
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(null);
-              void refresh();
-            }}
-          >
-            Schließen
-          </button>
-        </div>
-        <iframe title={open.name} src={open.url} className="osone-office-frame" allow="clipboard-read; clipboard-write; fullscreen" />
-      </div>
-    );
-  }
 
   const state = !status
     ? "OSone antwortet gerade nicht."
@@ -686,7 +666,7 @@ export function OfficeView({ api, onBack, preview = false }: { api: LocalApi; on
       </div>
 
       <div className="osone-apps-foot">
-        Ordner: {status?.folder ?? "Dokumente/OSone"} · Euro-Office läuft nur auf diesem Rechner und nur, solange OSone offen ist.
+        Ordner: {status?.folder ?? "Dokumente/OSone"} · Dokumente öffnen in einem eigenen Fenster · Euro-Office läuft nur, solange OSone offen ist.
       </div>
     </div>
   );
