@@ -68,6 +68,11 @@ main() {
   fi
 
   echo "==> Einstellungen und Daten entfernen"
+  # Euro-Office: the container and its image (about 3 GB). Your documents in Dokumente/OSone stay.
+  if command -v podman >/dev/null 2>&1; then
+    podman rm -f osone-office >/dev/null 2>&1 || true
+    podman rmi ghcr.io/euro-office/documentserver:latest >/dev/null 2>&1 || true
+  fi
   rm -rf "$prefix" "$config/osone" "$config/OSone" "$HOME/.osone" "${XDG_CACHE_HOME:-$HOME/.cache}/osone"
 
   if [[ "$keep_app" != 1 ]] && dpkg -s osone >/dev/null 2>&1; then

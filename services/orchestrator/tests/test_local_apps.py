@@ -303,3 +303,22 @@ def test_calendar_notice_at_start_and_on_changes():
     more = [*items, {"title": "Kino", "start": "2026-12-05T20:00:00+01:00", "all_day": False}]
     assert L.calendar_notice(more, known, now)[0] == "Neu im Kalender: Kino (05.12.)"
     assert L.new_unread(None, [{"unread": True}]) == []
+
+
+def test_the_window_is_told_while_osone_is_online(client, monkeypatch):
+    import osone_orchestrator.app as app_module
+
+    c, _ = client
+    sent = []
+
+    async def record(event=None):
+        if event and event.get("type") == "online":
+            sent.append(event["active"])
+
+    monkeypatch.setattr(app_module.hub, "broadcast", record)
+    monkeypatch.setattr(L, "fetch_news", lambda limit: {"ok": True, "items": []})
+    c.get("/osone/local/news")
+    assert sent == [True, False]
+    c.post("/osone/local/online", json={"active": True})
+    c.post("/osone/local/online", json={"active": False})
+    assert sent == [True, False, True, False]

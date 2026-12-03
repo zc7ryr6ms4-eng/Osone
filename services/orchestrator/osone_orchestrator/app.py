@@ -7,6 +7,7 @@ Composio connector policy & triggers, Orgo VNC proxy, and Cua Driver outbound tu
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import hmac
 import json
@@ -18,6 +19,7 @@ import urllib.error
 import urllib.request
 import uuid
 from datetime import datetime
+from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
@@ -198,7 +200,8 @@ def patch_brain(req: BrainPatch) -> dict[str, Any]:
 
 @app.post("/osone/brain/test", dependencies=authed)
 async def test_brain() -> dict[str, Any]:
-    return await check_claude(brain_store.read())
+    async with going_online():
+        return await check_claude(brain_store.read())
 
 
 @app.post("/osone/dev/reset-onboarding", dependencies=authed)
@@ -249,7 +252,8 @@ async def local_mail_login(req: MailLogin) -> dict[str, Any]:
     """IMAP login as in a mail program. The login is tried once; it is only stored when it works."""
     cfg = {"host": req.host.strip() or local_apps.DEFAULT_IMAP_HOST, "port": req.port or local_apps.DEFAULT_IMAP_PORT,
            "user": req.user.strip(), "password": req.password}  # fmt: skip
-    result = await asyncio.to_thread(local_apps.check_mail, cfg)
+    async with going_online():
+        result = await asyncio.to_thread(local_apps.check_mail, cfg)
     if result["ok"]:
         mail_store.write(**cfg)
     return {**result, "mail": local_apps.mail_public(mail_store.read())}
@@ -263,7 +267,8 @@ def local_mail_logout() -> dict[str, Any]:
 
 async def _fetch_local_inbox(limit: int, *, show: bool) -> dict[str, Any]:
     """Read the IMAP inbox; with `show`, also put the result on the Post screen and open it."""
-    result = await asyncio.to_thread(local_apps.fetch_inbox, mail_store.read(), limit)
+    async with going_online():
+        result = await asyncio.to_thread(local_apps.fetch_inbox, mail_store.read(), limit)
     if show and result.get("ok"):
         store.set_inbox_items(local_apps.inbox_tiles(result["items"]))
         await hub.set_surface("inbox_cascade")
@@ -301,12 +306,40 @@ async def local_music(req: MusicAction) -> dict[str, Any]:
 @app.get("/osone/local/news", dependencies=authed)
 async def local_news(limit: int = 8) -> dict[str, Any]:
     """Headlines from n-tv.de. Goes online."""
-    return await asyncio.to_thread(local_apps.fetch_news, limit)
+    async with going_online():
+        return await asyncio.to_thread(local_apps.fetch_news, limit)
 
 
 @app.post("/osone/local/spotify", dependencies=authed)
 async def local_spotify() -> dict[str, Any]:
     return await asyncio.to_thread(local_apps.open_spotify)
+
+
+# The "Internet" indicator in the window: every trip online is announced while it lasts.
+_online = {"count": 0}
+
+
+@contextlib.asynccontextmanager
+async def going_online() -> AsyncIterator[None]:
+    _online["count"] += 1
+    await hub.broadcast({"type": "online", "active": True})
+    try:
+        yield
+    finally:
+        _online["count"] = max(0, _online["count"] - 1)
+        await hub.broadcast({"type": "online", "active": _online["count"] > 0})
+
+
+class OnlineReport(BaseModel):
+    active: bool
+
+
+@app.post("/osone/local/online", dependencies=authed)
+async def local_online(req: OnlineReport) -> dict[str, Any]:
+    """The voice worker reports when the online brain (Claude) is being asked."""
+    _online["count"] = max(0, _online["count"] + (1 if req.active else -1))
+    await hub.broadcast({"type": "online", "active": _online["count"] > 0})
+    return {"ok": True}
 
 
 # Regular checks while OSone is open, as the user asked: new mail every 30 minutes (a standing
@@ -318,7 +351,8 @@ _checks: dict[str, Any] = {"mail_last": None, "mail_known": None, "calendar_last
 async def check_mail_now() -> dict[str, Any]:
     if not local_apps.mail_public(mail_store.read())["configured"]:
         return {"ok": False, "new": 0}
-    result = await asyncio.to_thread(local_apps.fetch_inbox, mail_store.read(), 12)
+    async with going_online():
+        result = await asyncio.to_thread(local_apps.fetch_inbox, mail_store.read(), 12)
     if not result.get("ok"):
         return {"ok": False, "new": 0}
     fresh = local_apps.new_unread(_checks["mail_known"], result["items"])
@@ -386,7 +420,16 @@ async def office_status() -> dict[str, Any]:
 @app.post("/osone/office/setup", dependencies=authed)
 async def office_setup() -> dict[str, Any]:
     """Download Euro-Office (about 3 GB, goes online; started by the user) and start it."""
-    return await asyncio.to_thread(office_runtime.setup)
+    status = await asyncio.to_thread(office_runtime.setup)
+
+    async def while_downloading() -> None:
+        async with going_online():
+            while office_runtime.busy == "download":
+                await asyncio.sleep(2)
+
+    if status["busy"] == "download":
+        app.state.office_download = asyncio.create_task(while_downloading())
+    return status
 
 
 @app.post("/osone/office/start", dependencies=authed)

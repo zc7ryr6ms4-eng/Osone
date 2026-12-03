@@ -167,8 +167,16 @@ class OneAgent(Agent):
             if isinstance(m, llm.ChatMessage) and m.role in ("user", "assistant")
         ]
         note, self._next_note = self._next_note, None
-        async for chunk in self._brain.stream(history, note, await self._memory()):
-            yield chunk
+        memory = await self._memory()  # also applies the brain chosen in Einstellungen
+        online = not self._brain.settings.is_local and self._orch is not None
+        if online:
+            await self._orch.local("POST", "online", json={"active": True})  # the window shows "Internet"
+        try:
+            async for chunk in self._brain.stream(history, note, memory):
+                yield chunk
+        finally:
+            if online:
+                await self._orch.local("POST", "online", json={"active": False})
 
     async def transcription_node(self, text: AsyncIterable[str], model_settings: ModelSettings) -> AsyncIterable[str]:
         said = ""

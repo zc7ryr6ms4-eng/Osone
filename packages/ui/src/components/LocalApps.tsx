@@ -363,9 +363,22 @@ export function BrowserPanel({ url, onNavigate, onClose }: { url: string; onNavi
     const el = view.current;
     if (!el || !desktop) return;
     const onMove = () => setAddress(el.getURL());
+    let loading = false;
+    const count = (on: boolean) => {
+      if (on === loading) return;
+      loading = on;
+      window.dispatchEvent(new CustomEvent("osone-online", { detail: on ? 1 : -1 }));
+    };
+    const onStart = () => count(true);
+    const onStop = () => count(false);
+    el.addEventListener("did-start-loading", onStart);
+    el.addEventListener("did-stop-loading", onStop);
     el.addEventListener("did-navigate", onMove);
     el.addEventListener("did-navigate-in-page", onMove);
     return () => {
+      count(false);
+      el.removeEventListener("did-start-loading", onStart);
+      el.removeEventListener("did-stop-loading", onStop);
       el.removeEventListener("did-navigate", onMove);
       el.removeEventListener("did-navigate-in-page", onMove);
     };
@@ -520,6 +533,172 @@ export function DayView({ api, onBack, preview = false }: { api: LocalApi; onBac
       </div>
 
       <div className="osone-apps-foot">Aus dem Ubuntu-Kalender, nur lesend. Wird alle fünf Minuten neu gelesen.</div>
+    </div>
+  );
+}
+
+interface OfficeStatus { podman: boolean; image: boolean; running: boolean; ready: boolean; busy: string; message: string; folder: string }
+interface OfficeFile { path: string; name: string; folder: string; type: "word" | "cell" | "slide" | "pdf"; modified: string; size: number }
+
+const OFFICE_KIND: Record<OfficeFile["type"], string> = { word: "Text", cell: "Tabelle", slide: "Präsentation", pdf: "PDF" };
+const SAMPLE_OFFICE: OfficeFile[] = [
+  { path: "Brief an Anna.docx", name: "Brief an Anna.docx", folder: "", type: "word", modified: "2026-12-02T18:20:00+01:00", size: 18_400 },
+  { path: "Haushalt 2026.xlsx", name: "Haushalt 2026.xlsx", folder: "", type: "cell", modified: "2026-12-01T09:05:00+01:00", size: 9_200 },
+  { path: "Vortrag.pptx", name: "Vortrag.pptx", folder: "", type: "slide", modified: "2026-11-28T14:30:00+01:00", size: 240_000 },
+];
+
+/**
+ * Office: Euro-Office inside OSone. Documents are ordinary files in Dokumente/OSone; the editor
+ * comes from the Euro-Office document server, which runs on this computer while OSone is open.
+ */
+export function OfficeView({ api, onBack, preview = false }: { api: LocalApi; onBack: () => void; preview?: boolean }) {
+  const [status, setStatus] = useState<OfficeStatus | null>(
+    preview ? { podman: true, image: true, running: true, ready: true, busy: "", message: "", folder: "/home/du/Dokumente/OSone" } : null,
+  );
+  const [files, setFiles] = useState<OfficeFile[]>(preview ? SAMPLE_OFFICE : []);
+  const [open, setOpen] = useState<{ url: string; name: string } | null>(null);
+  const [note, setNote] = useState("");
+
+  const refresh = useCallback(async () => {
+    if (preview) return;
+    const s = (await api("GET", "status")) as OfficeStatus | null;
+    setStatus(s);
+    const f = await api("GET", "files");
+    if (f) setFiles((f.items as OfficeFile[]) ?? []);
+  }, [api, preview]);
+
+  useEffect(() => {
+    void refresh();
+    if (preview) return;
+    const t = window.setInterval(() => void refresh(), 4000);
+    return () => window.clearInterval(t);
+  }, [refresh, preview]);
+
+  const openFile = async (path: string) => {
+    if (preview) return;
+    const r = await api("POST", "open", { path });
+    if (r?.url) setOpen({ url: String(r.url), name: String(r.name) });
+    else setNote("Das Dokument konnte nicht geöffnet werden.");
+  };
+
+  const create = async (kind: string) => {
+    if (preview) return;
+    const r = await api("POST", "files", { kind });
+    if (!r?.path) return setNote("Das Dokument konnte nicht angelegt werden.");
+    await refresh();
+    await openFile(String(r.path));
+  };
+
+  const act = async (what: "setup" | "start" | "stop") => {
+    if (preview) return;
+    const s = (await api("POST", what)) as OfficeStatus | null;
+    if (s) setStatus(s);
+  };
+
+  if (open) {
+    return (
+      <div className="osone-office editor">
+        <div className="osone-office-bar">
+          <strong>{open.name}</strong>
+          <span>Speichern: Strg+S · liegt in {status?.folder ?? "Dokumente/OSone"}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(null);
+              void refresh();
+            }}
+          >
+            Schließen
+          </button>
+        </div>
+        <iframe title={open.name} src={open.url} className="osone-office-frame" allow="clipboard-read; clipboard-write; fullscreen" />
+      </div>
+    );
+  }
+
+  const state = !status
+    ? "OSone antwortet gerade nicht."
+    : !status.podman
+      ? "Für Euro-Office fehlt das Programm Podman. Im Terminal: sudo apt install podman"
+      : status.busy === "download"
+        ? "Euro-Office wird geladen (rund 3 GB). Das dauert je nach Leitung einige Minuten."
+        : !status.image
+          ? "Euro-Office ist noch nicht eingerichtet."
+          : status.ready
+            ? "Euro-Office läuft."
+            : status.running || status.busy === "start"
+              ? "Euro-Office startet (etwa eine Minute) …"
+              : "Euro-Office ist angehalten.";
+
+  return (
+    <div className="osone-office">
+      <div className="osone-apps-head">
+        <div>
+          <div className="osone-label" style={{ color: "var(--on-coral-dim)" }}>
+            Office · Euro-Office
+          </div>
+          <h2>Deine Dokumente</h2>
+        </div>
+        <button type="button" className="osone-pill" onClick={onBack}>
+          Zurück zum Gespräch
+        </button>
+      </div>
+
+      <div className="osone-office-card osone-scroll">
+        <div className="osone-office-state">
+          <span className={`osone-settings-dot ${status?.ready ? "ok" : status && !status.podman ? "bad" : ""}`} />
+          <span>{status?.message || state}</span>
+          {status?.podman && !status.image && !status.busy && (
+            <button type="button" className="osone-pill-ink primary" onClick={() => void act("setup")}>
+              Euro-Office einrichten (rund 3 GB)
+            </button>
+          )}
+          {status?.image && !status.running && !status.busy && (
+            <button type="button" className="osone-pill-ink primary" onClick={() => void act("start")}>
+              Starten
+            </button>
+          )}
+        </div>
+
+        <div className="osone-app-row">
+          {(["docx", "xlsx", "pptx"] as const).map((kind) => (
+            <button key={kind} type="button" className="osone-pill-ink primary" disabled={!status?.ready} onClick={() => void create(kind)}>
+              {kind === "docx" ? "Neuer Text" : kind === "xlsx" ? "Neue Tabelle" : "Neue Präsentation"}
+            </button>
+          ))}
+        </div>
+
+        <ul className="osone-app-list osone-office-files">
+          {files.length === 0 && <li>Noch keine Dokumente im Ordner.</li>}
+          {files.map((f) => (
+            <li key={f.path}>
+              <button type="button" className="osone-app-link" disabled={!status?.ready} onClick={() => void openFile(f.path)}>
+                {f.name}
+              </button>
+              <small>
+                {OFFICE_KIND[f.type]}
+                {f.folder ? ` · ${f.folder}` : ""} · {when(f.modified)} · {Math.max(1, Math.round(f.size / 1024))} KB
+              </small>
+            </li>
+          ))}
+        </ul>
+        {note && <small className="osone-app-note">{note}</small>}
+      </div>
+
+      <div className="osone-apps-foot">
+        Ordner: {status?.folder ?? "Dokumente/OSone"} · Euro-Office läuft nur auf diesem Rechner und nur, solange OSone offen ist.
+      </div>
+    </div>
+  );
+}
+
+/** Top right: the word "Internet" and a small turning white ring while OSone is online. */
+export function OnlineIndicator({ active }: { active: boolean }) {
+  if (!active) return null;
+  return (
+    <div className="osone-online" role="status" aria-label="OSone ist im Internet">
+      <span>Internet</span>
+      <i />
     </div>
   );
 }

@@ -4,7 +4,7 @@ name: Office end to end
 on:
   workflow_dispatch:
   push:
-    branches: [office]
+    branches: [office, main]
     paths:
       - .github/workflows/office-e2e.yml
       - scripts/office/**
