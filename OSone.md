@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 0.7.0 · 3. Dezember 2026
+Stand: Version 0.9.0 · 3. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch, läuft mit lokaler KI auf deinem Rechner und kann
@@ -13,7 +13,7 @@ liegt im privaten GitHub-Repo `zc7ryr6ms4-eng/Osone`.
 |---|---|
 | Programm | OSone (Paket `osone`, Start über das App-Menü oder `osone`) |
 | KI | One: weiblich, 31, freundlich, humorvoll, genau; kennt sich mit Linux, Ubuntu und GNOME aus |
-| Stimme | Ramona (Piper, `speaches-ai/piper-de_DE-ramona-low`) |
+| Stimme | Ramona (Piper, `speaches-ai/piper-de_DE-ramona-low`, 16 kHz); wahlweise High-Res-Stimmen mit 48 kHz (Silero) |
 | Spracherkennung | faster-whisper small, lokal |
 | Lokales Sprachmodell | `qwen3.5:4b` über Ollama |
 | Online-KI (wahlweise) | Claude, umschaltbar in den Einstellungen, auch während OSone läuft |
@@ -23,7 +23,7 @@ liegt im privaten GitHub-Repo `zc7ryr6ms4-eng/Osone`.
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_0.7.0_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_0.9.0_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -161,6 +161,10 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
 
 - **Name der KI** (Vorgabe One).
 - **Ort für das Wetter:** Stadt und Land suchen und auswählen (Vorgabe Bergheim, NRW).
+- **Stimme von One:** die Standardstimme Ramona (16 kHz) oder eine High-Res-Stimme mit 48 kHz:
+  Eva, Hokuspokus, Karlsson, Friedrich, Bernd. Neben jeder Stimme steht „Probe hören". Die Wahl
+  gilt ab dem nächsten Gespräch (Mikro aus und wieder an). Läuft der High-Res-Dienst nicht,
+  spricht One von selbst wieder mit Ramona.
 - **Weitere Bereiche:** „Mein Ubuntu" und „Stimme".
 - **Welche KI antwortet:** „Lokal" (`qwen3.5:4b`) oder „Online mit Claude". Umschalten wirkt ab
   der nächsten Antwort.
@@ -180,11 +184,11 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
 | `/opt/OSone` | das Programm |
 | `~/.local/share/osone` | Dienste, Sprachmodelle, Protokolle |
 | `~/.config/osone` | Verbindungsdaten der App |
-| `~/.osone` | Profil, Gedächtnis, Mail-Zugang (`mail.json`), KI-Wahl (`brain.json`), Bildordner (`photos.json`), bekannte Programme (`programs.json`) |
+| `~/.osone` | Profil, Gedächtnis, Mail-Zugang (`mail.json`), KI-Wahl (`brain.json`), Bildordner (`photos.json`), bekannte Programme (`programs.json`), Stimmwahl (`voice.json`), High-Res-Stimmmodell (`hires/`) |
 | `~/.cache/osone/thumbs` | Vorschaubilder |
 | `Dokumente/OSone` | deine Office-Dokumente |
 
-Dienste (nur während OSone läuft): `osone-ollama`, `osone-speech`, `osone-livekit`,
+Dienste (nur während OSone läuft): `osone-ollama`, `osone-speech`, `osone-hires`, `osone-livekit`,
 `osone-orchestrator`, `osone-voice`, dazu der Container `osone-office`. Protokoll bei Problemen:
 
 ```bash
@@ -206,6 +210,14 @@ journalctl --user -u osone-voice -n 60 --no-pager
   Versionsnummer steht in der Datei `VERSION` und gilt für Paket, Release und Anzeige.
 
 ## 11. Bekannte Grenzen
+
+- **High-Res-Stimmen:** Sie kommen vom Modell Silero `v3_de` und laufen lokal (Dienst `osone-hires`,
+  `127.0.0.1:8001`, rund 0,9 GB zusätzlich). Ramona selbst gibt es nicht in 48 kHz; die
+  High-Res-Stimmen sind andere Sprecher. Ausgegeben wird 48 kHz mit 16 Bit: Die Tonstrecke von
+  OSone arbeitet mit 16 Bit, 24 Bit sind dort nicht möglich. Die Silero-Stimmen stehen unter
+  CC BY-NC 4.0 (nur nicht-kommerzielle Nutzung). Zahlen, Uhrzeiten und Zeichen wie % oder °C
+  werden vor dem Sprechen in Wörter umgesetzt; Sprechtempo lässt sich bei diesen Stimmen nicht
+  einstellen.
 
 - Die Spracherkennung (kleines Modell) verhört sich gelegentlich, besonders bei kurzen Wörtern.
 - Spricht One gerade und es wird im Raum geredet, wird sie unterbrochen und antwortet darauf.
@@ -234,6 +246,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.4.1 | Start als maximiertes Fenster statt Vollbild |
 | 0.6.1 | Milchglas für alle Karten, Symbole in Apps, Dein Tag mit Tag links und Woche rechts samt Frage zum Kalender, Stationswerte und 24-Stunden-Kurve in Dein Wetter, Deine Photos im OSone-Design, alle Vorschläge auf Start in einer Zeile |
 | 0.7.0 | Apps: alle Programme des Rechners nach Gruppen mit OSone-Symbol als Startknopf, neue Programme werden bei jedem Start erkannt und markiert; Einstellungen: Ursprung und Dank an Nick Vasilescu |
+| 0.9.0 | High-Res-Stimmen mit 48 kHz (Silero) zur Wahl in den Einstellungen, mit Hörprobe; Ramona bleibt Standard und Rückfall |
 | 0.6.0 | Wetter automatisch neben Tag und Uhrzeit, Ort in den Einstellungen, neue Reihenfolge und Namen der Reiter, „Mein Ubuntu" und „Stimme" in den Einstellungen, Dein Tag von 08:00 bis 24:00 Uhr, Zahnrad bei Einstellungen, Mikrofon-Symbol mit Signalstärke, Linie auf Start immer zwischen den beiden Zeilen, Schwarm in den OSone-Farben |
 | 0.5.1 | Reiter Wetter, Euro-Office in eigenem Fenster, One antwortet wieder auf alles ohne Namen (Namen-Regel, Mute und Computer entfernt), Funktionsprüfung aller Reiter im Bau |
 | 0.5.0 | Reiter Office mit Euro-Office, Internet-Anzeige oben rechts, One tritt dem Gespräch immer bei (auch bei hoher Prozessorlast), Korrektur im Reiter Karten, Test des echten Fensters im Bau |

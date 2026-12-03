@@ -26,3 +26,39 @@ def test_local_options(monkeypatch):
     # the operator falls back to One's voice unless it gets its own
     assert sp.tts_options(operator=True)["voice"] == "mls"
     assert sp.tts(operator=True) is not None and sp.stt() is not None
+
+
+def test_the_48k_voice_is_used_only_when_chosen_and_its_server_is_up(tmp_path, monkeypatch):
+    import json
+
+    from osone_voice import local_speech as LS
+
+    monkeypatch.setenv("OSONE_STATE_DIR", str(tmp_path))
+    sp = LS.LocalSpeech.from_env()
+    standard = sp.tts_options()
+    (tmp_path / "voice.json").write_text(json.dumps({"engine": "hires", "voice": "eva_k"}))
+
+    class Up:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return b'{"ok": true}'
+
+    monkeypatch.setattr(LS.urllib.request, "urlopen", lambda *a, **k: Up())
+    chosen = sp.tts_options()
+    assert (chosen["voice"], chosen["sample_rate"], chosen["response_format"]) == ("eva_k", 48000, "pcm")
+    assert chosen["base_url"].endswith(":8001/v1")
+    assert sp.tts_options(operator=True) == sp.tts_options(operator=True) and sp.tts_options(operator=True)["sample_rate"] != 48000 or standard["sample_rate"] == 48000
+
+    def down(*a, **k):
+        raise OSError("refused")
+
+    monkeypatch.setattr(LS.urllib.request, "urlopen", down)
+    assert sp.tts_options() == standard  # server down: the standard voice keeps working
+    (tmp_path / "voice.json").write_text(json.dumps({"engine": "hires", "voice": "../x"}))
+    monkeypatch.setattr(LS.urllib.request, "urlopen", lambda *a, **k: Up())
+    assert sp.tts_options() == standard

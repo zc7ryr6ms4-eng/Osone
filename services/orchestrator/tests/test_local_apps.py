@@ -371,3 +371,25 @@ def test_only_listed_programs_can_be_started(tmp_path, monkeypatch):
     assert L.start_program("../../bin/sh")["ok"] is False
     assert L.start_program("nicht-da")["ok"] is False
     assert started == ["firefox"]
+
+
+def test_voice_choice_is_stored_and_only_known_voices_are_taken(tmp_path, monkeypatch):
+    from osone_orchestrator import voice_quality as V
+
+    store = V.VoiceStore(tmp_path)
+    assert store.get() == {"engine": "standard", "voice": ""}
+    assert store.set("hires", "eva_k") == {"engine": "hires", "voice": "eva_k"}
+    assert V.VoiceStore(tmp_path).get() == {"engine": "hires", "voice": "eva_k"}
+    with pytest.raises(ValueError):
+        store.set("hires", "../x")
+    with pytest.raises(ValueError):
+        store.set("anders", "")
+    assert store.set("standard", "") == {"engine": "standard", "voice": ""}
+    (tmp_path / "voice.json").write_text("kaputt")
+    assert store.get()["engine"] == "standard"
+
+    monkeypatch.setattr(V, "hires_available", lambda: False)
+    view = V.overview(store)
+    assert view["available"] is False and [v["id"] for v in view["voices"]][0] == "eva_k"
+    assert all(v["rate"] == 48000 for v in view["voices"])
+    assert V.sample("unbekannt") is None

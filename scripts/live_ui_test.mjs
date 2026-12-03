@@ -253,6 +253,24 @@ try {
     if ((await page.locator("main").getAttribute("data-surface")) !== "your_computer") throw new Error("Mein Ubuntu did not open");
     await go("Reden");
   });
+  await check("Einstellungen: the 48 kHz voices are offered, one can be chosen and the choice is kept", async () => {
+    await page.getByRole("button", { name: "Einstellungen" }).click();
+    const voices = page.locator(".osone-settings .osone-voices");
+    await voices.getByText("Stimme von One").waitFor({ timeout: 8000 });
+    const rows = await voices.locator(".osone-voice-row").count();
+    if (rows !== 6) throw new Error(`expected the standard voice and five 48 kHz voices, saw ${rows} rows`);
+    if (!(await voices.locator(".osone-voice-row").nth(1).textContent())?.includes("48 kHz")) throw new Error("48 kHz is not shown");
+    await voices.getByLabel(/Eva/).check();
+    await voices.getByText(/Gespeichert/).waitFor({ timeout: 8000 });
+    const stored = await (await api("GET", "/osone/local/voice")).json();
+    if (stored.chosen.voice !== "eva_k") throw new Error(`stored: ${JSON.stringify(stored.chosen)}`);
+    const sample = await api("GET", "/osone/local/voice/sample?voice=eva_k");
+    if (!sample.ok || (await sample.arrayBuffer()).byteLength < 48000) throw new Error("no sample from the chosen voice");
+    await voices.getByLabel(/Standard/).check();
+    await page.waitForTimeout(800);
+    if ((await (await api("GET", "/osone/local/voice")).json()).chosen.engine !== "standard") throw new Error("going back to the standard voice failed");
+    await page.locator(".osone-settings").getByRole("button", { name: "Schließen" }).click();
+  });
   await check("Mikrofon: the symbol shows the signal strength (a test tone is fed into the microphone)", async () => {
     await page.locator(".osone-mic-symbol").waitFor({ timeout: 5000 });
     if ((await page.locator(".osone-mic-level i").count()) !== 8) throw new Error("level bars missing");

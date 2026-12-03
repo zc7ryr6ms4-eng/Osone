@@ -9,12 +9,38 @@ were found by testing against a real server:
 
 from __future__ import annotations
 
+import json
+import os
+import urllib.request
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from livekit.plugins import openai as lk_openai
 
 from .config import _env
+
+
+HIRES_URL = os.environ.get("OSONE_HIRES_URL", "http://127.0.0.1:8001").rstrip("/")
+HIRES_VOICES = ("eva_k", "hokuspokus", "karlsson", "friedrich", "bernd_ungerer")
+
+
+def hires_choice() -> str | None:
+    """The 48 kHz voice chosen in the settings, when that voice server is up; otherwise None."""
+    path = Path(os.environ.get("OSONE_STATE_DIR", Path.home() / ".osone")) / "voice.json"
+    try:
+        chosen = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(chosen, dict) or chosen.get("engine") != "hires" or chosen.get("voice") not in HIRES_VOICES:
+        return None
+    try:
+        with urllib.request.urlopen(f"{HIRES_URL}/health", timeout=1.5) as r:  # noqa: S310 - fixed local address
+            if not json.loads(r.read()).get("ok"):
+                return None
+    except (OSError, ValueError):
+        return None  # the standard voice still works
+    return str(chosen["voice"])
 
 
 @dataclass(frozen=True)
@@ -53,6 +79,17 @@ class LocalSpeech:
         )
 
     def tts_options(self, *, operator: bool = False, speed: float = 1.0) -> dict[str, Any]:
+        voice = None if operator else hires_choice()
+        if voice:
+            return {
+                "model": "silero-v3-de",
+                "voice": voice,
+                "sample_rate": 48000,
+                "speed": speed,
+                "base_url": f"{HIRES_URL}/v1",
+                "api_key": "local",
+                "response_format": "pcm",
+            }
         return {
             "model": self.operator_model if operator else self.tts_model,
             "voice": self.operator_voice if operator else self.tts_voice,

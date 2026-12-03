@@ -257,6 +257,36 @@ print(new[0] if new else guess if guess in now else (now[0] if now else ""))
   fi
   [[ "$speech_ok" == 1 ]] || warn "Der Sprachdienst ist nicht bereit. Protokoll: $LOG_DIR/osone-speech.log bzw. journalctl --user -u osone-speech"
 
+  # High-resolution voices (48 kHz): a second, small speech server. One keeps her standard voice
+  # until another one is chosen in the settings, and falls back to it whenever this server is down.
+  if [[ "${OSONE_SKIP_HIRES:-0}" != "1" ]]; then
+    say "High-Res-Stimmen (48 kHz) einrichten"
+    HIRES_DIR="$PREFIX/hires"
+    HIRES_MODEL="$HOME/.osone/hires/v3_de.pt"
+    hires_ok=0
+    mkdir -p "$HIRES_DIR" "$(dirname "$HIRES_MODEL")"
+    hires_env=0
+    (
+      cd "$HIRES_DIR"
+      [[ -d .venv ]] || uv venv --python 3.12
+      uv pip install --python .venv/bin/python --index-url https://download.pytorch.org/whl/cpu torch
+      uv pip install --python .venv/bin/python numpy fastapi uvicorn
+    ) && hires_env=1
+    if [[ "$hires_env" == 1 && ! -s "$HIRES_MODEL" ]]; then
+      curl -fsSL -o "$HIRES_MODEL.part" https://models.silero.ai/models/tts/de/v3_de.pt && mv "$HIRES_MODEL.part" "$HIRES_MODEL" || true
+    fi
+    if [[ "$hires_env" == 1 && -s "$HIRES_MODEL" ]]; then
+      SERVICE_ENV=("OSONE_HIRES_MODEL=$HIRES_MODEL")
+      service osone-hires "OSone high-resolution voices (48 kHz on 127.0.0.1:8001)" "$PREFIX/services/hires" \
+        "$HIRES_DIR/.venv/bin/uvicorn" server:app --host 127.0.0.1 --port 8001
+      if wait_for http://127.0.0.1:8001/health 40 && curl -fsS http://127.0.0.1:8001/v1/audio/speech -H "Content-Type: application/json" \
+           -o "$LOG_DIR/voice-test-48k.wav" --data '{"input": "Hallo, ich bin One.", "voice": "eva_k", "response_format": "wav"}'; then
+        hires_ok=1
+      fi
+    fi
+    [[ "$hires_ok" == 1 ]] || warn "Die High-Res-Stimmen sind nicht bereit; One spricht mit der Standardstimme. Protokoll: $LOG_DIR/osone-hires.log bzw. journalctl --user -u osone-hires"
+  fi
+
   say "Audioverbindung: LiveKit-Server"
   LIVEKIT_BIN="$(command -v livekit-server || true)"
   if [[ -z "$LIVEKIT_BIN" ]]; then

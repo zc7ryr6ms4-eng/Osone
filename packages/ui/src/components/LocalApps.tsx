@@ -398,6 +398,91 @@ export function AppsSurface({
   );
 }
 
+/* ---- Voice quality: the standard voice or a 48 kHz voice ---- */
+
+interface VoiceView {
+  available: boolean;
+  chosen: { engine: string; voice: string };
+  standard: { label: string; rate: number };
+  voices: { id: string; label: string; rate: number }[];
+}
+
+const SAMPLE_VOICES: VoiceView = {
+  available: true,
+  chosen: { engine: "hires", voice: "eva_k" },
+  standard: { label: "Ramona", rate: 16000 },
+  voices: ["Eva", "Hokuspokus", "Karlsson", "Friedrich", "Bernd"].map((label, i) => ({
+    id: ["eva_k", "hokuspokus", "karlsson", "friedrich", "bernd_ungerer"][i],
+    label,
+    rate: 48000,
+  })),
+};
+
+/** Settings: which voice One speaks with. Each voice can be heard before it is chosen. */
+export function VoiceQuality({ api, load, preview = false }: { api: LocalApi; load: (path: string) => Promise<string | null>; preview?: boolean }) {
+  const [view, setView] = useState<VoiceView | null>(preview ? SAMPLE_VOICES : null);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState("");
+  const player = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    if (preview) return;
+    void api("GET", "voice").then((r) => {
+      if (r?.ok) setView(r as unknown as VoiceView);
+    });
+  }, [api, preview]);
+
+  if (!view) return null;
+  const kHz = (rate: number) => `${String(rate / 1000).replace(".", ",")} kHz`;
+  const rows = [
+    { engine: "standard", id: "", label: `${view.standard.label} · Standard`, rate: view.standard.rate, ready: true },
+    ...view.voices.map((v) => ({ engine: "hires", id: v.id, label: `${v.label} · High-Res`, rate: v.rate, ready: view.available })),
+  ];
+  const choose = async (engine: string, voice: string) => {
+    if (preview) return;
+    const r = await api("PUT", "voice", { engine, voice });
+    if (r?.ok) {
+      setView(r as unknown as VoiceView);
+      setNote("Gespeichert. Gilt ab dem nächsten Gespräch (Mikro aus und wieder an).");
+    } else setNote("Konnte nicht gespeichert werden.");
+  };
+  const listen = async (key: string) => {
+    if (preview) return;
+    setBusy(key);
+    setNote("");
+    const url = await load(`voice/sample?voice=${encodeURIComponent(key)}`);
+    setBusy("");
+    if (!url) return setNote("Diese Stimme ist gerade nicht bereit.");
+    player.current?.pause();
+    player.current = new Audio(url);
+    void player.current.play().catch(() => setNote("Die Probe konnte nicht abgespielt werden."));
+  };
+
+  return (
+    <div className="osone-settings-section osone-voices">
+      <div className="osone-settings-label">Stimme von One</div>
+      {rows.map((row) => {
+        const key = row.engine === "standard" ? "standard" : row.id;
+        const checked = view.chosen.engine === row.engine && (row.engine === "standard" || view.chosen.voice === row.id);
+        return (
+          <div className="osone-voice-row" key={key}>
+            <label>
+              <input type="radio" name="osone-voice" checked={checked} disabled={!row.ready} onChange={() => void choose(row.engine, row.id)} />
+              {row.label}
+            </label>
+            <span>{kHz(row.rate)}</span>
+            <button type="button" disabled={!row.ready || busy !== ""} onClick={() => void listen(key)}>
+              {busy === key ? "lädt …" : "Probe hören"}
+            </button>
+          </div>
+        );
+      })}
+      {!view.available && <div className="osone-settings-note">Die High-Res-Stimmen sind auf diesem Rechner nicht eingerichtet oder laufen gerade nicht.</div>}
+      {note && <div className="osone-settings-note" role="status">{note}</div>}
+    </div>
+  );
+}
+
 /* ---- Programs installed on this computer ---- */
 
 type AppGroup = "mail" | "browser" | "office" | "media" | "graphics" | "dev" | "system" | "tools" | "games";
