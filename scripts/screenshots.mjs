@@ -74,9 +74,9 @@ for (const [name, key, wait] of SHOTS) {
 for (const [width, height] of [[1024, 640], [1280, 720], [1440, 810], [1920, 1080], [1100, 1300], [820, 1180], [2560, 1440], [3840, 2160]]) {
   for (const variant of ["home", "home&calm"]) {
     const page = await browser.newPage({ viewport: { width, height } });
-    if (width >= 2560) {
-      // Without a graphics card, blur and motion on 4 to 8 million pixels take minutes per picture.
-      // They do not move anything, so for the measurement at these sizes they are switched off.
+    {
+      // Without a graphics card, blur and motion take very long to draw, the more so the larger the
+      // window. They do not move anything, so for these measurements they are switched off.
       await page.addInitScript(() => {
         const off = document.createElement("style");
         off.textContent = "*,*::before,*::after{backdrop-filter:none!important;filter:none!important;animation:none!important;transition:none!important}";
@@ -92,7 +92,7 @@ for (const [width, height] of [[1024, 640], [1280, 720], [1440, 810], [1920, 108
       continue;
     }
     await page.waitForTimeout(2500);
-    const box = (name) => page.locator(`[data-home="${name}"]`).first().boundingBox();
+    const box = (name) => page.locator(`[data-home="${name}"]`).first().boundingBox({ timeout: 90_000 });
     const [above, line, below] = [await box("above"), await box("line"), await box("below")];
     const name = `07-home-${width}x${height}${variant.includes("calm") ? "-ruhig" : ""}`;
     await page.screenshot({ path: join(outDir, `${name}.png`) });

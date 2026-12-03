@@ -55,7 +55,8 @@ jobs:
           name: osone-screenshots
           path: screenshots/*.png
       - name: Publish to the screenshots branch
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        # Also from a design branch (started by hand) and when a measurement failed: the pictures are what gets looked at.
+        if: always() && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
