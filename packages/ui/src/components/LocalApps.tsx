@@ -76,8 +76,9 @@ function AppSymbol({ kind }: { kind: AppIcon }) {
     ),
     music: (
       <>
-        <circle cx="12" cy="12" r="8.5" />
-        <path d="M7.8 10c3-.900 6-.600 8.6.800M8.5 13c2.3-.600 4.5-.400 6.4.600M9.3 15.800c1.6-.400 3-.200 4.2.400" />
+        <path d="M9.5 17.5V6.5l9-2v11" />
+        <circle cx="7.2" cy="17.5" r="2.3" />
+        <circle cx="16.2" cy="15.5" r="2.3" />
       </>
     ),
     browser: (
