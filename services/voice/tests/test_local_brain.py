@@ -116,9 +116,9 @@ def test_the_local_model_looks_something_up_and_answers_from_it():
     out = run(collect(brain, [{"role": "user", "content": "Wie hoch ist der Kölner Dom?"}], note="Sei kurz."))
     assert "".join(out) == "Er ist 157 Meter hoch."
     assert asked == [("web_search", {"query": "Kölner Dom Höhe"})]
-    assert [t["function"]["name"] for t in bodies[0]["tools"]] == ["web_search", "read_page"]
+    assert [t["function"]["name"] for t in bodies[0]["tools"]] == ["web_search", "read_page", "remember"]
     last = bodies[1]["messages"][-1]["content"]
-    assert last.startswith("Sei kurz.") and "157 Meter hoch" in last and "looked this up yourself" in last
+    assert last.startswith("Sei kurz.") and "157 Meter hoch" in last and "done this yourself" in last
 
 
 def test_a_local_model_without_tools_still_answers():
