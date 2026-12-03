@@ -44,13 +44,32 @@ def public_url_error(url: str) -> str | None:
 
 class _CheckedRedirects(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001
+        newurl = ascii_url(newurl)
         if err := public_url_error(newurl):
             raise urllib.error.URLError(f"redirect refused: {err}")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+def ascii_url(url: str) -> str:
+    """The same address with umlauts and other non-ASCII characters encoded, as a request needs it."""
+    parts = urllib.parse.urlsplit(url)
+    host = parts.hostname or ""
+    try:
+        host = host.encode("idna").decode("ascii")
+    except UnicodeError:
+        pass
+    netloc = host + (f":{parts.port}" if parts.port else "")
+    if parts.username:
+        netloc = f"{parts.username}:{parts.password or ''}@{netloc}"
+    safe = "/%:@!$&'()*+,;=~-._"
+    return urllib.parse.urlunsplit(
+        (parts.scheme, netloc, urllib.parse.quote(parts.path, safe=safe), urllib.parse.quote(parts.query, safe=safe + "?"), "")
+    )
+
+
 def _get(url: str, timeout: float = 15.0) -> tuple[str, str, str]:
     """(final address, content type, text). Raises OSError/ValueError when it cannot be read."""
+    url = ascii_url(url)
     if err := public_url_error(url):
         raise ValueError(err)
     opener = urllib.request.build_opener(_CheckedRedirects)
