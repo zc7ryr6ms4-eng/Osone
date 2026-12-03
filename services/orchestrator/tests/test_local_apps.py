@@ -279,7 +279,7 @@ def test_regular_mail_check_reports_only_what_is_new(client, monkeypatch):
     sent = []
 
     async def record(event=None):
-        if event:
+        if event and event.get("type") == "notice":
             sent.append(event)
 
     monkeypatch.setattr(app_module.hub, "broadcast", record)
