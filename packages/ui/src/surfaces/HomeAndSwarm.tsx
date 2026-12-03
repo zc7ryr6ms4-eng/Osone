@@ -131,7 +131,9 @@ export function HomeSurface({
           />
         </div>
 
-        <div data-home="below">
+        {/* May be wider than the column above; centred, so it grows evenly to both sides. */}
+        <div style={{ width: "100%", display: "flex", justifyContent: "center" }}>
+          <div data-home="below" style={{ flex: "0 0 auto" }}>
         <SayChips
           chips={
             mood.compactMode
@@ -140,6 +142,7 @@ export function HomeSurface({
           }
           onSay={onSay}
         />
+          </div>
         </div>
       </div>
     </div>
