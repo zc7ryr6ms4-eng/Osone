@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import inspect
 import logging
+import math
 import os
 
 from livekit.agents import AgentServer, AgentSession, JobContext, JobProcess, cli, inference, room_io
@@ -43,7 +45,25 @@ VOICE_ENGINE = os.environ.get("OSONE_VOICE_ENGINE", "drama3")
 # local: speech recognition and voice from a Speaches server on this computer.
 SPEECH = LocalSpeech.from_env()
 
-server = AgentServer()
+
+
+def _always_available() -> dict[str, object]:
+    """One has exactly one user on this computer. LiveKit's default lets a worker refuse new
+    conversations while the processor is busy (above 70 % load), which is right for a server farm
+    and wrong here: with the language model or the speech server working, One would silently not
+    join the conversation at all. So the load never makes her unavailable."""
+    params = inspect.signature(AgentServer.__init__).parameters
+    options: dict[str, object] = {}
+    if "load_threshold" in params:
+        options["load_threshold"] = math.inf
+    if "load_fnc" in params:
+        options["load_fnc"] = lambda *_args, **_kwargs: 0.0
+    return options
+
+
+_availability = _always_available()
+server = AgentServer(**_availability)
+log.info("worker availability options: %s", sorted(_availability) or "none supported by this LiveKit version")
 
 
 async def on_text_input(sess: AgentSession, ev: room_io.TextInputEvent) -> None:

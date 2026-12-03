@@ -106,6 +106,8 @@ try {
   if ((await tabButton("Reden").getAttribute("data-active")) !== "true") fail("\"Zurück zum Gespräch\" did not leave Karten");
 } catch (e) {
   fail(String(e).slice(0, 400));
+  const where = await page.evaluate(() => ({ surface: document.querySelector("main")?.dataset.surface, phase: document.querySelector("main")?.dataset.phase, text: document.body.innerText.slice(0, 300) })).catch(() => null);
+  console.log("window state:", JSON.stringify(where));
   await page.screenshot({ path: `${outDir}/live-failed.png` }).catch(() => undefined);
 }
 for (const p of problems) fail(p);
