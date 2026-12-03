@@ -134,10 +134,11 @@ class OfficeStore:
             self._write(data)
         return str(data["secret"])
 
-    def folder(self) -> Path:
+    def folder(self, *, create: bool = True) -> Path:
         saved = str(self._read().get("folder") or os.environ.get("OSONE_OFFICE_FOLDER") or "")
         folder = Path(saved) if saved else documents_dir()
-        folder.mkdir(parents=True, exist_ok=True)
+        if create:  # only once Office is actually used
+            folder.mkdir(parents=True, exist_ok=True)
         return folder
 
 
@@ -410,7 +411,7 @@ class Runtime:
             "busy": self.busy,
             "message": self.message,
             "server": f"http://127.0.0.1:{PORT}",
-            "folder": str(self.store.folder()),
+            "folder": str(self.store.folder(create=False)),
         }
 
     def start(self) -> dict[str, Any]:

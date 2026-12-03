@@ -113,13 +113,18 @@ export function useOsone(config: OsoneConfig) {
     }
   });
   const localModel = useRef("");
-  const addChat = useCallback((who: ChatLine["who"], text: string, ki?: string) => {
+  const addChat = useCallback((who: ChatLine["who"], text: string, ki?: string, segment?: string) => {
     const line = text.trim();
     if (!line) return;
     setChat((all) => {
       const last = all[all.length - 1];
       if (last && last.who === who && last.text === line && Date.now() - last.at < 4000) return all;
-      const next = [...all, { id: `${Date.now()}-${all.length}`, who, text: line, at: Date.now(), ki }].slice(-300);
+      const id = segment ? `seg-${segment}` : `${Date.now()}-${all.length}`;
+      const next = (
+        all.some((l) => l.id === id)
+          ? all.map((l) => (l.id === id ? { ...l, text: line, ki: ki ?? l.ki } : l))
+          : [...all, { id, who, text: line, at: Date.now(), ki }]
+      ).slice(-300);
       try {
         window.localStorage.setItem("osone.chat", JSON.stringify(next));
       } catch {
@@ -136,6 +141,21 @@ export function useOsone(config: OsoneConfig) {
       /* ignore */
     }
   }, []);
+  // "Internet" indicator: the services report when they are online; requests made by the window itself
+  // (weather, browser pages) are counted through a small window event.
+  const [serverOnline, setServerOnline] = useState(false);
+  const [windowOnline, setWindowOnline] = useState(0);
+  const [officeAsked, setOfficeAsked] = useState(0); // counts spoken "open Office" requests
+  useEffect(() => {
+    const onCount = (e: Event) => setWindowOnline((n) => Math.max(0, n + ((e as CustomEvent<number>).detail || 0)));
+    window.addEventListener("osone-online", onCount);
+    return () => window.removeEventListener("osone-online", onCount);
+  }, []);
+  useEffect(() => {
+    if (!serverOnline) return;
+    const t = window.setTimeout(() => setServerOnline(false), 120_000); // never stuck if a report is lost
+    return () => window.clearTimeout(t);
+  }, [serverOnline]);
   // A short message from the regular checks (new mail, calendar), shown for a few seconds.
   const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
@@ -193,6 +213,8 @@ export function useOsone(config: OsoneConfig) {
           try {
             const data = JSON.parse(String(ev.data)) as Partial<OsoneBusState> & { type?: string; url?: string };
             if (data.type === "snapshot") applySnapshot(data);
+            else if (data.type === "online") setServerOnline(Boolean((data as { active?: unknown }).active));
+            else if (data.type === "office") setOfficeAsked((n) => n + 1);
             else if (data.type === "notice" && typeof (data as { text?: unknown }).text === "string") setNotice((data as { text: string }).text);
             else if (data.type === "browser" && typeof data.url === "string" && /^https?:\/\//i.test(data.url)) setBrowserUrl(data.url);
             else if (data.type === "open_url" && typeof data.url === "string" && data.url.startsWith("https://connect.composio.dev/")) {
@@ -299,11 +321,11 @@ export function useOsone(config: OsoneConfig) {
             const line = text.trim();
             setState((s) => (mine ? { ...s, userLine: line } : { ...s, agentLine: line }));
           }
-          // Interim guesses of the speech recogniser are not lines of the conversation.
-          const final = (reader as { info?: { attributes?: Record<string, string> } }).info?.attributes?.["lk.transcription_final"];
-          if (final === "false") return;
-          if (mine) addChat("user", text);
-          else addChat("one", text, await whichAi());
+          // One spoken sentence can arrive as several streams (first guesses, then the final text):
+          // they share a segment id, and the later one replaces the earlier line.
+          const segment = (reader as { info?: { attributes?: Record<string, string> } }).info?.attributes?.["lk.segment_id"];
+          if (mine) addChat("user", text, undefined, segment);
+          else addChat("one", text, await whichAi(), segment);
         });
 
         await r.connect(url, token);
@@ -521,6 +543,19 @@ export function useOsone(config: OsoneConfig) {
     [apiFetch],
   );
 
+  /** Office (Euro-Office): /osone/office/<path>. null when it cannot be reached. */
+  const officeApi = useCallback(
+    async (method: string, path: string, body?: unknown): Promise<Record<string, unknown> | null> => {
+      try {
+        const r = await apiFetch(`/osone/office/${path}`, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+        return r.ok ? ((await r.json()) as Record<string, unknown>) : null;
+      } catch {
+        return null;
+      }
+    },
+    [apiFetch],
+  );
+
   /** A picture from /osone/local/<path> as an address the page can show (the request carries the login). */
   const localBlob = useCallback(
     async (path: string): Promise<string | null> => {
@@ -608,6 +643,9 @@ export function useOsone(config: OsoneConfig) {
     chat,
     clearChat,
     notice,
+    officeApi,
+    officeAsked,
+    online: serverOnline || windowOnline > 0,
     browserUrl,
     setBrowserUrl,
     connect,

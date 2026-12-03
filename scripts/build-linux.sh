@@ -17,7 +17,7 @@ payload=apps/desktop/setup-payload
 rm -rf "$payload"
 mkdir -p "$payload/app"
 # Only what the services need at runtime; never .env or local state.
-git archive HEAD services hermes docs/ubuntu.md .env.example LICENSE | tar -x -C "$payload/app"
+git archive HEAD services hermes docs/ubuntu.md OSone.md .env.example LICENSE | tar -x -C "$payload/app"
 cp installer/install.sh "$payload/install.sh"
 cp installer/uninstall.sh "$payload/uninstall.sh"
 # One version number for everything: the VERSION file at the top of the repository.

@@ -151,6 +151,22 @@ jobs:
           curl -fsS -X POST -H "Authorization: Bearer $OSONE_CLIENT_TOKEN" -H "Content-Type: application/json" \
             -d '{"name":"Test"}' http://127.0.0.1:8787/osone/token | grep -o '"url":"[^"]*"'
 
+      - name: The real window against the real services (join, every tab, write to One in Karten)
+        run: |
+          . "$HOME/.config/osone/desktop.env"
+          export OSONE_CLIENT_TOKEN
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          node scripts/live_ui_test.mjs live-shots || { journalctl --user -u osone-voice -n 60 --no-pager; exit 1; }
+          journalctl --user -u osone-voice -n 15 --no-pager || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-shots
+          path: live-shots/*.png
+          if-no-files-found: ignore
+
       - name: Installer logs on failure
         if: failure()
         run: |
@@ -274,6 +290,7 @@ jobs:
             apps/desktop/dist/osone-installer.run \
             apps/desktop/dist/osone-uninstall.sh \
             apps/desktop/dist/OSone-x86_64.AppImage \
+            OSone.md \
             --target "$GITHUB_SHA" --latest \
             --title "OSone ${version} für Ubuntu" \
             --notes "OSone ${version}, gebaut aus ${GITHUB_SHA::7} (Build ${GITHUB_RUN_NUMBER}). Installation: das .deb-Paket herunterladen, per Doppelklick installieren und OSone starten; der erste Start führt durch die Einrichtung. Alternative im Terminal: \`bash osone-installer.run\`. Entfernen: \`bash osone-uninstall.sh\`."

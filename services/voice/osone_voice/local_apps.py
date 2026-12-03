@@ -39,6 +39,7 @@ _RULES: list[tuple[re.Pattern[str], str, str]] = [
         "files",
         "",
     ),
+    (re.compile(r"\b(öffne|starte|zeig\w*)\b.*\b(office|euro-?office|dokumente|textverarbeitung|tabellenkalkulation)\b"), "office", ""),
     (re.compile(r"\b(öffne|starte)\b.*\bkalender\b|\bkalender\b.*\b(öffnen|starten|aufmachen)\b|\bmach\w*\b.*\bkalender\b.*\bauf\b"), "open_calendar", ""),
     (re.compile(r"\b(öffne|starte|zeig\w*|mach\w*)\b.*\bspotify\b|\bspotify\b.*\b(öffnen|starten|auf)\b"), "music", "open"),
     (re.compile(rf"\b(über)?nächste[srn]?\s+{_TRACK}\b|\b{_TRACK}\s+(weiter|vor)\b|\büberspring\w*\b"), "music", "next"),
@@ -288,6 +289,11 @@ class LocalApps:
                 if data.get("ok"):
                     return "You just opened the file manager of their Ubuntu computer (Dateien). Confirm in a few words." + TELL
                 return "You tried to open Ubuntu's file manager, but it was not found. Tell them." + TELL
+            case "office":
+                data = await self._orch.local("POST", "office/show")
+                if data is None:
+                    return UNREACHABLE
+                return "You just opened the Office tab (Euro-Office, their documents) on screen. Confirm in a few words." + TELL
             case "open_calendar":
                 data = await self._orch.local("POST", "calendar/open")
                 if data is None:

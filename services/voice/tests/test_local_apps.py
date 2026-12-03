@@ -29,6 +29,8 @@ NOW = datetime(2026, 12, 2, 23, 0, tzinfo=ZoneInfo("Europe/Berlin"))
         ("Was läuft gerade?", Intent("music", "now")),
         ("Öffne Spotify", Intent("music", "open")),
         ("Öffne den Kalender", Intent("open_calendar")),
+        ("Öffne Office", Intent("office")),
+        ("Zeig mir meine Dokumente", Intent("office")),
         ("Mach bitte den Kalender auf", Intent("open_calendar")),
         ("Zeig mir deinen Computer", Intent("files")),
         ("Öffne den Dateimanager", Intent("files")),

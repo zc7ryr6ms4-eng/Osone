@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChatSurface, MemoryGraph } from "./components/Insight";
-import { AppsSurface, BrowserPanel, DayView, browserAddress } from "./components/LocalApps";
+import { AppsSurface, BrowserPanel, DayView, OfficeView, OnlineIndicator, browserAddress } from "./components/LocalApps";
 import { PhotoLibrary } from "./components/PhotoLibrary";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { AmbientDock, PendingActionModal, RememberedShimmerBadge, SurfaceBoundary, UndoToastBar } from "./components/Modals";
@@ -58,7 +58,7 @@ function previewFixtures(): { state: OsoneState; bus: OsoneBusState } | null {
   const key = m[1];
   const isSurface = ACTIVE_SURFACES.includes(key as ActiveSurface);
   const naming = key === "naming";
-  const phase = (isSurface || naming || key === "modal_forget" || key === "day" ? "active" : key) as OsoneState["phase"];
+  const phase = (isSurface || naming || key === "modal_forget" || key === "day" || key === "office" ? "active" : key) as OsoneState["phase"];
 
   const state: OsoneState = {
     connection: "connected",
@@ -277,12 +277,22 @@ interface PlaceHit extends WeatherPlace {
   region: string;
 }
 
+/** A request from the window to the internet; the "Internet" indicator turns while it runs. */
+async function onlineFetch(url: string): Promise<Response> {
+  window.dispatchEvent(new CustomEvent("osone-online", { detail: 1 }));
+  try {
+    return await fetch(url, { signal: AbortSignal.timeout(10_000) });
+  } finally {
+    window.dispatchEvent(new CustomEvent("osone-online", { detail: -1 }));
+  }
+}
+
 /** Looks a town up by name (Open-Meteo geocoding); `country` narrows the hits when it matches any. */
 async function searchPlaces(city: string, country: string): Promise<PlaceHit[]> {
   const url =
     "https://geocoding-api.open-meteo.com/v1/search" +
     `?name=${encodeURIComponent(city.trim())}&count=10&language=de&format=json`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+  const res = await onlineFetch(url);
   if (!res.ok) throw new Error(String(res.status));
   const raw = ((await res.json()) as { results?: Array<Record<string, unknown>> }).results ?? [];
   const hits: PlaceHit[] = raw
@@ -347,7 +357,7 @@ function InfoCorner({ showDate, version }: { showDate: boolean; version?: string
         "https://api.open-meteo.com/v1/forecast" +
         `?latitude=${at.latitude}&longitude=${at.longitude}` +
         "&current=temperature_2m,weather_code,wind_speed_10m&timezone=auto";
-      const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+      const res = await onlineFetch(url);
       if (!res.ok) throw new Error(String(res.status));
       const cur = ((await res.json()) as { current?: Record<string, number> }).current;
       if (!cur || typeof cur.temperature_2m !== "number") throw new Error("no data");
@@ -479,6 +489,11 @@ export function App({ config }: { config: OsoneConfig }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   // "Dein Tag": today's calendar, opened from the tab bar. `#preview=day` shows it with sample data.
   const [dayOpen, setDayOpen] = useState(() => window.location.hash.includes("preview=day"));
+  // "Office": Euro-Office, opened from the tab bar or by voice. `#preview=office` shows it with sample data.
+  const [officeOpen, setOfficeOpen] = useState(() => window.location.hash.includes("preview=office"));
+  useEffect(() => {
+    if (live.officeAsked > 0) setOfficeOpen(true);
+  }, [live.officeAsked]);
   useSoundCues(state);
 
   const showToast = (msg: string) => {
@@ -624,18 +639,28 @@ export function App({ config }: { config: OsoneConfig }) {
           onSelect={(next) => {
             live.setBrowserUrl(null);
             setDayOpen(false);
+            setOfficeOpen(false);
             onSelectSurface(next);
           }}
           browserOpen={Boolean(live.browserUrl)}
+          officeOpen={officeOpen}
+          onOffice={() => {
+            sound.tap();
+            live.setBrowserUrl(null);
+            setDayOpen(false);
+            setOfficeOpen((open) => !open);
+          }}
           onBrowser={() => {
             sound.tap();
             setDayOpen(false);
+            setOfficeOpen(false);
             live.setBrowserUrl(live.browserUrl ? null : BROWSER_HOME);
           }}
           dayOpen={dayOpen}
           onDay={() => {
             sound.tap();
             live.setBrowserUrl(null);
+            setOfficeOpen(false);
             setDayOpen((open) => !open);
           }}
         />
@@ -661,6 +686,10 @@ export function App({ config }: { config: OsoneConfig }) {
           }}
         />
       )}
+
+      {officeOpen && surface !== "startup" && <OfficeView api={live.officeApi} preview={Boolean(preview)} onBack={() => setOfficeOpen(false)} />}
+
+      <OnlineIndicator active={live.online || window.location.hash.includes("preview=office")} />
 
       {dayOpen && surface !== "startup" && <DayView api={live.localApi} preview={Boolean(preview)} onBack={() => setDayOpen(false)} />}
 
