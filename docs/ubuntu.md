@@ -72,20 +72,11 @@ One kann Aufgaben an dein eigenes Claude Code auf diesem Rechner weitergeben (We
 - Voraussetzung: Claude Code ist installiert und angemeldet (`claude` im Terminal), und der
   Hermes-Agent läuft. Beides richtet der Installer noch nicht ein.
 
-## Zuhören: Name, Mute, Computer (ab 0.4.0)
+## Zuhören
 
-- **Nur mit Namen:** One reagiert auf Gesprochenes nur, wenn ihr Name im Satz vorkommt („One, wie
-  spät ist es?"). Ein Satz ohne Namen ist kein Befehl und wird übergangen. Gilt der Name aus den
-  Einstellungen, dann dieser. Ausnahme: Hat One gerade etwas gefragt (zum Beispiel, ob sie online
-  gehen darf), zählt ein einfaches Ja oder Nein auch ohne Namen.
-- **Gute Nacht:** One verabschiedet sich nur, wenn du „One, gute Nacht" sagst.
-- **Mute:** Sagst du „Mute", antwortet One „Mute" und reagiert danach auf nichts mehr.
-- **Computer:** Das Wort „Computer" weckt sie wieder auf (oder der Knopf „Computer" im Fenster).
-  Während Mute hört die lokale Spracherkennung weiter mit, nur um dieses Wort zu erkennen; es
-  verlässt nichts den Rechner. Der Schalter „Mikro" unten rechts schaltet das Mikrofon ganz ab.
-- Geschriebenes im Reiter Karten braucht keinen Namen.
-- Die Erkennung verhört sich bei kurzen Namen gelegentlich; ähnlich klingende Schreibweisen von
-  „One" werden deshalb mit erkannt.
+One hört zu, sobald das Mikrofon an ist, und antwortet auf alles, was du sagst; ein Name oder
+Weckwort ist nicht nötig. Der Schalter „Mikro" unten rechts schaltet das Mikrofon ab. Die
+Namen-Regel sowie „Mute" und „Computer" aus 0.4.0 gibt es seit 0.5.1 nicht mehr.
 
 **Fenster:** OSone startet als maximiertes Fenster: Es füllt den Bildschirm, behält aber
 Titelleiste und Ubuntu-Leiste und lässt sich verkleinern und verschieben. F11 schaltet auf echtes
