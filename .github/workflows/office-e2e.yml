@@ -1,0 +1,90 @@
+name: Office end to end
+
+# Starts Euro-Office through OSone's orchestrator, opens documents in a real browser, types and saves.
+on:
+  workflow_dispatch:
+  push:
+    branches: [office]
+    paths:
+      - .github/workflows/office-e2e.yml
+      - scripts/office/**
+      - services/orchestrator/osone_orchestrator/office.py
+      - services/orchestrator/osone_orchestrator/app.py
+
+permissions:
+  contents: read
+
+jobs:
+  office:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write   # pushes the pictures to the "office-shots" branch
+    env:
+      OSONE_CLIENT_TOKEN: e2e-token
+      OSONE_STATE_DIR: /tmp/osone-state
+      OSONE_OFFICE_FOLDER: /tmp/osone-docs
+      OSONE_REGULAR_CHECKS: "0"
+      JEV_TRANSPORT: mock
+      HERMES_API_URL: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          df -h / | tail -n 1
+      - name: Tools
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          podman --version
+      - name: Download Euro-Office
+        run: time podman pull -q ghcr.io/euro-office/documentserver:latest
+      - name: Start the orchestrator
+        working-directory: services/orchestrator
+        run: |
+          uv sync --frozen --no-dev
+          nohup .venv/bin/uvicorn osone_orchestrator.app:app --host 127.0.0.1 --port 8787 >/tmp/orchestrator.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8787/health && break; sleep 1; done
+      - name: Open, type, save
+        run: node scripts/office/e2e.mjs office-shots
+      - name: The typed text is in the saved file
+        run: |
+          ls -la /tmp/osone-docs
+          python3 - <<'PY'
+          import zipfile
+          text = zipfile.ZipFile("/tmp/osone-docs/Probe Text.docx").read("word/document.xml").decode()
+          assert "Hallo von OSone" in text, text[-600:]
+          print("saved document contains the typed text")
+          PY
+      - name: Stopping the orchestrator stops Euro-Office
+        run: |
+          pkill -TERM -f "uvicorn osone_orchestrator.app:app" || true
+          sleep 20
+          podman ps --format '{{.Names}}' | grep -q osone-office && { echo "still running"; exit 1; } || echo "document server stopped"
+      - name: Logs
+        if: always()
+        run: |
+          tail -n 60 /tmp/orchestrator.log || true
+          podman logs osone-office 2>&1 | tail -n 40 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: office-shots
+          path: office-shots/*.png
+      - name: Publish the pictures
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd office-shots 2>/dev/null || exit 0
+          git init -q -b office-shots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- *.png && git commit -q -m "Office pictures for ${GITHUB_SHA}" || exit 0
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" office-shots

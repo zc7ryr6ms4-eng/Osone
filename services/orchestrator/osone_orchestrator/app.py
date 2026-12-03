@@ -26,7 +26,7 @@ import websockets
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from livekit import api
 from pydantic import BaseModel, Field
 
@@ -34,7 +34,7 @@ from .brain_settings import BrainSettingsStore, public_view, check_claude
 from .bus import StateHub
 from .cards import CanvasPayload, validate_cards
 from .composio_client import ComposioClient
-from . import local_apps
+from . import local_apps, office
 from .director import MEMORY_THRESHOLD, JevDirector
 from .pills import match_pill
 from .store import CONNECTOR_POLICIES, DEFAULT_PROFILE, MEMORY_CATEGORIES, OsoneStore
@@ -359,6 +359,134 @@ async def _start_regular_checks() -> None:
         asyncio.create_task(_every(local_apps.MAIL_CHECK_MINUTES * 60, 60, check_mail_now)),
         asyncio.create_task(_every(local_apps.CALENDAR_CHECK_HOURS * 3600, 20, check_calendar_now)),
     ]
+
+
+# ------------------------------------------------------------------ Office (Euro-Office in a container on this computer)
+
+office_store = office.OfficeStore(STATE_DIR)
+office_runtime = office.Runtime(office_store)
+office_sessions = office.Sessions()
+ORCHESTRATOR_PORT = int(os.environ.get("OSONE_ORCHESTRATOR_PORT", os.environ.get("PORT", "8787")))
+
+
+class OfficeNew(BaseModel):
+    kind: str
+    name: str = Field(default="", max_length=120)
+
+
+class OfficeOpen(BaseModel):
+    path: str = Field(min_length=1, max_length=1000)
+
+
+@app.get("/osone/office/status", dependencies=authed)
+async def office_status() -> dict[str, Any]:
+    return await asyncio.to_thread(office_runtime.status)
+
+
+@app.post("/osone/office/setup", dependencies=authed)
+async def office_setup() -> dict[str, Any]:
+    """Download Euro-Office (about 3 GB, goes online; started by the user) and start it."""
+    return await asyncio.to_thread(office_runtime.setup)
+
+
+@app.post("/osone/office/start", dependencies=authed)
+async def office_start() -> dict[str, Any]:
+    return await asyncio.to_thread(office_runtime.start)
+
+
+@app.post("/osone/office/stop", dependencies=authed)
+async def office_stop() -> dict[str, Any]:
+    await asyncio.to_thread(office_runtime.stop)
+    return await asyncio.to_thread(office_runtime.status)
+
+
+@app.get("/osone/office/files", dependencies=authed)
+async def office_files() -> dict[str, Any]:
+    folder = office_store.folder()
+    return {"folder": str(folder), "items": await asyncio.to_thread(office.list_files, folder)}
+
+
+@app.post("/osone/office/files", dependencies=authed)
+def office_new(req: OfficeNew) -> dict[str, Any]:
+    try:
+        created = office.create_file(office_store.folder(), office_store.templates, req.kind, req.name)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"ok": True, "path": created.relative_to(office_store.folder()).as_posix(), "name": created.name}
+
+
+@app.post("/osone/office/open", dependencies=authed)
+def office_open(req: OfficeOpen) -> dict[str, Any]:
+    """An address for the Office tab that shows this document in the editor."""
+    full = office.resolve(office_store.folder(), req.path)
+    if full is None:
+        raise HTTPException(404, "Dieses Dokument gibt es im Ordner nicht.")
+    sid = office_sessions.open(full)
+    return {"ok": True, "url": f"http://127.0.0.1:{ORCHESTRATOR_PORT}/osone/office/editor?s={sid}", "name": full.name}
+
+
+# The next three are called by the editor page and by the document server, which cannot send the
+# app's login. They are guarded by the unguessable session handle; the callback also by a signed token.
+
+
+@app.get("/osone/office/editor", response_class=HTMLResponse)
+def office_editor(s: str) -> str:
+    session = office_sessions.get(s)
+    if session is None or not session["path"].is_file():
+        raise HTTPException(404, "Diese Sitzung gibt es nicht mehr. Bitte das Dokument neu öffnen.")
+    session["key"] = office.document_key(session["path"])
+    config = office.editor_config(
+        s, session, orchestrator_port=ORCHESTRATOR_PORT, user_name=str(read_profile().get("name") or ""), secret=office_store.secret()
+    )
+    return office.editor_page(config, f"http://127.0.0.1:{office.PORT}")
+
+
+@app.get("/osone/office/file")
+def office_file(s: str) -> FileResponse:
+    session = office_sessions.get(s)
+    if session is None or not session["path"].is_file():
+        raise HTTPException(404, "unknown session")
+    return FileResponse(session["path"], filename=session["path"].name)
+
+
+@app.post("/osone/office/callback")
+async def office_callback(s: str, request: Request) -> dict[str, Any]:
+    session = office_sessions.get(s)
+    if session is None:
+        return {"error": 1, "message": "unknown session"}
+    try:
+        body = dict(await request.json())
+    except ValueError:
+        return {"error": 1, "message": "bad request"}
+    if not body.get("token"):  # some versions send the token only in the header
+        body["token"] = request.headers.get("authorization", "").removeprefix("Bearer ")
+    result = await asyncio.to_thread(office.save_from_callback, body, session, office_store.secret())
+    if result.get("saved"):
+        await hub.broadcast({"type": "notice", "text": f"Gespeichert: {result['saved']}"})
+    return {"error": result["error"]}
+
+
+@app.post("/osone/local/office/show", dependencies=authed)
+async def office_show() -> dict[str, Any]:
+    """Open the Office tab in the app (spoken: "One, öffne Office")."""
+    await hub.broadcast({"type": "office"})
+    return {"ok": True}
+
+
+@app.on_event("startup")
+async def _start_office() -> None:
+    # Like the other services: runs only while OSone is open, and only once it has been set up.
+    if os.environ.get("OSONE_OFFICE_AUTOSTART", "1") != "1":
+        return
+    status = await asyncio.to_thread(office_runtime.status)
+    if status["image"] and not status["running"]:
+        await asyncio.to_thread(office_runtime.start)
+
+
+@app.on_event("shutdown")
+async def _stop_office() -> None:
+    if os.environ.get("OSONE_OFFICE_AUTOSTART", "1") == "1":
+        await asyncio.to_thread(office_runtime.stop)
 
 
 class PhotoFolder(BaseModel):
