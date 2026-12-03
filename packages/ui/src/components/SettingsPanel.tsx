@@ -114,7 +114,7 @@ export function SettingsPanel({
       <div className="osone-settings-head">
         <strong>Einstellungen</strong>
         <span style={{ display: "flex", gap: 8 }}>
-          <button type="button" title="Beendet OSone und die KI-Dienste (auch Strg+Q). Vollbild: F11" onClick={() => window.close()}>
+          <button type="button" title="Beendet OSone und die KI-Dienste (auch Strg+Q). Vollbild an/aus: F11" onClick={() => window.close()}>
             OSone beenden
           </button>
           <button type="button" onClick={onClose}>

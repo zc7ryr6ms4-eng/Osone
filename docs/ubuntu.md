@@ -7,8 +7,8 @@ Stimme laufen lokal. Hintergrundarbeit über den Hermes-Agenten (Stufe 3) fehlt 
 
 ## Installieren
 
-1. Auf der GitHub-Seite des Repos unter **Releases** `osone_0.4.0_amd64.deb` herunterladen.
-2. Die Datei doppelklicken und installieren (oder `sudo apt install ./osone_0.4.0_amd64.deb`).
+1. Auf der GitHub-Seite des Repos unter **Releases** `osone_0.4.1_amd64.deb` herunterladen.
+2. Die Datei doppelklicken und installieren (oder `sudo apt install ./osone_0.4.1_amd64.deb`).
 3. **OSone** aus dem Anwendungsmenü starten. Beim ersten Start führt ein Fenster durch die
    Einrichtung: „Einrichten" klicken, warten, „OSone starten".
 
@@ -87,8 +87,9 @@ One kann Aufgaben an dein eigenes Claude Code auf diesem Rechner weitergeben (We
 - Die Erkennung verhört sich bei kurzen Namen gelegentlich; ähnlich klingende Schreibweisen von
   „One" werden deshalb mit erkannt.
 
-**Vollbild:** OSone startet immer im Vollbild. F11 schaltet um, Strg+Q oder „OSone beenden" in den
-Einstellungen beendet das Programm.
+**Fenster:** OSone startet als maximiertes Fenster: Es füllt den Bildschirm, behält aber
+Titelleiste und Ubuntu-Leiste und lässt sich verkleinern und verschieben. F11 schaltet auf echtes
+Vollbild und zurück. Strg+Q oder „OSone beenden" in den Einstellungen beendet das Programm.
 
 ## Mikrofon, Datum, Wetter
 
@@ -205,8 +206,8 @@ liegt als `osone-uninstall.sh` beim Release.
 
 ## Versionsnummer
 
-Die Version steht in der Datei `VERSION` (z. B. `0.4.0`) und gilt für alles: das Paket
-(`osone_0.4.0_amd64.deb`, `dpkg -s osone`), das Release (`v0.4.0`) und die Anzeige in der App
+Die Version steht in der Datei `VERSION` (z. B. `0.4.1`) und gilt für alles: das Paket
+(`osone_0.4.1_amd64.deb`, `dpkg -s osone`), das Release (`v0.4.1`) und die Anzeige in der App
 (unten links und im Einrichtungsfenster). Für eine neue Version diese Datei ändern und pushen.
 
 ## Selbst bauen
