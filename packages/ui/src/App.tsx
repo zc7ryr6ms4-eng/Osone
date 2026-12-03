@@ -1,6 +1,6 @@
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { ChatSurface, MemoryGraph } from "./components/Insight";
-import { AppsSurface, BrowserPanel, DayView, OfficeView, OnlineIndicator, browserAddress } from "./components/LocalApps";
+import { AppsSurface, BrowserPanel, DayView, OfficeView, OnlineIndicator, VoiceQuality, browserAddress } from "./components/LocalApps";
 import { PhotoLibrary } from "./components/PhotoLibrary";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { AmbientDock, PendingActionModal, RememberedShimmerBadge, SurfaceBoundary, UndoToastBar } from "./components/Modals";
@@ -1098,6 +1098,7 @@ export function App({ config }: { config: OsoneConfig }) {
           onClose={() => setSettingsOpen(false)}
         >
           <PlacePicker />
+          <VoiceQuality api={live.localApi} load={live.localBlob} preview={Boolean(preview)} />
           <div className="osone-settings-section">
             <div className="osone-settings-label">Weitere Bereiche</div>
             <div className="osone-settings-hits">

@@ -28,7 +28,7 @@ import websockets
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from livekit import api
 from pydantic import BaseModel, Field
 
@@ -36,7 +36,7 @@ from .brain_settings import BrainSettingsStore, public_view, check_claude
 from .bus import StateHub
 from .cards import CanvasPayload, validate_cards
 from .composio_client import ComposioClient
-from . import local_apps, office
+from . import local_apps, office, voice_quality
 from .director import MEMORY_THRESHOLD, JevDirector
 from .pills import match_pill
 from .store import CONNECTOR_POLICIES, DEFAULT_PROFILE, MEMORY_CATEGORIES, OsoneStore
@@ -60,6 +60,7 @@ store = OsoneStore(STATE_DIR)
 brain_store = BrainSettingsStore(STATE_DIR)
 mail_store = local_apps.MailStore(STATE_DIR)
 program_store = local_apps.ProgramStore(STATE_DIR)
+voice_store = voice_quality.VoiceStore(STATE_DIR)
 photo_store = local_apps.PhotoStore(STATE_DIR)
 THUMB_DIR = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "osone" / "thumbs"
 _thumb_slots = asyncio.Semaphore(3)
@@ -228,6 +229,11 @@ class MailLogin(BaseModel):
 
 class MusicAction(BaseModel):
     action: str
+
+
+class VoiceChoice(BaseModel):
+    engine: str
+    voice: str = ""
 
 
 class ProgramStart(BaseModel):
@@ -583,6 +589,29 @@ async def local_photo_thumb(path: str) -> FileResponse:
     async with _thumb_slots:
         thumb = await asyncio.to_thread(local_apps.photo_thumb, full, THUMB_DIR)
     return FileResponse(thumb, headers={"Cache-Control": "private, max-age=86400"})
+
+
+@app.get("/osone/local/voice", dependencies=authed)
+async def local_voice() -> dict[str, Any]:
+    """The voices One can speak with on this computer and which one is chosen."""
+    return await asyncio.to_thread(voice_quality.overview, voice_store)
+
+
+@app.put("/osone/local/voice", dependencies=authed)
+async def local_voice_choose(req: VoiceChoice) -> dict[str, Any]:
+    try:
+        voice_store.set(req.engine.strip(), req.voice.strip())
+    except ValueError:
+        raise HTTPException(400, "Diese Stimme gibt es nicht.") from None
+    return await asyncio.to_thread(voice_quality.overview, voice_store)
+
+
+@app.get("/osone/local/voice/sample", dependencies=authed)
+async def local_voice_sample(voice: str = "standard") -> Response:
+    data = await asyncio.to_thread(voice_quality.sample, voice)
+    if data is None:
+        raise HTTPException(503, "Diese Stimme ist gerade nicht bereit.")
+    return Response(data, media_type="audio/wav")
 
 
 @app.get("/osone/local/programs", dependencies=authed)
