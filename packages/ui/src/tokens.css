@@ -543,3 +543,28 @@ input::placeholder { color: var(--on-coral-faint); }
 .osone-wx-days > div { grid-template-columns: 110px 1fr 80px 70px 90px 110px; }
 .osone-weather-view .osone-day-title { margin: 6px 0 0; }
 @media (max-width: 1000px) { .osone-wx-top { grid-template-columns: 1fr; } .osone-wx-station { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Deine Photos (0.6.1) in OSone's design: coral ground, frosted paper panels, pictures on calm tiles */
+.osone-photos { inset: 0 0 64px; padding: 40px 52px 10px; gap: 14px; background: none; color: var(--ink); font: 400 14px/1.4 var(--font-sans); }
+.osone-photos-bar { padding: 12px 16px; border-radius: 16px; border: 1px solid rgba(255, 253, 249, 0.55); background: rgba(255, 253, 249, 0.8); backdrop-filter: blur(18px) saturate(1.15); -webkit-backdrop-filter: blur(18px) saturate(1.15); }
+.osone-photos-title strong { font: 500 11px var(--font-sans); letter-spacing: 0.16em; color: var(--ink); }
+.osone-photos button, .osone-photos select, .osone-photos-title input { border: 1px solid rgba(56, 40, 30, 0.22); border-radius: 999px; background: rgba(255, 255, 255, 0.6); color: var(--ink); font: 500 12px var(--font-sans); padding: 6px 13px; }
+.osone-photos button.on { background: var(--coral); border-color: var(--coral); color: var(--paper); }
+.osone-photos .osone-photos-folder { border-color: transparent; background: none; color: var(--ink-dim); }
+.osone-photos .osone-photos-folder:hover { color: var(--ink); }
+.osone-photos-tools span { color: var(--ink-dim); }
+.osone-photos-tools input[type="range"] { accent-color: var(--coral); }
+.osone-photos-grid { padding: 14px; gap: 10px; border-radius: 16px; border: 1px solid rgba(255, 253, 249, 0.55); background: rgba(255, 253, 249, 0.8); backdrop-filter: blur(18px) saturate(1.15); -webkit-backdrop-filter: blur(18px) saturate(1.15); }
+.osone-photos-grid > button, .osone-photos-strip > button { padding: 6px; border: 2px solid transparent; border-radius: 12px; background: rgba(56, 40, 30, 0.08); }
+.osone-photos-grid > button:hover, .osone-photos-strip > button:hover { background: rgba(56, 40, 30, 0.14); }
+.osone-photos-grid > button.selected, .osone-photos-strip > button.selected { background: rgba(205, 79, 51, 0.16); border-color: var(--coral); }
+.osone-photo-thumb { background: none; border-radius: 8px; }
+.osone-photo-thumb img { border-radius: 6px; box-shadow: 0 2px 10px rgba(29, 10, 5, 0.22); }
+.osone-photos-loupe { gap: 10px; }
+.osone-photos-stage { border-radius: 16px; background: rgba(56, 20, 10, 0.3); border: 1px solid rgba(255, 253, 249, 0.25); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); color: var(--paper); }
+.osone-photos-stage img { border-radius: 8px; box-shadow: 0 14px 44px rgba(29, 10, 5, 0.45); }
+.osone-photos-info, .osone-photos-strip { border-radius: 14px; border: 1px solid rgba(255, 253, 249, 0.55); background: rgba(255, 253, 249, 0.8); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); color: var(--ink-dim); }
+.osone-photos-info b { color: var(--ink); }
+.osone-photos-strip > button { border-radius: 10px; }
+.osone-photos-empty { color: var(--paper); font-size: 16px; }
+.osone-photos-foot { padding: 0 4px; background: none; border: 0; color: var(--on-coral-dim); font-size: 12px; text-align: center; }
