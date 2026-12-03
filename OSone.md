@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 0.6.0 · 3. Dezember 2026
+Stand: Version 0.6.1 · 3. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch, läuft mit lokaler KI auf deinem Rechner und kann
@@ -23,7 +23,7 @@ liegt im privaten GitHub-Repo `zc7ryr6ms4-eng/Osone`.
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_0.6.0_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_0.6.1_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -60,14 +60,14 @@ In dieser Reihenfolge stehen sie in der Leiste unten:
 |---|---|---|
 | 1 | Reden | Das Gespräch mit One. |
 | 2 | Start | Übersicht und Vorschläge. „Zeig mir meinen Posteingang" öffnet die Post, „Zeig mir deinen Computer" den Dateimanager von Ubuntu. |
-| 3 | Dein Tag | Die Termine von heute von 08:00 bis 24:00 Uhr auf einer Zeitleiste, mit Markierung der aktuellen Uhrzeit. |
-| 4 | Dein Wetter | Aktuelles Wetter, die nächsten Stunden und sieben Tage für den gewählten Ort. |
+| 3 | Dein Tag | Links der heutige Tag von 08:00 bis 24:00 Uhr mit Markierung der aktuellen Uhrzeit, rechts die Woche (die sechs folgenden Tage), darunter die Frage „Soll ich den Kalender öffnen?". |
+| 4 | Dein Wetter | Aktuelles Wetter mit Stationswerten (Luftdruck mit Trend, Wind mit Windrose und Böen, Luftfeuchte und Taupunkt, Bewölkung und Sichtweite, Niederschlag, UV-Index, Sonnenschein, gefühlte Temperatur), die nächsten 24 Stunden als Kurve mit Regenrisiko und sieben Tage. |
 | 5 | Schwarm | Ones Gedächtnis als Graph: One, KI-Modelle, Bereiche, Erinnerungen und verbindende Wörter. Die Knotengröße ist das Gewicht (Zahl der Verbindungen). |
 | 6 | Deine Karten | Das Gespräch als Text, mit der KI, die geantwortet hat, und einem Feld zum Schreiben. |
 | 7 | Post | Posteingang des IONOS-Kontos, ungelesene hervorgehoben. Nur lesend. |
 | 8 | Gedächtnis | Was One sich merkt; Einträge hinzufügen und löschen. Das Modell bekommt sie bei jeder Antwort mit. |
 | 9 | Deine Photos | Bildbibliothek für `/run/media/tuxlux/Volume/bilder 2026` samt Unterordnern: Raster, Lupe mit Filmstreifen, Pfeiltasten. Ein Klick auf den Pfad wählt einen anderen Ordner. |
-| 10 | Apps | E-Mail, Kalender, Nachrichten, Spotify, Browser (siehe Abschnitt 5). |
+| 10 | Apps | E-Mail, Kalender, Nachrichten, Spotify, Browser, jeweils mit eigenem Symbol (siehe Abschnitt 5). |
 | 11 | Office | Euro-Office in OSone: Texte, Tabellen, Präsentationen und PDFs aus `Dokumente/OSone` (siehe Abschnitt 6). |
 | 12 | Browser | Der Browser in OSone. |
 
@@ -84,7 +84,10 @@ beim Start und danach alle 30 Minuten von selbst geladen; ein Klick darauf öffn
 **Oben rechts** erscheint „Internet" mit einem kleinen rotierenden weißen Kreis, solange OSone
 online ist (Mail, Nachrichten, Claude, Wetter, Browser, Download von Euro-Office).
 
-**Start:** Die dünne Linie liegt immer zwischen der oberen Zeile (laufende Arbeit oder der Satz
+**Gestaltung:** Alle Karten sind Milchglas, zu 20 % durchscheinend. „Deine Photos" und der Schwarm
+sind in den OSone-Farben gehalten. Die Symbole in Apps sind eigene Zeichnungen, keine Markenlogos.
+
+**Start:** Alle Vorschläge stehen in einer Zeile und werden bei schmalem Fenster kleiner. Die dünne Linie liegt immer zwischen der oberen Zeile (laufende Arbeit oder der Satz
 „Alles ist ruhig") und den Vorschlägen darunter, bei jeder Fenstergröße.
 
 ## 5. Apps und Sprachbefehle
@@ -218,6 +221,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.3.0 | Reiter Apps: IONOS-Mail (nur lesen), Kalender, Musik, n-tv, Spotify; Browser in OSone |
 | 0.3.1 | Post zeigt das IONOS-Postfach, Dateimanager, Bildbibliothek, Gedächtnis-Graph, Gespräch als Text, Reiter Browser, Kalender-App öffnen |
 | 0.4.1 | Start als maximiertes Fenster statt Vollbild |
+| 0.6.1 | Milchglas für alle Karten, Symbole in Apps, Dein Tag mit Tag links und Woche rechts samt Frage zum Kalender, Stationswerte und 24-Stunden-Kurve in Dein Wetter, Deine Photos im OSone-Design, alle Vorschläge auf Start in einer Zeile |
 | 0.6.0 | Wetter automatisch neben Tag und Uhrzeit, Ort in den Einstellungen, neue Reihenfolge und Namen der Reiter, „Mein Ubuntu" und „Stimme" in den Einstellungen, Dein Tag von 08:00 bis 24:00 Uhr, Zahnrad bei Einstellungen, Mikrofon-Symbol mit Signalstärke, Linie auf Start immer zwischen den beiden Zeilen, Schwarm in den OSone-Farben |
 | 0.5.1 | Reiter Wetter, Euro-Office in eigenem Fenster, One antwortet wieder auf alles ohne Namen (Namen-Regel, Mute und Computer entfernt), Funktionsprüfung aller Reiter im Bau |
 | 0.5.0 | Reiter Office mit Euro-Office, Internet-Anzeige oben rechts, One tritt dem Gespräch immer bei (auch bei hoher Prozessorlast), Korrektur im Reiter Karten, Test des echten Fensters im Bau |
