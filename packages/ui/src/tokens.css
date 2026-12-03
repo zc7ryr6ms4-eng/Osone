@@ -568,3 +568,8 @@ input::placeholder { color: var(--on-coral-faint); }
 .osone-photos-strip > button { border-radius: 10px; }
 .osone-photos-empty { color: var(--paper); font-size: 16px; }
 .osone-photos-foot { padding: 0 4px; background: none; border: 0; color: var(--on-coral-dim); font-size: 12px; text-align: center; }
+
+/* Dein Wetter: the parts stack at their own height (the curve must not be squeezed under the days) */
+.osone-weather-view .osone-day-card { display: flex; flex-direction: column; gap: 14px; }
+.osone-weather-view .osone-day-card > * { flex: 0 0 auto; }
+.osone-wx-chart { aspect-ratio: 960 / 190; min-height: 150px; }
