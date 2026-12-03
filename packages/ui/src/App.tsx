@@ -69,11 +69,13 @@ function previewFixtures(): { state: OsoneState; bus: OsoneBusState } | null {
       : phase === "operator_q2"
         ? ["Weiblich", "Männlich", "Überrasch mich"]
         : ["Zeig mal", "Warte kurz", "Gute Nacht, One"],
-work: window.location.hash.includes("calm") ? [] : rk: [
-      { id: "run_101", label: "Newsletter im Posteingang aufräumen", status: "running" },
-      { id: "run_102", label: "Fähren nach Sausalito vergleichen", status: "running" },
-      { id: "run_103", label: "Wetter in SF prüfen", status: "done" },
-    ],
+    work: window.location.hash.includes("calm")
+      ? []
+      : [
+          { id: "run_101", label: "Newsletter im Posteingang aufräumen", status: "running" },
+          { id: "run_102", label: "Fähren nach Sausalito vergleichen", status: "running" },
+          { id: "run_103", label: "Wetter in SF prüfen", status: "done" },
+        ],
     voice: "voice_1_warm",
     agentLine: naming
       ? "One. Hab ich mir gerade ausgesucht. Gefällt er dir?"
