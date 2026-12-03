@@ -41,9 +41,12 @@ export function ChatSurface({
 }) {
   const shown = preview ? SAMPLE_CHAT : lines;
   const [draft, setDraft] = useState("");
-  const end = useRef<HTMLDivElement | null>(null);
+  const list = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => end.current?.scrollIntoView({ block: "end" }), [shown.length]);
+  // Keep the newest line in view by scrolling the list itself (never the window around it).
+  useEffect(() => {
+    if (list.current) list.current.scrollTop = list.current.scrollHeight;
+  }, [shown.length]);
 
   const send = (e: FormEvent) => {
     e.preventDefault();
@@ -72,7 +75,7 @@ export function ChatSurface({
         </div>
       </div>
 
-      <div className="osone-chat-lines osone-scroll">
+      <div className="osone-chat-lines osone-scroll" ref={list}>
         {shown.length === 0 && <p className="osone-chat-empty">Noch nichts gesagt. Sprich mit {assistantName} oder schreib unten.</p>}
         {shown.map((line) => (
           <div key={line.id} className={`osone-chat-line ${line.who}`}>
@@ -83,7 +86,6 @@ export function ChatSurface({
             <p>{line.text}</p>
           </div>
         ))}
-        <div ref={end} />
       </div>
 
       <form className="osone-chat-form" onSubmit={send}>
