@@ -157,6 +157,17 @@ try {
     const hourNow = await page.evaluate(() => new Date().getHours());
     const lines = await page.locator(".osone-day-now").count();
     if ((hourNow >= 8) !== (lines === 1)) throw new Error(`at ${hourNow} h the now-line count is ${lines}`);
+    if ((await page.locator(".osone-week-day").count()) !== 6) throw new Error("the week (six days after today) is missing");
+    const left = await page.locator(".osone-day-columns > .osone-day-card").boundingBox();
+    const right = await page.locator(".osone-day-side").boundingBox();
+    if (!(left.x + left.width <= right.x)) throw new Error("today is not to the left of the week");
+    const ask = page.locator(".osone-day-ask");
+    if (!(await ask.innerText()).includes("Soll ich den Kalender öffnen?")) throw new Error("the question is missing");
+    const week = await page.locator(".osone-day-week").boundingBox();
+    const askBox = await ask.boundingBox();
+    if (!(askBox.y >= week.y + week.height)) throw new Error("the question is not below the week");
+    await ask.getByRole("button", { name: "Ja, öffnen" }).click();
+    await ask.getByText(/Kalender wird geöffnet|nicht installiert/).waitFor({ timeout: 10_000 });
   });
   await check("Wetter: current weather and seven days are loaded", async () => {
     await go("Dein Wetter");

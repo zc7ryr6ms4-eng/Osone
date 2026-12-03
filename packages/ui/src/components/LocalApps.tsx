@@ -485,7 +485,14 @@ const SAMPLE_DAY: CalendarItem[] = [
   { title: "Zahnarzt", start: "2026-12-03T09:30:00", end: "2026-12-03T10:15:00", all_day: false, location: "Bergheim" },
   { title: "Mittag mit Jürgen", start: "2026-12-03T12:30:00", end: "2026-12-03T13:30:00", all_day: false, location: "" },
   { title: "Konzert", start: "2026-12-03T20:00:00", end: "2026-12-03T22:30:00", all_day: false, location: "Köln" },
+  { title: "Werkstatt", start: "2026-12-04T08:00:00", end: "2026-12-04T09:00:00", all_day: false, location: "" },
+  { title: "Kino", start: "2026-12-05T20:15:00", end: "2026-12-05T22:30:00", all_day: false, location: "Köln" },
+  { title: "Besuch bei den Eltern", start: "2026-12-06T00:00:00", end: "2026-12-07T00:00:00", all_day: true, location: "" },
+  { title: "Teamrunde", start: "2026-12-07T10:00:00", end: "2026-12-07T11:00:00", all_day: false, location: "" },
+  { title: "Sport", start: "2026-12-07T18:30:00", end: "2026-12-07T20:00:00", all_day: false, location: "" },
+  { title: "Steuerberater", start: "2026-12-09T14:00:00", end: "2026-12-09T15:00:00", all_day: false, location: "Bergheim" },
 ];
+const weekDay = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "numeric" });
 
 /**
  * "Dein Tag": the Ubuntu calendar's appointments for today on a time line, with a line for now.
@@ -494,13 +501,14 @@ const SAMPLE_DAY: CalendarItem[] = [
 export function DayView({ api, onBack, preview = false }: { api: LocalApi; onBack: () => void; preview?: boolean }) {
   const [items, setItems] = useState<CalendarItem[] | null>(preview ? SAMPLE_DAY : null);
   const [now, setNow] = useState(() => (preview ? new Date("2026-12-03T11:10:00") : new Date()));
+  const [opened, setOpened] = useState("");
   const FIRST = 8; // the day is shown from 08:00 to 24:00
   const LAST = 24;
   const HOUR = 46; // pixels per hour
 
   const load = useCallback(async () => {
     if (preview) return;
-    const r = await api("GET", "calendar?days=1");
+    const r = await api("GET", "calendar?days=7");
     if (r) setItems((r.items as CalendarItem[]) ?? []);
   }, [api, preview]);
 
@@ -515,16 +523,31 @@ export function DayView({ api, onBack, preview = false }: { api: LocalApi; onBac
     };
   }, [load, preview]);
 
+  const openCalendar = async () => {
+    if (preview) return;
+    const r = await api("POST", "calendar/open");
+    setOpened(r ? String(r.message ?? "") : "OSone antwortet gerade nicht.");
+  };
+
   const hours = (d: Date) => d.getHours() + d.getMinutes() / 60;
   const sameDay = (d: Date) => d.toDateString() === now.toDateString();
-  const allDay = (items ?? []).filter((e) => e.all_day);
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const dayOffset = (d: Date) => Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - midnight.getTime()) / 86_400_000);
+  // Today: everything that starts today or is still running today.
+  const today = (items ?? []).filter((e) => dayOffset(new Date(e.start)) <= 0 && new Date(e.end).getTime() > midnight.getTime());
+  const allDay = today.filter((e) => e.all_day);
   const endsBefore = (e: CalendarItem) => sameDay(new Date(e.end)) && hours(new Date(e.end)) <= FIRST;
-  const early = (items ?? []).filter((e) => !e.all_day && endsBefore(e));
-  const timed = (items ?? []).filter((e) => !e.all_day && !endsBefore(e));
+  const early = today.filter((e) => !e.all_day && endsBefore(e));
+  const timed = today.filter((e) => !e.all_day && !endsBefore(e));
   const nowAt = hours(now);
+  // The week: the six days after today, each with what is entered.
+  const week = Array.from({ length: 6 }, (_, i) => {
+    const date = new Date(midnight.getTime() + (i + 1) * 86_400_000);
+    return { date, events: (items ?? []).filter((e) => dayOffset(new Date(e.start)) === i + 1) };
+  });
 
   return (
-    <div className="osone-day">
+    <div className="osone-day osone-day-view">
       <div className="osone-apps-head">
         <div>
           <div className="osone-label" style={{ color: "var(--on-coral-dim)" }}>
@@ -542,53 +565,86 @@ export function DayView({ api, onBack, preview = false }: { api: LocalApi; onBac
         </div>
       </div>
 
-      <div className="osone-day-card osone-scroll">
-        {allDay.length > 0 && (
-          <div className="osone-day-allday">
-            {allDay.map((e, i) => (
-              <span key={`${e.title}-${i}`}>{e.title}</span>
-            ))}
-          </div>
-        )}
-        {early.length > 0 && (
-          <p className="osone-day-empty">
-            Vor 08:00 Uhr: {early.map((e) => `${e.title} (${timeFmt.format(new Date(e.start))} Uhr)`).join(", ")}
-          </p>
-        )}
-        {items !== null && items.length === 0 && <p className="osone-day-empty">Heute steht nichts im Kalender.</p>}
-        <div className="osone-day-grid" style={{ height: (LAST - FIRST) * HOUR }}>
-          {Array.from({ length: LAST - FIRST }, (_, i) => (
-            <div key={i} className="osone-day-hour" style={{ top: i * HOUR, height: HOUR }}>
-              <span>{String(FIRST + i).padStart(2, "0")}:00</span>
-            </div>
-          ))}
-          {timed.map((e, i) => {
-            const start = new Date(e.start);
-            const end = new Date(e.end);
-            const from = sameDay(start) ? Math.max(hours(start), FIRST) : FIRST;
-            const to = sameDay(end) ? Math.max(hours(end), from + 0.5) : LAST;
-            return (
-              <div
-                key={`${e.start}-${i}`}
-                className={`osone-day-event ${to <= nowAt ? "past" : ""}`}
-                style={{ top: (from - FIRST) * HOUR, height: Math.max((to - from) * HOUR - 3, 22) }}
-              >
-                <b>{e.title}</b>
-                <small>
-                  {timeFmt.format(start)}–{timeFmt.format(end)} Uhr{e.location ? ` · ${e.location}` : ""}
-                </small>
-              </div>
-            );
-          })}
-          {nowAt >= FIRST && nowAt <= LAST && (
-            <div className="osone-day-now" style={{ top: (nowAt - FIRST) * HOUR }}>
-              <span>{timeFmt.format(now)}</span>
+      <div className="osone-day-columns">
+        {/* Left: today */}
+        <div className="osone-day-card osone-scroll">
+          <div className="osone-day-title">Heute</div>
+          {allDay.length > 0 && (
+            <div className="osone-day-allday">
+              {allDay.map((e, i) => (
+                <span key={`${e.title}-${i}`}>{e.title}</span>
+              ))}
             </div>
           )}
+          {early.length > 0 && (
+            <p className="osone-day-empty">
+              Vor 08:00 Uhr: {early.map((e) => `${e.title} (${timeFmt.format(new Date(e.start))} Uhr)`).join(", ")}
+            </p>
+          )}
+          {items !== null && today.length === 0 && <p className="osone-day-empty">Heute steht nichts im Kalender.</p>}
+          <div className="osone-day-grid" style={{ height: (LAST - FIRST) * HOUR }}>
+            {Array.from({ length: LAST - FIRST }, (_, i) => (
+              <div key={i} className="osone-day-hour" style={{ top: i * HOUR, height: HOUR }}>
+                <span>{String(FIRST + i).padStart(2, "0")}:00</span>
+              </div>
+            ))}
+            {timed.map((e, i) => {
+              const start = new Date(e.start);
+              const end = new Date(e.end);
+              const from = sameDay(start) ? Math.max(hours(start), FIRST) : FIRST;
+              const to = sameDay(end) ? Math.max(hours(end), from + 0.5) : LAST;
+              return (
+                <div
+                  key={`${e.start}-${i}`}
+                  className={`osone-day-event ${to <= nowAt ? "past" : ""}`}
+                  style={{ top: (from - FIRST) * HOUR, height: Math.max((to - from) * HOUR - 3, 22) }}
+                >
+                  <b>{e.title}</b>
+                  <small>
+                    {timeFmt.format(start)}–{timeFmt.format(end)} Uhr{e.location ? ` · ${e.location}` : ""}
+                  </small>
+                </div>
+              );
+            })}
+            {nowAt >= FIRST && nowAt <= LAST && (
+              <div className="osone-day-now" style={{ top: (nowAt - FIRST) * HOUR }}>
+                <span>{timeFmt.format(now)}</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right: the week, and below it the question */}
+        <div className="osone-day-side">
+          <div className="osone-day-card osone-day-week osone-scroll">
+            <div className="osone-day-title">Die Woche</div>
+            {week.map(({ date, events }) => (
+              <div key={date.toISOString()} className="osone-week-day">
+                <b>{weekDay.format(date)}</b>
+                {events.length === 0 ? (
+                  <span className="free">frei</span>
+                ) : (
+                  events.map((e, i) => (
+                    <span key={`${e.start}-${i}`}>
+                      <i>{e.all_day ? "ganztägig" : `${timeFmt.format(new Date(e.start))} Uhr`}</i>
+                      {e.title}
+                      {e.location ? ` · ${e.location}` : ""}
+                    </span>
+                  ))
+                )}
+              </div>
+            ))}
+          </div>
+          <div className="osone-day-card osone-day-ask">
+            <span>{opened || "Soll ich den Kalender öffnen?"}</span>
+            <button type="button" className="osone-pill-ink primary" onClick={() => void openCalendar()}>
+              Ja, öffnen
+            </button>
+          </div>
         </div>
       </div>
 
-      <div className="osone-apps-foot">Aus dem Ubuntu-Kalender, 08:00 bis 24:00 Uhr, nur lesend. Wird alle fünf Minuten neu gelesen.</div>
+      <div className="osone-apps-foot">Aus dem Ubuntu-Kalender, heute von 08:00 bis 24:00 Uhr, nur lesend. Wird alle fünf Minuten neu gelesen.</div>
     </div>
   );
 }
