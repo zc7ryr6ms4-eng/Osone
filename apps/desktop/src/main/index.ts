@@ -43,7 +43,6 @@ function createWindow(): BrowserWindow {
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
     autoHideMenuBar: true,
     show: false,
-    fullscreen: process.env.OSONE_WINDOWED !== "1", // always starts in full screen; F11 leaves and re-enters it
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
       contextIsolation: true,
@@ -52,7 +51,13 @@ function createWindow(): BrowserWindow {
       autoplayPolicy: "no-user-gesture-required", // startup sound plays before any click
     },
   });
-  win.once("ready-to-show", () => win.show());
+  // Starts as a maximised window (fills the screen, keeps the title bar and the Ubuntu panel).
+  // F11 switches to real full screen and back; OSONE_FULLSCREEN=1 starts in full screen.
+  win.once("ready-to-show", () => {
+    if (process.env.OSONE_FULLSCREEN === "1") win.setFullScreen(true);
+    else win.maximize();
+    win.show();
+  });
   win.webContents.setWindowOpenHandler(({ url }) => {
     void shell.openExternal(url);
     return { action: "deny" };
