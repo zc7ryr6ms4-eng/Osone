@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 0.5.1 · 3. Dezember 2026
+Stand: Version 0.6.0 · 3. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch, läuft mit lokaler KI auf deinem Rechner und kann
@@ -23,7 +23,7 @@ liegt im privaten GitHub-Repo `zc7ryr6ms4-eng/Osone`.
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_0.5.1_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_0.6.0_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -54,27 +54,38 @@ Fernseher. Dafür ist der Mikro-Schalter da.
 
 ## 4. Die Reiter
 
-| Reiter | Inhalt |
-|---|---|
-| Reden | Das Gespräch mit One. |
-| Start | Übersicht und Vorschläge. „Zeig mir meinen Posteingang" öffnet die Post, „Zeig mir deinen Computer" den Dateimanager von Ubuntu. |
-| Post | Posteingang des IONOS-Kontos, ungelesene hervorgehoben. Nur lesend. |
-| Photos | Bildbibliothek für `/run/media/tuxlux/Volume/bilder 2026` samt Unterordnern: Raster, Lupe mit Filmstreifen, Pfeiltasten. Ein Klick auf den Pfad wählt einen anderen Ordner. |
-| Mein Ubuntu | Zugriff auf erlaubte Programme und Ordner dieses Rechners. |
-| Schwarm | Ones Gedächtnis als Graph: One, KI-Modelle, Bereiche, Erinnerungen und verbindende Wörter. Die Knotengröße ist das Gewicht (Zahl der Verbindungen). |
-| Karten | Das Gespräch als Text, mit der KI, die geantwortet hat, und einem Feld zum Schreiben. |
-| Gedächtnis | Was One sich merkt; Einträge hinzufügen und löschen. Das Modell bekommt sie bei jeder Antwort mit. |
-| Apps | E-Mail, Kalender, Nachrichten, Spotify, Browser (siehe Abschnitt 5). |
-| Stimme | Stimmeinstellungen. |
-| Office | Euro-Office in OSone: Texte, Tabellen, Präsentationen und PDFs aus `Dokumente/OSone` (siehe Abschnitt 6). |
-| Wetter | Aktuelles Wetter, die nächsten Stunden und sieben Tage für den gewählten Ort; Ort frei wählbar. |
-| Dein Tag | Die Termine von heute auf einer Zeitleiste mit Markierung der aktuellen Uhrzeit. |
-| Browser | Der Browser in OSone. |
+In dieser Reihenfolge stehen sie in der Leiste unten:
 
-Unten links stehen Version, Datum und Wetter (Vorgabe Bergheim, NRW; Ort und Land frei wählbar).
-Unten rechts: Einstellungen und der Mikro-Schalter. Oben rechts erscheint das Wort „Internet" mit
-einem kleinen rotierenden weißen Kreis, solange OSone online ist (Mail, Nachrichten, Claude,
-Wetter, Browser, Download von Euro-Office).
+| Nr. | Reiter | Inhalt |
+|---|---|---|
+| 1 | Reden | Das Gespräch mit One. |
+| 2 | Start | Übersicht und Vorschläge. „Zeig mir meinen Posteingang" öffnet die Post, „Zeig mir deinen Computer" den Dateimanager von Ubuntu. |
+| 3 | Dein Tag | Die Termine von heute von 08:00 bis 24:00 Uhr auf einer Zeitleiste, mit Markierung der aktuellen Uhrzeit. |
+| 4 | Dein Wetter | Aktuelles Wetter, die nächsten Stunden und sieben Tage für den gewählten Ort. |
+| 5 | Schwarm | Ones Gedächtnis als Graph: One, KI-Modelle, Bereiche, Erinnerungen und verbindende Wörter. Die Knotengröße ist das Gewicht (Zahl der Verbindungen). |
+| 6 | Deine Karten | Das Gespräch als Text, mit der KI, die geantwortet hat, und einem Feld zum Schreiben. |
+| 7 | Post | Posteingang des IONOS-Kontos, ungelesene hervorgehoben. Nur lesend. |
+| 8 | Gedächtnis | Was One sich merkt; Einträge hinzufügen und löschen. Das Modell bekommt sie bei jeder Antwort mit. |
+| 9 | Deine Photos | Bildbibliothek für `/run/media/tuxlux/Volume/bilder 2026` samt Unterordnern: Raster, Lupe mit Filmstreifen, Pfeiltasten. Ein Klick auf den Pfad wählt einen anderen Ordner. |
+| 10 | Apps | E-Mail, Kalender, Nachrichten, Spotify, Browser (siehe Abschnitt 5). |
+| 11 | Office | Euro-Office in OSone: Texte, Tabellen, Präsentationen und PDFs aus `Dokumente/OSone` (siehe Abschnitt 6). |
+| 12 | Browser | Der Browser in OSone. |
+
+„Mein Ubuntu" und „Stimme" erreichst du über die Einstellungen.
+
+**Unten links** stehen Version, Tag, Uhrzeit und daneben das Wetter für deinen Ort. Das Wetter wird
+beim Start und danach alle 30 Minuten von selbst geladen; ein Klick darauf öffnet „Dein Wetter".
+
+**Unten rechts:**
+- **Einstellungen**, mit einem kleinen Zahnrad, das sich dreht.
+- **Mikrofon:** ein Symbol eines Studio-Sprechermikrofons, dahinter die Signalstärke als acht
+  Balken, die dem folgen, was das Mikrofon hört. Ein Klick schaltet das Mikrofon aus und an.
+
+**Oben rechts** erscheint „Internet" mit einem kleinen rotierenden weißen Kreis, solange OSone
+online ist (Mail, Nachrichten, Claude, Wetter, Browser, Download von Euro-Office).
+
+**Start:** Die dünne Linie liegt immer zwischen der oberen Zeile (laufende Arbeit oder der Satz
+„Alles ist ruhig") und den Vorschlägen darunter, bei jeder Fenstergröße.
 
 ## 5. Apps und Sprachbefehle
 
@@ -122,8 +133,9 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
 
 - **Internet nur mit Erlaubnis.** Per Sprache fragt One vor jedem Gang ins Internet und wartet
   auf dein Ja (E-Mail, Nachrichten, Browser). Im Fenster ist dein Klick die Erlaubnis.
-- **Eine Dauererlaubnis:** Neue E-Mails werden alle 30 Minuten ohne Rückfrage geprüft, weil du
-  das so bestellt hast. Bei neuer Post erscheint kurz ein Hinweis.
+- **Zwei Dauererlaubnisse**, weil du sie so bestellt hast: Neue E-Mails werden alle 30 Minuten
+  ohne Rückfrage geprüft (bei neuer Post erscheint kurz ein Hinweis), und das Wetter unten links
+  wird beim Start und alle 30 Minuten ohne Rückfrage geladen.
 - **Kalender:** wird beim Start und alle 4 Stunden gelesen (lokal, kein Internet). Beim Start
   nennt ein Hinweis die Termine von heute, später nur Neues.
 - **Browser:** Seiten laufen abgeschottet: kein Zugriff auf OSone oder deine Dateien, keine
@@ -136,6 +148,8 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
 ## 8. Einstellungen
 
 - **Name der KI** (Vorgabe One).
+- **Ort für das Wetter:** Stadt und Land suchen und auswählen (Vorgabe Bergheim, NRW).
+- **Weitere Bereiche:** „Mein Ubuntu" und „Stimme".
 - **Welche KI antwortet:** „Lokal" (`qwen3.5:4b`) oder „Online mit Claude". Umschalten wirkt ab
   der nächsten Antwort.
 - **Claude online:** API-Schlüssel und Modellname eintragen, „Speichern", „Verbindung testen".
@@ -204,6 +218,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.3.0 | Reiter Apps: IONOS-Mail (nur lesen), Kalender, Musik, n-tv, Spotify; Browser in OSone |
 | 0.3.1 | Post zeigt das IONOS-Postfach, Dateimanager, Bildbibliothek, Gedächtnis-Graph, Gespräch als Text, Reiter Browser, Kalender-App öffnen |
 | 0.4.1 | Start als maximiertes Fenster statt Vollbild |
+| 0.6.0 | Wetter automatisch neben Tag und Uhrzeit, Ort in den Einstellungen, neue Reihenfolge und Namen der Reiter, „Mein Ubuntu" und „Stimme" in den Einstellungen, Dein Tag von 08:00 bis 24:00 Uhr, Zahnrad bei Einstellungen, Mikrofon-Symbol mit Signalstärke, Linie auf Start immer zwischen den beiden Zeilen |
 | 0.5.1 | Reiter Wetter, Euro-Office in eigenem Fenster, One antwortet wieder auf alles ohne Namen (Namen-Regel, Mute und Computer entfernt), Funktionsprüfung aller Reiter im Bau |
 | 0.5.0 | Reiter Office mit Euro-Office, Internet-Anzeige oben rechts, One tritt dem Gespräch immer bei (auch bei hoher Prozessorlast), Korrektur im Reiter Karten, Test des echten Fensters im Bau |
 | 0.4.0 | Nur mit Namen, Mute/Computer, Gute Nacht nur mit Namen, Vollbild, Reiter Photos und Dein Tag, Spotify als Player, Mail-Prüfung alle 30 Minuten, Kalender-Prüfung beim Start und alle 4 Stunden |

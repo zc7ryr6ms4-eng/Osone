@@ -445,9 +445,8 @@ const SAMPLE_DAY: CalendarItem[] = [
 export function DayView({ api, onBack, preview = false }: { api: LocalApi; onBack: () => void; preview?: boolean }) {
   const [items, setItems] = useState<CalendarItem[] | null>(preview ? SAMPLE_DAY : null);
   const [now, setNow] = useState(() => (preview ? new Date("2026-12-03T11:10:00") : new Date()));
-  const FIRST = 0; // the whole day, so the line for "now" exists at night too
+  const FIRST = 8; // the day is shown from 08:00 to 24:00
   const LAST = 24;
-  const card = useRef<HTMLDivElement | null>(null);
   const HOUR = 46; // pixels per hour
 
   const load = useCallback(async () => {
@@ -467,16 +466,12 @@ export function DayView({ api, onBack, preview = false }: { api: LocalApi; onBac
     };
   }, [load, preview]);
 
-  // Open on the current time: two hours above "now" at the top of the card.
-  useEffect(() => {
-    if (card.current) card.current.scrollTop = Math.max(0, (now.getHours() - 2 - FIRST) * HOUR);
-    // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the day's entries are first shown
-  }, [items === null]);
-
   const hours = (d: Date) => d.getHours() + d.getMinutes() / 60;
   const sameDay = (d: Date) => d.toDateString() === now.toDateString();
   const allDay = (items ?? []).filter((e) => e.all_day);
-  const timed = (items ?? []).filter((e) => !e.all_day);
+  const endsBefore = (e: CalendarItem) => sameDay(new Date(e.end)) && hours(new Date(e.end)) <= FIRST;
+  const early = (items ?? []).filter((e) => !e.all_day && endsBefore(e));
+  const timed = (items ?? []).filter((e) => !e.all_day && !endsBefore(e));
   const nowAt = hours(now);
 
   return (
@@ -498,13 +493,18 @@ export function DayView({ api, onBack, preview = false }: { api: LocalApi; onBac
         </div>
       </div>
 
-      <div className="osone-day-card osone-scroll" ref={card}>
+      <div className="osone-day-card osone-scroll">
         {allDay.length > 0 && (
           <div className="osone-day-allday">
             {allDay.map((e, i) => (
               <span key={`${e.title}-${i}`}>{e.title}</span>
             ))}
           </div>
+        )}
+        {early.length > 0 && (
+          <p className="osone-day-empty">
+            Vor 08:00 Uhr: {early.map((e) => `${e.title} (${timeFmt.format(new Date(e.start))} Uhr)`).join(", ")}
+          </p>
         )}
         {items !== null && items.length === 0 && <p className="osone-day-empty">Heute steht nichts im Kalender.</p>}
         <div className="osone-day-grid" style={{ height: (LAST - FIRST) * HOUR }}>
@@ -539,7 +539,7 @@ export function DayView({ api, onBack, preview = false }: { api: LocalApi; onBac
         </div>
       </div>
 
-      <div className="osone-apps-foot">Aus dem Ubuntu-Kalender, nur lesend. Wird alle fünf Minuten neu gelesen.</div>
+      <div className="osone-apps-foot">Aus dem Ubuntu-Kalender, 08:00 bis 24:00 Uhr, nur lesend. Wird alle fünf Minuten neu gelesen.</div>
     </div>
   );
 }

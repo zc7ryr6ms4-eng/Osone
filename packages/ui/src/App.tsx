@@ -69,7 +69,7 @@ function previewFixtures(): { state: OsoneState; bus: OsoneBusState } | null {
       : phase === "operator_q2"
         ? ["Weiblich", "Männlich", "Überrasch mich"]
         : ["Zeig mal", "Warte kurz", "Gute Nacht, One"],
-    work: [
+work: window.location.hash.includes("calm") ? [] : rk: [
       { id: "run_101", label: "Newsletter im Posteingang aufräumen", status: "running" },
       { id: "run_102", label: "Fähren nach Sausalito vergleichen", status: "running" },
       { id: "run_103", label: "Wetter in SF prüfen", status: "done" },
@@ -261,6 +261,27 @@ interface WeatherPlace {
 const DEFAULT_PLACE: WeatherPlace = { name: "Bergheim", country: "Deutschland", latitude: 50.955, longitude: 6.64 };
 const PLACE_KEY = "osone.weather.place";
 
+/** Remember the place for the weather and tell every open view (corner, Dein Wetter). */
+function savePlace(place: WeatherPlace): void {
+  try {
+    localStorage.setItem(PLACE_KEY, JSON.stringify(place));
+  } catch {
+    /* storage unavailable: the choice lasts until the app closes */
+  }
+  window.dispatchEvent(new CustomEvent("osone-place", { detail: place }));
+}
+
+/** The chosen place, kept up to date when it is changed in Einstellungen. */
+function usePlace(): WeatherPlace {
+  const [place, setPlace] = useState<WeatherPlace>(readPlace);
+  useEffect(() => {
+    const onChange = (e: Event) => setPlace((e as CustomEvent<WeatherPlace>).detail);
+    window.addEventListener("osone-place", onChange);
+    return () => window.removeEventListener("osone-place", onChange);
+  }, []);
+  return place;
+}
+
 function readPlace(): WeatherPlace {
   try {
     const p = JSON.parse(localStorage.getItem(PLACE_KEY) ?? "null") as Partial<WeatherPlace> | null;
@@ -389,12 +410,9 @@ async function loadForecast(at: WeatherPlace): Promise<Forecast> {
  * Opening the tab is the permission to fetch; it reloads only on "Aktualisieren" or a new place.
  */
 function WeatherView({ onBack, preview }: { onBack: () => void; preview: boolean }) {
-  const [place, setPlace] = useState<WeatherPlace>(readPlace);
+  const place = usePlace();
   const [data, setData] = useState<Forecast | null>(preview ? SAMPLE_FORECAST : null);
   const [state, setState] = useState<"loading" | "ok" | "error">(preview ? "ok" : "loading");
-  const [city, setCity] = useState("");
-  const [country, setCountry] = useState("");
-  const [hits, setHits] = useState<PlaceHit[] | "searching" | "none" | null>(null);
 
   const load = async (at: WeatherPlace) => {
     if (preview) return;
@@ -406,32 +424,8 @@ function WeatherView({ onBack, preview }: { onBack: () => void; preview: boolean
       setState("error");
     }
   };
-  // biome-ignore lint/correctness/useExhaustiveDependencies: fetch once when the tab opens
-  useEffect(() => void load(place), []);
-
-  const search = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!city.trim() || preview) return;
-    setHits("searching");
-    try {
-      const found = await searchPlaces(city, country);
-      setHits(found.length ? found : "none");
-    } catch {
-      setHits("none");
-    }
-  };
-  const choose = (hit: PlaceHit) => {
-    const next = { name: hit.name, country: hit.country, latitude: hit.latitude, longitude: hit.longitude };
-    try {
-      localStorage.setItem(PLACE_KEY, JSON.stringify(next));
-    } catch {
-      /* the choice still holds for now */
-    }
-    setPlace(next);
-    setHits(null);
-    setCity("");
-    void load(next);
-  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: load when the tab opens and when the place changes
+  useEffect(() => void load(place), [place.latitude, place.longitude]);
 
   const hour = (iso: string) => `${iso.slice(11, 13)} Uhr`;
   const day = (iso: string, i: number) => (i === 0 ? "Heute" : new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "numeric" }).format(new Date(`${iso}T12:00`)));
@@ -442,7 +436,7 @@ function WeatherView({ onBack, preview }: { onBack: () => void; preview: boolean
       <div className="osone-apps-head">
         <div>
           <div className="osone-label" style={{ color: "var(--on-coral-dim)" }}>
-            Wetter
+            Dein Wetter
           </div>
           <h2>
             {place.name}
@@ -503,30 +497,114 @@ function WeatherView({ onBack, preview }: { onBack: () => void; preview: boolean
             </div>
           </>
         )}
-        <form className="osone-wx-place" onSubmit={search}>
-          <input placeholder="Anderer Ort" value={city} onChange={(e) => setCity(e.target.value)} />
-          <input placeholder="Land (optional)" value={country} onChange={(e) => setCountry(e.target.value)} />
-          <button type="submit" className="osone-pill-ink">
-            Ort suchen
-          </button>
-        </form>
-        {hits === "searching" && <small>Suche …</small>}
-        {hits === "none" && <small>Kein Ort gefunden.</small>}
-        {Array.isArray(hits) && (
-          <div className="osone-app-row">
-            {hits.slice(0, 6).map((h) => (
-              <button key={`${h.name}-${h.latitude}-${h.longitude}`} type="button" className="osone-pill-ink" onClick={() => choose(h)}>
-                {h.name}
-                {h.region ? `, ${h.region}` : ""}
-                {h.country ? ` · ${h.country}` : ""}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
-      <div className="osone-apps-foot">Quelle: Open-Meteo. Das Wetter wird nur geladen, wenn du diesen Reiter öffnest oder „Aktualisieren" wählst.</div>
+      <div className="osone-apps-foot">Quelle: Open-Meteo · Den Ort änderst du in den Einstellungen.</div>
     </div>
+  );
+}
+
+/** Einstellungen: the place for the weather (town and country, looked up through Open-Meteo). */
+function PlacePicker() {
+  const place = usePlace();
+  const [city, setCity] = useState("");
+  const [country, setCountry] = useState("");
+  const [hits, setHits] = useState<PlaceHit[] | "searching" | "error" | null>(null);
+
+  const search = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!city.trim()) return;
+    setHits("searching");
+    try {
+      setHits(await searchPlaces(city, country));
+    } catch {
+      setHits("error");
+    }
+  };
+
+  return (
+    <div className="osone-settings-section">
+      <div className="osone-settings-label">Ort für das Wetter</div>
+      <div className="osone-settings-note">
+        Jetzt: {place.name}
+        {place.country ? `, ${place.country}` : ""}
+      </div>
+      <form className="osone-settings-place" onSubmit={search}>
+        <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="Stadt" aria-label="Stadt" />
+        <input value={country} onChange={(e) => setCountry(e.target.value)} placeholder="Land (optional)" aria-label="Land" />
+        <button type="submit" disabled={hits === "searching" || !city.trim()}>
+          Ort suchen
+        </button>
+      </form>
+      {hits === "searching" && <div className="osone-settings-note">Suche …</div>}
+      {hits === "error" && <div className="osone-settings-note">Die Ortssuche ist nicht erreichbar.</div>}
+      {Array.isArray(hits) && hits.length === 0 && <div className="osone-settings-note">Nichts gefunden.</div>}
+      {Array.isArray(hits) && hits.length > 0 && (
+        <div className="osone-settings-hits">
+          {hits.slice(0, 6).map((h) => (
+            <button
+              type="button"
+              key={`${h.latitude},${h.longitude}`}
+              onClick={() => {
+                sound.tap();
+                savePlace({ name: h.name, country: h.country, latitude: h.latitude, longitude: h.longitude });
+                setHits(null);
+                setCity("");
+                setCountry("");
+              }}
+            >
+              {[h.name, h.region, h.country].filter(Boolean).join(" · ")}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A small studio broadcast microphone (own drawing): a barrel on a yoke, with a windscreen. */
+function MicSymbol() {
+  return (
+    <svg className="osone-mic-symbol" viewBox="0 0 40 28" width="34" height="24" aria-hidden="true">
+      <g fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+        {/* yoke and its mount */}
+        <path d="M13 6v-2.5h14V6M20 3.5V1" />
+        <path d="M13 6v9M27 6v9" />
+        {/* barrel */}
+        <rect x="6" y="9" width="24" height="10" rx="5" fill="currentColor" fillOpacity="0.18" />
+        {/* windscreen */}
+        <path d="M30 9.6c3.6 0 6 2 6 4.4s-2.4 4.4-6 4.4" fill="currentColor" fillOpacity="0.4" />
+        <path className="osone-mic-grille" d="M10 12v4M13.5 11.5v5M17 11.5v5" />
+        {/* cable */}
+        <path d="M6 14H3.5c-1.4 0-2 1-2 2.2V27" />
+      </g>
+    </svg>
+  );
+}
+
+/** The signal strength of the microphone: eight bars that follow what the microphone hears. */
+function MicLevel({ levels, on }: { levels: { current: { agent: number; user: number } }; on: boolean }) {
+  const bars = useRef<HTMLSpanElement | null>(null);
+  useEffect(() => {
+    let frame = 0;
+    let shown = 0;
+    const draw = () => {
+      const heard = on ? Math.min(1, Math.sqrt(Math.max(0, levels.current.user)) * 1.6) : 0;
+      shown = heard > shown ? heard : shown * 0.9; // fast up, slow down, like a level meter
+      const lit = Math.round(shown * 8);
+      bars.current?.querySelectorAll("i").forEach((bar, i) => bar.classList.toggle("lit", i < lit));
+      if (bars.current) bars.current.dataset.level = String(lit);
+      frame = requestAnimationFrame(draw);
+    };
+    frame = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(frame);
+  }, [levels, on]);
+  return (
+    <span className="osone-mic-level" ref={bars} aria-hidden="true">
+      {Array.from({ length: 8 }, (_, i) => (
+        <i key={i} style={{ height: 5 + i * 1.6 }} />
+      ))}
+    </span>
   );
 }
 
@@ -538,14 +616,13 @@ type Weather =
  * Date and time plus the weather for Bergheim, bottom left. The weather goes out to the internet
  * (Open-Meteo), so it is only fetched when the user taps it: never on its own, never on a timer.
  */
-function InfoCorner({ showDate, version }: { showDate: boolean; version?: string }) {
+/** How often the corner fetches the weather by itself (the user asked for it to be shown automatically). */
+const WEATHER_EVERY_MS = 30 * 60_000;
+
+function InfoCorner({ showDate, version, onOpenWeather }: { showDate: boolean; version?: string; onOpenWeather: () => void }) {
   const [now, setNow] = useState(() => new Date());
   const [weather, setWeather] = useState<Weather>({ status: "idle" });
-  const [place, setPlace] = useState<WeatherPlace>(() => readPlace());
-  const [picking, setPicking] = useState(false);
-  const [city, setCity] = useState("");
-  const [country, setCountry] = useState("");
-  const [hits, setHits] = useState<PlaceHit[] | "searching" | "error" | null>(null);
+  const place = usePlace();
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 15_000);
     return () => clearInterval(id);
@@ -553,129 +630,68 @@ function InfoCorner({ showDate, version }: { showDate: boolean; version?: string
   const date = now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const time = now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 
-  const loadWeather = async (at: WeatherPlace = place) => {
-    setWeather({ status: "loading" });
-    try {
-      const url =
-        "https://api.open-meteo.com/v1/forecast" +
-        `?latitude=${at.latitude}&longitude=${at.longitude}` +
-        "&current=temperature_2m,weather_code,wind_speed_10m&timezone=auto";
-      const res = await onlineFetch(url);
-      if (!res.ok) throw new Error(String(res.status));
-      const cur = ((await res.json()) as { current?: Record<string, number> }).current;
-      if (!cur || typeof cur.temperature_2m !== "number") throw new Error("no data");
-      setWeather({
-        status: "ok",
-        temperature: Math.round(cur.temperature_2m),
-        word: weatherWord(cur.weather_code ?? -1),
-        wind: Math.round(cur.wind_speed_10m ?? 0),
-        at: new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }),
-      });
-    } catch {
-      setWeather({ status: "error" });
-    }
-  };
+  // Loaded when the app opens, when the place changes, and then every half hour.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the place decides
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      try {
+        const url =
+          "https://api.open-meteo.com/v1/forecast" +
+          `?latitude=${place.latitude}&longitude=${place.longitude}` +
+          "&current=temperature_2m,weather_code,wind_speed_10m&timezone=auto";
+        const res = await onlineFetch(url);
+        if (!res.ok) throw new Error(String(res.status));
+        const cur = ((await res.json()) as { current?: Record<string, number> }).current;
+        if (!cur || typeof cur.temperature_2m !== "number") throw new Error("no data");
+        if (alive)
+          setWeather({
+            status: "ok",
+            temperature: Math.round(cur.temperature_2m),
+            word: weatherWord(cur.weather_code ?? -1),
+            wind: Math.round(cur.wind_speed_10m ?? 0),
+            at: new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }),
+          });
+      } catch {
+        if (alive) setWeather((w) => (w.status === "ok" ? w : { status: "error" }));
+      }
+    };
+    void load();
+    const id = setInterval(() => void load(), WEATHER_EVERY_MS);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [place.latitude, place.longitude]);
 
-  const label =
+  const words =
     weather.status === "ok"
-      ? `${place.name} · ${weather.temperature} °C · ${weather.word} · ${weather.at}`
-      : weather.status === "loading"
-        ? `Wetter ${place.name} wird geladen …`
-        : weather.status === "error"
-          ? `Wetter ${place.name} nicht erreichbar · erneut laden`
-          : `Wetter ${place.name} laden`;
-
-  const search = async () => {
-    if (!city.trim()) return;
-    setHits("searching");
-    try {
-      setHits(await searchPlaces(city, country));
-    } catch {
-      setHits("error");
-    }
-  };
-
-  const choose = (hit: PlaceHit) => {
-    const next: WeatherPlace = { name: hit.name, country: hit.country, latitude: hit.latitude, longitude: hit.longitude };
-    setPlace(next);
-    try {
-      localStorage.setItem(PLACE_KEY, JSON.stringify(next));
-    } catch {
-      /* storage unavailable: the choice lasts until the app closes */
-    }
-    setPicking(false);
-    setHits(null);
-    void loadWeather(next);
-  };
+      ? `${place.name} ${weather.temperature} °C · ${weather.word}`
+      : weather.status === "error"
+        ? `${place.name}: Wetter nicht erreichbar`
+        : `${place.name} …`;
 
   return (
     <div className="osone-info">
       {version && <div className="osone-version">OSone {version}</div>}
-      {picking && (
-        <form
-          className="osone-place"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void search();
+      <div className="osone-info-line">
+        {showDate && (
+          <span>
+            {date} · {time} ·
+          </span>
+        )}
+        <button
+          type="button"
+          className="osone-info-weather"
+          title={weather.status === "ok" ? `Wind ${weather.wind} km/h · Stand ${weather.at} · öffnet „Dein Wetter“` : "Öffnet „Dein Wetter“"}
+          onClick={() => {
+            sound.tap();
+            onOpenWeather();
           }}
         >
-          <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="Stadt" aria-label="Stadt" autoFocus />
-          <input value={country} onChange={(e) => setCountry(e.target.value)} placeholder="Land (optional)" aria-label="Land" />
-          <button type="submit" disabled={hits === "searching" || !city.trim()}>
-            Suchen
-          </button>
-          {hits === "searching" && <span>Suche …</span>}
-          {hits === "error" && <span>Ortssuche nicht erreichbar</span>}
-          {Array.isArray(hits) && hits.length === 0 && <span>Nichts gefunden</span>}
-          {Array.isArray(hits) &&
-            hits.map((h) => (
-              <button
-                type="button"
-                key={`${h.latitude},${h.longitude}`}
-                className="osone-place-hit"
-                onClick={() => {
-                  sound.tap();
-                  choose(h);
-                }}
-              >
-                {[h.name, h.region, h.country].filter(Boolean).join(" · ")}
-              </button>
-            ))}
-        </form>
-      )}
-      {showDate && (
-        <div>
-          {date} · {time}
-        </div>
-      )}
-      <button
-        type="button"
-        className="osone-weather"
-        title={
-          weather.status === "ok"
-            ? `Wind ${weather.wind} km/h · Stand ${weather.at} · antippen lädt neu aus dem Internet (Open-Meteo)`
-            : "Lädt das Wetter aus dem Internet (Open-Meteo)"
-        }
-        disabled={weather.status === "loading"}
-        onClick={() => {
-          sound.tap();
-          void loadWeather();
-        }}
-      >
-        {label}
-      </button>
-      <button
-        type="button"
-        className="osone-weather"
-        title="Stadt und Land für das Wetter wählen (die Ortssuche geht ins Internet)"
-        onClick={() => {
-          sound.tap();
-          setPicking((v) => !v);
-          setHits(null);
-        }}
-      >
-        {picking ? "Schließen" : `Ort ändern${place.country ? ` · ${place.country}` : ""}`}
-      </button>
+          {words}
+        </button>
+      </div>
     </div>
   );
 }
@@ -914,7 +930,18 @@ export function App({ config }: { config: OsoneConfig }) {
 
       {live.browserUrl && <BrowserPanel url={live.browserUrl} onNavigate={live.setBrowserUrl} onClose={() => live.setBrowserUrl(null)} />}
 
-      {surface !== "startup" && surface !== "preflight" && surface !== "her_computer" && surface !== "swarm" && <InfoCorner showDate={surface !== "conversation"} version={config.version} />}
+      {surface !== "startup" && surface !== "preflight" && surface !== "her_computer" && surface !== "swarm" && (
+        <InfoCorner
+          showDate
+          version={config.version}
+          onOpenWeather={() => {
+            live.setBrowserUrl(null);
+            setDayOpen(false);
+            setOfficeOpen(false);
+            setWeatherOpen(true);
+          }}
+        />
+      )}
 
       {surface !== "startup" && (
         <button
@@ -926,6 +953,12 @@ export function App({ config }: { config: OsoneConfig }) {
             setSettingsOpen((v) => !v);
           }}
         >
+          <svg className="osone-gear" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M10.3 2h3.4l.5 2.6 1.7.7 2.2-1.5 2.4 2.4-1.5 2.2.7 1.7 2.6.5v3.4l-2.6.5-.7 1.7 1.5 2.2-2.4 2.4-2.2-1.5-1.7.7-.5 2.6h-3.4l-.5-2.6-1.7-.7-2.2 1.5-2.4-2.4 1.5-2.2-.7-1.7L2 13.7v-3.4l2.6-.5.7-1.7-1.5-2.2 2.4-2.4 2.2 1.5 1.7-.7L10.3 2Zm1.7 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"
+            />
+          </svg>
           Einstellungen
         </button>
       )}
@@ -938,7 +971,36 @@ export function App({ config }: { config: OsoneConfig }) {
           saveBrain={live.saveBrain}
           testBrain={live.testBrain}
           onClose={() => setSettingsOpen(false)}
-        />
+        >
+          <PlacePicker />
+          <div className="osone-settings-section">
+            <div className="osone-settings-label">Weitere Bereiche</div>
+            <div className="osone-settings-hits">
+              {(
+                [
+                  ["your_computer", "Mein Ubuntu"],
+                  ["voice_picker", "Stimme"],
+                ] as const
+              ).map(([target, label]) => (
+                <button
+                  type="button"
+                  key={target}
+                  onClick={() => {
+                    sound.tap();
+                    setSettingsOpen(false);
+                    live.setBrowserUrl(null);
+                    setDayOpen(false);
+                    setOfficeOpen(false);
+                    setWeatherOpen(false);
+                    onSelectSurface(target);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </SettingsPanel>
       )}
 
       {surface !== "startup" && surface !== "preflight" && (
@@ -947,6 +1009,7 @@ export function App({ config }: { config: OsoneConfig }) {
           role="switch"
           aria-checked={live.micOn}
           aria-label="Mikrofon"
+          title={live.micOn ? "Mikrofon ist an – antippen schaltet es aus" : "Mikrofon ist aus – antippen schaltet es an"}
           className={`osone-mic ${live.micOn ? "on" : "off"}`}
           onClick={() => {
             sound.tap();
@@ -955,10 +1018,9 @@ export function App({ config }: { config: OsoneConfig }) {
             showToast(next ? "Mikrofon an" : "Mikrofon aus");
           }}
         >
-          <span className="osone-mic-track">
-            <span className="osone-mic-knob" />
-          </span>
-          <span>{live.micOn ? "Mikro an" : "Mikro aus"}</span>
+          <MicSymbol />
+          <MicLevel levels={levels} on={live.micOn} />
+          <span className="osone-mic-word">{live.micOn ? "an" : "aus"}</span>
         </button>
       )}
 

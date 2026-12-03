@@ -593,6 +593,33 @@ export function useOsone(config: OsoneConfig) {
     setState(INITIAL);
   }, []);
 
+  // The microphone's signal strength, measured in the window from the microphone itself
+  // (the room only reports a coarse value, and only while someone counts as speaking).
+  const micMeter = useRef<{ id: string; ctx: AudioContext; analyser: AnalyserNode; data: Float32Array } | null>(null);
+  const micLevel = (r: Room): number => {
+    const track = r.localParticipant.getTrackPublication(Track.Source.Microphone)?.track?.mediaStreamTrack;
+    if (!track || track.readyState !== "live" || !track.enabled || r.localParticipant.isMicrophoneEnabled === false) return 0;
+    if (micMeter.current?.id !== track.id) {
+      void micMeter.current?.ctx.close().catch(() => undefined);
+      micMeter.current = null;
+      try {
+        const ctx = new AudioContext();
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 512;
+        ctx.createMediaStreamSource(new MediaStream([track])).connect(analyser);
+        micMeter.current = { id: track.id, ctx, analyser, data: new Float32Array(analyser.fftSize) };
+      } catch {
+        return r.localParticipant.audioLevel;
+      }
+    }
+    const meter = micMeter.current;
+    if (!meter) return r.localParticipant.audioLevel;
+    meter.analyser.getFloatTimeDomainData(meter.data as never); // typed-array generics differ between TypeScript versions
+    let sum = 0;
+    for (const v of meter.data) sum += v * v;
+    return Math.sqrt(sum / meter.data.length);
+  };
+
   useEffect(() => {
     let frame = 0;
     const tick = () => {
@@ -600,7 +627,7 @@ export function useOsone(config: OsoneConfig) {
       if (r) {
         let agent = 0;
         r.remoteParticipants.forEach((p) => (agent = Math.max(agent, p.audioLevel)));
-        levels.current = { agent, user: r.localParticipant.audioLevel };
+        levels.current = { agent, user: micLevel(r) };
       }
       frame = requestAnimationFrame(tick);
     };
