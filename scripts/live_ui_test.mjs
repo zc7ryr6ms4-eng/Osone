@@ -260,13 +260,13 @@ try {
     const rows = await voices.locator(".osone-voice-row").count();
     if (rows !== 6) throw new Error(`expected the standard voice and five 48 kHz voices, saw ${rows} rows`);
     if (!(await voices.locator(".osone-voice-row").nth(1).textContent())?.includes("48 kHz")) throw new Error("48 kHz is not shown");
-    await voices.getByLabel(/Eva/).check();
+    await voices.getByLabel(/Eva/).click();
     await voices.getByText(/Gespeichert/).waitFor({ timeout: 8000 });
     const stored = await (await api("GET", "/osone/local/voice")).json();
     if (stored.chosen.voice !== "eva_k") throw new Error(`stored: ${JSON.stringify(stored.chosen)}`);
     const sample = await api("GET", "/osone/local/voice/sample?voice=eva_k");
     if (!sample.ok || (await sample.arrayBuffer()).byteLength < 48000) throw new Error("no sample from the chosen voice");
-    await voices.getByLabel(/Standard/).check();
+    await voices.getByLabel(/Standard/).click();
     await page.waitForTimeout(800);
     if ((await (await api("GET", "/osone/local/voice")).json()).chosen.engine !== "standard") throw new Error("going back to the standard voice failed");
     await page.locator(".osone-settings").getByRole("button", { name: "Schließen" }).click();
