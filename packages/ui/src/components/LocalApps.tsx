@@ -355,7 +355,9 @@ interface WebviewElement extends HTMLElement {
 export function BrowserPanel({ url, onNavigate, onClose }: { url: string; onNavigate: (url: string) => void; onClose: () => void }) {
   const [address, setAddress] = useState(url);
   const view = useRef<WebviewElement | null>(null);
-  const desktop = typeof (window as unknown as { osone?: unknown }).osone !== "undefined";
+  // Electron has its own locked-down <webview>; the Rust app and a plain browser tab use a frame.
+  const shell = (window as unknown as { osone?: { shell?: string } }).osone;
+  const desktop = typeof shell !== "undefined" && shell.shell !== "tauri";
 
   useEffect(() => setAddress(url), [url]);
 

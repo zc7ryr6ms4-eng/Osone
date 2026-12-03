@@ -88,7 +88,7 @@ app = FastAPI(title="OSone orchestrator")
 authed = [Depends(require_client)]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", "app://osone", "file://"],
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", "app://osone", "file://", "tauri://localhost"],
     allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_methods=["*"],
     allow_headers=["*"],
@@ -328,6 +328,27 @@ async def going_online() -> AsyncIterator[None]:
     finally:
         _online["count"] = max(0, _online["count"] - 1)
         await hub.broadcast({"type": "online", "active": _online["count"] > 0})
+
+
+_client_report: dict[str, Any] = {}
+
+
+@app.post("/osone/local/client-report", dependencies=authed)
+async def post_client_report(request: Request) -> dict[str, Any]:
+    """A window tells what its web view can do (used when checking the Rust app's build)."""
+    try:
+        body = dict(await request.json())
+    except ValueError:
+        raise HTTPException(400, "bad report") from None
+    _client_report.clear()
+    _client_report.update({k: str(v)[:400] for k, v in list(body.items())[:30]})
+    log.info("client report: %s", _client_report)
+    return {"ok": True}
+
+
+@app.get("/osone/local/client-report", dependencies=authed)
+def get_client_report() -> dict[str, Any]:
+    return dict(_client_report)
 
 
 class OnlineReport(BaseModel):

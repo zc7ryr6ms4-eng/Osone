@@ -1,0 +1,96 @@
+name: Rust app
+
+# Builds the OSone window in Rust (Tauri) as a .deb and checks what its web view can do:
+# does the interface load, can it reach the orchestrator, is there a microphone and a WebRTC connection?
+on:
+  workflow_dispatch:
+  push:
+    branches: [rust]
+
+permissions:
+  contents: read
+
+jobs:
+  rust-app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write   # pushes the package to the "downloads-rust" branch
+    env:
+      OSONE_CLIENT_TOKEN: rust-probe-token
+      OSONE_STATE_DIR: /tmp/osone-state
+      OSONE_REGULAR_CHECKS: "0"
+      OSONE_OFFICE_AUTOSTART: "0"
+      JEV_TRANSPORT: mock
+      HERMES_API_URL: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: System libraries
+        run: |
+          lsb_release -ds
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libssl-dev build-essential \
+            xvfb pulseaudio gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-nice gstreamer1.0-pulseaudio
+          dpkg -s libwebkit2gtk-4.1-0 | grep '^Version'
+          cargo --version
+      - name: Build the interface
+        run: |
+          npm ci
+          npm run build
+          ls apps/desktop/out/renderer | head
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            apps/desktop-rust/src-tauri/target
+          key: rust-app-${{ runner.os }}-${{ hashFiles('apps/desktop-rust/src-tauri/Cargo.toml') }}
+      - name: Build the Rust app and its .deb
+        working-directory: apps/desktop-rust
+        run: |
+          npm install --no-save @tauri-apps/cli@^2
+          npx tauri build --bundles deb 2>&1 | tail -n 60
+          ls -la src-tauri/target/release/bundle/deb/
+          ls -la src-tauri/target/release/osone-rust
+      - name: Install the package
+        run: |
+          sudo apt-get install -y ./apps/desktop-rust/src-tauri/target/release/bundle/deb/*.deb
+          dpkg -s osone-rust | grep -E '^(Package|Version|Installed-Size|Depends)'
+          command -v osone-rust
+      - name: An orchestrator and a sound device for the check
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          export PATH="$HOME/.local/bin:$PATH"
+          (cd services/orchestrator && uv sync --frozen --no-dev -q && nohup .venv/bin/uvicorn osone_orchestrator.app:app --host 127.0.0.1 --port 8787 >/tmp/orchestrator.log 2>&1 &)
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8787/health && break; sleep 1; done
+          mkdir -p "$HOME/.config/osone"
+          printf 'OSONE_ORCHESTRATOR_URL=http://127.0.0.1:8787\nOSONE_CLIENT_TOKEN=%s\n' "$OSONE_CLIENT_TOKEN" > "$HOME/.config/osone/desktop.env"
+          pulseaudio --start --exit-idle-time=-1 || true
+          pactl load-module module-null-sink sink_name=probe || true
+          pactl set-default-source probe.monitor || true
+          pactl info | grep -E 'Default (Sink|Source)' || true
+      - name: Open the window and ask it what it can do
+        run: |
+          Xvfb :99 -screen 0 1440x900x24 >/dev/null 2>&1 &
+          sleep 2
+          DISPLAY=:99 OSONE_RUST_PROBE=1 OSONE_RUST_NO_SERVICES=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 timeout 40 osone-rust >/tmp/osone-rust.log 2>&1 || true
+          echo "--- what the window reported"
+          curl -fsS -H "Authorization: Bearer $OSONE_CLIENT_TOKEN" http://127.0.0.1:8787/osone/local/client-report | python3 -m json.tool
+          echo "--- program output"; tail -n 30 /tmp/osone-rust.log
+          echo "--- requests the window made"; grep -c "GET /osone" /tmp/orchestrator.log || true; grep -E "osone/(state|events|system|profile)" /tmp/orchestrator.log | head -5
+      - name: Publish the package
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir out && cp apps/desktop-rust/src-tauri/target/release/bundle/deb/*.deb out/ 2>/dev/null || exit 0
+          cd out && sha256sum *.deb > SHA256SUMS && ls -la
+          git init -q -b downloads-rust
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "Rust app build of ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" downloads-rust

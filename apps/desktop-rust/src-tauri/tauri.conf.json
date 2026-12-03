@@ -1,0 +1,28 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "OSone Rust",
+  "mainBinaryName": "osone-rust",
+  "version": "0.6.0",
+  "identifier": "com.osone.rust",
+  "build": {
+    "frontendDist": "../../desktop/out/renderer"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["deb"],
+    "icon": ["icons/icon.png"],
+    "category": "Utility",
+    "shortDescription": "OSone – die App in Rust",
+    "longDescription": "Das OSone-Fenster in Rust (Tauri). Benutzt die Dienste, die das Paket osone eingerichtet hat.",
+    "linux": {
+      "deb": {
+        "depends": ["gstreamer1.0-plugins-good", "gstreamer1.0-plugins-bad", "gstreamer1.0-nice"]
+      }
+    }
+  }
+}
