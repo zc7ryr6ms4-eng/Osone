@@ -49,6 +49,9 @@ export function HomeSurface({
           width: "100%",
           maxWidth: 1080,
           display: "grid",
+          // One column exactly as wide as this block: a row that is wider (the suggestions) overflows
+          // evenly to both sides instead of widening the column and pushing everything off centre.
+          gridTemplateColumns: "minmax(0, 1fr)",
           justifyItems: "center",
           gap: 28,
         }}
@@ -132,7 +135,7 @@ export function HomeSurface({
         </div>
 
         {/* May be wider than the column above; centred, so it grows evenly to both sides. */}
-        <div style={{ width: "100%", display: "flex", justifyContent: "center" }}>
+        <div style={{ width: "100%", minWidth: 0, display: "flex", justifyContent: "center" }}>
           <div data-home="below" style={{ flex: "0 0 auto" }}>
         <SayChips
           chips={
