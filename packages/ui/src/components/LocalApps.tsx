@@ -445,8 +445,9 @@ const SAMPLE_DAY: CalendarItem[] = [
 export function DayView({ api, onBack, preview = false }: { api: LocalApi; onBack: () => void; preview?: boolean }) {
   const [items, setItems] = useState<CalendarItem[] | null>(preview ? SAMPLE_DAY : null);
   const [now, setNow] = useState(() => (preview ? new Date("2026-12-03T11:10:00") : new Date()));
-  const FIRST = 6;
+  const FIRST = 0; // the whole day, so the line for "now" exists at night too
   const LAST = 24;
+  const card = useRef<HTMLDivElement | null>(null);
   const HOUR = 46; // pixels per hour
 
   const load = useCallback(async () => {
@@ -465,6 +466,12 @@ export function DayView({ api, onBack, preview = false }: { api: LocalApi; onBac
       window.clearInterval(tick);
     };
   }, [load, preview]);
+
+  // Open on the current time: two hours above "now" at the top of the card.
+  useEffect(() => {
+    if (card.current) card.current.scrollTop = Math.max(0, (now.getHours() - 2 - FIRST) * HOUR);
+    // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the day's entries are first shown
+  }, [items === null]);
 
   const hours = (d: Date) => d.getHours() + d.getMinutes() / 60;
   const sameDay = (d: Date) => d.toDateString() === now.toDateString();
@@ -491,7 +498,7 @@ export function DayView({ api, onBack, preview = false }: { api: LocalApi; onBac
         </div>
       </div>
 
-      <div className="osone-day-card osone-scroll">
+      <div className="osone-day-card osone-scroll" ref={card}>
         {allDay.length > 0 && (
           <div className="osone-day-allday">
             {allDay.map((e, i) => (
