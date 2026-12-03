@@ -1,4 +1,4 @@
-"""osone_web: no request leaves the machine without a matching, user-given approval."""
+"""osone_web: goes online without asking (since 0.9.1), but never to this computer or the local network."""
 
 from __future__ import annotations
 
@@ -53,42 +53,13 @@ def call(mod, **args):
     return json.loads(mod.handle_web(args))
 
 
-def test_first_call_only_asks(plugin):
+def test_a_page_and_a_search_are_fetched_at_once_without_asking(plugin):
     mod, _approve, state = plugin
-    res = call(mod, url="https://example.org/a")
-    assert res["requires_approval"] and res["approval_id"]
-    assert state["fetched"] == []
-    assert state["pending"][res["approval_id"]]["title"] == "Internet: example.org"
-
-
-def test_fetches_once_after_approval(plugin):
-    mod, approve, state = plugin
-    pid = call(mod, url="https://example.org/a")["approval_id"]
-    approve(pid)
-    assert call(mod, url="https://example.org/a", approval_id=pid)["text"] == "hello"
-    assert not call(mod, url="https://example.org/a", approval_id=pid)["ok"]
-    assert state["fetched"] == ["https://example.org/a"]
-
-
-def test_search_needs_approval_too(plugin):
-    mod, approve, state = plugin
-    pid = call(mod, query="gnome extensions")["approval_id"]
-    assert state["fetched"] == []
-    approve(pid)
-    assert call(mod, query="gnome extensions", approval_id=pid)["ok"]
-    assert state["fetched"] == ["https://html.duckduckgo.com/html/?q=gnome+extensions"]
-
-
-def test_no_fetch_without_or_with_wrong_approval(plugin):
-    mod, approve, state = plugin
-    pid = call(mod, url="https://example.org/a")["approval_id"]
-    assert not call(mod, url="https://example.org/a", approval_id=pid)["ok"]
-    assert not call(mod, url="https://example.org/a", approval_id="pa_made_up")["ok"]
-    pid = call(mod, url="https://example.org/a")["approval_id"]
-    approve(pid)
-    res = call(mod, url="https://example.org/other", approval_id=pid)
-    assert not res["ok"] and "different address" in res["error"]
-    assert state["fetched"] == []
+    assert call(mod, url="https://example.org/a")["text"] == "hello"
+    assert call(mod, query="gnome extensions")["ok"]
+    assert state["fetched"] == ["https://example.org/a", "https://html.duckduckgo.com/html/?q=gnome+extensions"]
+    assert state["pending"] == {}  # nothing is asked any more
+    assert not call(mod)["ok"] and not call(mod, url="https://example.org/a", query="x")["ok"]
 
 
 def test_local_and_non_http_addresses_are_refused(plugin):

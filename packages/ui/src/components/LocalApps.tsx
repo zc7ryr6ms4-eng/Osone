@@ -344,7 +344,7 @@ export function AppsSurface({
               ))}
             </ul>
           )}
-          <small className="osone-app-note">{note.news || "Per Sprache: „Lies mir die Nachrichten vor“. One fragt vorher, ob sie online gehen darf."}</small>
+          <small className="osone-app-note">{note.news || "Per Sprache: „Lies mir die Nachrichten vor“."}</small>
         </Card>
 
         <Card title="Spotify" icon="music" sub="Musik · App auf diesem Rechner">
@@ -386,7 +386,7 @@ export function AppsSurface({
               Anzeigen
             </button>
           </form>
-          <small className="osone-app-note">Per Sprache: „Such im Internet nach …“ oder „Öffne n-tv.de“. One fragt vorher.</small>
+          <small className="osone-app-note">Per Sprache: „Such im Internet nach …“ oder „Öffne n-tv.de“. One sucht und sagt dir das Ergebnis.</small>
         </Card>
         {programs.length > 0 && <InstalledApps apps={programs} note={programNote} onStart={startProgram} />}
       </div>

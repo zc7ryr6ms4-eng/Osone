@@ -51,6 +51,8 @@ class OneAgent(Agent):
         self._name_text = ""
         self._apps = LocalApps(orch) if orch is not None else None
         self._assistant_name = "One"
+        if orch is not None:
+            brain.lookup = self._lookup  # One may search the web and read pages on her own
         engine.work.narrate = self._narrate
 
     async def on_enter(self) -> None:
@@ -83,7 +85,7 @@ class OneAgent(Agent):
 
     async def handle_text(self, text: str) -> str | None:
         self._spoke_since_hello = True
-        # Mail, calendar, music, news, Spotify, browser: done on this computer, online only after a spoken yes.
+        # Mail, calendar, music, news, Spotify, browser, web search: done at once, online without asking.
         if self._apps is not None and text and not text.startswith("<background-update"):
             app_note = await self._apps.handle(text)
             if app_note is not None:
@@ -105,6 +107,24 @@ class OneAgent(Agent):
             )
         self._next_note = note
         return note
+
+    async def _lookup(self, name: str, args: dict[str, Any]) -> str:
+        """One's own lookups: a web search or one page, fetched by the orchestrator (window shows "Internet")."""
+        assert self._orch is not None
+        if name == "web_search":
+            query = str(args.get("query") or "").strip()
+            data = await self._orch.local("GET", "search", params={"q": query}) if query else None
+            if not data or not data.get("ok"):
+                return f'The search for "{query}" returned nothing. {(data or {}).get("message", "")}'
+            lines = [f"{i}. {r.get('title')}\n   {r.get('snippet')}\n   {r.get('url')}" for i, r in enumerate(data.get("items") or [], 1)]
+            return f'Results for "{query}" (via {data.get("source")}):\n' + "\n".join(lines)
+        if name == "read_page":
+            url = str(args.get("url") or "").strip()
+            data = await self._orch.local("GET", "page", params={"url": url}) if url else None
+            if not data or not data.get("ok"):
+                return f"The page {url} could not be read. {(data or {}).get('message', '')}"
+            return f'{data.get("title", "")} ({data.get("url")})\n{str(data.get("text", ""))[:4000]}'
+        return "Unknown lookup."
 
     async def _memory(self) -> str:
         """The current memory ledger as text for the model; keeps the last good copy if it cannot be read."""

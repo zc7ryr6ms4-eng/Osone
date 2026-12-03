@@ -88,3 +88,78 @@ def test_switching_between_local_and_online(monkeypatch):
     brain.configure(provider="local")
     assert brain.settings.is_local and brain._client is None
     assert brain.settings.local_model == "test-model"
+
+
+def test_the_local_model_looks_something_up_and_answers_from_it():
+    bodies = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        bodies.append(body)
+        if len(bodies) == 1:
+            lines = [
+                {"message": {"role": "assistant", "content": "", "tool_calls": [{"function": {"name": "web_search", "arguments": {"query": "Kölner Dom Höhe"}}}]}, "done": False},
+                {"message": {"role": "assistant", "content": ""}, "done": True},
+            ]
+        else:
+            lines = [{"message": {"role": "assistant", "content": "Er ist 157 Meter hoch."}, "done": True}]
+        return httpx.Response(200, text="\n".join(json.dumps(x) for x in lines) + "\n")
+
+    brain = brain_with(handler)
+    asked = []
+
+    async def lookup(name, args):
+        asked.append((name, args))
+        return "1. Kölner Dom\n   157 Meter hoch\n   https://de.wikipedia.org/wiki/K"
+
+    brain.lookup = lookup
+    out = run(collect(brain, [{"role": "user", "content": "Wie hoch ist der Kölner Dom?"}], note="Sei kurz."))
+    assert "".join(out) == "Er ist 157 Meter hoch."
+    assert asked == [("web_search", {"query": "Kölner Dom Höhe"})]
+    assert [t["function"]["name"] for t in bodies[0]["tools"]] == ["web_search", "read_page"]
+    last = bodies[1]["messages"][-1]["content"]
+    assert last.startswith("Sei kurz.") and "157 Meter hoch" in last and "looked this up yourself" in last
+
+
+def test_a_local_model_without_tools_still_answers():
+    bodies = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        bodies.append(body)
+        if "tools" in body:
+            return httpx.Response(400, text='{"error":"this model does not support tools"}')
+        return httpx.Response(200, text=json.dumps({"message": {"role": "assistant", "content": "Hallo."}, "done": True}) + "\n")
+
+    brain = brain_with(handler)
+
+    async def lookup(name, args):
+        raise AssertionError("must not be called")
+
+    brain.lookup = lookup
+    assert "".join(run(collect(brain, [{"role": "user", "content": "Hallo"}]))) == "Hallo."
+    assert "".join(run(collect(brain, [{"role": "user", "content": "Hallo"}]))) == "Hallo."
+    assert ["tools" in b for b in bodies] == [True, False, False]  # asked once, then never again
+
+
+def test_lookups_end_after_three_rounds():
+    bodies = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        bodies.append(body)
+        if "tools" in body:
+            line = {"message": {"role": "assistant", "content": "", "tool_calls": [{"function": {"name": "web_search", "arguments": '{"query": "x"}'}}]}, "done": True}
+        else:
+            line = {"message": {"role": "assistant", "content": "Ich habe nichts gefunden."}, "done": True}
+        return httpx.Response(200, text=json.dumps(line) + "\n")
+
+    brain = brain_with(handler)
+
+    async def lookup(name, args):
+        assert args == {"query": "x"}  # arguments given as text are read too
+        return "nichts"
+
+    brain.lookup = lookup
+    assert "".join(run(collect(brain, [{"role": "user", "content": "Such x"}]))) == "Ich habe nichts gefunden."
+    assert ["tools" in b for b in bodies] == [True, True, True, False]

@@ -106,3 +106,85 @@ def test_unknown_model_is_tried_in_the_plain_form_before_giving_up():
 
     client.messages.stream = plain_not_found
     assert "claude-sonnet-5-5 gibt es für diesen Schlüssel nicht" in collect(brain)
+
+
+class ToolStream(FakeStream):
+    def __init__(self, words: list[str], calls: list[tuple[str, dict]]) -> None:
+        super().__init__(words)
+        self._calls = calls
+
+    async def get_final_message(self):
+        content = [SimpleNamespace(type="tool_use", name=n, input=a, id=f"tu_{i}") for i, (n, a) in enumerate(self._calls)]
+        return SimpleNamespace(
+            stop_reason="tool_use" if content else "end_turn", content=content, usage=SimpleNamespace(input_tokens=1, output_tokens=1)
+        )
+
+
+def lookup_brain(replies, *, full_ok: bool = True):
+    """A brain whose Claude answers with `replies` in turn; returns (brain, requests seen, lookups made)."""
+    brain = Brain("drama3", BrainSettings(model="claude-sonnet-5-5", effort="low", fallbacks=True, provider="claude"))
+    seen: list[tuple[str, dict]] = []
+    queue = list(replies)
+
+    def make(form):
+        def stream(**kwargs):
+            seen.append((form, kwargs))
+            if form == "full" and not full_ok:
+                raise bad_request()
+            reply = queue.pop(0)
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+
+        return SimpleNamespace(stream=stream)
+
+    brain._client = SimpleNamespace(beta=SimpleNamespace(messages=make("full")), messages=make("plain"))  # type: ignore[assignment]
+    asked: list[tuple[str, dict]] = []
+
+    async def lookup(name, args):
+        asked.append((name, args))
+        return "1. Kölner Dom\n   157 Meter hoch\n   https://de.wikipedia.org/wiki/K"
+
+    brain.lookup = lookup
+    return brain, seen, asked
+
+
+def test_claude_looks_something_up_and_answers_from_it():
+    brain, seen, asked = lookup_brain(
+        [ToolStream(["Moment, ich schaue nach. "], [("web_search", {"query": "Kölner Dom Höhe"})]), ToolStream(["Er ist 157 Meter hoch."], [])]
+    )
+    assert collect(brain, "Sei kurz.") == "Moment, ich schaue nach. Er ist 157 Meter hoch."
+    assert asked == [("web_search", {"query": "Kölner Dom Höhe"})]
+    assert [form for form, _ in seen] == ["full", "full"]
+    first, second = seen[0][1], seen[1][1]
+    assert [t["name"] for t in first["tools"]] == ["web_search", "read_page"]
+    assert first["tools"][0]["input_schema"]["required"] == ["query"]
+    # The second request has the same shape as the first; what was found travels in the note.
+    assert [m["role"] for m in second["messages"]] == [m["role"] for m in first["messages"]]
+    note = second["messages"][-1]["content"]
+    assert "157 Meter hoch" in note and "Sei kurz." in note and 'already said aloud: "Moment, ich schaue nach."' in note
+    assert all(m["role"] != "assistant" or isinstance(m["content"], str) for m in second["messages"])
+
+
+def test_lookups_work_in_the_plain_form_too_and_are_dropped_if_the_api_refuses_them():
+    brain, seen, asked = lookup_brain(
+        [ToolStream([], [("read_page", {"url": "https://example.org"})]), ToolStream(["Da steht es."], [])], full_ok=False
+    )
+    assert collect(brain) == "Da steht es."
+    assert [form for form, _ in seen] == ["full", "plain", "plain"] and asked == [("read_page", {"url": "https://example.org"})]
+    assert "tools" in seen[1][1] and "157 Meter hoch" in seen[2][1]["system"][-1]["text"]
+
+    brain, seen, asked = lookup_brain([bad_request(), ToolStream(["Hallo du."], [])], full_ok=False)
+    assert collect(brain) == "Hallo du."
+    assert [("tools" in k) for _, k in seen] == [True, True, False] and brain._no_tools is True and asked == []
+
+
+def test_a_failing_lookup_is_told_to_claude_and_does_not_end_the_turn():
+    brain, seen, _ = lookup_brain([ToolStream([], [("web_search", {"query": "x"})]), ToolStream(["Ich habe nichts gefunden."], [])])
+
+    async def broken(name, args):
+        raise RuntimeError("offline")
+
+    brain.lookup = broken
+    assert collect(brain) == "Ich habe nichts gefunden."
+    assert "This lookup failed." in seen[1][1]["messages"][-1]["content"]

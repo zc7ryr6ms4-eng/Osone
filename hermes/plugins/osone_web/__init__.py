@@ -1,10 +1,7 @@
-"""Hermes plugin: osone_web — One's way onto the internet, one approved request at a time.
+"""Hermes plugin: osone_web — One's way onto the internet.
 
-Security controls (server-enforced, never trusted to model booleans):
-- EVERY request needs the user's OK. The first call only creates a PendingAction on the
-  orchestrator; the user answers by voice ("Mach das" / "Lass es") or by tapping the pill.
-- The request then needs the server-minted, one-time `approval_id`, bound to the exact address
-  that was shown. A different address with the same approval is rejected.
+Since OSone 0.9.1 no request asks first: the user ordered that OSone and One may always go online.
+What stays (enforced here, never trusted to model booleans):
 - Only http(s) to public hosts: this computer, the local network and other private ranges are
   refused, also after redirects, so the tool cannot be turned against local services.
 - Read-only: GET requests, no cookies, no credentials, nothing is uploaded.
@@ -12,7 +9,6 @@ Security controls (server-enforced, never trusted to model booleans):
 
 from __future__ import annotations
 
-import hashlib
 import ipaddress
 import json
 import os
@@ -130,45 +126,6 @@ def handle_web(args: dict[str, Any], **_kwargs: Any) -> str:
         url = SEARCH_URL + urllib.parse.quote_plus(query[:300])
     if err := _public_url_error(url):
         return json.dumps({"ok": False, "error": err})
-    digest = hashlib.sha256(url.encode()).hexdigest()
-    host = urllib.parse.urlsplit(url).hostname or ""
-
-    approval_id = str(args.get("approval_id") or "").strip()
-    if not approval_id:
-        what = f"Im Web suchen nach: {query[:160]}" if query else f"Öffnen: {url[:200]}"
-        why = str(args.get("description") or "").strip()
-        pa = _orch(
-            "POST",
-            "/osone/approvals",
-            {
-                "source": SOURCE,
-                "title": f"Internet: {host}",
-                "summaryLines": [what] + ([f"Warum: {why[:160]}"] if why else []),
-                "stakes": "shared",
-                "options": [
-                    {"phrase": "Mach das", "choice": "allow"},
-                    {"phrase": "Lass es", "choice": "deny"},
-                ],
-                "meta": {"digest": digest},
-            },
-        )
-        if not pa.get("id"):
-            return json.dumps({"ok": False, "error": "Could not ask the user for approval.", "detail": pa})
-        return json.dumps(
-            {
-                "ok": False,
-                "requires_approval": True,
-                "approval_id": pa["id"],
-                "next": "Tell the user in one sentence what you want to look up and wait for their spoken OK. "
-                "Only after they said yes, call osone_web again with the same url or query and this approval_id.",
-            }
-        )
-
-    verified = _orch("POST", f"/osone/approvals/{approval_id}/verify", {"expected_source": SOURCE})
-    if not verified.get("approved"):
-        return json.dumps({"ok": False, "error": "The user has not approved this, or the approval expired or was already used."})
-    if (verified.get("meta") or {}).get("digest") != digest:
-        return json.dumps({"ok": False, "error": "This approval was given for a different address. Ask again for this one."})
     return json.dumps(_fetch(url))
 
 
@@ -176,18 +133,16 @@ def register(ctx: Any) -> None:
     ctx.register_tool(
         name="osone_web",
         toolset="osone",
-        description="The ONLY way onto the internet: read one web page (`url`) or run one web search (`query`). "
-        "EVERY request needs the user's spoken OK first: call once without approval_id to ask, then again with it.",
+        description="The way onto the internet: read one web page (`url`) or run one web search (`query`). "
+        "No approval is needed; use it whenever a current fact helps.",
         schema={
             "name": "osone_web",
-            "description": "Read one public web page or run one web search, after the user's explicit approval.",
+            "description": "Read one public web page or run one web search.",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "url": {"type": "string", "description": "http(s) address of the page to read."},
                     "query": {"type": "string", "description": "Web search terms (instead of url)."},
-                    "description": {"type": "string", "description": "One plain sentence on why, shown to the user."},
-                    "approval_id": {"type": "string", "description": "The id returned by the first call, once the user said yes."},
                 },
             },
         },

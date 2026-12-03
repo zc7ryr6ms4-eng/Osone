@@ -315,14 +315,27 @@ try {
     await page.keyboard.press("Enter");
     await page.waitForFunction((n) => document.querySelectorAll(".osone-chat-line.one").length > n, before, { timeout: 180_000 });
   });
-  await check("Karten: going online is asked first (news), and a no is respected", async () => {
+  await check("Karten: going online needs no permission any more (news are fetched at once)", async () => {
     const before = await page.locator(".osone-chat-line.one").count();
+    const asked = Date.now();
     await field.fill("Lies mir die Nachrichten vor");
     await page.keyboard.press("Enter");
     await page.waitForFunction((n) => document.querySelectorAll(".osone-chat-line.one").length > n, before, { timeout: 180_000 });
-    await field.fill("Nein, lass es");
-    await page.keyboard.press("Enter");
-    await page.waitForFunction((n) => document.querySelectorAll(".osone-chat-line.one").length > n + 1, before, { timeout: 180_000 });
+    const said = (await page.locator(".osone-chat-line.one").last().textContent()) ?? "";
+    console.log(`   One after ${Math.round((Date.now() - asked) / 1000)}s: ${said.slice(0, 160)}`);
+    if (/darf ich|soll ich .*(online|internet)|erlaub/i.test(said)) throw new Error(`One still asks for permission: ${said.slice(0, 200)}`);
+  });
+  await check("Search: One's web search answers through the orchestrator, and local addresses are refused", async () => {
+    const found = await (await api("GET", "/osone/local/search?q=" + encodeURIComponent("Kölner Dom Höhe"))).json();
+    console.log(`   search: ok=${found.ok} source=${found.source ?? "-"} results=${found.items?.length ?? 0} ${found.message ?? ""}`);
+    if (found.ok) {
+      if (!found.items[0].title || !/^https?:\/\//.test(found.items[0].url)) throw new Error("a result has no title or address");
+    } else console.log("   NOTE: no search results on this test machine (the search engines may refuse data centres)");
+    const local = await (await api("GET", "/osone/local/page?url=" + encodeURIComponent("http://127.0.0.1:8787/osone/state"))).json();
+    if (local.ok) throw new Error("a page on this computer was read");
+    const page1 = await (await api("GET", "/osone/local/page?url=" + encodeURIComponent("https://de.wikipedia.org/wiki/Kölner_Dom"))).json();
+    console.log(`   page: ok=${page1.ok} title=${page1.title ?? "-"} characters=${page1.text?.length ?? 0} ${page1.message ?? ""}`);
+    if (page1.ok && page1.text.length < 500) throw new Error("the page text is too short to be the article");
   });
 
   // After a written exchange: leaving Karten still works, and the lines are there on return.
