@@ -8,8 +8,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import re
-import time
 from collections.abc import AsyncIterable
 from typing import Any
 
@@ -23,7 +21,6 @@ from .local_apps import LocalApps
 from .memory import format_memories, guess_category, name_note, parse_remember
 from .orchestrator_client import OrchestratorClient
 from .turns import TurnEngine, names_herself
-from .wake import WakeGate
 
 log = logging.getLogger("osone.one")
 
@@ -53,10 +50,7 @@ class OneAgent(Agent):
         self._memory_text = ""
         self._name_text = ""
         self._apps = LocalApps(orch) if orch is not None else None
-        # Spoken turns: only with her name; "Mute" silences her until "Computer" (see wake.py).
-        self._gate = WakeGate()
         self._assistant_name = "One"
-        self._last_hint = 0.0
         engine.work.narrate = self._narrate
 
     async def on_enter(self) -> None:
@@ -83,53 +77,12 @@ class OneAgent(Agent):
 
     # --- turn entry points (spoken turns + typed/tapped input share one path) ---
 
-    async def _say_why_ignored(self, text: str) -> None:
-        """Silence looks like a fault. So the window says, now and then, why nothing happened."""
-        now = time.monotonic()
-        if self._orch is None or now - self._last_hint < 20 or len(text.split()) < 2:
-            return
-        self._last_hint = now
-        hint = (
-            f"Stumm – sag „Computer“, damit {self._assistant_name} wieder zuhört."
-            if self._gate.muted
-            else f"Gehört, aber ohne „{self._assistant_name}“ – sag den Namen dazu, zum Beispiel: „{self._assistant_name}, wie spät ist es?“"
-        )
-        await self._orch.local("POST", "notice", json={"text": hint})
-
-    def _awaiting_answer(self) -> bool:
-        """She asked something and waits for a yes or no (going online, a helper's permission)."""
-        return (self._apps is not None and self._apps.pending is not None) or self._engine.work.pending() is not None
-
     async def on_user_turn_completed(self, turn_ctx: llm.ChatContext, new_message: llm.ChatMessage) -> None:
-        text = (new_message.text_content or "").strip()
-        if not self._engine.first_meeting:  # at the first meeting she has no name yet
-            heard = self._gate.hear(text, self._assistant_name, awaiting_answer=self._awaiting_answer())
-            if heard.kind == "ignore":
-                await self._say_why_ignored(text)
-                raise StopResponse()
-            if heard.kind == "mute":
-                await self._bus.set_chips(["Computer"])
-                self.session.say("Mute.")
-                raise StopResponse()
-            if heard.kind == "unmute":
-                await self._bus.set_chips(self._engine.chips())
-                self.session.say("Ich höre.")
-                raise StopResponse()
-            text = heard.text
-            if re.fullmatch(r"\W*gute nacht\W*", text, re.IGNORECASE):
-                text = "Gute Nacht, One"  # the goodnight chip: she says good night and goes quiet
-        if await self.handle_text(text) is None:
+        if await self.handle_text((new_message.text_content or "").strip()) is None:
             raise StopResponse()
 
     async def handle_text(self, text: str) -> str | None:
         self._spoke_since_hello = True
-        if self._gate.muted:
-            # Typed or tapped while muted: "Computer" wakes her; anything else typed is answered as usual.
-            if re.fullmatch(r"\W*computer\W*", text, re.IGNORECASE):
-                self._gate.muted = False
-                await self._bus.set_chips(self._engine.chips())
-                self.session.say("Ich höre.")
-                return None
         # Mail, calendar, music, news, Spotify, browser: done on this computer, online only after a spoken yes.
         if self._apps is not None and text and not text.startswith("<background-update"):
             app_note = await self._apps.handle(text)

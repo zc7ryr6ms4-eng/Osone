@@ -39,20 +39,18 @@ bash osone-uninstall.sh                      # alles wieder entfernen
 
 ## 3. Mit One sprechen
 
-| Regel | Verhalten |
-|---|---|
-| Nur mit Namen | One reagiert auf Gesprochenes nur, wenn ihr Name im Satz vorkommt: „One, wie spät ist es?" Ein Satz ohne Namen ist kein Befehl. Wird ein Satz ohne Namen gehört, zeigt das Fenster kurz einen Hinweis. |
-| Ja/Nein | Hat One gerade selbst gefragt (zum Beispiel, ob sie online gehen darf), zählt ein einfaches Ja oder Nein auch ohne Namen. |
-| Gute Nacht | One verabschiedet sich nur bei „One, gute Nacht". |
-| Mute | Auf „Mute" sagt One „Mute" und reagiert danach auf nichts mehr. |
-| Computer | Das Wort „Computer" weckt sie wieder (oder der Knopf „Computer" im Fenster). |
-| Schreiben | Geschriebenes im Reiter Karten braucht keinen Namen. |
-| Mikro-Schalter | Unten rechts; schaltet das Mikrofon ganz ab. |
+One hört zu, sobald das Mikrofon an ist, und antwortet auf alles, was du sagst. Ein Name oder ein
+Weckwort ist nicht nötig.
 
-Während Mute hört die lokale Spracherkennung weiter mit, nur um „Computer" zu erkennen. Es
-verlässt dabei nichts den Rechner. Der Name ist in den Einstellungen änderbar; die Regeln gelten
-dann für den neuen Namen. Kurze Namen verhört die Erkennung gelegentlich; ähnlich klingende
-Schreibweisen von „One" werden deshalb mit erkannt.
+| | |
+|---|---|
+| Sprechen | Einfach reden; eine kurze Pause beendet deinen Satz. |
+| Schreiben | Im Reiter Karten kannst du One auch schreiben. |
+| Gute Nacht | „Gute Nacht" verabschiedet One; von sich aus verabschiedet sie sich nicht. |
+| Mikro-Schalter | Unten rechts; schaltet das Mikrofon ab, wenn One nicht zuhören soll. |
+
+Da One auf alles reagiert, was sie hört, antwortet sie auch auf Gespräche im Raum oder den
+Fernseher. Dafür ist der Mikro-Schalter da.
 
 ## 4. Die Reiter
 
@@ -82,16 +80,16 @@ Wetter, Browser, Download von Euro-Office).
 
 | App | Was geht | Beispiel |
 |---|---|---|
-| E-Mail (IONOS) | Posteingang lesen: Absender, Betreff, Datum, ungelesen | „One, habe ich neue Mails?" |
-| Kalender | Termine aus der Ubuntu-App „Kalender", auch eingebundene Online-Konten | „One, was steht morgen an?" |
-| Kalender-App | öffnen | „One, öffne den Kalender" |
-| Spotify | öffnen, abspielen, Pause, weiter, zurück, was läuft | „One, spiel Musik" · „One, nächstes Lied" |
-| Nachrichten | Schlagzeilen immer von n-tv.de, One liest vor | „One, lies mir die Nachrichten vor" |
-| Browser | Seite oder Websuche in OSone anzeigen | „One, such im Internet nach …" · „One, öffne n-tv.de" |
-| Dateien | Dateimanager von Ubuntu öffnen | „One, zeig mir deinen Computer" |
-| Bilder | Reiter Photos zeigen | „One, zeig mir meine Bilder" |
-| Office | Reiter Office öffnen | „One, öffne Office" |
-| Merken | Eintrag ins Gedächtnis | „One, merk dir, dass …" |
+| E-Mail (IONOS) | Posteingang lesen: Absender, Betreff, Datum, ungelesen | „Habe ich neue Mails?" |
+| Kalender | Termine aus der Ubuntu-App „Kalender", auch eingebundene Online-Konten | „Was steht morgen an?" |
+| Kalender-App | öffnen | „Öffne den Kalender" |
+| Spotify | öffnen, abspielen, Pause, weiter, zurück, was läuft | „Spiel Musik" · „Nächstes Lied" |
+| Nachrichten | Schlagzeilen immer von n-tv.de, One liest vor | „Lies mir die Nachrichten vor" |
+| Browser | Seite oder Websuche in OSone anzeigen | „Such im Internet nach …" · „Öffne n-tv.de" |
+| Dateien | Dateimanager von Ubuntu öffnen | „Zeig mir deinen Computer" |
+| Bilder | Reiter Photos zeigen | „Zeig mir meine Bilder" |
+| Office | Reiter Office öffnen | „Öffne Office" |
+| Merken | Eintrag ins Gedächtnis | „Merk dir, dass …" |
 
 **E-Mail einrichten:** Reiter Apps → E-Mail-Adresse und Passwort eintragen (`imap.ionos.de`,
 Port 993 sind voreingestellt) → „Anmelden". Gespeichert wird nur bei erfolgreicher Anmeldung, in
@@ -182,11 +180,10 @@ journalctl --user -u osone-voice -n 60 --no-pager
 ## 11. Bekannte Grenzen
 
 - Die Spracherkennung (kleines Modell) verhört sich gelegentlich, besonders bei kurzen Wörtern.
-- Spricht One gerade und es wird im Raum geredet, kann sie unterbrochen werden, auch wenn der
-  Satz ohne Namen danach übergangen wird.
+- Spricht One gerade und es wird im Raum geredet, wird sie unterbrochen und antwortet darauf.
 - Nicht an deinem Rechner geprüft, weil das nur dort geht: IONOS-Anmeldung, dein echter
   Kalender (Serientermine mit ungewöhnlichen Regeln können fehlen), Spotify-Steuerung,
-  Dateimanager und Kalender öffnen, deine echten Bilder, der Browser, die Sprachbefehle über das
+  Dateimanager und Kalender öffnen, deine echten Bilder, der Browser, das Gespräch über das
   Mikrofon, Claude online mit deinem Schlüssel.
 - Office ist auf einem Ubuntu-Rechner bei GitHub geprüft (anlegen, öffnen, tippen, speichern),
   aber noch nicht auf deinem Rechner. Der erste Start nach dem Einrichten dauert etwa eine Minute.
@@ -203,11 +200,11 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | Version | Inhalt |
 |---|---|
 | 0.2.0 | Erste Fassung als .deb: geführte Einrichtung, lokale KI, Stimme Ramona, Mikro-Schalter, Datum, Wetter, Gedächtnis, Einstellungen, lokale KI oder Claude, Deinstaller, Versionsnummer |
-| 0.2.1 | Korrektur für Claude online (Notfallsatz „ich hatte dich kurz verloren") |
+| 0.2.1 | Korrektur für Claude online (Notfallsatz „Ich hatte dich kurz verloren") |
 | 0.3.0 | Reiter Apps: IONOS-Mail (nur lesen), Kalender, Musik, n-tv, Spotify; Browser in OSone |
 | 0.3.1 | Post zeigt das IONOS-Postfach, Dateimanager, Bildbibliothek, Gedächtnis-Graph, Gespräch als Text, Reiter Browser, Kalender-App öffnen |
 | 0.4.1 | Start als maximiertes Fenster statt Vollbild |
-| 0.5.1 | Reiter Wetter, Euro-Office in eigenem Fenster, Hinweis bei Sätzen ohne Namen, verhörte Schreibweisen von „One" am Satzanfang, Funktionsprüfung aller Reiter im Bau |
+| 0.5.1 | Reiter Wetter, Euro-Office in eigenem Fenster, One antwortet wieder auf alles ohne Namen (Namen-Regel, Mute und Computer entfernt), Funktionsprüfung aller Reiter im Bau |
 | 0.5.0 | Reiter Office mit Euro-Office, Internet-Anzeige oben rechts, One tritt dem Gespräch immer bei (auch bei hoher Prozessorlast), Korrektur im Reiter Karten, Test des echten Fensters im Bau |
 | 0.4.0 | Nur mit Namen, Mute/Computer, Gute Nacht nur mit Namen, Vollbild, Reiter Photos und Dein Tag, Spotify als Player, Mail-Prüfung alle 30 Minuten, Kalender-Prüfung beim Start und alle 4 Stunden |
 
