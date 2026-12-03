@@ -71,9 +71,18 @@ for (const [name, key, wait] of SHOTS) {
 }
 // Start screen: the thin line has to lie between the row above it (her work, or the calm sentence)
 // and the suggestions below, at every window size, with and without work in progress.
-for (const [width, height] of [[1024, 640], [1280, 720], [1440, 810], [1920, 1080], [1100, 1300], [820, 1180], [2560, 1440]]) {
+for (const [width, height] of [[1024, 640], [1280, 720], [1440, 810], [1920, 1080], [1100, 1300], [820, 1180], [2560, 1440], [3840, 2160]]) {
   for (const variant of ["home", "home&calm"]) {
     const page = await browser.newPage({ viewport: { width, height } });
+    if (width >= 2560) {
+      // Without a graphics card, blur and motion on 4 to 8 million pixels take minutes per picture.
+      // They do not move anything, so for the measurement at these sizes they are switched off.
+      await page.addInitScript(() => {
+        const off = document.createElement("style");
+        off.textContent = "*,*::before,*::after{backdrop-filter:none!important;filter:none!important;animation:none!important;transition:none!important}";
+        document.addEventListener("DOMContentLoaded", () => document.head.appendChild(off));
+      });
+    }
     await page.goto(`${base}#preview=${variant}`, { waitUntil: "load" });
     // Very large windows are slow to draw on a test machine without a graphics card.
     const shown = await page.locator('[data-home="line"]').first().waitFor({ timeout: 90_000 }).then(() => true, () => false);
