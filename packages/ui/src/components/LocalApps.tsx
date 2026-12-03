@@ -49,10 +49,58 @@ function when(iso: string, allDay = false): string {
   return allDay ? `${dayFmt.format(d)} · ganztägig` : `${dayFmt.format(d)} · ${timeFmt.format(d)} Uhr`;
 }
 
-function Card({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {
+type AppIcon = "mail" | "calendar" | "news" | "music" | "browser";
+
+/** Small symbols for the apps, drawn for OSone: one line weight, round ends, paper on coral. */
+function AppSymbol({ kind }: { kind: AppIcon }) {
+  const shapes: Record<AppIcon, ReactNode> = {
+    mail: (
+      <>
+        <rect x="3.5" y="6" width="17" height="12" rx="2.5" />
+        <path d="M4.5 8l7.5 5.5L19.5 8" />
+      </>
+    ),
+    calendar: (
+      <>
+        <rect x="4" y="5.5" width="16" height="14" rx="2.5" />
+        <path d="M4 10h16M8.5 3.500v4M15.5 3.500v4" />
+        <circle cx="12" cy="14.7" r="1.3" fill="currentColor" stroke="none" />
+      </>
+    ),
+    news: (
+      <>
+        <path d="M5 5h11v13.500a1.5 1.5 0 0 0 3 0V9h-3" />
+        <path d="M5 5v12.500A2.5 2.5 0 0 0 7.5 20h10" />
+        <path d="M8 9h5M8 12.500h5M8 16h3" />
+      </>
+    ),
+    music: (
+      <>
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M7.8 10c3-.900 6-.600 8.6.800M8.5 13c2.3-.600 4.5-.400 6.4.600M9.3 15.800c1.6-.400 3-.200 4.2.400" />
+      </>
+    ),
+    browser: (
+      <>
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M3.5 12h17M12 3.500c2.6 2.6 2.6 14.4 0 17M12 3.500c-2.6 2.6-2.6 14.4 0 17" />
+      </>
+    ),
+  };
+  return (
+    <span className="osone-app-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+        {shapes[kind]}
+      </svg>
+    </span>
+  );
+}
+
+function Card({ title, sub, icon, children }: { title: string; sub: string; icon: AppIcon; children: ReactNode }) {
   return (
     <section className="osone-app-card">
       <header>
+        <AppSymbol kind={icon} />
         <strong>{title}</strong>
         <span>{sub}</span>
       </header>
@@ -185,7 +233,7 @@ export function AppsSurface({
       </div>
 
       <div className="osone-apps-grid osone-scroll">
-        <Card title="E-Mail" sub="IONOS · nur lesen">
+        <Card title="E-Mail" icon="mail" sub="IONOS · nur lesen">
           {mail?.configured ? (
             <>
               <p>
@@ -233,7 +281,7 @@ export function AppsSurface({
           )}
         </Card>
 
-        <Card title="Kalender" sub="Ubuntu-Kalender · nächste 7 Tage">
+        <Card title="Kalender" icon="calendar" sub="Ubuntu-Kalender · nächste 7 Tage">
           {calendar && calendar.length > 0 ? (
             <ul className="osone-app-list">
               {calendar.slice(0, 8).map((ev, i) => (
@@ -261,7 +309,7 @@ export function AppsSurface({
           <small className="osone-app-note">{note.calendar || "Liest, was die App „Kalender“ gespeichert hat, auch von dort eingebundenen Online-Konten. Nur lesen."}</small>
         </Card>
 
-        <Card title="Nachrichten" sub="n-tv.de">
+        <Card title="Nachrichten" icon="news" sub="n-tv.de">
           <div className="osone-app-row">
             <button type="button" className="osone-pill-ink primary" disabled={busy === "news"} onClick={() => void loadNews()}>
               Schlagzeilen abrufen
@@ -282,7 +330,7 @@ export function AppsSurface({
           <small className="osone-app-note">{note.news || "Per Sprache: „Lies mir die Nachrichten vor“. One fragt vorher, ob sie online gehen darf."}</small>
         </Card>
 
-        <Card title="Spotify" sub="Musik · App auf diesem Rechner">
+        <Card title="Spotify" icon="music" sub="Musik · App auf diesem Rechner">
           <p>
             {!player?.installed && !player?.running
               ? "Spotify ist auf diesem Rechner nicht installiert."
@@ -308,7 +356,7 @@ export function AppsSurface({
           <small className="osone-app-note">{note.music || "Steuert die Spotify-App. Per Sprache: „Spiel Musik“, „Nächstes Lied“, „Musik aus“, „Öffne Spotify“."}</small>
         </Card>
 
-        <Card title="Browser" sub="Internet in OSone anzeigen">
+        <Card title="Browser" icon="browser" sub="Internet in OSone anzeigen">
           <form
             className="osone-app-form"
             onSubmit={(e) => {
