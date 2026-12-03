@@ -69,3 +69,10 @@ def test_this_computer_and_the_local_network_are_never_fetched(url, monkeypatch)
     with pytest.raises(ValueError):
         W._get(url)
     assert W.public_url_error("https://example.org/a") is None
+
+
+def test_addresses_with_umlauts_are_encoded_before_the_request():
+    assert W.ascii_url("https://de.wikipedia.org/wiki/Kölner_Dom") == "https://de.wikipedia.org/wiki/K%C3%B6lner_Dom"
+    assert W.ascii_url("https://de.wikipedia.org/wiki/K%C3%B6lner_Dom?a=1&b=ü#x") == "https://de.wikipedia.org/wiki/K%C3%B6lner_Dom?a=1&b=%C3%BC"
+    assert W.ascii_url("https://müller.example/weg") == "https://xn--mller-kva.example/weg"
+    assert W.ascii_url("http://example.org:8080/a b") == "http://example.org:8080/a%20b"

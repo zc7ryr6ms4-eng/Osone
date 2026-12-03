@@ -335,6 +335,7 @@ try {
     if (local.ok) throw new Error("a page on this computer was read");
     const page1 = await (await api("GET", "/osone/local/page?url=" + encodeURIComponent("https://de.wikipedia.org/wiki/Kölner_Dom"))).json();
     console.log(`   page: ok=${page1.ok} title=${page1.title ?? "-"} characters=${page1.text?.length ?? 0} ${page1.message ?? ""}`);
+    if (/codec|encode/i.test(page1.message ?? "")) throw new Error(`an address with an umlaut could not be read: ${page1.message}`);
     if (page1.ok && page1.text.length < 500) throw new Error("the page text is too short to be the article");
   });
 
