@@ -30,19 +30,6 @@ export function HomeSurface({
   const activeRuns = runs.filter((r) => r.status === "running" || r.status === "waiting");
   return (
     <div style={{ position: "fixed", inset: 0, display: "grid", placeItems: "center", padding: "64px 56px 96px" }}>
-      {/* Soft warm horizon band */}
-      <div
-        style={{
-          position: "fixed",
-          left: 0,
-          right: 0,
-          top: "56%",
-          height: 1,
-          background: "linear-gradient(90deg, transparent 5%, rgba(255,253,249,0.22) 50%, transparent 95%)",
-          pointerEvents: "none",
-        }}
-      />
-
       {/* Top corners */}
       <div className="osone-label" style={{ position: "fixed", top: 44, left: 52, display: "flex", gap: 12, alignItems: "center" }}>
         <span style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--paper)" }} />
@@ -63,13 +50,14 @@ export function HomeSurface({
           maxWidth: 1080,
           display: "grid",
           justifyItems: "center",
-          gap: 32,
+          gap: 28,
         }}
       >
         <Presence state={presence} getLevel={() => levels.current.agent} size={340} />
 
         {activeRuns.length > 0 ? (
           <div
+            data-home="above"
             style={{
               display: "flex",
               flexWrap: "wrap",
@@ -119,11 +107,24 @@ export function HomeSurface({
             })}
           </div>
         ) : (
-          <p className="osone-lead" style={{ margin: 0, color: "var(--on-coral-dim)", textAlign: "center" }}>
+          <p data-home="above" className="osone-lead" style={{ margin: 0, color: "var(--on-coral-dim)", textAlign: "center" }}>
             Alles ist ruhig. Sprich einfach, wenn du so weit bist.
           </p>
         )}
 
+        {/* The horizon line: always between the line above (her work, or the calm sentence) and the
+            suggestions below. It is part of the layout, so it keeps its place at every window size. */}
+        <div
+          data-home="line"
+          style={{
+            width: "100vw",
+            height: 1,
+            background: "linear-gradient(90deg, transparent 5%, rgba(255,253,249,0.22) 50%, transparent 95%)",
+            pointerEvents: "none",
+          }}
+        />
+
+        <div data-home="below">
         <SayChips
           chips={
             mood.compactMode
@@ -132,6 +133,7 @@ export function HomeSurface({
           }
           onSay={onSay}
         />
+        </div>
       </div>
     </div>
   );

@@ -69,9 +69,26 @@ for (const [name, key, wait] of SHOTS) {
   if (errors.length) failed.push(name);
   await page.close();
 }
+// Start screen: the thin line has to lie between the row above it (her work, or the calm sentence)
+// and the suggestions below, at every window size, with and without work in progress.
+for (const [width, height] of [[1280, 720], [1440, 810], [1920, 1080], [2560, 1440], [1100, 1300]]) {
+  for (const variant of ["home", "home&calm"]) {
+    const page = await browser.newPage({ viewport: { width, height } });
+    await page.goto(`${base}#preview=${variant}`, { waitUntil: "load" });
+    await page.waitForTimeout(2500);
+    const box = (name) => page.locator(`[data-home="${name}"]`).first().boundingBox();
+    const [above, line, below] = [await box("above"), await box("line"), await box("below")];
+    const name = `07-home-${width}x${height}${variant.includes("calm") ? "-ruhig" : ""}`;
+    await page.screenshot({ path: join(outDir, `${name}.png`) });
+    const between = above && line && below && above.y + above.height + 8 <= line.y && line.y + 8 <= below.y;
+    console.log(`${name}: above ends ${Math.round(above.y + above.height)}, line ${Math.round(line.y)}, below starts ${Math.round(below.y)} -> ${between ? "between" : "NOT between"}`);
+    if (!between) failed.push(name);
+    await page.close();
+  }
+}
 await browser.close();
 server.close();
 if (failed.length) {
-  console.error(`Page errors on: ${failed.join(", ")}`);
+  console.error(`Problems on: ${failed.join(", ")}`);
   process.exit(1);
 }

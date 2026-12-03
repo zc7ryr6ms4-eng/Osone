@@ -73,7 +73,7 @@ try {
     if (tab === "Browser") await tabButton("Browser").click(); // close it again
   }
   // Leaving Karten has to work, in both directions and repeatedly.
-  for (const tab of ["Karten", "Start", "Karten", "Apps", "Karten", "Reden"]) {
+  for (const tab of ["Deine Karten", "Start", "Deine Karten", "Apps", "Deine Karten", "Reden"]) {
     await go(tab).catch((e) => fail(`leaving/entering via ${tab}: ${String(e).slice(0, 200)}`));
   }
 
@@ -125,7 +125,7 @@ try {
   await check("Photos: the pictures of the chosen folder are shown with thumbnails", async () => {
     const r = await api("PUT", "/osone/local/photos/folder", { folder: process.env.TEST_PHOTO_FOLDER });
     if (!r.ok) throw new Error(`folder: ${r.status}`);
-    await go("Photos");
+    await go("Deine Photos");
     await page.locator(".osone-photo-thumb img").first().waitFor({ timeout: 30_000 });
     const count = await page.locator(".osone-photos-grid > button").count();
     if (count !== 3) throw new Error(`expected 3 pictures, saw ${count}`);
@@ -151,10 +151,15 @@ try {
   await check("Dein Tag: the time line of today is there", async () => {
     await go("Dein Tag");
     await page.locator(".osone-day-grid").waitFor({ timeout: 8000 });
-    await page.locator(".osone-day-now").waitFor({ timeout: 8000 });
+    const labels = await page.locator(".osone-day-hour span").allTextContents();
+    if (labels[0] !== "08:00" || labels.at(-1) !== "23:00" || labels.length !== 16) throw new Error(`hours shown: ${labels[0]} … ${labels.at(-1)} (${labels.length})`);
+    // The line for "now" belongs to the hours shown (08:00 to 24:00).
+    const hourNow = await page.evaluate(() => new Date().getHours());
+    const lines = await page.locator(".osone-day-now").count();
+    if ((hourNow >= 8) !== (lines === 1)) throw new Error(`at ${hourNow} h the now-line count is ${lines}`);
   });
   await check("Wetter: current weather and seven days are loaded", async () => {
-    await go("Wetter");
+    await go("Dein Wetter");
     // The weather service is outside our hands: try again a few times before judging.
     for (let attempt = 1; attempt <= 4; attempt++) {
       const loaded = await page.locator(".osone-wx-now strong").waitFor({ timeout: 20_000 }).then(() => true, () => false);
@@ -182,6 +187,55 @@ try {
     await page.locator(".osone-settings-row .osone-settings-dot.ok").first().waitFor({ timeout: 10_000 });
     await page.locator(".osone-settings").getByRole("button", { name: "Schließen" }).click();
   });
+  await check("Tab bar: the order asked for, without Mein Ubuntu and Stimme", async () => {
+    const want = "Reden|Start|Dein Tag|Dein Wetter|Schwarm|Deine Karten|Post|Gedächtnis|Deine Photos|Apps|Office|Browser";
+    const got = (await page.locator("nav.osone-dock button").allTextContents()).join("|");
+    if (got !== want) throw new Error(`order is ${got}`);
+  });
+  await check("Corner: day, time and the weather stand together and the weather loads by itself", async () => {
+    await go("Start");
+    const line = page.locator(".osone-info-line");
+    await line.waitFor({ timeout: 8000 });
+    const text = await line.innerText();
+    if (!/\d{4} · \d{2}:\d{2}/.test(text) || !/Bergheim/i.test(text)) throw new Error(`corner says: ${text}`);
+    console.log("   corner:", text.replace(/\n/g, " "));
+    if ((await page.getByText(/Ort ändern/i).count()) > 0) throw new Error("the place button is still in the corner");
+  });
+  await check("Einstellungen: place for the weather, Mein Ubuntu and Stimme are there", async () => {
+    await page.getByRole("button", { name: "Einstellungen" }).click();
+    const panel = page.locator(".osone-settings");
+    await panel.getByText("Ort für das Wetter").waitFor({ timeout: 8000 });
+    await panel.getByPlaceholder("Stadt").fill("Köln");
+    await panel.getByRole("button", { name: "Ort suchen" }).click();
+    const found = await panel.locator(".osone-settings-hits button", { hasText: /Köln/ }).first().waitFor({ timeout: 25_000 }).then(() => true, () => false);
+    if (found) {
+      await panel.locator(".osone-settings-hits button", { hasText: /Köln/ }).first().click();
+      await panel.getByText(/Jetzt: Köln/).waitFor({ timeout: 5000 });
+      await page.locator(".osone-info-weather", { hasText: /Köln/i }).waitFor({ timeout: 5000 });
+    } else {
+      if (!(await panel.getByText(/nicht erreichbar|Nichts gefunden/).count())) throw new Error("no result and no message");
+      console.log("   NOTE: the place search (Open-Meteo) did not answer from this test machine.");
+    }
+    await panel.getByRole("button", { name: "Stimme", exact: true }).click();
+    await page.waitForTimeout(1200);
+    if ((await page.locator("main").getAttribute("data-surface")) !== "voice_picker") throw new Error("Stimme did not open");
+    await page.getByRole("button", { name: "Einstellungen" }).click();
+    await page.locator(".osone-settings").getByRole("button", { name: "Mein Ubuntu", exact: true }).click();
+    await page.waitForTimeout(1200);
+    if ((await page.locator("main").getAttribute("data-surface")) !== "your_computer") throw new Error("Mein Ubuntu did not open");
+    await go("Reden");
+  });
+  await check("Mikrofon: the symbol shows the signal strength (a test tone is fed into the microphone)", async () => {
+    await page.locator(".osone-mic-symbol").waitFor({ timeout: 5000 });
+    if ((await page.locator(".osone-mic-level i").count()) !== 8) throw new Error("level bars missing");
+    let top = 0;
+    for (let i = 0; i < 40; i++) {
+      top = Math.max(top, Number(await page.locator(".osone-mic-level").getAttribute("data-level")));
+      await page.waitForTimeout(150);
+    }
+    console.log("   highest level seen:", top, "of 8");
+    if (top < 1) throw new Error("the level never moved");
+  });
   await check("Mikrofon: the switch turns off and on", async () => {
     const mic = page.locator(".osone-mic");
     const before = await mic.getAttribute("aria-checked");
@@ -192,7 +246,7 @@ try {
   });
 
   // Karten: write to One, her answer has to appear as text.
-  await page.locator("nav.osone-dock button", { hasText: /^Karten$/ }).click();
+  await page.locator("nav.osone-dock button", { hasText: /^Deine Karten$/ }).click();
   const field = page.getByPlaceholder(/Nachricht an .* schreiben/);
   await field.waitFor({ timeout: 15_000 });
   await field.fill("Hallo, sag bitte kurz Guten Tag.");
@@ -228,7 +282,7 @@ try {
   // After a written exchange: leaving Karten still works, and the lines are there on return.
   await go("Start");
   await go("Gedächtnis");
-  await go("Karten");
+  await go("Deine Karten");
   if ((await page.locator(".osone-chat-line").count()) < 2) fail("the chat history was lost when switching tabs");
   await page.getByRole("button", { name: "Zurück zum Gespräch" }).click();
   await page.waitForTimeout(1000);

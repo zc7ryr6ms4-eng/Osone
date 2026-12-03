@@ -158,17 +158,22 @@ export function RememberedShimmerBadge({ shimmer }: { shimmer: RememberedShimmer
   );
 }
 
-const DOCK_ITEMS: { surface: ActiveSurface; label: string }[] = [
-  { surface: "conversation", label: "Reden" },
-  { surface: "home", label: "Start" },
-  { surface: "inbox_cascade", label: "Post" },
-  { surface: "her_computer", label: "Photos" },
-  { surface: "your_computer", label: "Mein Ubuntu" },
-  { surface: "swarm", label: "Schwarm" },
-  { surface: "made_just_now", label: "Karten" },
-  { surface: "memory", label: "Gedächtnis" },
-  { surface: "connectors", label: "Apps" },
-  { surface: "voice_picker", label: "Stimme" },
+type DockEntry = { label: string; surface: ActiveSurface } | { label: string; extra: "day" | "weather" | "office" | "browser" };
+
+/** The tab bar, in the order the user asked for. "Mein Ubuntu" and "Stimme" are reached from Einstellungen. */
+const DOCK: DockEntry[] = [
+  { label: "Reden", surface: "conversation" },
+  { label: "Start", surface: "home" },
+  { label: "Dein Tag", extra: "day" },
+  { label: "Dein Wetter", extra: "weather" },
+  { label: "Schwarm", surface: "swarm" },
+  { label: "Deine Karten", surface: "made_just_now" },
+  { label: "Post", surface: "inbox_cascade" },
+  { label: "Gedächtnis", surface: "memory" },
+  { label: "Deine Photos", surface: "her_computer" },
+  { label: "Apps", surface: "connectors" },
+  { label: "Office", extra: "office" },
+  { label: "Browser", extra: "browser" },
 ];
 
 /** Quiet bottom whisper dock so every Paper surface is reachable by voice OR pointer. */
@@ -195,38 +200,31 @@ export function AmbientDock({
   weatherOpen?: boolean;
   onWeather?: () => void;
 }) {
+  const extras = {
+    day: { open: dayOpen, toggle: onDay },
+    weather: { open: weatherOpen, toggle: onWeather },
+    office: { open: officeOpen, toggle: onOffice },
+    browser: { open: browserOpen, toggle: onBrowser },
+  };
+  const anyExtra = dayOpen || weatherOpen || officeOpen || browserOpen;
   return (
     <nav className="osone-dock" aria-label="OSone-Oberflächen">
-      {DOCK_ITEMS.map((item) => (
-        <button
-          key={item.surface}
-          type="button"
-          data-active={active === item.surface && !browserOpen && !dayOpen && !officeOpen && !weatherOpen}
-          onClick={() => onSelect(item.surface)}
-        >
-          {item.label}
-        </button>
-      ))}
-      {onWeather && (
-        <button type="button" data-active={weatherOpen} onClick={onWeather}>
-          Wetter
-        </button>
-      )}
-      {onOffice && (
-        <button type="button" data-active={officeOpen} onClick={onOffice}>
-          Office
-        </button>
-      )}
-      {onDay && (
-        <button type="button" data-active={dayOpen && !officeOpen} onClick={onDay}>
-          Dein Tag
-        </button>
-      )}
-      {onBrowser && (
-        <button type="button" data-active={browserOpen && !dayOpen} onClick={onBrowser}>
-          Browser
-        </button>
-      )}
+      {DOCK.map((entry) => {
+        if ("surface" in entry) {
+          return (
+            <button key={entry.label} type="button" data-active={active === entry.surface && !anyExtra} onClick={() => onSelect(entry.surface)}>
+              {entry.label}
+            </button>
+          );
+        }
+        const extra = extras[entry.extra];
+        if (!extra.toggle) return null;
+        return (
+          <button key={entry.label} type="button" data-active={extra.open} onClick={extra.toggle}>
+            {entry.label}
+          </button>
+        );
+      })}
     </nav>
   );
 }

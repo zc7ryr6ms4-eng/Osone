@@ -440,3 +440,42 @@ input::placeholder { color: var(--on-coral-faint); }
 .osone-wx-days > div { display: grid; grid-template-columns: 130px 1fr 90px 80px; gap: 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid rgba(56, 40, 30, 0.12); }
 .osone-wx-place { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 6px; border-top: 1px solid rgba(56, 40, 30, 0.12); }
 .osone-wx-place input { flex: 1; min-width: 140px; padding: 8px 10px; border: 1px solid rgba(56, 40, 30, 0.25); border-radius: 10px; background: #fff; color: var(--ink); font: 400 14px var(--font-sans); }
+
+/* 0.6.0: date, time and weather on one line */
+.osone-info-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.osone-info-weather { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.osone-info-weather:hover { text-decoration: underline; }
+
+/* Einstellungen: a small gear that keeps turning */
+.osone-settings-button { display: inline-flex; align-items: center; gap: 8px; }
+.osone-gear { animation: osone-gear-turn 9s linear infinite; transform-origin: 50% 50%; }
+.osone-settings-button:hover .osone-gear { animation-duration: 2.5s; }
+@keyframes osone-gear-turn { to { transform: rotate(360deg); } }
+
+/* Einstellungen: further sections */
+.osone-settings-section { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid rgba(56, 40, 30, 0.12); }
+.osone-settings-place { display: flex; flex-wrap: wrap; gap: 8px; }
+.osone-settings-place input { flex: 1; min-width: 120px; padding: 7px 10px; border: 1px solid rgba(56, 40, 30, 0.25); border-radius: 10px; background: #fff; color: var(--ink); font: 400 14px var(--font-sans); }
+.osone-settings-place input::placeholder { color: var(--ink-dim); opacity: 1; }
+.osone-settings-hits { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Microphone: a studio microphone symbol, the signal strength behind it */
+.osone-mic { padding: 5px 14px 5px 10px; gap: 8px; }
+.osone-mic-symbol { display: block; transition: opacity 200ms var(--ease-soft); }
+.osone-mic.on .osone-mic-grille { animation: osone-mic-live 1.6s ease-in-out infinite; }
+.osone-mic.off .osone-mic-symbol { opacity: 0.45; }
+@keyframes osone-mic-live { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.osone-mic-level { display: inline-flex; align-items: flex-end; gap: 2px; height: 18px; }
+.osone-mic-level i { display: block; width: 3px; border-radius: 1px; background: rgba(255, 253, 249, 0.28); transition: background 60ms linear; }
+.osone-mic-level i.lit { background: var(--paper); }
+.osone-mic-level i.lit:nth-child(n + 7) { background: #ffd24a; }
+.osone-mic.off .osone-mic-level { opacity: 0.4; }
+.osone-mic-word { min-width: 26px; text-align: left; }
+
+/* Dein Wetter: the hour tiles show all their lines */
+.osone-wx-hours { align-items: stretch; }
+.osone-wx-hours > div { min-height: 104px; align-content: start; }
+
+@media (prefers-reduced-motion: reduce) {
+  .osone-gear, .osone-mic.on .osone-mic-grille { animation: none; }
+}

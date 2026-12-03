@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 
 /** What GET /osone/system/status returns (local services only). */
 export interface SystemStatus {
@@ -39,6 +39,7 @@ export function SettingsPanel({
   saveBrain,
   testBrain,
   onClose,
+  children,
 }: {
   version?: string;
   assistantName: string;
@@ -47,6 +48,8 @@ export function SettingsPanel({
   saveBrain: (patch: BrainPatch) => Promise<boolean>;
   testBrain: () => Promise<{ ok: boolean; message: string } | null>;
   onClose: () => void;
+  /** Further sections: the place for the weather, and the way to Mein Ubuntu and Stimme. */
+  children?: ReactNode;
 }) {
   const [status, setStatus] = useState<SystemStatus | null>(null);
   const [failed, setFailed] = useState(false);
@@ -258,6 +261,7 @@ export function SettingsPanel({
           />
         </>
       )}
+      {children}
       <div className="osone-settings-note">OSone {version ?? ""} · Der Status kommt nur von diesem Rechner und aktualisiert sich von selbst.</div>
     </div>
   );
