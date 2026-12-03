@@ -157,7 +157,7 @@ def test_claude_looks_something_up_and_answers_from_it():
     assert asked == [("web_search", {"query": "Kölner Dom Höhe"})]
     assert [form for form, _ in seen] == ["full", "full"]
     first, second = seen[0][1], seen[1][1]
-    assert [t["name"] for t in first["tools"]] == ["web_search", "read_page"]
+    assert [t["name"] for t in first["tools"]] == ["web_search", "read_page", "remember"]
     assert first["tools"][0]["input_schema"]["required"] == ["query"]
     # The second request has the same shape as the first; what was found travels in the note.
     assert [m["role"] for m in second["messages"]] == [m["role"] for m in first["messages"]]
@@ -188,3 +188,32 @@ def test_a_failing_lookup_is_told_to_claude_and_does_not_end_the_turn():
     brain.lookup = broken
     assert collect(brain) == "Ich habe nichts gefunden."
     assert "This lookup failed." in seen[1][1]["messages"][-1]["content"]
+
+
+def test_claude_saves_a_fact_to_memory_once():
+    from osone_voice.one import OneAgent
+
+    class Orch:
+        def __init__(self) -> None:
+            self.saved: list[tuple[str, str]] = []
+
+        async def memories(self):
+            return [{"summary": s, "category": c} for s, c in self.saved]
+
+        async def remember(self, summary, category):
+            self.saved.append((summary, category))
+            return True
+
+    agent = OneAgent.__new__(OneAgent)
+    agent._orch = Orch()
+    first = asyncio.run(agent._lookup("remember", {"fact": "Meine Schwester heißt Anna."}))
+    again = asyncio.run(agent._lookup("remember", {"fact": "meine Schwester heißt Anna"}))
+    assert first == 'Saved to your memory: "Meine Schwester heißt Anna".' and "Already in your memory" in again
+    assert agent._orch.saved == [("Meine Schwester heißt Anna", "people")]
+    assert "empty" in asyncio.run(agent._lookup("remember", {"fact": " "}))
+
+    brain, seen, _ = lookup_brain([ToolStream(["Das merke ich mir. "], [("remember", {"fact": "Ich trinke Tee."})]), ToolStream(["Tee also."], [])])
+    brain.lookup = agent._lookup
+    assert collect(brain) == "Das merke ich mir. Tee also."
+    assert agent._orch.saved[-1] == ("Ich trinke Tee", "things_you_love")
+    assert 'Saved to your memory: "Ich trinke Tee".' in seen[1][1]["messages"][-1]["content"]

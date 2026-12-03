@@ -153,6 +153,10 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
   sie von sich aus im Web (DuckDuckGo, ersatzweise Wikipedia) und kann eine gefundene Seite lesen,
   bis zu drei Mal je Antwort. Das gilt für Claude online und für das lokale Modell. Sagst du
   „Such im Internet nach …", sucht sie, zeigt die Suche im Browser-Reiter und sagt dir das Ergebnis.
+- **One merkt sich Dinge selbst.** Erzählst du etwas Bleibendes über dich (Menschen, Vorlieben,
+  Pläne) oder bittest du darum, trägt One es von sich aus ins Gedächtnis ein – mit Claude online
+  und mit dem lokalen Modell. Jeder Eintrag steht im Reiter Gedächtnis und lässt sich dort löschen.
+  „Merk dir, dass …" speichert wie bisher sofort und wörtlich.
 - **Kalender:** wird beim Start und alle 4 Stunden gelesen (lokal, kein Internet). Beim Start
   nennt ein Hinweis die Termine von heute, später nur Neues.
 - **Browser:** Seiten laufen abgeschottet: kein Zugriff auf OSone oder deine Dateien, keine
@@ -252,7 +256,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.6.1 | Milchglas für alle Karten, Symbole in Apps, Dein Tag mit Tag links und Woche rechts samt Frage zum Kalender, Stationswerte und 24-Stunden-Kurve in Dein Wetter, Deine Photos im OSone-Design, alle Vorschläge auf Start in einer Zeile |
 | 0.7.0 | Apps: alle Programme des Rechners nach Gruppen mit OSone-Symbol als Startknopf, neue Programme werden bei jedem Start erkannt und markiert; Einstellungen: Ursprung und Dank an Nick Vasilescu |
 | 0.9.0 | High-Res-Stimmen mit 48 kHz (Silero) zur Wahl in den Einstellungen, mit Hörprobe; Ramona bleibt Standard und Rückfall |
-| 0.9.1 | Internet ohne Nachfrage; One sucht selbst im Web und liest Seiten (Claude online und lokales Modell); „Such im Internet nach …" liefert eine gesprochene Antwort |
+| 0.9.1 | Internet ohne Nachfrage; One sucht selbst im Web und liest Seiten (Claude online und lokales Modell); „Such im Internet nach …" liefert eine gesprochene Antwort; One trägt Bleibendes selbst ins Gedächtnis ein |
 | 0.6.0 | Wetter automatisch neben Tag und Uhrzeit, Ort in den Einstellungen, neue Reihenfolge und Namen der Reiter, „Mein Ubuntu" und „Stimme" in den Einstellungen, Dein Tag von 08:00 bis 24:00 Uhr, Zahnrad bei Einstellungen, Mikrofon-Symbol mit Signalstärke, Linie auf Start immer zwischen den beiden Zeilen, Schwarm in den OSone-Farben |
 | 0.5.1 | Reiter Wetter, Euro-Office in eigenem Fenster, One antwortet wieder auf alles ohne Namen (Namen-Regel, Mute und Computer entfernt), Funktionsprüfung aller Reiter im Bau |
 | 0.5.0 | Reiter Office mit Euro-Office, Internet-Anzeige oben rechts, One tritt dem Gespräch immer bei (auch bei hoher Prozessorlast), Korrektur im Reiter Karten, Test des echten Fensters im Bau |

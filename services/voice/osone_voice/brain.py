@@ -49,6 +49,14 @@ _LOOKUPS: list[tuple[str, str, str, str]] = [
         "url",
         "The full http(s) address of the page.",
     ),
+    (
+        "remember",
+        "Save one lasting fact about the person to your memory (their Gedächtnis), so you still know it in later "
+        "conversations: who they are, people in their life, what they like or cannot stand, plans and promises. "
+        "Not for small talk and not for what is already in your memory.",
+        "fact",
+        "The fact as one short German sentence, from their point of view, for example: 'Meine Schwester heißt Anna.'",
+    ),
 ]
 
 
@@ -73,11 +81,12 @@ def lookup_note(looked: list[tuple[str, str]], spoken: str) -> str:
     """What One found so far, as a note for her next attempt at the same turn."""
     if not looked:
         return ""
-    parts = ["You have just looked this up yourself, a moment ago (the person did not see it):"]
+    parts = ["You have just done this yourself, a moment ago (the person did not see it):"]
     parts += [f"## {what}\n{found}" for what, found in looked]
     parts.append(
-        "Now answer them from this, briefly and in your own words, naming the source in passing. Only if it does not "
-        "answer the question, look once more with different words; if you still find nothing, say so honestly."
+        "Now answer them from this, briefly and in your own words; name the source of looked-up facts in passing. Do "
+        "not save the same fact again. Only if a lookup does not answer the question, look once more with different "
+        "words; if you still find nothing, say so honestly."
     )
     if spoken.strip():
         parts.append(f'You have already said aloud: "{spoken.strip()}". Go on from there without repeating it.')
@@ -103,6 +112,9 @@ VOICE_RULES = """
   people and events of today), look it up with web_search instead of guessing, and read a result with read_page
   when the short excerpts are not enough. Not for small talk, feelings, or what you already know about them.
   Then say what you found in your own words and name the source in passing. If you found nothing, say so.
+- When they tell you something lasting about themselves or ask you to remember something, save it with remember,
+  one fact at a time, and mention in passing that you will keep it in mind. Never say you saved something unless
+  a note confirms it.
 - Messages wrapped in <background-update> come from your helpers, not from the person. Tell the person what
   matters in your own words; never read out process details, sources, or the word "summary".
 """.strip()

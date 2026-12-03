@@ -52,7 +52,7 @@ class OneAgent(Agent):
         self._apps = LocalApps(orch) if orch is not None else None
         self._assistant_name = "One"
         if orch is not None:
-            brain.lookup = self._lookup  # One may search the web and read pages on her own
+            brain.lookup = self._lookup  # One may search the web, read pages and save to her memory on her own
         engine.work.narrate = self._narrate
 
     async def on_enter(self) -> None:
@@ -124,6 +124,16 @@ class OneAgent(Agent):
             if not data or not data.get("ok"):
                 return f"The page {url} could not be read. {(data or {}).get('message', '')}"
             return f'{data.get("title", "")} ({data.get("url")})\n{str(data.get("text", ""))[:4000]}'
+        if name == "remember":
+            fact = " ".join(str(args.get("fact") or "").split()).rstrip(".!")[:300]
+            if len(fact) < 3:
+                return "Nothing was saved: the fact was empty."
+            known = await self._orch.memories() or []
+            if any(str(m.get("summary") or "").strip().rstrip(".!").casefold() == fact.casefold() for m in known):
+                return f'Already in your memory: "{fact}". Nothing new was saved.'
+            if await self._orch.remember(fact, guess_category(fact)):
+                return f'Saved to your memory: "{fact}".'
+            return f'Saving "{fact}" to your memory did not work just now. Say so honestly.'
         return "Unknown lookup."
 
     async def _memory(self) -> str:

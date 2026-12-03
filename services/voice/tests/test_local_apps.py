@@ -138,6 +138,5 @@ def test_mail_also_goes_to_the_post_screen():
             return await super().local(method, path, json=json, params=params)
 
     apps = LocalApps(Orch())
-    run(apps.handle("Zeig mir meinen Posteingang", NOW))
-    note = run(apps.handle("Ja", NOW))
+    note = run(apps.handle("Zeig mir meinen Posteingang", NOW))
     assert seen["mail/inbox"]["show"] == 1 and "Post" in note and "Anna" in note
