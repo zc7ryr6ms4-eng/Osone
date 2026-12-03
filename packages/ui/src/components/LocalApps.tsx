@@ -440,11 +440,16 @@ export function VoiceQuality({ api, load, preview = false }: { api: LocalApi; lo
   ];
   const choose = async (engine: string, voice: string) => {
     if (preview) return;
+    const before = view.chosen;
+    setView({ ...view, chosen: { engine, voice } }); // shown at once; taken back if it cannot be stored
     const r = await api("PUT", "voice", { engine, voice });
     if (r?.ok) {
       setView(r as unknown as VoiceView);
       setNote("Gespeichert. Gilt ab dem nächsten Gespräch (Mikro aus und wieder an).");
-    } else setNote("Konnte nicht gespeichert werden.");
+    } else {
+      setView((v) => (v ? { ...v, chosen: before } : v));
+      setNote("Konnte nicht gespeichert werden.");
+    }
   };
   const listen = async (key: string) => {
     if (preview) return;
