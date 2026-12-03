@@ -8,7 +8,11 @@ interface Props {
 export function SayChips({ chips, onSay }: Props) {
   if (!chips.length) return null;
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 12, maxWidth: "100%" }} className="osone-fade">
+    // Always one row: the suggestions shrink with the window instead of breaking into a second line.
+    <div
+      style={{ display: "flex", flexWrap: "nowrap", justifyContent: "center", alignItems: "center", gap: "0.6em", width: "max-content", fontSize: "clamp(11px, 1.22vw, 18px)" }}
+      className="osone-fade"
+    >
       <span className="osone-label" style={{ fontSize: 11, color: "var(--on-coral-dim)", marginRight: 4 }}>
         Sag
       </span>
@@ -20,21 +24,23 @@ export function SayChips({ chips, onSay }: Props) {
           style={{
             display: "inline-flex",
             alignItems: "center",
-            gap: 10,
-            padding: "9px 18px 9px 14px",
+            gap: "0.55em",
+            padding: "0.5em 1em 0.5em 0.78em",
+            whiteSpace: "nowrap",
             borderRadius: 999,
             border: `1px solid ${i === 0 ? "transparent" : "var(--on-coral-faint)"}`,
             background: i === 0 ? "var(--paper)" : "rgba(255,253,249,0.08)",
             color: i === 0 ? "var(--coral-deep)" : "var(--on-coral)",
-            font: "italic 300 18px var(--font-sans)",
+            font: "italic 300 1em var(--font-sans)",
             cursor: "pointer",
           }}
         >
           <span
             aria-hidden
             style={{
-              width: 11,
-              height: 11,
+              width: "0.6em",
+              height: "0.6em",
+              flex: "0 0 auto",
               borderRadius: "50%",
               border: `1.6px solid ${i === 0 ? "var(--coral)" : "var(--on-coral)"}`,
             }}
