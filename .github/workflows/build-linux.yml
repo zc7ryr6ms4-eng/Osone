@@ -159,6 +159,15 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' -H "$auth" "http://127.0.0.1:8787/osone/local/voice/sample?voice=niemand")" = 503
           # With a 48 kHz voice chosen, One speaks through her own libraries and the recogniser understands her.
           curl -fsS -X PUT -H "$auth" -H "Content-Type: application/json" --data '{"engine": "hires", "voice": "eva_k"}' http://127.0.0.1:8787/osone/local/voice | grep -q '"voice":"eva_k"'
+          # This test machine has little memory: take the language model out of memory first, as Ollama
+          # itself does after five idle minutes. (The first try ran out of memory here.)
+          free -m | head -2
+          systemctl --user show osone-hires osone-speech osone-ollama -p Id -p MemoryCurrent || true
+          model="$(sed -n 's/^OSONE_LOCAL_LLM_MODEL=//p' "$prefix/.env" | tail -n1)"
+          curl -fsS http://127.0.0.1:11435/api/generate -d "{\"model\": \"$model\", \"keep_alive\": 0}" >/dev/null || true
+          sleep 3
+          free -m | head -2
+          curl -fsS http://127.0.0.1:8000/health
           cd "$prefix/services/voice"
           .venv/bin/python -c 'from osone_voice.local_speech import LocalSpeech; o = LocalSpeech.from_env().tts_options(); print("voice in use:", o["voice"], o["sample_rate"]); assert o["sample_rate"] == 48000'
           PROBE_SKIP=speech,brain .venv/bin/python "$GITHUB_WORKSPACE/scripts/probe_local_ai.py" | tee /tmp/probe-48k.log
