@@ -44,7 +44,7 @@ main() {
 
   echo "==> Dienste stoppen und entfernen"
   local unit
-  for unit in osone-voice osone-orchestrator osone-livekit osone-hires osone-speech osone-ollama; do
+  for unit in osone-voice osone-orchestrator osone-livekit osone-ownvoice osone-hires osone-speech osone-ollama; do
     systemctl --user stop "$unit.service" >/dev/null 2>&1 || true
     systemctl --user disable "$unit.service" >/dev/null 2>&1 || true
     rm -f "$units/$unit.service"
@@ -57,6 +57,7 @@ main() {
   while IFS= read -r model; do
     [[ -n "$model" ]] && rm -rf "$hf/models--${model//\//--}"
   done <<< "$models"
+  rm -rf "$hf"/models--kyutai--pocket-tts* 2>/dev/null || true   # the engine of the own voice
   if [[ "$ollama_by_osone" == "1" && "$ollama_home_by_osone" == "1" ]]; then
     rm -rf "$HOME/.ollama"            # the language models OSone downloaded
   elif [[ "$ollama_by_osone" == "1" ]]; then

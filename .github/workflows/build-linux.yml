@@ -32,6 +32,62 @@ jobs:
       - name: High-resolution voice server tests
         working-directory: services/hires
         run: uv run --no-project --with fastapi --with httpx --with pytest pytest -q
+      - name: Own voice server tests
+        working-directory: services/ownvoice
+        run: uv run --no-project --python 3.12 --with fastapi --with httpx --with pytest --with numpy --with soundfile pytest -q
+
+  # The own voice with the real engine (Pocket TTS). Making a voice from a recording needs the maker's
+  # terms accepted with an account, which this test computer does not have: checked here are the engine's
+  # environment, the plain sentence the user gets in that case, and the service speaking German.
+  own-voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: The service speaks German at 24 kHz (with a voice from the engine's own catalogue)
+        run: |
+          set -euxo pipefail
+          python3 - <<'PY'
+          import sys
+          sys.path.insert(0, "services/orchestrator/osone_orchestrator")
+          import own_voice
+          from pathlib import Path
+          problem = own_voice.OwnVoice(Path("/tmp/own-state"))._prepare()
+          print("prepare:", problem or "ok")
+          sys.exit(1 if problem else 0)
+          PY
+          du -sh ownvoice
+          cd services/ownvoice
+          OSONE_OWNVOICE_DIR=/tmp/own-state OSONE_OWNVOICE_CATALOGUE=anna nohup ../../ownvoice/.venv/bin/uvicorn server:app --host 127.0.0.1 --port 8002 >/tmp/ownvoice.log 2>&1 &
+          for _ in $(seq 1 150); do curl -fsS http://127.0.0.1:8002/health | grep -q '"loaded":true' && break; sleep 2; done
+          curl -fsS http://127.0.0.1:8002/health | tee /dev/stderr | grep -q '"ok":true'
+          /usr/bin/time -f "spoken in %es" curl -fsS http://127.0.0.1:8002/v1/audio/speech -H "Content-Type: application/json" -o /tmp/own.wav \
+            --data '{"input": "Guten Morgen. Heute wird es regnerisch bei sieben Grad. Dein nächster Termin ist morgen um halb drei beim Zahnarzt.", "response_format": "wav"}'
+          python3 -c 'import wave; w = wave.open("/tmp/own.wav"); s = w.getnframes() / w.getframerate(); print(w.getframerate(), "Hz", round(s, 2), "s"); assert w.getframerate() == 24000 and 4 < s < 30'
+      - name: Without the maker's release the user is told what to do
+        run: |
+          set -euxo pipefail
+          # The sentence just spoken serves as the recording.
+          set +e
+          python3 services/orchestrator/osone_orchestrator/own_voice.py /tmp/own-state /tmp/own.wav "OSone Voice Lumen" | tee /tmp/own-make.json
+          set -e
+          cat /tmp/own-make.json
+          python3 - <<'PY'
+          import json
+          status = json.loads(open("/tmp/own-make.json").read().strip().splitlines()[-1])
+          print(status)
+          if status["made"]:
+              assert status["ready"], status  # the maker released cloning after all: then it has to work completely
+          else:
+              assert "huggingface.co/kyutai/pocket-tts" in status["message"] and "uvx hf auth login" in status["message"], status
+          PY
+      - name: Service log
+        if: always()
+        run: tail -n 40 /tmp/ownvoice.log || true
 
   screenshots:
     runs-on: ubuntu-latest

@@ -13,7 +13,7 @@ import { promisify } from "node:util";
 const execFileAsync = promisify(execFile);
 
 // Start order: what the others need comes first.
-const UNITS = ["osone-ollama", "osone-speech", "osone-hires", "osone-livekit", "osone-orchestrator", "osone-voice"];
+const UNITS = ["osone-ollama", "osone-speech", "osone-hires", "osone-ownvoice", "osone-livekit", "osone-orchestrator", "osone-voice"];
 
 function installedUnits(): string[] {
   const dir = join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "systemd", "user");

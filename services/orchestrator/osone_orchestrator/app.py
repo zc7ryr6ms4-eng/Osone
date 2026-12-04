@@ -37,7 +37,7 @@ from .brain_settings import BrainSettingsStore, public_view, check_claude
 from .bus import StateHub
 from .cards import CanvasPayload, validate_cards
 from .composio_client import ComposioClient
-from . import local_apps, office, voice_quality, weather, web
+from . import local_apps, office, own_voice, voice_quality, weather, web
 from .director import MEMORY_THRESHOLD, JevDirector
 from .pills import match_pill
 from .store import CONNECTOR_POLICIES, DEFAULT_PROFILE, MEMORY_CATEGORIES, OsoneStore
@@ -62,6 +62,7 @@ brain_store = BrainSettingsStore(STATE_DIR)
 mail_store = local_apps.MailStore(STATE_DIR)
 program_store = local_apps.ProgramStore(STATE_DIR)
 voice_store = voice_quality.VoiceStore(STATE_DIR)
+own_voice_maker = own_voice.OwnVoice(STATE_DIR)
 place_store = weather.PlaceStore(STATE_DIR)
 photo_store = local_apps.PhotoStore(STATE_DIR)
 THUMB_DIR = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "osone" / "thumbs"
@@ -237,6 +238,11 @@ class VoiceChoice(BaseModel):
     engine: str
     voice: str = ""
     pace: str = ""
+
+
+class OwnVoiceRequest(BaseModel):
+    recording: str
+    name: str = ""
 
 
 class PlaceChoice(BaseModel):
@@ -878,7 +884,27 @@ async def local_page(url: str) -> dict[str, Any]:
 @app.get("/osone/local/voice", dependencies=authed)
 async def local_voice() -> dict[str, Any]:
     """The voices One can speak with on this computer and which one is chosen."""
-    return await asyncio.to_thread(voice_quality.overview, voice_store)
+    view = await asyncio.to_thread(voice_quality.overview, voice_store)
+    return {**view, "own": await asyncio.to_thread(own_voice_maker.status)}
+
+
+@app.get("/osone/local/own-voice", dependencies=authed)
+async def local_own_voice() -> dict[str, Any]:
+    """One's own voice, made from a recording on this computer: is it there, is it being made."""
+    return await asyncio.to_thread(own_voice_maker.status)
+
+
+@app.post("/osone/local/own-voice", dependencies=authed)
+async def local_own_voice_make(req: OwnVoiceRequest) -> dict[str, Any]:
+    """Make the voice from the recording at this path. Runs in the background; the status tells how far it is."""
+    return await asyncio.to_thread(own_voice_maker.setup, req.recording, req.name)
+
+
+@app.delete("/osone/local/own-voice", dependencies=authed)
+async def local_own_voice_remove() -> dict[str, Any]:
+    if voice_store.get()["engine"] == "own":
+        voice_store.set("standard", "")  # One goes back to her standard voice
+    return await asyncio.to_thread(own_voice_maker.remove)
 
 
 @app.put("/osone/local/voice", dependencies=authed)
@@ -887,13 +913,17 @@ async def local_voice_choose(req: VoiceChoice) -> dict[str, Any]:
         voice_store.set(req.engine.strip(), req.voice.strip(), req.pace.strip())
     except ValueError:
         raise HTTPException(400, "Diese Stimme gibt es nicht.") from None
-    return await asyncio.to_thread(voice_quality.overview, voice_store)
+    view = await asyncio.to_thread(voice_quality.overview, voice_store)
+    return {**view, "own": await asyncio.to_thread(own_voice_maker.status)}
 
 
 @app.get("/osone/local/voice/sample", dependencies=authed)
 async def local_voice_sample(voice: str = "standard") -> Response:
     speed = voice_quality.PACES[voice_store.get()["pace"]]
-    data = await asyncio.to_thread(voice_quality.sample, voice, speed)
+    if voice == "own":
+        data = await asyncio.to_thread(own_voice.sample, voice_quality.SAMPLE_TEXT)
+    else:
+        data = await asyncio.to_thread(voice_quality.sample, voice, speed)
     if data is None:
         raise HTTPException(503, "Diese Stimme ist gerade nicht bereit.")
     return Response(data, media_type="audio/wav")
