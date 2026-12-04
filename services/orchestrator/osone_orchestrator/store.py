@@ -203,20 +203,34 @@ class OsoneStore:
             )
         return mem
 
+    def update_memory(self, memory_id: str, *, summary: str | None = None, category: str | None = None) -> dict[str, Any] | None:
+        """Change the text and/or the category of one entry; None when the entry does not exist."""
+        with self._conn() as conn:
+            row = conn.execute("SELECT * FROM memories WHERE id = ?", (memory_id,)).fetchone()
+            if row is None:
+                return None
+            mem = dict(row)
+            if summary is not None and summary.strip():
+                mem["summary"] = summary.strip()
+            if category in MEMORY_CATEGORIES:
+                mem["category"] = category
+            conn.execute("UPDATE memories SET summary = ?, category = ? WHERE id = ?", (mem["summary"], mem["category"], memory_id))
+        return mem
+
     def list_memories(self, category: str | None = None, query: str | None = None, limit: int = 80) -> list[dict[str, Any]]:
         sql = "SELECT * FROM memories WHERE 1=1"
         params: list[Any] = []
         if category and category in MEMORY_CATEGORIES:
             sql += " AND category = ?"
             params.append(category)
-        if query:
-            q = f"%{query.strip().lower()}%"
-            sql += " AND (LOWER(summary) LIKE ? OR LOWER(detail) LIKE ?)"
-            params.extend([q, q])
-        sql += " ORDER BY created_at DESC LIMIT ?"
-        params.append(limit)
+        sql += " ORDER BY created_at DESC"
         with self._conn() as conn:
-            return [dict(r) for r in conn.execute(sql, params).fetchall()]
+            rows = [dict(r) for r in conn.execute(sql, params).fetchall()]
+        if query and query.strip():
+            # Compared here, not in SQL: SQLite's LOWER() leaves Ä, Ö, Ü alone, so "ärztin" would miss "Ärztin".
+            q = query.strip().casefold()
+            rows = [r for r in rows if q in str(r["summary"]).casefold() or q in str(r.get("detail") or "").casefold()]
+        return rows[:limit]
 
     def memory_shortlist(self, limit: int = 12) -> list[str]:
         rows = self.list_memories(limit=limit)
@@ -231,17 +245,14 @@ class OsoneStore:
                     conn.execute("DELETE FROM memories WHERE id = ?", (memory_id,))
                 return rows
             if query and query.strip():
-                q = f"%{query.strip().lower()}%"
+                q = query.strip().casefold()
                 rows = [
                     dict(r)
-                    for r in conn.execute(
-                        "SELECT * FROM memories WHERE LOWER(summary) LIKE ? OR LOWER(detail) LIKE ?", (q, q)
-                    ).fetchall()
+                    for r in conn.execute("SELECT * FROM memories").fetchall()
+                    if q in str(r["summary"]).casefold() or q in str(r["detail"] or "").casefold()
                 ]
-                if rows:
-                    conn.execute(
-                        "DELETE FROM memories WHERE LOWER(summary) LIKE ? OR LOWER(detail) LIKE ?", (q, q)
-                    )
+                for row in rows:
+                    conn.execute("DELETE FROM memories WHERE id = ?", (row["id"],))
                 return rows
         return []
 

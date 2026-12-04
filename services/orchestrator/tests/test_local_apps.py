@@ -377,14 +377,17 @@ def test_voice_choice_is_stored_and_only_known_voices_are_taken(tmp_path, monkey
     from osone_orchestrator import voice_quality as V
 
     store = V.VoiceStore(tmp_path)
-    assert store.get() == {"engine": "standard", "voice": ""}
-    assert store.set("hires", "eva_k") == {"engine": "hires", "voice": "eva_k"}
-    assert V.VoiceStore(tmp_path).get() == {"engine": "hires", "voice": "eva_k"}
+    assert store.get() == {"engine": "standard", "voice": "", "pace": "slow"}  # slow reading is the rule
+    assert store.set("hires", "eva_k") == {"engine": "hires", "voice": "eva_k", "pace": "slow"}
+    assert V.VoiceStore(tmp_path).get() == {"engine": "hires", "voice": "eva_k", "pace": "slow"}
+    assert store.set("hires", "eva_k", "normal")["pace"] == "normal"
+    assert store.set("hires", "karlsson")["pace"] == "normal"  # the pace stays when only the voice changes
+    assert store.set("hires", "eva_k", "rasend")["pace"] == "normal"
     with pytest.raises(ValueError):
         store.set("hires", "../x")
     with pytest.raises(ValueError):
         store.set("anders", "")
-    assert store.set("standard", "") == {"engine": "standard", "voice": ""}
+    assert store.set("standard", "", "slow") == {"engine": "standard", "voice": "", "pace": "slow"}
     (tmp_path / "voice.json").write_text("kaputt")
     assert store.get()["engine"] == "standard"
 

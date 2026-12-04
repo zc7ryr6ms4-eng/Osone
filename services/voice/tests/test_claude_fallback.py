@@ -157,7 +157,7 @@ def test_claude_looks_something_up_and_answers_from_it():
     assert asked == [("web_search", {"query": "Kölner Dom Höhe"})]
     assert [form for form, _ in seen] == ["full", "full"]
     first, second = seen[0][1], seen[1][1]
-    assert [t["name"] for t in first["tools"]] == ["web_search", "read_page", "remember"]
+    assert [t["name"] for t in first["tools"]] == ["web_search", "read_page", "weather", "read_tab", "open_tab", "start_program", "remember", "change_memory", "learn", "forget_memory"]
     assert first["tools"][0]["input_schema"]["required"] == ["query"]
     # The second request has the same shape as the first; what was found travels in the note.
     assert [m["role"] for m in second["messages"]] == [m["role"] for m in first["messages"]]
@@ -204,8 +204,16 @@ def test_claude_saves_a_fact_to_memory_once():
             self.saved.append((summary, category))
             return True
 
+        async def local(self, method, path, *, json=None, params=None):
+            return {"ok": True}
+
     agent = OneAgent.__new__(OneAgent)
     agent._orch = Orch()
+
+    async def quiet(text):
+        return None
+
+    agent._doing = quiet
     first = asyncio.run(agent._lookup("remember", {"fact": "Meine Schwester heißt Anna."}))
     again = asyncio.run(agent._lookup("remember", {"fact": "meine Schwester heißt Anna"}))
     assert first == 'Saved to your memory: "Meine Schwester heißt Anna".' and "Already in your memory" in again

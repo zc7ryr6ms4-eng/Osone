@@ -25,14 +25,37 @@ HIRES_URL = os.environ.get("OSONE_HIRES_URL", "http://127.0.0.1:8001").rstrip("/
 HIRES_VOICES = ("eva_k", "hokuspokus", "karlsson", "friedrich", "bernd_ungerer")
 
 
-def hires_choice() -> str | None:
-    """The 48 kHz voice chosen in the settings, when that voice server is up; otherwise None."""
+PACES = {"very_slow": 0.75, "slow": 0.85, "normal": 1.0}
+
+
+def _voice_choice() -> dict[str, Any]:
     path = Path(os.environ.get("OSONE_STATE_DIR", Path.home() / ".osone")) / "voice.json"
     try:
         chosen = json.loads(path.read_text(encoding="utf-8"))
+        return chosen if isinstance(chosen, dict) else {}
     except (OSError, ValueError):
-        return None
-    if not isinstance(chosen, dict) or chosen.get("engine") != "hires" or chosen.get("voice") not in HIRES_VOICES:
+        return {}
+
+
+def listen_pause() -> float:
+    """Rule 3: how long a silence has to be before One takes the person's turn as finished (seconds).
+    People pause to think in the middle of a sentence, so this is long; OSONE_LISTEN_PAUSE changes it."""
+    try:
+        pause = float(os.environ.get("OSONE_LISTEN_PAUSE", "1.4") or 1.4)
+    except ValueError:
+        pause = 1.4
+    return max(0.4, min(pause, 4.0))
+
+
+def reading_speed() -> float:
+    """How fast One reads aloud. Slow unless the user chose otherwise: every word has to arrive."""
+    return PACES.get(str(_voice_choice().get("pace")), PACES["slow"])
+
+
+def hires_choice() -> str | None:
+    """The 48 kHz voice chosen in the settings, when that voice server is up; otherwise None."""
+    chosen = _voice_choice()
+    if chosen.get("engine") != "hires" or chosen.get("voice") not in HIRES_VOICES:
         return None
     try:
         with urllib.request.urlopen(f"{HIRES_URL}/health", timeout=1.5) as r:  # noqa: S310 - fixed local address
@@ -80,6 +103,8 @@ class LocalSpeech:
 
     def tts_options(self, *, operator: bool = False, speed: float = 1.0) -> dict[str, Any]:
         voice = None if operator else hires_choice()
+        if not operator:
+            speed = reading_speed()  # rule 2: read slowly enough that every word arrives
         if voice:
             return {
                 "model": "silero-v3-de",

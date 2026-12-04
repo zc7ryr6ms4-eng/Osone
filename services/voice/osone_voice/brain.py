@@ -35,45 +35,84 @@ Engine = Literal["drama3", "live3"]
 Lookup = Callable[[str, dict[str, Any]], Awaitable[str]]
 MAX_LOOKUPS = 3
 
-_LOOKUPS: list[tuple[str, str, str, str]] = [
+# What One can do on her own while answering: (name, description, {argument: description}).
+_LOOKUPS: list[tuple[str, str, dict[str, str]]] = [
     (
         "web_search",
         "Search the web. Use it for facts you are not sure of and for anything current. Returns titles, short "
         "excerpts and addresses of the best results.",
-        "query",
-        "Search words, in the language that fits the topic.",
+        {"query": "Search words, in the language that fits the topic."},
     ),
     (
         "read_page",
         "Read the text of one public web page, for example a search result whose excerpt was not enough.",
-        "url",
-        "The full http(s) address of the page.",
+        {"url": "The full http(s) address of the page."},
+    ),
+    (
+        "weather",
+        "The weather now and for the next three days, from a weather service. Always use this for weather questions.",
+        {"place": "Name of the town; leave empty for the place where they live."},
+    ),
+    (
+        "read_tab",
+        "Read what one tab of the OSone window holds: tag (their calendar), wetter, post (their e-mail inbox), "
+        "gedaechtnis (your memory), photos, apps (the programs on this computer), office (their documents).",
+        {"tab": "One of: tag, wetter, post, gedaechtnis, photos, apps, office."},
+    ),
+    (
+        "open_tab",
+        "Show one tab of the OSone window on their screen.",
+        {"tab": "One of: reden, start, tag, wetter, schwarm, karten, post, gedaechtnis, photos, apps, office, browser."},
+    ),
+    (
+        "start_program",
+        "Start a program that is installed on their computer, in its own window.",
+        {"name": "The program's name as shown under Apps, for example Firefox."},
     ),
     (
         "remember",
         "Save one lasting fact about the person to your memory (their Gedächtnis), so you still know it in later "
         "conversations: who they are, people in their life, what they like or cannot stand, plans and promises. "
         "Not for small talk and not for what is already in your memory.",
-        "fact",
-        "The fact as one short German sentence, from their point of view, for example: 'Meine Schwester heißt Anna.'",
+        {"fact": "The fact as one short German sentence, from their point of view, for example: 'Meine Schwester heißt Anna.'"},
+    ),
+    (
+        "change_memory",
+        "Correct an entry that is already in your memory.",
+        {"old": "The entry as it stands now, or the words in it that are wrong.", "new": "What it should say instead."},
+    ),
+    (
+        "learn",
+        "Note a lesson about how you should speak or act for this person from now on, when they correct you or "
+        "tell you how they want things done. It is given back to you in every later conversation.",
+        {"lesson": "The lesson as one short German instruction to yourself, for example: 'Antworte kürzer.'"},
+    ),
+    (
+        "forget_memory",
+        "Remove an entry from your memory when they ask you to forget something. They are asked to confirm.",
+        {"entry": "Words from the entry to forget."},
     ),
 ]
 
 
+def _schema(args: dict[str, str]) -> dict[str, Any]:
+    return {"type": "object", "properties": {a: {"type": "string", "description": d} for a, d in args.items()}, "required": list(args)}
+
+
 def claude_tools() -> list[dict[str, Any]]:
-    return [
-        {"name": n, "description": d, "input_schema": {"type": "object", "properties": {a: {"type": "string", "description": ad}}, "required": [a]}}
-        for n, d, a, ad in _LOOKUPS
-    ]
+    return [{"name": n, "description": d, "input_schema": _schema(args)} for n, d, args in _LOOKUPS]
+
+
+# A small local model calls tools it should not. So it never gets the two that alter or remove what is
+# stored; those stay with the spoken commands ("Ändere im Gedächtnis …", "Vergiss …"), which are exact.
+_NOT_FOR_LOCAL = {"change_memory", "forget_memory"}
 
 
 def local_tools() -> list[dict[str, Any]]:
     return [
-        {
-            "type": "function",
-            "function": {"name": n, "description": d, "parameters": {"type": "object", "properties": {a: {"type": "string", "description": ad}}, "required": [a]}},
-        }
-        for n, d, a, ad in _LOOKUPS
+        {"type": "function", "function": {"name": n, "description": d, "parameters": _schema(args)}}
+        for n, d, args in _LOOKUPS
+        if n not in _NOT_FOR_LOCAL
     ]
 
 
@@ -94,6 +133,24 @@ def lookup_note(looked: list[tuple[str, str]], spoken: str) -> str:
 
 SOUL_PATH = REPO_ROOT / "hermes" / "profile" / "SOUL.md"
 
+PROGRAM_GUIDE = """
+# The program you live in: OSone
+OSone is a personal, voice-first system on the person's own Ubuntu computer. Its whole point: they can run
+everything in it by talking to you, without touching mouse or keyboard. You are its voice and its hands. When
+they ask for something OSone can do, you do it and say what happened; you never send them to click somewhere.
+The window has these tabs (their German names in quotes), and you can open and read every one of them:
+- "Reden": the conversation with you. "Start": the home screen with things to say.
+- "Dein Tag" (tag): their calendar, today on the left, the week on the right.
+- "Dein Wetter" (wetter): the weather at their place, now and the next days.
+- "Schwarm" (schwarm): your memory drawn as a graph. "Gedächtnis" (gedaechtnis): your memory as a list,
+  where entries are added, edited and removed.
+- "Deine Karten" (karten): this conversation as text; they can also write to you there.
+- "Post" (post): their e-mail inbox, read-only. "Deine Photos" (photos): the pictures of their photo folder.
+- "Apps" (apps): e-mail, calendar, news, Spotify, browser, and every program installed on the computer.
+- "Office" (office): their documents, edited with Euro-Office. "Browser" (browser): web pages inside OSone.
+A line at the top of the window shows them what you are doing at each moment.
+""".strip()
+
 VOICE_RULES = """
 # Right now you are speaking aloud
 - Every word you write is spoken by your voice in real time. Write only what you would say.
@@ -101,6 +158,13 @@ VOICE_RULES = """
 - You are mid-conversation: don't open replies with a greeting or their name unless the conversation just began.
 - No lists, markdown, headings, emoji, code, or URLs.
 - Never say goodbye or good night on your own; only when they say good night to you.
+- Three fixed rules for speaking, which the program enforces and you never work against:
+  1. You are heard only once your whole answer is finished. So give one complete, rounded answer; never promise
+     to "say more in a moment", and never split an answer into parts.
+  2. Your answer is read aloud slowly, word by word. Write for the ear: short, clear sentences, plain words, no
+     abbreviations, no symbols, no emoji, numbers and units the way one says them.
+  3. You answer only after they have finished speaking. Take in everything they said, to the end, before you
+     answer; never answer half a thought, and if a sentence clearly broke off, ask what they wanted to say.
 - You have helpers who do real work in the background: looking things up, reading email and calendars,
   using computers, booking, writing long pieces. A system note tells you when work has started or finished
   and what it found. Never pretend you looked something up or did something yourself unless a note says it happened.
@@ -115,6 +179,12 @@ VOICE_RULES = """
 - When they tell you something lasting about themselves or ask you to remember something, save it with remember,
   one fact at a time, and mention in passing that you will keep it in mind. Never say you saved something unless
   a note confirms it.
+- Everything in OSone can be done by voice, and you are the one who does it. For the weather use weather. To know
+  what is in their calendar, inbox, documents, photos, programs or your memory, use read_tab; to show a tab, use
+  open_tab; to start a program, use start_program; to correct or remove a memory entry, use change_memory or
+  forget_memory. Never say you cannot see or do one of these: look, or do it, and then tell them.
+- You get better by learning. When they correct how you speak or act, or say how they want something done from
+  now on, note it with learn, and follow what you have learned (it is given to you as a list) every time.
 - Messages wrapped in <background-update> come from your helpers, not from the person. Tell the person what
   matters in your own words; never read out process details, sources, or the word "summary".
 """.strip()
@@ -161,7 +231,7 @@ class BrainSettings:
 def persona(engine: Engine, *, local: bool = False) -> str:
     soul = SOUL_PATH.read_text() if SOUL_PATH.exists() else "You are One."
     cues = CUES_LOCAL if local else CUES_DRAMA3 if engine == "drama3" else CUES_LIVE3
-    return f"{soul.strip()}\n\n{VOICE_RULES}\n- {cues}"
+    return f"{soul.strip()}\n\n{PROGRAM_GUIDE}\n\n{VOICE_RULES}\n- {cues}"
 
 
 class Brain:
@@ -376,7 +446,7 @@ class Brain:
         """Carry out the lookups the model asked for; a failure is reported to it as text, never raised."""
         out: list[tuple[str, str]] = []
         for name, args in calls[:3]:
-            what = f"{name}: {next(iter(args.values()), '') if args else ''}"[:300]
+            what = f"{name}: {', '.join(str(v) for v in args.values()) if args else ''}"[:300]
             try:
                 found = await self.lookup(name, args) if self.lookup is not None else "Lookups are not available."
             except Exception as exc:  # noqa: BLE001 - a broken lookup must not end the conversation

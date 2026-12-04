@@ -146,6 +146,9 @@ export function useOsone(config: OsoneConfig) {
   const [serverOnline, setServerOnline] = useState(false);
   const [windowOnline, setWindowOnline] = useState(0);
   const [officeAsked, setOfficeAsked] = useState(0); // counts spoken "open Office" requests
+  // One opens a tab herself: which extra view (day, weather, office, browser; "" = none) and a counter.
+  const [tabAsked, setTabAsked] = useState<{ tab: string; n: number }>({ tab: "", n: 0 });
+  const [activity, setActivity] = useState(""); // what One is doing right now (running line at the top)
   useEffect(() => {
     const onCount = (e: Event) => setWindowOnline((n) => Math.max(0, n + ((e as CustomEvent<number>).detail || 0)));
     window.addEventListener("osone-online", onCount);
@@ -215,6 +218,10 @@ export function useOsone(config: OsoneConfig) {
             if (data.type === "snapshot") applySnapshot(data);
             else if (data.type === "online") setServerOnline(Boolean((data as { active?: unknown }).active));
             else if (data.type === "office") setOfficeAsked((n) => n + 1);
+            else if (data.type === "tab" && typeof (data as { tab?: unknown }).tab === "string") {
+              const tab = (data as { tab: string }).tab;
+              setTabAsked((t) => ({ tab, n: t.n + 1 }));
+            } else if (data.type === "activity" && typeof (data as { text?: unknown }).text === "string") setActivity((data as { text: string }).text);
             else if (data.type === "notice" && typeof (data as { text?: unknown }).text === "string") setNotice((data as { text: string }).text);
             else if (data.type === "browser" && typeof data.url === "string" && /^https?:\/\//i.test(data.url)) setBrowserUrl(data.url);
             else if (data.type === "open_url" && typeof data.url === "string" && data.url.startsWith("https://connect.composio.dev/")) {
@@ -430,6 +437,17 @@ export function useOsone(config: OsoneConfig) {
         method: "POST",
         body: JSON.stringify({ category, summary, detail, source: "manual" }),
       }).catch(() => undefined);
+    },
+    [apiFetch],
+  );
+
+  const changeMemory = useCallback(
+    async (memoryId: string, summary: string): Promise<boolean> => {
+      const res = await apiFetch(`/osone/memories/${encodeURIComponent(memoryId)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ summary }),
+      }).catch(() => null);
+      return Boolean(res && (res as Response).ok);
     },
     [apiFetch],
   );
@@ -672,6 +690,8 @@ export function useOsone(config: OsoneConfig) {
     notice,
     officeApi,
     officeAsked,
+    tabAsked,
+    activity,
     online: serverOnline || windowOnline > 0,
     browserUrl,
     setBrowserUrl,
@@ -683,6 +703,7 @@ export function useOsone(config: OsoneConfig) {
     respondApproval,
     undo,
     addMemory,
+    changeMemory,
     requestForgetMemory,
     updateConnector,
     connectConnector,

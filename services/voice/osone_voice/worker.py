@@ -25,7 +25,7 @@ from .brain import Brain
 from .bus import Bus, Phase
 from .config import Settings, Voice, voices
 from .hermes import HermesRuns, new_session_id, voice_llm
-from .local_speech import LocalSpeech
+from .local_speech import listen_pause, LocalSpeech
 from .jev import Jev
 from .onboarding import Dossier, OperatorAgent
 from .orchestrator_client import OrchestratorClient
@@ -97,7 +97,8 @@ def make_tts(voice: Voice) -> fishaudio.TTS | lk_openai.TTS:
 
 
 def prewarm(proc: JobProcess) -> None:
-    proc.userdata["vad"] = silero.VAD.load()
+    # Rule 3: One listens until the person has finished (see local_speech.listen_pause).
+    proc.userdata["vad"] = silero.VAD.load(min_silence_duration=listen_pause(), min_speech_duration=0.1)
 
 
 server.setup_fnc = prewarm

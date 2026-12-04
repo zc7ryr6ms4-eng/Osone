@@ -18,7 +18,7 @@ from typing import Any, Protocol
 
 @dataclass(frozen=True)
 class Intent:
-    kind: str  # mail | news | browser | calendar | music | spotify | files
+    kind: str  # mail | news | browser | calendar | music | files | office | weather | tab | program
     arg: str = ""
 
     @property
@@ -72,10 +72,42 @@ def norm(text: str) -> str:
     return re.sub(r"\s+", " ", text.lower().replace("’", "'")).strip()
 
 
+_WEATHER = re.compile(
+    r"\bwetter\b|\bwie (warm|kalt|heiß) (ist|wird)\b|\b(regnet|schneit|stürmt) es\b|\bwird es (regnen|schneien|warm|kalt)\b"
+    r"|\bbrauch\w* ich\b.*\b(regenschirm|schirm|jacke|mütze)\b|\bwie ?viel grad\b|\btemperatur\b.*\b(draußen|heute|morgen|aktuell|jetzt)\b"
+)
+_WEATHER_PLACE = re.compile(r"\b(?:in|für|bei)\s+([A-ZÄÖÜ][\wäöüß.-]+(?:\s+(?:am|an der|im|ob der)\s+[A-ZÄÖÜ][\wäöüß-]+|\s+[A-ZÄÖÜ][\wäöüß-]+)?)")
+_NOT_A_PLACE = {"Internet", "Netz", "Web", "Browser", "Deutschland", "Moment", "Zukunft", "Woche", "Nacht", "Reiter", "OSone", "One"}
+
+# The tabs of the window by the names people say. Longer names first.
+_TAB_NAMES: list[tuple[str, str]] = [
+    (r"dein(?:en)? tag|meinen tag|tagesansicht|tages(?:plan|übersicht)", "tag"),
+    (r"dein wetter|wetter(?:ansicht|seite|reiter)", "wetter"),
+    (r"schwarm", "schwarm"),
+    (r"(?:deine |meine )?karten|chat(?:verlauf)?", "karten"),
+    (r"(?:dein |mein )?gedächtnis", "gedaechtnis"),
+    (r"(?:deine |meine )?(?:photos|fotos|bilder)", "photos"),
+    (r"apps|programme|programmliste", "apps"),
+    (r"startseite|start", "start"),
+    (r"post", "post"),
+]
+_TAB = re.compile(
+    r"\b(?:zeig\w*|öffne|geh\w*|wechs\w*|spring\w*|schalt\w*|bring\w*)\b(?:\s+\w+){0,4}?\s+(?:(?:den|zum|auf den|in den)\s+)?(?:reiter\s+|tab\s+)?("
+    + "|".join(name for name, _ in _TAB_NAMES)
+    + r")\b"
+)
+_PROGRAM = re.compile(r"^(?:one[, ]+)?(?:bitte )?(?:starte|öffne|start)\s+(?:mal |bitte |mir |das programm |die app |die anwendung )*(.{2,40}?)(?: bitte)?[.!]?$")
+
+
 def detect(text: str) -> Intent | None:
     said = norm(text)
     if not said or len(said) > 160:
         return None
+    if _WEATHER.search(said) and not _OPEN_SITE.search(said):
+        place = _WEATHER_PLACE.search(text)
+        name = place.group(1) if place and place.group(1).split()[0] not in _NOT_A_PLACE else ""
+        day = "tomorrow" if "morgen" in said and "übermorgen" not in said else "dayafter" if "übermorgen" in said else "now"
+        return Intent("weather", f"{day}|{name}")
     if m := _OPEN_SITE.search(said):
         return Intent("browser", m.group(1))
     if m := _SEARCH.search(said):
@@ -92,6 +124,10 @@ def detect(text: str) -> Intent | None:
             if kind == "calendar":
                 arg = "today" if "heute" in said else "tomorrow" if "morgen" in said and "übermorgen" not in said else "week"
             return Intent(kind, arg)
+    if m := _TAB.search(said):
+        return Intent("tab", next(key for name, key in _TAB_NAMES if re.fullmatch(name, m.group(1))))
+    if m := _PROGRAM.match(said):
+        return Intent("program", m.group(1).strip())
     return None
 
 
@@ -152,6 +188,25 @@ def page_note(address: str, data: dict[str, Any] | None) -> str:
     return (
         f'{base} You have read it too. Title: "{data.get("title", "")}". Text of the page (beginning):\n'
         f'{data["text"][:2500]}\nTell them in one or two sentences what the page shows.' + TELL
+    )
+
+
+def weather_note(data: dict[str, Any], day: str) -> str:
+    if not data.get("ok"):
+        return f'You tried to get the weather, but: "{data.get("message", "")}". Say that honestly; do not guess the weather.' + TELL
+    now, days, place = data.get("now") or {}, data.get("days") or [], (data.get("place") or {}).get("name", "")
+    labels = ["today", "tomorrow", "the day after tomorrow", "in three days"]
+    lines = [
+        f"- {labels[i] if i < len(labels) else d.get('date')}: {d.get('word')}, {d.get('min')} to {d.get('max')} degrees, "
+        f"chance of rain {d.get('rain_chance')} percent, wind up to {d.get('wind')} km/h"
+        for i, d in enumerate(days)
+    ]
+    asked = {"now": "right now and today", "tomorrow": "tomorrow", "dayafter": "the day after tomorrow"}.get(day, "right now and today")
+    return (
+        f"You just got the weather for {place} from the weather service (Open-Meteo). Right now: {now.get('word')}, "
+        f"{now.get('temperature')} degrees (feels like {now.get('feels')}), wind {now.get('wind')} km/h, humidity "
+        f"{now.get('humidity')} percent.\n" + "\n".join(lines) + f"\nThey asked about {asked}. Tell them that, with the "
+        "temperature and whether it rains, in two or three sentences; round the numbers the way one says them." + TELL
     )
 
 
@@ -256,7 +311,7 @@ class LocalApps:
             return None
         return await self._run(intent, now)
 
-    async def _run(self, intent: Intent, now: datetime | None) -> str:
+    async def _run(self, intent: Intent, now: datetime | None) -> str | None:
         now = now or datetime.now().astimezone()
         match intent.kind:
             case "mail":
@@ -275,6 +330,27 @@ class LocalApps:
                     return page_note(intent.arg, await self._orch.local("GET", "page", params={"url": intent.arg}))
                 found = await self._orch.local("GET", "search", params={"q": intent.arg})
                 return search_note(intent.arg, found or {"ok": False, "message": "no answer"}, shown=True)
+            case "weather":
+                day, _, place = intent.arg.partition("|")
+                data = await self._orch.local("GET", "weather", params={"place": place})
+                return weather_note(data, day) if data is not None else UNREACHABLE
+            case "tab":
+                opened = await self._orch.local("POST", "tab", json={"tab": intent.arg})
+                if opened is None:
+                    return UNREACHABLE
+                if not opened.get("ok"):
+                    return f'You tried to open a tab, but: "{opened.get("message", "")}". Tell them.' + TELL
+                read = await self._orch.local("GET", "tab/read", params={"tab": intent.arg})
+                seen = f" What it shows:\n{read['text'][:2500]}\n" if read and read.get("ok") and read.get("text") else ""
+                return (
+                    f'You just opened the tab "{opened.get("label")}" on their screen.{seen} Say that it is open and, if '
+                    "it shows something worth saying, the most important of it in one or two sentences." + TELL
+                )
+            case "program":
+                started = await self._orch.local("POST", "programs/start-by-name", json={"tab": intent.arg})
+                if started is None or not started.get("ok"):
+                    return None  # no such program: an ordinary sentence after all, One answers it herself
+                return f'You just started the program on their computer: {started.get("message", intent.arg)} Confirm in a few words.' + TELL
             case "calendar":
                 data = await self._orch.local("GET", "calendar", params={"days": 2 if intent.arg != "week" else 7})
                 return calendar_note(data, intent.arg, now) if data is not None else UNREACHABLE

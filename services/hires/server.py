@@ -98,16 +98,29 @@ class Speaker:
             self._model.to(torch.device("cpu"))
         return self._model
 
-    def speak(self, sentence: str, voice: str) -> bytes:
+    def speak(self, sentence: str, voice: str, speed: float = 1.0) -> bytes:
         """16-bit mono samples at 48 kHz; empty when there is nothing to say."""
         import numpy as np
 
+        rate = "x-slow" if speed <= 0.78 else "slow" if speed < 0.95 else ""
         with self._lock:
+            model = self._load()
             try:
-                audio = self._load().apply_tts(text=sentence, speaker=voice, sample_rate=RATE)
+                if rate:
+                    safe = sentence.replace("&", " und ").replace("<", " ").replace(">", " ")
+                    try:
+                        audio = model.apply_tts(ssml_text=f'<speak><prosody rate="{rate}">{safe}</prosody></speak>', speaker=voice, sample_rate=RATE)
+                    except Exception:  # noqa: BLE001 - a model without this markup still speaks, at its own pace
+                        audio = model.apply_tts(text=sentence, speaker=voice, sample_rate=RATE)
+                else:
+                    audio = model.apply_tts(text=sentence, speaker=voice, sample_rate=RATE)
             except ValueError:  # nothing the model can pronounce (only signs)
                 return b""
-        return (audio.numpy().clip(-1, 1) * 32767).astype(np.int16).tobytes()
+        samples = audio.numpy()
+        peak = float(np.abs(samples).max()) if samples.size else 0.0
+        if peak > 0.01:
+            samples = samples * (0.89 / peak)  # every sentence equally loud, just below full scale, never clipped
+        return (samples.clip(-1, 1) * 32767).astype(np.int16).tobytes()
 
 
 speaker = Speaker(MODEL_PATH)
@@ -122,10 +135,11 @@ class SpeechRequest(BaseModel):
     speed: float = 1.0
 
 
-def pcm_chunks(text: str, voice: str) -> Iterator[bytes]:
-    pause = b"\x00\x00" * (RATE // 8)
+def pcm_chunks(text: str, voice: str, speed: float = 1.0) -> Iterator[bytes]:
+    # A clear breath between sentences; a longer one when reading slowly.
+    pause = b"\x00\x00" * int(RATE * (0.38 if speed < 0.95 else 0.22))
     for s in sentences(readable(text)):
-        data = speaker.speak(s, voice)
+        data = speaker.speak(s, voice, speed)
         if data:
             yield data + pause
 
@@ -159,5 +173,5 @@ def speech(req: SpeechRequest) -> Response:
     if len(req.input) > 8000:
         raise HTTPException(400, "Text too long.")
     if req.response_format == "wav":
-        return Response(as_wav(b"".join(pcm_chunks(req.input, req.voice))), media_type="audio/wav")
-    return StreamingResponse(pcm_chunks(req.input, req.voice), media_type="audio/pcm")
+        return Response(as_wav(b"".join(pcm_chunks(req.input, req.voice, req.speed))), media_type="audio/wav")
+    return StreamingResponse(pcm_chunks(req.input, req.voice, req.speed), media_type="audio/pcm")

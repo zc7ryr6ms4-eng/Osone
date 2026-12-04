@@ -1,0 +1,169 @@
+"""0.9.2: everything One needs to run the program by voice: weather, tabs, memory editing, lessons, activity."""
+
+from __future__ import annotations
+
+import importlib
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+FORECAST = json.dumps(
+    {
+        "current": {"temperature_2m": 7.2, "apparent_temperature": 4.1, "relative_humidity_2m": 80, "precipitation": 0.4, "weather_code": 61, "wind_speed_10m": 15, "wind_gusts_10m": 30},
+        "daily": {
+            "time": ["2026-12-04", "2026-12-05"],
+            "weather_code": [61, 3],
+            "temperature_2m_max": [8, 6],
+            "temperature_2m_min": [3, 1],
+            "precipitation_sum": [4.2, 0],
+            "precipitation_probability_max": [90, 20],
+            "wind_speed_10m_max": [25, 12],
+            "sunrise": ["2026-12-04T08:15", "2026-12-05T08:16"],
+            "sunset": ["2026-12-04T16:28", "2026-12-05T16:27"],
+        },
+    }
+)
+
+
+@pytest.fixture
+def app_module(tmp_path, monkeypatch):
+    monkeypatch.setenv("OSONE_STATE_DIR", str(tmp_path / "state"))
+    monkeypatch.setenv("OSONE_CLIENT_TOKEN", "test-token")
+    monkeypatch.setenv("LIVEKIT_URL", "wss://example.livekit.cloud")
+    monkeypatch.setenv("LIVEKIT_API_KEY", "devkey")
+    monkeypatch.setenv("LIVEKIT_API_SECRET", "devsecret-devsecret-devsecret-devsecret")
+    monkeypatch.setenv("JEV_TRANSPORT", "mock")
+    monkeypatch.setenv("HERMES_API_URL", "")
+    monkeypatch.setenv("OSONE_REGULAR_CHECKS", "0")
+    monkeypatch.setenv("OSONE_OFFICE_AUTOSTART", "0")
+    import osone_orchestrator.app as app_module
+
+    return importlib.reload(app_module)
+
+
+@pytest.fixture
+def client(app_module):
+    return TestClient(app_module.app, headers={"Authorization": "Bearer test-token"})
+
+
+def test_weather_for_the_chosen_place_and_for_a_named_one(app_module, client, monkeypatch):
+    asked = []
+
+    def fake_get(url, timeout=15.0):
+        asked.append(url)
+        if "geocoding" in url:
+            if "Nirgendwo" in url:
+                return url, "application/json", "{}"
+            return url, "application/json", json.dumps({"results": [{"name": "Köln", "country": "Deutschland", "latitude": 50.94, "longitude": 6.96}]})
+        return url, "application/json", FORECAST
+
+    monkeypatch.setattr(app_module.web, "_get", fake_get)
+    home = client.get("/osone/local/weather").json()
+    assert home["ok"] and home["place"]["name"] == "Bergheim" and "latitude=50.955" in asked[-1]
+    assert home["now"] == {"word": "leichter Regen", "temperature": 7.2, "feels": 4.1, "humidity": 80, "rain_mm": 0.4, "wind": 15, "gusts": 30}
+    assert home["days"][1] == {"date": "2026-12-05", "word": "bedeckt", "max": 6, "min": 1, "rain_mm": 0, "rain_chance": 20, "wind": 12, "sunrise": "08:16", "sunset": "16:27"}
+
+    assert client.put("/osone/local/weather/place", json={"name": "Aachen", "country": "Deutschland", "latitude": 50.78, "longitude": 6.08}).json()["ok"]
+    assert client.get("/osone/local/weather").json()["place"]["name"] == "Aachen" and "latitude=50.78" in asked[-1]
+    assert client.put("/osone/local/weather/place", json={"name": " ", "latitude": 1, "longitude": 1}).status_code == 400
+    assert client.put("/osone/local/weather/place", json={"name": "X", "latitude": 99, "longitude": 1}).status_code == 400
+
+    named = client.get("/osone/local/weather", params={"place": "Köln"}).json()
+    assert named["place"]["name"] == "Köln" and "latitude=50.94" in asked[-1]
+    assert client.get("/osone/local/weather", params={"place": "Nirgendwo"}).json()["ok"] is False
+
+    def offline(url, timeout=15.0):
+        raise OSError("offline")
+
+    monkeypatch.setattr(app_module.web, "_get", offline)
+    down = client.get("/osone/local/weather").json()
+    assert down["ok"] is False and "nicht erreichbar" in down["message"]
+
+
+def test_one_can_open_and_read_every_tab(app_module, client, monkeypatch):
+    sent = []
+
+    async def record(message=None):
+        if message:
+            sent.append(message)
+
+    monkeypatch.setattr(app_module.hub, "broadcast", record)
+    monkeypatch.setattr(app_module.local_apps, "read_calendar", lambda days: {"available": True, "items": [{"title": "Zahnarzt", "start": "2026-12-04T10:00:00+01:00", "all_day": False, "location": "Köln"}]})
+    monkeypatch.setattr(app_module.local_apps, "fetch_inbox", lambda cfg, limit: {"ok": True, "unread": 1, "items": [{"from": "Anna", "subject": "Hallo", "date": "2026-12-03T09:00:00+01:00", "unread": True}]})
+    monkeypatch.setattr(app_module.local_apps, "inbox_tiles", lambda items: [])
+    monkeypatch.setattr(app_module.local_apps, "list_photos", lambda folder: {"ok": True, "folder": str(folder), "items": [{"name": "a.jpg", "album": "Urlaub"}]})
+    monkeypatch.setattr(app_module.program_store, "scan", lambda: [{"id": "firefox", "name": "Firefox", "group": "browser", "new": False}])
+    monkeypatch.setattr(app_module.office, "list_files", lambda folder: [{"name": "Brief.docx", "type": "text", "modified": "2026-12-01T10:00:00"}])
+    monkeypatch.setattr(app_module.web, "_get", lambda url, timeout=15.0: (url, "application/json", FORECAST))
+    client.post("/osone/memories", json={"category": "people", "summary": "Mein Hund heißt Bello"})
+
+    for spoken, key in [("Dein Tag", "tag"), ("kalender", "tag"), ("Reiter Gedächtnis", "gedaechtnis"), ("Deine Photos", "photos"), ("office", "office"), ("Post", "post")]:
+        got = client.post("/osone/local/tab", json={"tab": spoken}).json()
+        assert got["ok"] and got["tab"] == key, spoken
+    assert {"type": "tab", "tab": "day"} in sent and {"type": "tab", "tab": "office"} in sent and {"type": "tab", "tab": ""} in sent
+    assert app_module.hub.active_surface == "inbox_cascade"
+    unknown = client.post("/osone/local/tab", json={"tab": "Keller"}).json()
+    assert unknown["ok"] is False and "Dein Tag" in unknown["tabs"]
+
+    wanted = {"tag": "Zahnarzt", "wetter": "leichter Regen", "post": "Anna", "gedaechtnis": "Bello", "schwarm": "Bello", "photos": "Urlaub", "apps": "Firefox", "office": "Brief.docx"}
+    for key, needle in wanted.items():
+        read = client.get("/osone/local/tab/read", params={"tab": key}).json()
+        assert read["ok"] and needle in read["text"], (key, read)
+    for key in app_module.TABS:  # no tab is out of reach
+        assert client.get("/osone/local/tab/read", params={"tab": key}).json()["ok"], key
+    assert set(app_module.TABS) == set(app_module.TAB_LABELS)
+
+    monkeypatch.setattr(app_module.local_apps, "start_program", lambda ident: {"ok": True, "message": f"{ident} wird geöffnet."})
+    assert client.post("/osone/local/programs/start-by-name", json={"tab": "firefox"}).json()["message"] == "firefox wird geöffnet."
+    assert client.post("/osone/local/programs/start-by-name", json={"tab": "Photoshop"}).json()["ok"] is False
+
+
+def test_memory_entries_are_added_changed_and_removed(client):
+    made = client.post("/osone/memories", json={"category": "people", "summary": "Mein Hund heißt Bello", "source": "voice"}).json()
+    assert client.patch(f"/osone/memories/{made['id']}", json={"summary": "Mein Hund heißt Rex"}).json()["memory"]["summary"] == "Mein Hund heißt Rex"
+    assert [m["summary"] for m in client.get("/osone/memories").json()["items"]] == ["Mein Hund heißt Rex"]  # saved, not copied
+    assert client.patch("/osone/memories/mem_gibtsnicht", json={"summary": "x"}).status_code == 404
+    assert client.patch(f"/osone/memories/{made['id']}", json={"summary": "  "}).json()["memory"]["summary"] == "Mein Hund heißt Rex"
+
+    part = client.post("/osone/memories/rewrite", json={"old": "rex", "new": "Bello"}).json()
+    assert part["ok"] and part["before"] == "Mein Hund heißt Rex" and part["memory"]["summary"] == "Mein Hund heißt Bello"
+    whole = client.post("/osone/memories/rewrite", json={"old": "Mein Hund heißt Bello.", "new": "Ich habe eine Katze"}).json()
+    assert whole["memory"]["summary"] == "Ich habe eine Katze"
+    assert client.post("/osone/memories/rewrite", json={"old": "Elefant", "new": "Maus"}).json()["ok"] is False
+    client.post("/osone/memories", json={"category": "people", "summary": "Die Katze heißt Mia"})
+    client.post("/osone/memories", json={"category": "people", "summary": "Ärztin ist Frau Öztürk"})
+    assert client.get("/osone/memories", params={"query": "ärztin"}).json()["items"][0]["summary"] == "Ärztin ist Frau Öztürk"
+    client.post("/osone/memories/forget", json={"query": "ärztin", "confirmed": True})
+    several = client.post("/osone/memories/rewrite", json={"old": "Katze", "new": "Kater"}).json()
+    assert several["ok"] is False and len(several["matches"]) == 2  # never changes a guess
+
+    gone = client.post("/osone/memories/forget", json={"memory_id": made["id"], "confirmed": True}).json()
+    assert [m["id"] for m in gone["deleted"]] == [made["id"]]
+    assert [m["summary"] for m in client.get("/osone/memories").json()["items"]] == ["Die Katze heißt Mia"]
+    assert client.get("/osone/memories", params={"query": "mia"}).json()["items"][0]["summary"] == "Die Katze heißt Mia"
+
+
+def test_lessons_are_kept_once_and_can_be_removed(client):
+    assert client.get("/osone/local/lessons").json() == {"ok": True, "items": []}
+    first = client.post("/osone/local/lessons", json={"text": "  Antworte   kürzer. "}).json()
+    assert first["added"] and first["items"][0]["text"] == "Antworte kürzer."
+    assert client.post("/osone/local/lessons", json={"text": "antworte kürzer"}).json()["added"] is False
+    client.post("/osone/local/lessons", json={"text": "Ab jetzt nennst du mich Tom"})
+    items = client.get("/osone/local/lessons").json()["items"]
+    assert [i["text"] for i in items] == ["Ab jetzt nennst du mich Tom", "Antworte kürzer."]
+    assert client.delete(f"/osone/local/lessons/{items[0]['id']}").json()["ok"]
+    assert client.delete("/osone/local/lessons/les_nichts").json()["ok"] is False
+    assert [i["text"] for i in client.get("/osone/local/lessons").json()["items"]] == ["Antworte kürzer."]
+
+
+def test_the_running_line_is_told_what_one_does(app_module, client, monkeypatch):
+    sent = []
+
+    async def record(message=None):
+        sent.append(message)
+
+    monkeypatch.setattr(app_module.hub, "broadcast", record)
+    assert client.post("/osone/local/activity", json={"text": "One  sucht im\nInternet: Wetter"}).json()["ok"]
+    assert sent == [{"type": "activity", "text": "One sucht im Internet: Wetter"}]
+    assert client.post("/osone/local/activity", json={"text": "x" * 200}).status_code == 422

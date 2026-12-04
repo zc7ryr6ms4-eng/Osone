@@ -1,6 +1,6 @@
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { ChatSurface, MemoryGraph } from "./components/Insight";
-import { AppsSurface, BrowserPanel, DayView, OfficeView, OnlineIndicator, VoiceQuality, browserAddress } from "./components/LocalApps";
+import { ActivityLine, AppsSurface, BrowserPanel, DayView, Lessons, OfficeView, OnlineIndicator, VoiceQuality, browserAddress } from "./components/LocalApps";
 import { PhotoLibrary } from "./components/PhotoLibrary";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { AmbientDock, PendingActionModal, RememberedShimmerBadge, SurfaceBoundary, UndoToastBar } from "./components/Modals";
@@ -840,6 +840,23 @@ export function App({ config }: { config: OsoneConfig }) {
   }, [live.officeAsked]);
   // "Wetter": now and the next days. `#preview=weather` shows it with sample data.
   const [weatherOpen, setWeatherOpen] = useState(() => window.location.hash.includes("preview=weather"));
+  // One opens tabs herself (by voice): the extra views follow what the services announce.
+  useEffect(() => {
+    if (live.tabAsked.n === 0) return;
+    const tab = live.tabAsked.tab;
+    setDayOpen(tab === "day");
+    setWeatherOpen(tab === "weather");
+    setOfficeOpen(tab === "office");
+    live.setBrowserUrl(tab === "browser" ? (live.browserUrl ?? BROWSER_HOME) : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live.tabAsked]);
+  // One answers weather questions for the place chosen in the settings: tell the services which one it is.
+  const weatherPlace = usePlace();
+  useEffect(() => {
+    if (preview || !booted) return;
+    void live.localApi("PUT", "weather/place", weatherPlace as unknown as Record<string, unknown>);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weatherPlace.name, weatherPlace.latitude, weatherPlace.longitude, booted]);
   useSoundCues(state);
 
   const showToast = (msg: string) => {
@@ -971,6 +988,7 @@ export function App({ config }: { config: OsoneConfig }) {
             <MemorySurface
               memories={bus.memories}
               onAdd={(category, summary) => void live.addMemory(category, summary)}
+              onChange={(id, summary) => live.changeMemory(id, summary)}
               onForget={(id) => void live.requestForgetMemory(id)}
               onBack={() => onSelectSurface("conversation")}
             />
@@ -1050,6 +1068,7 @@ export function App({ config }: { config: OsoneConfig }) {
       {officeOpen && surface !== "startup" && <OfficeView api={live.officeApi} preview={Boolean(preview)} onBack={() => setOfficeOpen(false)} />}
 
       <OnlineIndicator active={live.online || window.location.hash.includes("preview=office")} />
+      {surface !== "startup" && <ActivityLine text={preview ? "One liest den Reiter Dein Tag" : live.activity} />}
 
       {dayOpen && surface !== "startup" && <DayView api={live.localApi} preview={Boolean(preview)} onBack={() => setDayOpen(false)} />}
 
@@ -1099,6 +1118,7 @@ export function App({ config }: { config: OsoneConfig }) {
         >
           <PlacePicker />
           <VoiceQuality api={live.localApi} load={live.localBlob} preview={Boolean(preview)} />
+          <Lessons api={live.localApi} preview={Boolean(preview)} />
           <div className="osone-settings-section">
             <div className="osone-settings-label">Weitere Bereiche</div>
             <div className="osone-settings-hits">

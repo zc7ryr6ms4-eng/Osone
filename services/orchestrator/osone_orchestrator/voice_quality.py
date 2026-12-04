@@ -20,6 +20,8 @@ HIRES_VOICES = {
     "friedrich": "Friedrich",
     "bernd_ungerer": "Bernd",
 }
+PACES = {"very_slow": 0.75, "slow": 0.85, "normal": 1.0}  # how fast One reads; "slow" is the rule since 0.9.2
+DEFAULT_PACE = "slow"
 SAMPLE_TEXT = "Hallo, ich bin One. Schön, dass du da bist. Heute wird es regnerisch bei 7 Grad."
 
 
@@ -32,15 +34,19 @@ class VoiceStore:
             data = json.loads(self.path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             data = {}
-        if isinstance(data, dict) and data.get("engine") == "hires" and data.get("voice") in HIRES_VOICES:
-            return {"engine": "hires", "voice": str(data["voice"])}
-        return {"engine": "standard", "voice": ""}
+        if not isinstance(data, dict):
+            data = {}
+        pace = data.get("pace") if data.get("pace") in PACES else DEFAULT_PACE
+        if data.get("engine") == "hires" and data.get("voice") in HIRES_VOICES:
+            return {"engine": "hires", "voice": str(data["voice"]), "pace": pace}
+        return {"engine": "standard", "voice": "", "pace": pace}
 
-    def set(self, engine: str, voice: str) -> dict[str, str]:
+    def set(self, engine: str, voice: str, pace: str = "") -> dict[str, str]:
+        pace = pace if pace in PACES else self.get()["pace"]
         if engine == "hires" and voice in HIRES_VOICES:
-            choice = {"engine": "hires", "voice": voice}
+            choice = {"engine": "hires", "voice": voice, "pace": pace}
         elif engine == "standard":
-            choice = {"engine": "standard", "voice": ""}
+            choice = {"engine": "standard", "voice": "", "pace": pace}
         else:
             raise ValueError("unknown voice")
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -63,6 +69,7 @@ def overview(store: VoiceStore) -> dict[str, Any]:
         "ok": True,
         "available": hires_available(),
         "chosen": store.get(),
+        "paces": [{"id": "very_slow", "label": "sehr langsam"}, {"id": "slow", "label": "langsam"}, {"id": "normal", "label": "normal"}],
         "standard": {"label": standard, "rate": rate},
         "voices": [{"id": k, "label": v, "rate": 48000} for k, v in HIRES_VOICES.items()],
     }
@@ -74,11 +81,11 @@ def _post(url: str, body: dict[str, Any], timeout: float) -> bytes:
         return r.read()
 
 
-def sample(voice: str) -> bytes | None:
+def sample(voice: str, speed: float = PACES[DEFAULT_PACE]) -> bytes | None:
     """A short spoken sample as a WAV file; None when that voice cannot speak right now."""
     try:
         if voice in HIRES_VOICES:
-            return _post(f"{HIRES_URL}/v1/audio/speech", {"input": SAMPLE_TEXT, "voice": voice, "response_format": "wav"}, 60)
+            return _post(f"{HIRES_URL}/v1/audio/speech", {"input": SAMPLE_TEXT, "voice": voice, "response_format": "wav", "speed": speed}, 60)
         if voice != "standard":
             return None
         # The standard server's streamed WAV has no usable header: take raw samples and write the header here.
@@ -90,6 +97,7 @@ def sample(voice: str) -> bytes | None:
                 "model": os.environ.get("OSONE_LOCAL_TTS_MODEL", "speaches-ai/piper-de_DE-ramona-low"),
                 "voice": os.environ.get("OSONE_LOCAL_TTS_VOICE", "ramona"),
                 "response_format": "pcm",
+                "speed": speed,
             },
             60,
         )
