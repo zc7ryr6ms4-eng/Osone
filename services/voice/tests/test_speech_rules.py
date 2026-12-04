@@ -260,4 +260,6 @@ def test_detection_keeps_the_older_commands():
     assert detect("Wechsle zum Reiter Post") == Intent("tab", "post")
     for said in ("Öffne Deine Messages", "Zeig mir WhatsApp", "Öffne Whatsie"):
         assert detect(said) == Intent("tab", "messages"), said
+    assert detect("Öffne Meine Musik") == Intent("tab", "musik") and detect("Zeig mir meine Musik") == Intent("tab", "musik")
+    assert detect("Mach Musik an") == Intent("music", "play")  # playing stays what it was
     assert detect("Wie geht es dir?") is None

@@ -105,6 +105,7 @@ def test_one_can_open_and_read_every_tab(app_module, client, monkeypatch):
     monkeypatch.setattr(app_module.local_apps, "inbox_tiles", lambda items: [])
     monkeypatch.setattr(app_module.local_apps, "list_photos", lambda folder: {"ok": True, "folder": str(folder), "items": [{"name": "a.jpg", "album": "Urlaub"}]})
     monkeypatch.setattr(app_module.program_store, "scan", lambda: [{"id": "firefox", "name": "Firefox", "group": "browser", "new": False}])
+    monkeypatch.setattr(app_module.local_apps, "music_status", lambda: {"running": False, "artist": "", "title": ""})
     monkeypatch.setattr(app_module.office, "list_files", lambda folder: [{"name": "Brief.docx", "type": "text", "modified": "2026-12-01T10:00:00"}])
     monkeypatch.setattr(app_module.web, "_get", lambda url, timeout=15.0: (url, "application/json", FORECAST))
     client.post("/osone/memories", json={"category": "people", "summary": "Mein Hund heißt Bello"})
@@ -134,6 +135,16 @@ def test_one_can_open_and_read_every_tab(app_module, client, monkeypatch):
     for spoken in ("Deine Messages", "whatsapp", "Reiter Whatsie"):
         opened = client.post("/osone/local/tab", json={"tab": spoken}).json()
         assert opened == {"ok": True, "message": "whatsie_whatsie wird geöffnet.", "tab": "messages", "label": "Deine Messages"}, spoken
+    # "Meine Musik" opens the Spotify program and passes on what it said.
+    asked = []
+    monkeypatch.setattr(app_module.local_apps, "music", lambda action: asked.append(action) or {"ok": True, "message": "Spotify ist geöffnet.", "running": True})
+    for spoken in ("Meine Musik", "Reiter Meine Musik", "spotify"):
+        assert client.post("/osone/local/tab", json={"tab": spoken}).json() == {"ok": True, "message": "Spotify ist geöffnet.", "tab": "musik", "label": "Meine Musik"}
+    assert asked == ["open"] * 3
+    monkeypatch.setattr(app_module.local_apps, "music", lambda action: {"ok": False, "message": "Spotify ist auf diesem Rechner nicht installiert."})
+    assert client.post("/osone/local/tab", json={"tab": "musik"}).json()["ok"] is False
+    monkeypatch.setattr(app_module.local_apps, "music_status", lambda: {"running": True, "artist": "Nils Frahm", "title": "Says"})
+    assert "Nils Frahm – Says" in client.get("/osone/local/tab/read", params={"tab": "musik"}).json()["text"]
     monkeypatch.setattr(app_module.program_store, "scan", lambda: [{"id": "firefox", "name": "Firefox", "group": "browser", "new": False}])
     assert client.post("/osone/local/programs/start-by-name", json={"tab": "firefox"}).json()["message"] == "firefox wird geöffnet."
     assert client.post("/osone/local/programs/start-by-name", json={"tab": "Photoshop"}).json()["ok"] is False
