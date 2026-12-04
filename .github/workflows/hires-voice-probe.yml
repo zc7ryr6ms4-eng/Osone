@@ -30,6 +30,7 @@ jobs:
 
       - name: Piper Ramona (the standard voice), slow as in OSone
         continue-on-error: true
+        if: false  # measured on 4 December 2026; not needed for this run
         run: |
           uv venv /tmp/piper --python 3.12
           uv pip install --python /tmp/piper/bin/python piper-tts
@@ -56,8 +57,24 @@ jobs:
           curl -fsSL -o /tmp/v3_de.pt https://models.silero.ai/models/tts/de/v3_de.pt
           cd scripts/hires && /tmp/silero/bin/python probe_engines.py silero /tmp/samples /tmp/v3_de.pt
 
+      - name: Pocket TTS German with a voice taken from a reference recording
+        continue-on-error: true
+        run: |
+          # A neutral stand-in as reference: three sentences of the Silero voice from the step before.
+          ls /tmp/samples/silero-eva-normal-0[1-3].wav
+          printf "file '%s'\n" /tmp/samples/silero-eva-normal-01.wav /tmp/samples/silero-eva-normal-02.wav /tmp/samples/silero-eva-normal-03.wav > /tmp/ref.txt
+          ffmpeg -loglevel error -y -f concat -safe 0 -i /tmp/ref.txt -ar 24000 -ac 1 /tmp/reference.wav
+          ffprobe -v error -show_entries format=duration -of default=nw=1 /tmp/reference.wav
+          uv venv /tmp/pocket --python 3.12
+          uv pip install --python /tmp/pocket/bin/python pocket-tts numpy --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match
+          du -sh /tmp/pocket
+          /tmp/pocket/bin/pocket-tts generate --help | head -40 || true
+          cd scripts/hires && /tmp/pocket/bin/python probe_engines.py pocket /tmp/samples /tmp/reference.wav german german_24l
+          du -sh ~/.cache/huggingface 2>/dev/null || true
+
       - name: Kitten TTS 2 Mini (German voices Lena and Greta)
         continue-on-error: true
+        if: false  # measured on 4 December 2026; not needed for this run
         run: |
           uv venv /tmp/kitten --python 3.12
           uv pip install --python /tmp/kitten/bin/python kittenml soundfile numpy
@@ -67,6 +84,7 @@ jobs:
 
       - name: Supertonic 3 (female presets F1 and F3, German)
         continue-on-error: true
+        if: false  # measured on 4 December 2026; not needed for this run
         run: |
           uv venv /tmp/supertonic --python 3.12
           uv pip install --python /tmp/supertonic/bin/python supertonic numpy
