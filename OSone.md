@@ -62,7 +62,9 @@ dem lokalen Modell, und stehen zusätzlich in Ones Anweisungen:
 2. **Langsam und klar vorlesen.** Das Sprechtempo ist „langsam" (in den Einstellungen änderbar:
    sehr langsam, langsam, normal). Vor dem Sprechen wird der Text fürs Ohr umgeschrieben: Zahlen,
    Uhrzeiten, Einheiten und Abkürzungen als Wörter, keine Zeichen, Emojis oder Webadressen.
-   Zwischen den Sätzen liegt eine deutliche Pause.
+   Zwischen den Sätzen liegt eine deutliche Pause. **Ausnahme seit 0.9.3:** Die Standardstimme
+   Eva von Piper liest in ihrem eigenen Tempo (im Test 145 Wörter pro Minute); die Tempo-Einstellung
+   verlangsamt sie nicht. Das hast du so entschieden. Bei den 48-kHz-Stimmen gilt das Tempo weiter.
 3. **Ganz zuhören.** One antwortet erst, wenn du zu Ende gesprochen hast. Eine Sprechpause zählt
    erst nach 1,4 Sekunden Stille als Ende (einstellbar über `OSONE_LISTEN_PAUSE` in der `.env`).
 
@@ -233,7 +235,7 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
 
 - **Name der KI** (Vorgabe One).
 - **Ort für das Wetter:** Stadt und Land suchen und auswählen (Vorgabe Bergheim, NRW).
-- **Sprechtempo:** sehr langsam, langsam (Regel) oder normal; gilt ab dem nächsten Gespräch.
+- **Sprechtempo:** sehr langsam, langsam (Regel) oder normal; gilt ab dem nächsten Gespräch und nur für die High-Res-Stimmen.
 - **Was One gelernt hat:** die Regeln, die du ihr beigebracht hast, zum Entfernen und Ergänzen.
 - **Stimme von One:** die Standardstimme Eva von Piper (16 kHz) oder eine High-Res-Stimme mit 48 kHz:
   Eva, Hokuspokus, Karlsson, Friedrich, Bernd. Neben jeder Stimme steht „Probe hören". Die Wahl

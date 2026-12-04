@@ -43,7 +43,7 @@ SENTENCES = [
     "Morgen scheint die Sonne, es bleibt aber kalt.",
 ]
 # The 48 kHz Eva keeps the strict bar. The standard voice is One's default since 0.9.3 (Eva from Piper,
-# 16 kHz, chosen by the user): its basics (pace, loudness) are required and it must not fall below a
+# 16 kHz, chosen by the user): its loudness is required and it must not fall below a
 # floor; its exact figures are printed so they can be reported as they are.
 MUST_PASS = {"eva_k"}
 BASICS = {"standard"}
@@ -176,7 +176,9 @@ for voice in voices:
     if worst[0] < 1:
         print(f"   worst: wanted {worst[1]!r}\n          heard  {worst[2]!r}")
     if voice in BASICS and slower < 1.08:
-        failures.append(f"{voice}: the slow pace is not slower than normal ({slower:.2f}x)")
+        # Measured on 4 December 2026: Eva from Piper reads at her own pace whatever speed is asked for.
+        # The user decided that she may ("dann nicht langsam vorlesen"), so this is reported, not required.
+        print(f"   note: the pace setting does not slow the standard voice ({slower:.2f}x)")
     if voice in BASICS and mean < STANDARD_FLOOR:
         failures.append(f"{voice}: the default voice was understood only to {mean:.1%} (floor {STANDARD_FLOOR:.0%})")
     if voice in MUST_PASS:
