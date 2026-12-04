@@ -90,6 +90,7 @@ _TAB_NAMES: list[tuple[str, str]] = [
     (r"apps|programme|programmliste", "apps"),
     (r"startseite|start", "start"),
     (r"post", "post"),
+    (r"(?:deine |meine )?messages|whatsapp|whatsie", "messages"),
 ]
 _TAB = re.compile(
     r"\b(?:zeig\w*|öffne|geh\w*|wechs\w*|spring\w*|schalt\w*|bring\w*)\b(?:\s+\w+){0,4}?\s+(?:(?:den|zum|auf den|in den)\s+)?(?:reiter\s+|tab\s+)?("

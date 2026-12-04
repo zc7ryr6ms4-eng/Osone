@@ -158,7 +158,10 @@ export function RememberedShimmerBadge({ shimmer }: { shimmer: RememberedShimmer
   );
 }
 
-type DockEntry = { label: string; surface: ActiveSurface } | { label: string; extra: "day" | "weather" | "office" | "browser" };
+type DockEntry =
+  | { label: string; surface: ActiveSurface }
+  | { label: string; extra: "day" | "weather" | "office" | "browser" }
+  | { label: string; program: "messages" };
 
 /** The tab bar, in the order the user asked for. "Mein Ubuntu" and "Stimme" are reached from Einstellungen. */
 const DOCK: DockEntry[] = [
@@ -169,6 +172,7 @@ const DOCK: DockEntry[] = [
   { label: "Schwarm", surface: "swarm" },
   { label: "Deine Karten", surface: "made_just_now" },
   { label: "Post", surface: "inbox_cascade" },
+  { label: "Deine Messages", program: "messages" },
   { label: "Gedächtnis", surface: "memory" },
   { label: "Deine Photos", surface: "her_computer" },
   { label: "Apps", surface: "connectors" },
@@ -188,6 +192,7 @@ export function AmbientDock({
   onOffice,
   weatherOpen = false,
   onWeather,
+  onMessages,
 }: {
   active: ActiveSurface;
   onSelect: (s: ActiveSurface) => void;
@@ -199,6 +204,7 @@ export function AmbientDock({
   onOffice?: () => void;
   weatherOpen?: boolean;
   onWeather?: () => void;
+  onMessages?: () => void;
 }) {
   const extras = {
     day: { open: dayOpen, toggle: onDay },
@@ -216,6 +222,14 @@ export function AmbientDock({
               {entry.label}
             </button>
           );
+        }
+        if ("program" in entry) {
+          // Starts a program of its own (Whatsie); no surface of the window belongs to it.
+          return onMessages ? (
+            <button key={entry.label} type="button" data-active={false} onClick={onMessages}>
+              {entry.label}
+            </button>
+          ) : null;
         }
         const extra = extras[entry.extra];
         if (!extra.toggle) return null;

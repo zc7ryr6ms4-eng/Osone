@@ -216,9 +216,16 @@ try {
     await page.locator(".osone-settings").getByRole("button", { name: "Schließen" }).click();
   });
   await check("Tab bar: the order asked for, without Mein Ubuntu and Stimme", async () => {
-    const want = "Reden|Start|Dein Tag|Dein Wetter|Schwarm|Deine Karten|Post|Gedächtnis|Deine Photos|Apps|Office|Browser";
+    const want = "Reden|Start|Dein Tag|Dein Wetter|Schwarm|Deine Karten|Post|Deine Messages|Gedächtnis|Deine Photos|Apps|Office|Browser";
     const got = (await page.locator("nav.osone-dock button").allTextContents()).join("|");
     if (got !== want) throw new Error(`order is ${got}`);
+  });
+  await check("Deine Messages: the tab asks for Whatsie and says plainly when it is not installed", async () => {
+    // Whatsie is not on the test computer: the tab has to say so (and how to install it) instead of doing nothing.
+    await page.locator("nav.osone-dock").getByRole("button", { name: "Deine Messages", exact: true }).click();
+    await page.locator(".osone-activity", { hasText: /Whatsie ist auf diesem Rechner nicht installiert/ }).waitFor({ timeout: 8000 });
+    const asked = await (await api("POST", "/osone/local/tab", { tab: "WhatsApp" })).json();
+    if (asked.ok !== false || asked.tab !== "messages" || !/snap install whatsie/.test(asked.message)) throw new Error(JSON.stringify(asked));
   });
   await check("Corner: day, time and the weather stand together and the weather loads by itself", async () => {
     await go("Start");
