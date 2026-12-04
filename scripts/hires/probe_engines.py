@@ -78,23 +78,8 @@ elif ENGINE == "pocket":
             model = TTSModel.load_model(language=variant)
             print(f"pocket-{variant}: model loaded in {time.time() - started:.1f}s, {model.sample_rate} Hz")
             started = time.time()
-            try:
-                voice = model.get_state_for_audio_prompt(reference)
-                print(f"pocket-{variant}: voice taken from the reference in {time.time() - started:.1f}s")
-            except ValueError as exc:
-                # The cloning weights need the terms accepted on Hugging Face with an account. Without that the
-                # engine itself can still be measured, with voices from its catalogue.
-                print(f"pocket-{variant}: no cloning here ({str(exc)[:90]} ...); measuring with catalogue voices instead")
-                for name in ("juergen", "anna", "estelle"):
-                    try:
-                        v = model.get_state_for_audio_prompt(name)
-                    except Exception as inner:  # noqa: BLE001
-                        print(f"pocket-{variant}-{name}: not usable: {inner!r}")
-                        continue
-                    run(f"pocket-{variant}-{name}", int(model.sample_rate), lambda text, m=model, vv=v: m.generate_audio(vv, text).detach().cpu().numpy())
-                    if variant != "german":
-                        break  # the big variant is slow: one voice is enough to time it
-                continue
+            voice = model.get_state_for_audio_prompt(reference)
+            print(f"pocket-{variant}: voice taken from the reference in {time.time() - started:.1f}s")
             try:
                 from pocket_tts import export_model_state
 
