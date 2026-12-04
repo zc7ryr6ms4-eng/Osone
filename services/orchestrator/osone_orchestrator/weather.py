@@ -122,12 +122,19 @@ def read_forecast(body: str, place: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _try_twice(fn, *args):  # noqa: ANN001, ANN202 - the weather service sometimes drops the first connection
+    try:
+        return fn(*args)
+    except OSError:
+        return fn(*args)
+
+
 def weather(store: PlaceStore, place_name: str = "") -> dict[str, Any]:
     try:
-        place = find_place(place_name) if place_name.strip() else store.get()
+        place = _try_twice(find_place, place_name) if place_name.strip() else store.get()
         if place is None:
             return {"ok": False, "message": f"Den Ort „{place_name.strip()}“ kenne ich nicht."}
-        _url, _ctype, body = web._get(FORECAST_URL.format(lat=place["latitude"], lon=place["longitude"]), timeout=12.0)
+        _url, _ctype, body = _try_twice(web._get, FORECAST_URL.format(lat=place["latitude"], lon=place["longitude"]), 12.0)
         return read_forecast(body, place)
     except (OSError, ValueError, KeyError) as exc:
         return {"ok": False, "message": f"Der Wetterdienst ist gerade nicht erreichbar. {str(exc)[:120]}"}
