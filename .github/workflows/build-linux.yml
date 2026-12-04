@@ -53,6 +53,8 @@ jobs:
       - name: Render every surface
         run: node scripts/screenshots.mjs screenshots
       - uses: actions/upload-artifact@v4
+        # The package is published as a release; a full artifact store must not stop the build.
+        continue-on-error: true
         if: always()
         with:
           name: osone-screenshots
@@ -204,6 +206,8 @@ jobs:
           journalctl --user -u osone-voice -n 15 --no-pager || true
 
       - uses: actions/upload-artifact@v4
+        # The package is published as a release; a full artifact store must not stop the build.
+        continue-on-error: true
         if: always()
         with:
           name: live-shots
@@ -304,6 +308,8 @@ jobs:
 
       - name: Upload packages
         uses: actions/upload-artifact@v4
+        # The package is published as a release; a full artifact store must not stop the build.
+        continue-on-error: true
         with:
           name: osone-linux
           path: |
