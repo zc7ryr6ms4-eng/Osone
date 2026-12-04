@@ -374,19 +374,22 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
 
 ## 14. Was geprüft ist und was nicht
 
-**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 0.9.2: alles bestanden)
+**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 0.9.3: alles bestanden)
 
-- 176 Einzeltests der Dienste.
+- 177 Einzeltests der Dienste.
 - Echte Installation des Pakets, Start aller Dienste.
-- 30 Prüfungen im echten Fenster gegen die echten Dienste: alle Reiter, Apps, Programmliste,
+- 32 Prüfungen im echten Fenster gegen die echten Dienste: alle Reiter (auch Deine Messages und Meine Musik), Apps, Programmliste,
   Photos, Gedächtnis (anlegen, per Stimme ändern und löschen, im Fenster bearbeiten), Dein Tag,
   Dein Wetter, Office-Status, Einstellungen, Stimmenwahl, Sprechtempo, Mikrofon-Anzeige,
   Chat in Deine Karten, Nachrichten ohne Rückfrage, Websuche und Seite lesen, Wetter per Satz,
   Reiter öffnen und lesen, Laufzeile, Lernen.
-- Sprachtest: Jede Stimme liest zehn Sätze langsam, die Spracherkennung schreibt sie zurück.
-  Exakt verstandene Wörter: Eva 95 %, Hokuspokus und Karlsson knapp 99 %, Friedrich und Bernd
-  knapp 96 %, Ramona je nach Lauf 77 bis 88 %. Fällt die Standardstimme unter 95 % (gezählt nach
-  Buchstaben), entsteht kein Paket.
+- Sprachtest: Jede Stimme liest zehn Sätze, die Spracherkennung schreibt sie zurück. Die
+  Standardstimme Eva von Piper: 98,0 % der Buchstaben und 95,5 bis 97,3 % der Wörter richtig
+  verstanden (drei Läufe), 140 bis 148 Wörter pro Minute; die Tempo-Einstellung verlangsamt sie
+  nicht (gemessen 0,96- bis 1,03-fache Dauer). Die 48-kHz-Stimmen, exakt verstandene Wörter: Eva
+  95 %, Hokuspokus und Karlsson knapp 99 %, Friedrich und Bernd knapp 96 %; sie lesen im
+  langsamen Tempo 110 bis 130 Wörter pro Minute. Fällt die Standardstimme unter 85 % oder die
+  48-kHz-Eva unter 95 % (gezählt nach Buchstaben), entsteht kein Paket.
 - Office: Öffnen, Tippen und Speichern eines Dokuments in Euro-Office (eigener Prüflauf).
 
 **Nicht prüfbar ohne deinen Rechner**
@@ -396,6 +399,9 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
   Test. Die festen Sätze aus Abschnitt 3 brauchen Claudes eigenes Zutun nicht.
 - Ein echtes Gespräch über das Mikrofon, das Zuhören bis zum Satzende und der Klang der Stimmen.
 - IONOS-Postfach, dein Kalender, Spotify, dein Bildordner.
+- Der Start von Whatsie und Spotify über die Reiter „Deine Messages“ und „Meine Musik“. Auf dem
+  Testrechner sind beide Programme nicht installiert; geprüft ist dort die Meldung dazu und, in
+  den Einzeltests, der Startbefehl gegen ein nachgestelltes Programm.
 - Euro-Office auf deinem Rechner und das Öffnen im eigenen Fenster der installierten App.
 - Das lokale Modell `qwen3.5:4b`. Der Testrechner nutzt ein viel kleineres Modell; es gibt
   geholte Daten teils falsch wieder und sucht nicht zuverlässig von selbst.
