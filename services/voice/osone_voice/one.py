@@ -17,8 +17,10 @@ from .brain import Brain
 from .bus import Bus, Phase
 from .cues import strip_cues_stream
 from .onboarding import load_script
-from .local_apps import LocalApps
-from .memory import format_memories, guess_category, name_note, parse_remember
+from .local_apps import LocalApps, weather_note
+from .lessons import format_lessons, parse_lesson
+from .memory import format_memories, guess_category, name_note, parse_change, parse_forget, parse_remember
+from .speech_text import for_speech
 from .orchestrator_client import OrchestratorClient
 from .turns import TurnEngine, names_herself
 
@@ -51,6 +53,7 @@ class OneAgent(Agent):
         self._name_text = ""
         self._apps = LocalApps(orch) if orch is not None else None
         self._assistant_name = "One"
+        self._lessons_text = ""
         if orch is not None:
             brain.lookup = self._lookup  # One may search the web, read pages and save to her memory on her own
         engine.work.narrate = self._narrate
@@ -83,10 +86,25 @@ class OneAgent(Agent):
         if await self.handle_text((new_message.text_content or "").strip()) is None:
             raise StopResponse()
 
+    async def _doing(self, text: str) -> None:
+        """The running line at the top of the window: what One is doing right now."""
+        if self._orch is not None:
+            await self._orch.local("POST", "activity", json={"text": text[:160]})
+
     async def handle_text(self, text: str) -> str | None:
         self._spoke_since_hello = True
-        # Mail, calendar, music, news, Spotify, browser, web search: done at once, online without asking.
-        if self._apps is not None and text and not text.startswith("<background-update"):
+        spoken = bool(text) and not text.startswith("<background-update")
+        if spoken:
+            await self._doing(f"One hat zugehört: „{text[:90]}“")
+        # Memory by voice: remember, correct, forget. Done here, so it works with every model.
+        if spoken and self._orch is not None:
+            memory_note = await self._memory_command(text)
+            if memory_note is not None:
+                self._engine.recent.append(f"user: {text}")
+                self._next_note = memory_note
+                return memory_note
+        # Weather, tabs, programs, mail, calendar, music, news, browser, web search: done at once.
+        if self._apps is not None and spoken:
             app_note = await self._apps.handle(text)
             if app_note is not None:
                 self._engine.recent.append(f"user: {text}")
@@ -95,22 +113,98 @@ class OneAgent(Agent):
         result = await self._engine.decide(text)
         if result.interrupt:
             self.session.interrupt()
-        note = result.note
-        # "Merk dir, dass …": store it in the memory ledger right away.
-        fact = parse_remember(text)
-        if fact and note is not None and self._orch is not None:
-            saved = await self._orch.remember(fact, guess_category(fact))
-            note = (
-                f"{note}\nYou have just saved this to your memory: \"{fact}\". Confirm it in a few warm words."
-                if saved
-                else f"{note}\nYou could not save \"{fact}\" to your memory just now. Say so honestly and briefly."
-            )
-        self._next_note = note
-        return note
+        self._next_note = result.note
+        return result.note
+
+    async def _memory_command(self, text: str) -> str | None:
+        """'Merk dir …', 'Ändere im Gedächtnis … in …', 'Vergiss …', 'In Zukunft …' -> what happened, as a note."""
+        assert self._orch is not None
+        tell = " Say it in German, in one or two warm sentences."
+        if lesson := parse_lesson(text):
+            await self._doing("One lernt etwas für die Zukunft")
+            data = await self._orch.local("POST", "lessons", json={"text": lesson})
+            if data is None:
+                return f'You could not save "{lesson}" as something to do from now on. Say so honestly.' + tell
+            return f'You have just learned this for all future conversations: "{lesson}". Confirm it, and act on it from now on.' + tell
+        if fact := parse_remember(text):
+            await self._doing("One trägt etwas ins Gedächtnis ein")
+            if await self._orch.remember(fact, guess_category(fact)):
+                return f'You have just saved this to your memory: "{fact}". Confirm it.' + tell
+            return f'You could not save "{fact}" to your memory just now. Say so honestly.' + tell
+        if change := parse_change(text):
+            await self._doing("One ändert einen Eintrag im Gedächtnis")
+            return await self._change_memory(*change) + tell
+        if words := parse_forget(text):
+            await self._doing("One sucht den Eintrag im Gedächtnis")
+            return await self._forget_memory(words) + tell
+        return None
+
+    async def _change_memory(self, old: str, new: str) -> str:
+        assert self._orch is not None
+        data = await self._orch.change_memory(old, new)
+        if data is None:
+            return "Changing your memory did not work just now. Say so honestly."
+        if data.get("ok"):
+            return f'You have just changed an entry in your memory. Before: "{data.get("before")}". Now: "{(data.get("memory") or {}).get("summary")}". Confirm it.'
+        if data.get("matches"):
+            return "Several entries in your memory fit: " + "; ".join(f'"{m}"' for m in data["matches"]) + ". Nothing was changed. Ask which one they mean."
+        return f'There is no entry with "{old}" in your memory, so nothing was changed. Tell them.'
+
+    async def _forget_memory(self, words: str) -> str:
+        assert self._orch is not None
+        found = await self._orch.find_memories(words)
+        if found is None:
+            return "You could not reach your memory just now. Say so honestly."
+        if not found:
+            return f'There is no entry with "{words}" in your memory, so nothing was removed. Tell them.'
+        if len(found) > 1:
+            return "Several entries in your memory fit: " + "; ".join(f'"{m.get("summary")}"' for m in found[:5]) + ". Nothing was removed. Ask which one they mean."
+        if await self._orch.forget_memory(str(found[0].get("id"))):
+            return f'You have just removed this entry from your memory for good, because they asked you to: "{found[0].get("summary")}". Confirm it.'
+        return "Removing the entry did not work just now. Say so honestly."
 
     async def _lookup(self, name: str, args: dict[str, Any]) -> str:
         """One's own lookups: a web search or one page, fetched by the orchestrator (window shows "Internet")."""
         assert self._orch is not None
+        first = next((str(v) for v in args.values() if v), "")
+        await self._doing(
+            {
+                "web_search": f"One sucht im Internet: {first}",
+                "read_page": f"One liest die Seite {first}",
+                "weather": f"One holt das Wetter{' für ' + first if first else ''}",
+                "read_tab": f"One liest den Reiter {first}",
+                "open_tab": f"One öffnet den Reiter {first}",
+                "start_program": f"One startet {first}",
+                "remember": "One trägt etwas ins Gedächtnis ein",
+                "change_memory": "One ändert einen Eintrag im Gedächtnis",
+                "forget_memory": "One entfernt einen Eintrag aus dem Gedächtnis",
+                "learn": "One lernt etwas für die Zukunft",
+            }.get(name, "One arbeitet")
+        )
+        if name == "weather":
+            data = await self._orch.local("GET", "weather", params={"place": str(args.get("place") or "").strip()})
+            return weather_note(data, "now") if data is not None else "The weather service could not be reached."
+        if name == "read_tab":
+            data = await self._orch.local("GET", "tab/read", params={"tab": first})
+            if not data or not data.get("ok"):
+                return f"That tab could not be read. {(data or {}).get('message', '')} Tabs: {(data or {}).get('tabs', '')}"
+            return str(data.get("text") or "")
+        if name == "open_tab":
+            data = await self._orch.local("POST", "tab", json={"tab": first})
+            if not data or not data.get("ok"):
+                return f"That tab could not be opened. {(data or {}).get('message', '')}"
+            return f'The tab "{data.get("label")}" is now on their screen.'
+        if name == "start_program":
+            data = await self._orch.local("POST", "programs/start-by-name", json={"tab": first})
+            return str((data or {}).get("message") or "The program could not be started.")
+        if name == "change_memory":
+            return await self._change_memory(str(args.get("old") or "").strip(), str(args.get("new") or "").strip())
+        if name == "forget_memory":
+            return await self._forget_memory(str(args.get("entry") or "").strip())
+        if name == "learn":
+            lesson = " ".join(str(args.get("lesson") or "").split())
+            data = await self._orch.local("POST", "lessons", json={"text": lesson}) if len(lesson) >= 4 else None
+            return f'Learned for the future: "{lesson}".' if data and data.get("ok") else "This could not be saved."
         if name == "web_search":
             query = str(args.get("query") or "").strip()
             data = await self._orch.local("GET", "search", params={"q": query}) if query else None
@@ -146,6 +240,9 @@ class OneAgent(Agent):
             if name is not None:
                 self._name_text = name_note(name)
                 self._assistant_name = name
+            lessons = await self._orch.local("GET", "lessons")
+            if lessons is not None:
+                self._lessons_text = format_lessons(lessons.get("items") or [])
             chosen = await self._orch.brain_settings()
             if chosen is not None:
                 self._brain.configure(
@@ -153,7 +250,7 @@ class OneAgent(Agent):
                     claude_model=str(chosen.get("claude_model") or ""),
                     api_key=str(chosen.get("api_key") or ""),
                 )
-        return "\n\n".join(t for t in (self._name_text, self._memory_text) if t)
+        return "\n\n".join(t for t in (self._name_text, self._lessons_text, self._memory_text) if t)
 
     # --- the words: our brain instead of an LLM plugin ---
 
@@ -170,18 +267,27 @@ class OneAgent(Agent):
         online = not self._brain.settings.is_local and self._orch is not None
         if online:
             await self._orch.local("POST", "online", json={"active": True})  # the window shows "Internet"
+        await self._doing("One denkt nach" + (" (Claude online)" if online else " (lokales Modell)"))
+        # Rule 1: nothing is spoken before the whole answer is there. So the answer is collected first,
+        # written for the ear (rule 2), and only then handed to the voice in one piece.
+        answer = ""
         try:
             async for chunk in self._brain.stream(history, note, memory):
-                yield chunk
+                answer += chunk
         finally:
             if online:
                 await self._orch.local("POST", "online", json={"active": False})
+        spoken = for_speech(answer)
+        if spoken:
+            await self._doing("One spricht")
+            yield spoken
 
     async def transcription_node(self, text: AsyncIterable[str], model_settings: ModelSettings) -> AsyncIterable[str]:
         said = ""
         async for chunk in strip_cues_stream(text):
             said += chunk
             yield chunk
+        await self._doing("One hört zu")
         if said:
             self._engine.heard_her(said)
             if self._engine.first_meeting and names_herself(said) and self._bus.phase is Phase.ONE_FIRST_MEETING:

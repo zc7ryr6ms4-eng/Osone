@@ -135,15 +135,26 @@ const MEMORY_META: { key: MemoryCategory; label: string; color: string }[] = [
 export function MemorySurface({
   memories,
   onAdd,
+  onChange,
   onForget,
   onBack,
 }: {
   memories: MemoryItem[];
   onAdd: (category: MemoryCategory, summary: string) => void;
+  onChange?: (memoryId: string, summary: string) => Promise<boolean>;
   onForget: (memoryId: string) => void;
   onBack: () => void;
 }) {
   const [cat, setCat] = useState<MemoryCategory | "all">("all");
+  // One entry at a time can be edited in place; "Speichern" writes it to the memory.
+  const [editing, setEditing] = useState<{ id: string; text: string; failed?: boolean } | null>(null);
+  const saveEdit = async () => {
+    if (!editing || !onChange) return;
+    const text = editing.text.trim();
+    if (!text) return;
+    if (await onChange(editing.id, text)) setEditing(null);
+    else setEditing({ ...editing, failed: true });
+  };
   const [draft, setDraft] = useState("");
   const [draftCat, setDraftCat] = useState<MemoryCategory>("things_you_love");
 
@@ -237,9 +248,54 @@ export function MemorySurface({
                     {dateStr}
                   </span>
                 </div>
-                <div style={{ font: "400 16px/1.4 var(--font-sans)", color: "var(--ink)" }}>{mem.summary}</div>
+                {editing?.id === mem.id ? (
+                  <form
+                    className="osone-memory-edit"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void saveEdit();
+                    }}
+                  >
+                    <textarea
+                      autoFocus
+                      rows={3}
+                      maxLength={320}
+                      aria-label="Eintrag bearbeiten"
+                      value={editing.text}
+                      onChange={(e) => setEditing({ id: mem.id, text: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") setEditing(null);
+                        if (e.key === "Enter" && !e.shiftKey) {
+                          e.preventDefault();
+                          void saveEdit();
+                        }
+                      }}
+                    />
+                    {editing.failed && <small>Konnte nicht gespeichert werden.</small>}
+                    <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+                      <button type="button" className="osone-pill-ink" style={{ fontSize: 12, padding: "5px 12px" }} onClick={() => setEditing(null)}>
+                        Abbrechen
+                      </button>
+                      <button type="submit" className="osone-pill-ink" style={{ fontSize: 12, padding: "5px 12px" }}>
+                        Speichern
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <div style={{ font: "400 16px/1.4 var(--font-sans)", color: "var(--ink)" }}>{mem.summary}</div>
+                )}
                 {mem.detail && <div style={{ font: "300 13px/1.45 var(--font-sans)", color: "var(--ink-dim)" }}>{mem.detail}</div>}
-                <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                <div style={{ display: editing?.id === mem.id ? "none" : "flex", justifyContent: "flex-end", gap: 8 }}>
+                  {onChange && (
+                    <button
+                      type="button"
+                      className="osone-pill-ink"
+                      style={{ fontSize: 12, padding: "5px 12px" }}
+                      onClick={() => setEditing({ id: mem.id, text: mem.summary })}
+                    >
+                      Bearbeiten
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="osone-pill-ink"

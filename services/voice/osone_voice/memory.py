@@ -44,11 +44,22 @@ def format_memories(items: list[dict[str, Any]], user_name: str = "") -> str:
     )
 
 
+_HEY = r"^\s*(?:(?:hey|hallo)\s+one[,\s]+|one[,\s]+)?(?:(?:bitte|kannst du|könntest du|würdest du)\s+)*"
+_THAT = r"\s*[,:]?\s*(?:bitte\s+)?(?:dass\s+|das\s+(?=\w+\s+\w)|that\s+)?"
 _REMEMBER = re.compile(
-    r"^\s*(?:(?:hey|hallo)\s+one[,\s]+|one[,\s]+)?(?:bitte\s+)?"
-    r"(?:merk(?:e)?\s+dir(?:\s+bitte)?|vergiss\s+nicht|remember(?:\s+that)?)\s*[,:]?\s*(?:dass\s+|that\s+)?(.+?)\s*$",
+    _HEY
+    + r"(?:"
+    r"merk(?:e|st)?\s+dir(?:\s+(?:bitte|mal|doch))*"
+    r"|dir(?:\s+(?:bitte|mal))*\s+merken"
+    r"|vergiss\s+(?:bitte\s+)?nicht"
+    r"|notier(?:e|st)?\s+dir(?:\s+(?:bitte|mal))*"
+    r"|(?:trag(?:e|st)?|schreib(?:e|st)?|speicher(?:e|st)?|nimm)\s+(?:dir\s+)?(?:bitte\s+)?(?:(?:das|folgendes)\s+)?"
+    r"(?:in(?:s|\s+dein|\s+das)|im)\s+gedächtnis(?:\s+(?:ein|auf))?"
+    r"|remember"
+    r")" + _THAT + r"(.+?)\s*$",
     re.IGNORECASE | re.DOTALL,
 )
+_TAIL = re.compile(r"\s*(?:\bmerken|\bein(?:tragen)?|\bauf(?:nehmen)?|\bspeichern|\bnotieren)\s*[.!?]*$", re.IGNORECASE)
 
 
 def parse_remember(text: str) -> str | None:
@@ -56,8 +67,46 @@ def parse_remember(text: str) -> str | None:
     m = _REMEMBER.match(text or "")
     if not m:
         return None
-    fact = m.group(1).strip().rstrip(".!")
-    return fact if len(fact) >= 3 else None
+    fact = _TAIL.sub("", m.group(1)).strip().rstrip(".!?").strip()
+    return fact if len(fact) >= 3 and fact.lower() not in ("das", "es", "dies", "das bitte", "das mal") else None
+
+
+_CHANGE = re.compile(
+    _HEY + r"(?:ändere|änder|korrigiere|korrigier|berichtige)\s+(?:bitte\s+)?(?:(?:im|in\s+deinem|in\s+dem)\s+gedächtnis\s+)?"
+    r"(?:den\s+eintrag\s+)?(.+?)\s+(?:in|zu|auf|durch)\s+(.+?)\s*$",
+    re.IGNORECASE | re.DOTALL,
+)
+_FORGET = re.compile(
+    _HEY + r"(?:vergiss|lösch(?:e)?|streich(?:e)?|entfern(?:e)?)[,\s]+(?:bitte\s+)?"
+    r"(?:(?:aus|in|im)\s+(?:dem|deinem)?\s*gedächtnis\s+)?(?:den\s+eintrag\s+(?:mit\s+|über\s+)?)?"
+    r"(?:,?\s*dass\s+)?(.+?)(?:\s+(?:aus|in|im)\s+(?:dem|deinem)?\s*gedächtnis)?\s*$",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def parse_change(text: str) -> tuple[str, str] | None:
+    """'Ändere im Gedächtnis Bello in Rex' -> ('Bello', 'Rex'). Only with the word Gedächtnis or Eintrag in it."""
+    if not re.search(r"gedächtnis|eintrag", text or "", re.IGNORECASE):
+        return None
+    m = _CHANGE.match(text)
+    if not m:
+        return None
+    old, new = m.group(1).strip().strip("„“\"'"), m.group(2).strip().rstrip(".!?").strip("„“\"'")
+    return (old, new) if len(old) >= 2 and len(new) >= 2 else None
+
+
+def parse_forget(text: str) -> str | None:
+    """'Vergiss, dass mein Hund Bello heißt' / 'Lösche den Eintrag Bello aus dem Gedächtnis' -> the words to look for."""
+    said = text or ""
+    if re.search(r"vergiss\s+(?:bitte\s+)?(?:nicht|es|das\b\s*[.!?]*$)", said, re.IGNORECASE):
+        return None  # "vergiss nicht …" is a request to remember; "vergiss es" is just talk
+    if not re.search(r"^\W*(?:(?:hey|hallo)\s+)?(?:one[,\s]+)?(?:bitte\s+)?vergiss\b|gedächtnis|eintrag", said, re.IGNORECASE):
+        return None
+    m = _FORGET.match(said)
+    if not m:
+        return None
+    words = m.group(1).strip().rstrip(".!?").strip("„“\"'")
+    return words if len(words) >= 3 else None
 
 
 def guess_category(fact: str) -> str:

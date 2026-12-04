@@ -402,14 +402,16 @@ export function AppsSurface({
 
 interface VoiceView {
   available: boolean;
-  chosen: { engine: string; voice: string };
+  chosen: { engine: string; voice: string; pace?: string };
+  paces?: { id: string; label: string }[];
   standard: { label: string; rate: number };
   voices: { id: string; label: string; rate: number }[];
 }
 
 const SAMPLE_VOICES: VoiceView = {
   available: true,
-  chosen: { engine: "hires", voice: "eva_k" },
+  chosen: { engine: "hires", voice: "eva_k", pace: "slow" },
+  paces: [{ id: "very_slow", label: "sehr langsam" }, { id: "slow", label: "langsam" }, { id: "normal", label: "normal" }],
   standard: { label: "Ramona", rate: 16000 },
   voices: ["Eva", "Hokuspokus", "Karlsson", "Friedrich", "Bernd"].map((label, i) => ({
     id: ["eva_k", "hokuspokus", "karlsson", "friedrich", "bernd_ungerer"][i],
@@ -438,11 +440,11 @@ export function VoiceQuality({ api, load, preview = false }: { api: LocalApi; lo
     { engine: "standard", id: "", label: `${view.standard.label} · Standard`, rate: view.standard.rate, ready: true },
     ...view.voices.map((v) => ({ engine: "hires", id: v.id, label: `${v.label} · High-Res`, rate: v.rate, ready: view.available })),
   ];
-  const choose = async (engine: string, voice: string) => {
+  const choose = async (engine: string, voice: string, pace = view.chosen.pace ?? "slow") => {
     if (preview) return;
     const before = view.chosen;
-    setView({ ...view, chosen: { engine, voice } }); // shown at once; taken back if it cannot be stored
-    const r = await api("PUT", "voice", { engine, voice });
+    setView({ ...view, chosen: { engine, voice, pace } }); // shown at once; taken back if it cannot be stored
+    const r = await api("PUT", "voice", { engine, voice, pace });
     if (r?.ok) {
       setView(r as unknown as VoiceView);
       setNote("Gespeichert. Gilt ab dem nächsten Gespräch (Mikro aus und wieder an).");
@@ -482,6 +484,17 @@ export function VoiceQuality({ api, load, preview = false }: { api: LocalApi; lo
           </div>
         );
       })}
+      <div className="osone-voice-row osone-voice-pace">
+        <label htmlFor="osone-pace">Sprechtempo</label>
+        <span />
+        <select id="osone-pace" value={view.chosen.pace ?? "slow"} onChange={(e) => void choose(view.chosen.engine, view.chosen.voice, e.target.value)}>
+          {(view.paces ?? []).map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+      </div>
       {!view.available && <div className="osone-settings-note">Die High-Res-Stimmen sind auf diesem Rechner nicht eingerichtet oder laufen gerade nicht.</div>}
       {note && <div className="osone-settings-note" role="status">{note}</div>}
     </div>
@@ -980,6 +993,64 @@ export function OfficeView({ api, onBack, preview = false }: { api: LocalApi; on
 }
 
 /** Top right: the word "Internet" and a small turning white ring while OSone is online. */
+/** The running line at the top centre: what One is doing right now. Long texts run through. */
+export function ActivityLine({ text }: { text: string }) {
+  const shown = text.trim() || "One hört zu";
+  return (
+    <div className="osone-activity" role="status" aria-live="polite" title={shown}>
+      <i />
+      <div className="osone-activity-track">
+        <span key={shown} data-long={shown.length > 46}>
+          {shown}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** Settings: what One has learned about how to speak and act. Each lesson can be removed. */
+export function Lessons({ api, preview = false }: { api: LocalApi; preview?: boolean }) {
+  const [items, setItems] = useState<{ id: string; text: string }[]>(
+    preview ? [{ id: "1", text: "Antworte kürzer." }, { id: "2", text: "Ab jetzt nennst du mich Tom." }] : [],
+  );
+  const [draft, setDraft] = useState("");
+  useEffect(() => {
+    if (preview) return;
+    void api("GET", "lessons").then((r) => {
+      if (r?.ok) setItems((r.items as { id: string; text: string }[]) ?? []);
+    });
+  }, [api, preview]);
+  const take = (r: Record<string, unknown> | null) => {
+    if (r && Array.isArray(r.items)) setItems(r.items as { id: string; text: string }[]);
+  };
+  return (
+    <div className="osone-settings-section osone-lessons">
+      <div className="osone-settings-label">Was One gelernt hat</div>
+      {items.length === 0 && <div className="osone-settings-note">Noch nichts. Sag zum Beispiel: „In Zukunft antwortest du kürzer.“</div>}
+      {items.map((l) => (
+        <div className="osone-lesson-row" key={l.id}>
+          <span>{l.text}</span>
+          <button type="button" onClick={() => void api("DELETE", `lessons/${encodeURIComponent(l.id)}`).then(take)}>
+            Entfernen
+          </button>
+        </div>
+      ))}
+      <form
+        className="osone-lesson-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (draft.trim().length < 4 || preview) return;
+          void api("POST", "lessons", { text: draft.trim() }).then(take);
+          setDraft("");
+        }}
+      >
+        <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Neue Regel für One …" aria-label="Neue Regel für One" />
+        <button type="submit">Beibringen</button>
+      </form>
+    </div>
+  );
+}
+
 export function OnlineIndicator({ active }: { active: boolean }) {
   if (!active) return null;
   return (

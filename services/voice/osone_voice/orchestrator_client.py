@@ -135,6 +135,33 @@ class OrchestratorClient:
             log.debug("remember skipped: %s", exc)
             return False
 
+    async def find_memories(self, query: str) -> list[dict[str, Any]] | None:
+        try:
+            r = await self._http.get("/osone/memories", params={"query": query})
+            if r.is_success:
+                return list(r.json().get("items") or [])
+        except Exception as exc:  # noqa: BLE001
+            log.debug("find_memories skipped: %s", exc)
+        return None
+
+    async def change_memory(self, old: str, new: str) -> dict[str, Any] | None:
+        try:
+            r = await self._http.post("/osone/memories/rewrite", json={"old": old, "new": new})
+            if r.is_success:
+                return dict(r.json())
+        except Exception as exc:  # noqa: BLE001
+            log.debug("change_memory skipped: %s", exc)
+        return None
+
+    async def forget_memory(self, memory_id: str) -> bool:
+        """Remove one entry for good. Only called when the user asked for exactly this entry to be forgotten."""
+        try:
+            r = await self._http.post("/osone/memories/forget", json={"memory_id": memory_id, "confirmed": True})
+            return r.is_success and bool(r.json().get("deleted"))
+        except Exception as exc:  # noqa: BLE001
+            log.debug("forget_memory skipped: %s", exc)
+            return False
+
     async def local(
         self, method: str, path: str, *, json: dict[str, Any] | None = None, params: dict[str, Any] | None = None
     ) -> dict[str, Any] | None:

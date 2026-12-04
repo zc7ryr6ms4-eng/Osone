@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 0.9.1 · 3. Dezember 2026
+Stand: Version 0.9.2 · 3. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch, läuft mit lokaler KI auf deinem Rechner und kann
@@ -23,7 +23,7 @@ liegt im privaten GitHub-Repo `zc7ryr6ms4-eng/Osone`.
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_0.9.1_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_0.9.2_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -51,6 +51,54 @@ Weckwort ist nicht nötig.
 
 Da One auf alles reagiert, was sie hört, antwortet sie auch auf Gespräche im Raum oder den
 Fernseher. Dafür ist der Mikro-Schalter da.
+
+### Die drei festen Sprechregeln (seit 0.9.2)
+
+Diese Regeln setzt das Programm selbst durch. Sie gelten deshalb immer, mit Claude online und mit
+dem lokalen Modell, und stehen zusätzlich in Ones Anweisungen:
+
+1. **Erst die ganze Antwort, dann sprechen.** One spricht erst, wenn ihre Antwort vollständig
+   fertig ist. Vorher hörst du nichts; die Laufzeile oben zeigt, dass sie nachdenkt.
+2. **Langsam und klar vorlesen.** Das Sprechtempo ist „langsam" (in den Einstellungen änderbar:
+   sehr langsam, langsam, normal). Vor dem Sprechen wird der Text fürs Ohr umgeschrieben: Zahlen,
+   Uhrzeiten, Einheiten und Abkürzungen als Wörter, keine Zeichen, Emojis oder Webadressen.
+   Zwischen den Sätzen liegt eine deutliche Pause.
+3. **Ganz zuhören.** One antwortet erst, wenn du zu Ende gesprochen hast. Eine Sprechpause zählt
+   erst nach 1,4 Sekunden Stille als Ende (einstellbar über `OSONE_LISTEN_PAUSE` in der `.env`).
+
+### Alles per Stimme
+
+Der Sinn von OSone ist, dass du alles im Programm mit der Stimme steuerst. Diese Sätze führt das
+Programm selbst aus, unabhängig vom Sprachmodell (sie funktionieren genauso getippt im Reiter
+Deine Karten):
+
+| Du sagst | Es passiert |
+|---|---|
+| „Wie ist das Wetter?", „Wie wird das Wetter morgen in Köln?", „Brauche ich eine Jacke?" | One holt die Werte vom Wetterdienst und sagt sie dir |
+| „Zeig mir Dein Tag", „Öffne den Reiter Gedächtnis", „Geh zu Deine Photos" | Der Reiter öffnet sich, One sagt das Wichtigste daraus |
+| „Starte Firefox", „Öffne GIMP" | Das Programm startet in seinem eigenen Fenster |
+| „Merk dir, dass …", „Kannst du dir merken, dass …", „Trag ins Gedächtnis ein, dass …" | Neuer Eintrag im Gedächtnis |
+| „Ändere im Gedächtnis Bello in Rex" | Der Eintrag wird geändert und gespeichert |
+| „Vergiss, dass …", „Lösche den Eintrag … aus dem Gedächtnis" | Der Eintrag wird entfernt (nur wenn genau einer passt) |
+| „In Zukunft …", „Ab jetzt …", „Lerne: …" | One lernt eine Regel für ihr Sprechen und Handeln |
+
+Dazu kommen die Befehle für E-Mail, Kalender, Nachrichten, Spotify, Browser und Office aus
+Abschnitt 5. Claude online und das lokale Modell können dieselben Dinge außerdem von sich aus
+tun, wenn es zur Frage passt: jeden Reiter öffnen und lesen, Wetter holen, im Web suchen,
+Programme starten, Gedächtnis-Einträge anlegen, ändern und entfernen.
+
+### Laufzeile
+
+Oben in der Mitte zeigt eine Laufzeile immer, was One gerade tut: „One hat zugehört: …", „One denkt
+nach", „One sucht im Internet: …", „One liest den Reiter …", „One spricht", „One hört zu".
+
+### One lernt dazu
+
+Ein Sprachmodell kann sich im Betrieb nicht selbst umschreiben. Lernen heißt hier: Was du One
+beibringst, wird auf deinem Rechner gespeichert und ihr bei jeder Antwort mitgegeben. Es gilt
+damit in jedem späteren Gespräch, für Claude online und für das lokale Modell. Außerdem kennt One
+jetzt das Programm: seinen Sinn, alle Reiter und was sie darin tun kann. Was sie gelernt hat,
+steht in den Einstellungen unter „Was One gelernt hat" und lässt sich dort entfernen oder ergänzen.
 
 ## 4. Die Reiter
 
@@ -153,10 +201,12 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
   sie von sich aus im Web (DuckDuckGo, ersatzweise Wikipedia) und kann eine gefundene Seite lesen,
   bis zu drei Mal je Antwort. Das gilt für Claude online und für das lokale Modell. Sagst du
   „Such im Internet nach …", sucht sie, zeigt die Suche im Browser-Reiter und sagt dir das Ergebnis.
-- **One merkt sich Dinge selbst.** Erzählst du etwas Bleibendes über dich (Menschen, Vorlieben,
-  Pläne) oder bittest du darum, trägt One es von sich aus ins Gedächtnis ein – mit Claude online
-  und mit dem lokalen Modell. Jeder Eintrag steht im Reiter Gedächtnis und lässt sich dort löschen.
-  „Merk dir, dass …" speichert wie bisher sofort und wörtlich.
+- **Gedächtnis:** Einträge entstehen per Stimme („Merk dir, dass …" und ähnliche Sätze), durch One
+  selbst, wenn du etwas Bleibendes erzählst, oder im Reiter Gedächtnis. Dort hat jeder Eintrag
+  „Bearbeiten" (Text ändern, „Speichern") und „Vergessen…". Per Stimme geändert oder gelöscht
+  wird nur, wenn genau ein Eintrag passt; sonst fragt One nach.
+- **Wetter:** One kennt den Ort aus den Einstellungen und fragt den Wetterdienst (Open-Meteo)
+  direkt, statt im Web zu suchen. Mit Ortsnamen im Satz gilt der genannte Ort.
 - **Kalender:** wird beim Start und alle 4 Stunden gelesen (lokal, kein Internet). Beim Start
   nennt ein Hinweis die Termine von heute, später nur Neues.
 - **Browser:** Seiten laufen abgeschottet: kein Zugriff auf OSone oder deine Dateien, keine
@@ -170,6 +220,8 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
 
 - **Name der KI** (Vorgabe One).
 - **Ort für das Wetter:** Stadt und Land suchen und auswählen (Vorgabe Bergheim, NRW).
+- **Sprechtempo:** sehr langsam, langsam (Regel) oder normal; gilt ab dem nächsten Gespräch.
+- **Was One gelernt hat:** die Regeln, die du ihr beigebracht hast, zum Entfernen und Ergänzen.
 - **Stimme von One:** die Standardstimme Ramona (16 kHz) oder eine High-Res-Stimme mit 48 kHz:
   Eva, Hokuspokus, Karlsson, Friedrich, Bernd. Neben jeder Stimme steht „Probe hören". Die Wahl
   gilt ab dem nächsten Gespräch (Mikro aus und wieder an). Läuft der High-Res-Dienst nicht,
@@ -193,7 +245,7 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
 | `/opt/OSone` | das Programm |
 | `~/.local/share/osone` | Dienste, Sprachmodelle, Protokolle |
 | `~/.config/osone` | Verbindungsdaten der App |
-| `~/.osone` | Profil, Gedächtnis, Mail-Zugang (`mail.json`), KI-Wahl (`brain.json`), Bildordner (`photos.json`), bekannte Programme (`programs.json`), Stimmwahl (`voice.json`), High-Res-Stimmmodell (`hires/`) |
+| `~/.osone` | Profil, Gedächtnis, Mail-Zugang (`mail.json`), KI-Wahl (`brain.json`), Bildordner (`photos.json`), bekannte Programme (`programs.json`), Stimmwahl (`voice.json`), Wetter-Ort (`place.json`), Gelerntes (`lessons.json`), High-Res-Stimmmodell (`hires/`) |
 | `~/.cache/osone/thumbs` | Vorschaubilder |
 | `Dokumente/OSone` | deine Office-Dokumente |
 
@@ -225,8 +277,8 @@ journalctl --user -u osone-voice -n 60 --no-pager
   High-Res-Stimmen sind andere Sprecher. Ausgegeben wird 48 kHz mit 16 Bit: Die Tonstrecke von
   OSone arbeitet mit 16 Bit, 24 Bit sind dort nicht möglich. Die Silero-Stimmen stehen unter
   CC BY-NC 4.0 (nur nicht-kommerzielle Nutzung). Zahlen, Uhrzeiten und Zeichen wie % oder °C
-  werden vor dem Sprechen in Wörter umgesetzt; Sprechtempo lässt sich bei diesen Stimmen nicht
-  einstellen.
+  werden vor dem Sprechen in Wörter umgesetzt. Das Sprechtempo kennt bei diesen Stimmen nur die
+  Stufen des Modells (normal, langsam, sehr langsam).
 
 - Die Spracherkennung (kleines Modell) verhört sich gelegentlich, besonders bei kurzen Wörtern.
 - Spricht One gerade und es wird im Raum geredet, wird sie unterbrochen und antwortet darauf.
@@ -244,6 +296,12 @@ journalctl --user -u osone-voice -n 60 --no-pager
   Internetseiten sind vorbereitet, aber noch nicht eingerichtet.
 - Die integrierte Grafik wird für das Sprachmodell nicht genutzt; es rechnet auf der CPU.
 
+- **Sprechregeln:** Weil One erst nach der ganzen Antwort spricht, dauert es bis zum ersten Wort
+  länger als vorher, besonders bei langen Antworten und beim lokalen Modell.
+- **Eigenes Handeln der Modelle:** Die Sätze aus „Alles per Stimme" führt das Programm selbst aus.
+  Was ein Modell darüber hinaus von sich aus tut (zum Beispiel ohne Aufforderung suchen), hängt
+  vom Modell ab; kleine lokale Modelle tun das unzuverlässig.
+
 ## 12. Versionen
 
 | Version | Inhalt |
@@ -257,6 +315,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.7.0 | Apps: alle Programme des Rechners nach Gruppen mit OSone-Symbol als Startknopf, neue Programme werden bei jedem Start erkannt und markiert; Einstellungen: Ursprung und Dank an Nick Vasilescu |
 | 0.9.0 | High-Res-Stimmen mit 48 kHz (Silero) zur Wahl in den Einstellungen, mit Hörprobe; Ramona bleibt Standard und Rückfall |
 | 0.9.1 | Internet ohne Nachfrage; One sucht selbst im Web und liest Seiten (Claude online und lokales Modell); „Such im Internet nach …" liefert eine gesprochene Antwort; One trägt Bleibendes selbst ins Gedächtnis ein |
+| 0.9.2 | Drei feste Sprechregeln (erst ganze Antwort, langsam vorlesen, ganz zuhören); alles per Stimme: Wetter, jeder Reiter, Programme, Gedächtnis anlegen/ändern/löschen; Bearbeiten im Reiter Gedächtnis; Laufzeile oben; One lernt Regeln und kennt das Programm; Text wird fürs Ohr umgeschrieben; strenger Sprachtest im Bau |
 | 0.6.0 | Wetter automatisch neben Tag und Uhrzeit, Ort in den Einstellungen, neue Reihenfolge und Namen der Reiter, „Mein Ubuntu" und „Stimme" in den Einstellungen, Dein Tag von 08:00 bis 24:00 Uhr, Zahnrad bei Einstellungen, Mikrofon-Symbol mit Signalstärke, Linie auf Start immer zwischen den beiden Zeilen, Schwarm in den OSone-Farben |
 | 0.5.1 | Reiter Wetter, Euro-Office in eigenem Fenster, One antwortet wieder auf alles ohne Namen (Namen-Regel, Mute und Computer entfernt), Funktionsprüfung aller Reiter im Bau |
 | 0.5.0 | Reiter Office mit Euro-Office, Internet-Anzeige oben rechts, One tritt dem Gespräch immer bei (auch bei hoher Prozessorlast), Korrektur im Reiter Karten, Test des echten Fensters im Bau |

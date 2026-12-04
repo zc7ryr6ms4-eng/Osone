@@ -13,6 +13,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import secrets
 import time
 import urllib.error
@@ -36,7 +37,7 @@ from .brain_settings import BrainSettingsStore, public_view, check_claude
 from .bus import StateHub
 from .cards import CanvasPayload, validate_cards
 from .composio_client import ComposioClient
-from . import local_apps, office, voice_quality, web
+from . import local_apps, office, voice_quality, weather, web
 from .director import MEMORY_THRESHOLD, JevDirector
 from .pills import match_pill
 from .store import CONNECTOR_POLICIES, DEFAULT_PROFILE, MEMORY_CATEGORIES, OsoneStore
@@ -61,6 +62,7 @@ brain_store = BrainSettingsStore(STATE_DIR)
 mail_store = local_apps.MailStore(STATE_DIR)
 program_store = local_apps.ProgramStore(STATE_DIR)
 voice_store = voice_quality.VoiceStore(STATE_DIR)
+place_store = weather.PlaceStore(STATE_DIR)
 photo_store = local_apps.PhotoStore(STATE_DIR)
 THUMB_DIR = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "osone" / "thumbs"
 _thumb_slots = asyncio.Semaphore(3)
@@ -234,6 +236,14 @@ class MusicAction(BaseModel):
 class VoiceChoice(BaseModel):
     engine: str
     voice: str = ""
+    pace: str = ""
+
+
+class PlaceChoice(BaseModel):
+    name: str
+    country: str = ""
+    latitude: float
+    longitude: float
 
 
 class ProgramStart(BaseModel):
@@ -591,6 +601,242 @@ async def local_photo_thumb(path: str) -> FileResponse:
     return FileResponse(thumb, headers={"Cache-Control": "private, max-age=86400"})
 
 
+class ActivityText(BaseModel):
+    text: str = Field(max_length=160)
+
+
+@app.post("/osone/local/activity", dependencies=authed)
+async def local_activity(req: ActivityText) -> dict[str, Any]:
+    """What One is doing right now, for the running line at the top of the window."""
+    await hub.broadcast({"type": "activity", "text": " ".join(req.text.split())})
+    return {"ok": True}
+
+
+class LessonStore:
+    """What One has learned about how to speak and act for this person. Given to the model with every turn."""
+
+    MAX = 40
+
+    def __init__(self, state_dir: Path) -> None:
+        self.path = state_dir / "lessons.json"
+
+    def list(self) -> list[dict[str, Any]]:
+        try:
+            items = json.loads(self.path.read_text(encoding="utf-8"))
+            return [i for i in items if isinstance(i, dict) and isinstance(i.get("text"), str)]
+        except (OSError, ValueError):
+            return []
+
+    def _write(self, items: list[dict[str, Any]]) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.write_text(json.dumps(items, ensure_ascii=False), encoding="utf-8")
+
+    def add(self, text: str) -> dict[str, Any] | None:
+        text = " ".join(text.split()).strip()[:240]
+        items = self.list()
+        if len(text) < 4 or any(i["text"].casefold().rstrip(".!") == text.casefold().rstrip(".!") for i in items):
+            return None
+        lesson = {"id": f"les_{uuid.uuid4().hex[:8]}", "text": text, "created_at": time.time()}
+        self._write([lesson, *items][: self.MAX])
+        return lesson
+
+    def remove(self, lesson_id: str) -> bool:
+        items = self.list()
+        kept = [i for i in items if i.get("id") != lesson_id]
+        if len(kept) == len(items):
+            return False
+        self._write(kept)
+        return True
+
+
+lesson_store = LessonStore(STATE_DIR)
+
+
+class LessonText(BaseModel):
+    text: str = Field(min_length=4, max_length=240)
+
+
+@app.get("/osone/local/lessons", dependencies=authed)
+def local_lessons() -> dict[str, Any]:
+    return {"ok": True, "items": lesson_store.list()}
+
+
+@app.post("/osone/local/lessons", dependencies=authed)
+def local_lesson_add(req: LessonText) -> dict[str, Any]:
+    lesson = lesson_store.add(req.text)
+    return {"ok": True, "added": lesson is not None, "items": lesson_store.list()}
+
+
+@app.delete("/osone/local/lessons/{lesson_id}", dependencies=authed)
+def local_lesson_remove(lesson_id: str) -> dict[str, Any]:
+    return {"ok": lesson_store.remove(lesson_id), "items": lesson_store.list()}
+
+
+# Every tab of the window, by the names One may use for it. Value: ("surface", id) or ("extra", id).
+TABS: dict[str, tuple[str, str]] = {
+    "reden": ("surface", "conversation"),
+    "start": ("surface", "home"),
+    "tag": ("extra", "day"),
+    "wetter": ("extra", "weather"),
+    "schwarm": ("surface", "swarm"),
+    "karten": ("surface", "made_just_now"),
+    "post": ("surface", "inbox_cascade"),
+    "gedaechtnis": ("surface", "memory"),
+    "photos": ("surface", "her_computer"),
+    "apps": ("surface", "connectors"),
+    "office": ("extra", "office"),
+    "browser": ("extra", "browser"),
+}
+TAB_LABELS = {
+    "reden": "Reden", "start": "Start", "tag": "Dein Tag", "wetter": "Dein Wetter", "schwarm": "Schwarm",
+    "karten": "Deine Karten", "post": "Post", "gedaechtnis": "Gedächtnis", "photos": "Deine Photos", "apps": "Apps",
+    "office": "Office", "browser": "Browser",
+}  # fmt: skip
+_TAB_ALIASES = {
+    "dein tag": "tag", "kalender": "tag", "kalendar": "tag", "termine": "tag", "day": "tag", "calendar": "tag",
+    "dein wetter": "wetter", "weather": "wetter", "deine karten": "karten", "chat": "karten", "posteingang": "post",
+    "mail": "post", "e-mail": "post", "email": "post", "mails": "post", "gedächtnis": "gedaechtnis", "memory": "gedaechtnis",
+    "deine photos": "photos", "fotos": "photos", "bilder": "photos", "deine fotos": "photos", "programme": "apps",
+    "dokumente": "office", "euro-office": "office", "internet": "browser", "gespräch": "reden", "home": "start",
+    "swarm": "schwarm",
+}  # fmt: skip
+
+
+def tab_key(name: str) -> str | None:
+    key = " ".join(name.lower().replace("reiter", "").split())
+    key = _TAB_ALIASES.get(key, key)
+    return key if key in TABS else None
+
+
+class TabRequest(BaseModel):
+    tab: str
+
+
+@app.post("/osone/local/tab", dependencies=authed)
+async def local_tab_open(req: TabRequest) -> dict[str, Any]:
+    """One opens a tab of the window (any of them)."""
+    key = tab_key(req.tab)
+    if key is None:
+        return {"ok": False, "message": f"Den Reiter „{req.tab[:40]}“ gibt es nicht.", "tabs": list(TAB_LABELS.values())}
+    kind, target = TABS[key]
+    if kind == "surface":
+        if key == "post":
+            await _fetch_local_inbox(12, show=True)  # the Post tab shows the mailbox, like a click on it
+        await hub.set_surface(target)
+        await hub.broadcast({"type": "tab", "tab": ""})  # close day, weather, office and browser
+    else:
+        await hub.broadcast({"type": "tab", "tab": target})
+    return {"ok": True, "tab": key, "label": TAB_LABELS[key]}
+
+
+def _day_label(iso: str) -> str:
+    try:
+        when = datetime.fromisoformat(iso)
+    except (TypeError, ValueError):
+        return str(iso)
+    return when.strftime("%a %d.%m. %H:%M")
+
+
+async def tab_text(key: str) -> str:
+    """What a tab shows, as plain text for One."""
+    if key == "tag":
+        cal = await asyncio.to_thread(local_apps.read_calendar, 7)
+        if not cal.get("available"):
+            return "Dein Tag: no calendar is stored on this computer yet (GNOME Kalender has no entries)."
+        lines = [
+            f"- {'all day ' + str(e.get('start', ''))[:10] if e.get('all_day') else _day_label(e.get('start', ''))}: {e.get('title')}"
+            + (f" ({e['location']})" if e.get("location") else "")
+            for e in (cal.get("items") or [])[:25]
+        ]
+        return f"Dein Tag (today is {datetime.now().strftime('%A %d.%m.%Y, %H:%M')}), appointments of the next 7 days:\n" + ("\n".join(lines) or "none")
+    if key == "wetter":
+        async with going_online():
+            w = await asyncio.to_thread(weather.weather, place_store, "")
+        if not w.get("ok"):
+            return f"Dein Wetter: {w.get('message')}"
+        n = w["now"]
+        days = [
+            f"- {d['date']}: {d['word']}, {d['min']} to {d['max']} °C, rain chance {d['rain_chance']} %, {d['rain_mm']} mm, wind up to {d['wind']} km/h"
+            for d in w["days"]
+        ]
+        return (
+            f"Dein Wetter for {w['place']['name']}: now {n['word']}, {n['temperature']} °C (feels like {n['feels']} °C), "
+            f"humidity {n['humidity']} %, wind {n['wind']} km/h, rain {n['rain_mm']} mm.\n" + "\n".join(days)
+        )
+    if key == "post":
+        box = await _fetch_local_inbox(12, show=False)
+        if not box.get("ok"):
+            return f"Post: {box.get('message', 'the mailbox could not be read')}"
+        lines = [f"- {'UNREAD ' if m.get('unread') else ''}{_day_label(m.get('date', ''))} from {m.get('from')}: {m.get('subject')}" for m in box.get("items") or []]
+        return f"Post (read-only), unread: {box.get('unread', 0)}. Newest first:\n" + ("\n".join(lines) or "empty")
+    if key in ("gedaechtnis", "schwarm"):
+        items = store.list_memories()
+        lines = [f"- [{m.get('category')}] {m.get('summary')}" for m in items[:60]]
+        return f"Gedächtnis ({len(items)} entries; Schwarm shows the same entries as a graph):\n" + ("\n".join(lines) or "empty")
+    if key == "photos":
+        ph = await asyncio.to_thread(local_apps.list_photos, photo_store.folder())
+        if not ph.get("ok"):
+            return f"Deine Photos: {ph.get('message')} (folder {ph.get('folder')})"
+        items = ph.get("items") or []
+        albums = sorted({i.get("album") or "(top folder)" for i in items})
+        newest = ", ".join(i.get("name", "") for i in items[:8])
+        return f"Deine Photos: {len(items)} pictures in {ph.get('folder')}. Albums: {', '.join(albums[:20])}. Newest: {newest}"
+    if key == "apps":
+        progs = await asyncio.to_thread(program_store.scan)
+        by_group: dict[str, list[str]] = {}
+        for a in progs:
+            by_group.setdefault(a["group"], []).append(a["name"])
+        lines = [f"- {g}: {', '.join(names)}" for g, names in by_group.items()]
+        return "Apps: e-mail, calendar, news (n-tv), Spotify, browser, and the programs on this computer:\n" + "\n".join(lines)
+    if key == "office":
+        docs = await asyncio.to_thread(office.list_files, office_store.folder())
+        lines = [f"- {d.get('name')} ({d.get('type')}, changed {str(d.get('modified', ''))[:10]})" for d in docs[:40]]
+        return f"Office, documents in {office_store.folder()}:\n" + ("\n".join(lines) or "none yet")
+    if key == "karten":
+        return "Deine Karten shows this very conversation as text."
+    if key == "browser":
+        return "Browser: you cannot see the page that is open there; use read_page with an address to read a page."
+    return f"{TAB_LABELS[key]} shows nothing you need to read."
+
+
+@app.get("/osone/local/tab/read", dependencies=authed)
+async def local_tab_read(tab: str) -> dict[str, Any]:
+    """One reads what a tab holds (any of them)."""
+    key = tab_key(tab)
+    if key is None:
+        return {"ok": False, "message": f"Den Reiter „{tab[:40]}“ gibt es nicht.", "tabs": list(TAB_LABELS.values())}
+    return {"ok": True, "tab": key, "label": TAB_LABELS[key], "text": (await tab_text(key))[:6000]}
+
+
+@app.post("/osone/local/programs/start-by-name", dependencies=authed)
+async def local_program_start_by_name(req: TabRequest) -> dict[str, Any]:
+    """Start a listed program by its name, as One hears it."""
+    wanted = req.tab.strip().casefold()
+    progs = await asyncio.to_thread(program_store.scan)
+    hit = next((a for a in progs if a["name"].casefold() == wanted), None) or next(
+        (a for a in progs if wanted and (wanted in a["name"].casefold() or a["name"].casefold() in wanted)), None
+    )
+    if hit is None:
+        return {"ok": False, "message": f"Ein Programm namens „{req.tab[:40]}“ steht nicht in der Liste."}
+    return await asyncio.to_thread(local_apps.start_program, hit["id"])
+
+
+@app.get("/osone/local/weather", dependencies=authed)
+async def local_weather(place: str = "") -> dict[str, Any]:
+    """The weather now and for the next days, for the place of the settings or a named place."""
+    async with going_online():
+        return await asyncio.to_thread(weather.weather, place_store, place)
+
+
+@app.put("/osone/local/weather/place", dependencies=authed)
+async def local_weather_place(req: PlaceChoice) -> dict[str, Any]:
+    """The window tells which place is chosen in the settings, so One answers for the same place."""
+    try:
+        return {"ok": True, "place": place_store.set(req.name, req.country, req.latitude, req.longitude)}
+    except ValueError:
+        raise HTTPException(400, "Das ist kein Ort.") from None
+
+
 @app.get("/osone/local/search", dependencies=authed)
 async def local_search(q: str, limit: int = 5) -> dict[str, Any]:
     """A web search for One. Goes online without asking (the user's order since 0.9.1)."""
@@ -614,7 +860,7 @@ async def local_voice() -> dict[str, Any]:
 @app.put("/osone/local/voice", dependencies=authed)
 async def local_voice_choose(req: VoiceChoice) -> dict[str, Any]:
     try:
-        voice_store.set(req.engine.strip(), req.voice.strip())
+        voice_store.set(req.engine.strip(), req.voice.strip(), req.pace.strip())
     except ValueError:
         raise HTTPException(400, "Diese Stimme gibt es nicht.") from None
     return await asyncio.to_thread(voice_quality.overview, voice_store)
@@ -622,7 +868,8 @@ async def local_voice_choose(req: VoiceChoice) -> dict[str, Any]:
 
 @app.get("/osone/local/voice/sample", dependencies=authed)
 async def local_voice_sample(voice: str = "standard") -> Response:
-    data = await asyncio.to_thread(voice_quality.sample, voice)
+    speed = voice_quality.PACES[voice_store.get()["pace"]]
+    data = await asyncio.to_thread(voice_quality.sample, voice, speed)
     if data is None:
         raise HTTPException(503, "Diese Stimme ist gerade nicht bereit.")
     return Response(data, media_type="audio/wav")
@@ -1251,6 +1498,44 @@ async def create_memory(req: MemoryCreateRequest) -> dict[str, Any]:
     mem = store.add_memory(category=req.category, summary=req.summary, detail=req.detail, source=req.source)
     await hub.notify_remembered(mem)
     return mem
+
+
+class MemoryChange(BaseModel):
+    summary: str | None = Field(default=None, max_length=320)
+    category: str | None = None
+
+
+@app.patch("/osone/memories/{memory_id}", dependencies=authed)
+async def change_memory(memory_id: str, req: MemoryChange) -> dict[str, Any]:
+    """Edit one entry of the memory (Gedächtnis tab, or One on request)."""
+    mem = store.update_memory(memory_id, summary=req.summary, category=req.category)
+    if mem is None:
+        raise HTTPException(404, "Diesen Eintrag gibt es nicht.")
+    await hub.broadcast()
+    return {"ok": True, "memory": mem}
+
+
+class MemoryRewrite(BaseModel):
+    old: str = Field(min_length=2, max_length=320)
+    new: str = Field(min_length=2, max_length=320)
+
+
+@app.post("/osone/memories/rewrite", dependencies=authed)
+async def rewrite_memory(req: MemoryRewrite) -> dict[str, Any]:
+    """Change an entry found by its words (spoken: "Ändere im Gedächtnis … in …").
+    A whole entry is replaced when `old` is the whole entry; otherwise only those words inside it."""
+    matches = store.list_memories(query=req.old.strip().rstrip(".!?"), limit=5)
+    if not matches:
+        return {"ok": False, "message": f"Im Gedächtnis steht nichts mit „{req.old[:60]}“."}
+    if len(matches) > 1:
+        return {"ok": False, "message": "Das passt auf mehrere Einträge.", "matches": [m["summary"] for m in matches]}
+    mem = matches[0]
+    whole = mem["summary"].strip().rstrip(".!").casefold() == req.old.strip().rstrip(".!").casefold()
+    part = req.old.strip().rstrip(".!?")
+    text = req.new.strip() if whole else re.sub(re.escape(part), lambda _m: req.new.strip(), mem["summary"], flags=re.IGNORECASE)
+    changed = store.update_memory(mem["id"], summary=text)
+    await hub.broadcast()
+    return {"ok": True, "before": mem["summary"], "memory": changed}
 
 
 class ForgetRequest(BaseModel):

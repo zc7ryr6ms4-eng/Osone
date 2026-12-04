@@ -339,6 +339,100 @@ try {
     if (page1.ok && page1.text.length < 500) throw new Error("the page text is too short to be the article");
   });
 
+  // 0.9.2: everything by voice. The same sentences one would speak, written to One in Karten.
+  const tell = async (sentence) => {
+    const before = await page.locator(".osone-chat-line.one").count();
+    await field.fill(sentence);
+    await page.keyboard.press("Enter");
+    return async () => {
+      await page.waitForFunction((n) => document.querySelectorAll(".osone-chat-line.one").length > n, before, { timeout: 180_000 });
+      return (await page.locator(".osone-chat-line.one").last().textContent()) ?? "";
+    };
+  };
+  const memories = async () => (await (await api("GET", "/osone/memories")).json()).items.map((m) => m.summary);
+  const until = async (what, test, ms = 20_000) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      if (await test()) return;
+      await page.waitForTimeout(500);
+    }
+    throw new Error(what);
+  };
+  await check("Gedächtnis by voice: an entry is made, changed and removed, and it is really stored", async () => {
+    let answer = await tell("Merk dir, dass mein Hund Bello heißt");
+    await until("the entry was not stored", async () => (await memories()).includes("mein Hund Bello heißt"));
+    console.log("   One:", (await answer()).slice(0, 140));
+    answer = await tell("Ändere im Gedächtnis Bello in Rex");
+    await until("the entry was not changed", async () => (await memories()).includes("mein Hund Rex heißt"));
+    await answer();
+    if ((await memories()).includes("mein Hund Bello heißt")) throw new Error("the old wording is still there");
+    answer = await tell("Lösche den Eintrag Rex aus dem Gedächtnis");
+    await until("the entry was not removed", async () => !(await memories()).some((m) => m.includes("Rex")));
+    await answer();
+  });
+  await check("One learns by voice: a lesson is stored and handed to her from then on", async () => {
+    const answer = await tell("Ab jetzt antwortest du mir immer in höchstens zwei Sätzen");
+    await until("the lesson was not stored", async () => (await (await api("GET", "/osone/local/lessons")).json()).items.some((l) => /zwei Sätzen/.test(l.text)));
+    await answer();
+  });
+  await check("Weather by voice: One gets it from the weather service and answers", async () => {
+    const service = await (await api("GET", "/osone/local/weather")).json();
+    console.log(`   weather service: ok=${service.ok} ${service.ok ? `${service.place.name} ${service.now.temperature} °C ${service.now.word}` : service.message}`);
+    const answer = await tell("Wie ist das Wetter heute?");
+    const said = await answer();
+    console.log("   One:", said.slice(0, 200));
+    if (!service.ok) return console.log("   NOTE: the weather service did not answer on this test machine");
+    if (typeof service.now.temperature !== "number" || service.days.length < 3) throw new Error("the weather has no values");
+  });
+  await check("The running line at the top shows what One does", async () => {
+    const line = page.locator(".osone-activity");
+    await line.waitFor({ timeout: 5000 });
+    const text = ((await line.textContent()) ?? "").trim();
+    console.log("   running line:", text);
+    if (!/^One /.test(text)) throw new Error(`it says: ${text}`);
+    const box = await line.boundingBox();
+    const middle = box.x + box.width / 2;
+    if (Math.abs(middle - 720) > 40 || box.y > 40) throw new Error(`not at the top centre: x=${Math.round(middle)} y=${Math.round(box.y)}`);
+  });
+  await check("Tabs by voice: One opens Dein Tag, and every tab can be opened and read by her", async () => {
+    const answer = await tell("Zeig mir Dein Tag");
+    await page.locator(".osone-day-grid").waitFor({ timeout: 20_000 });
+    await answer().catch(() => undefined);
+    for (const [tab, label] of [["wetter", "Dein Wetter"], ["office", "Office"], ["gedaechtnis", "Gedächtnis"], ["photos", "Deine Photos"], ["apps", "Apps"], ["schwarm", "Schwarm"], ["post", "Post"], ["start", "Start"], ["karten", "Deine Karten"]]) {
+      const opened = await (await api("POST", "/osone/local/tab", { tab })).json();
+      if (!opened.ok) throw new Error(`tab ${tab} was not opened: ${JSON.stringify(opened)}`);
+      await until(`the window did not show ${label}`, async () => (await tabButton(label).getAttribute("data-active")) === "true", 8000);
+      const read = await (await api("GET", `/osone/local/tab/read?tab=${tab}`)).json();
+      if (!read.ok || !read.text) throw new Error(`tab ${tab} could not be read`);
+    }
+    if (await page.locator(".osone-day-grid").count()) throw new Error("Dein Tag stayed open over another tab");
+  });
+  await check("Gedächtnis in the window: an entry is edited and saved", async () => {
+    await (await api("POST", "/osone/memories", { category: "people", summary: "Probe vor dem Bearbeiten" })).json();
+    await go("Gedächtnis");
+    const card = page.locator(".osone-paper-card", { hasText: "Probe vor dem Bearbeiten" }).first();
+    await card.getByRole("button", { name: "Bearbeiten" }).click();
+    await page.getByLabel("Eintrag bearbeiten").fill("Probe nach dem Bearbeiten");
+    await page.getByRole("button", { name: "Speichern" }).click();
+    await page.getByText("Probe nach dem Bearbeiten").first().waitFor({ timeout: 8000 });
+    const now = await memories();
+    if (!now.includes("Probe nach dem Bearbeiten") || now.includes("Probe vor dem Bearbeiten")) throw new Error(`stored: ${JSON.stringify(now).slice(0, 200)}`);
+    if (await page.getByLabel("Eintrag bearbeiten").count()) throw new Error("the edit field stayed open after saving");
+  });
+  await check("Einstellungen: the reading pace is slow by rule and can be changed; lessons are listed", async () => {
+    await page.getByRole("button", { name: "Einstellungen" }).click();
+    const pace = page.locator("#osone-pace");
+    await pace.waitFor({ timeout: 8000 });
+    if ((await pace.inputValue()) !== "slow") throw new Error(`pace is ${await pace.inputValue()}`);
+    await pace.selectOption("very_slow");
+    await until("the pace was not stored", async () => (await (await api("GET", "/osone/local/voice")).json()).chosen.pace === "very_slow");
+    await pace.selectOption("slow");
+    await until("the pace was not set back", async () => (await (await api("GET", "/osone/local/voice")).json()).chosen.pace === "slow");
+    await page.locator(".osone-lessons").getByText(/zwei Sätzen/).waitFor({ timeout: 8000 });
+    await page.locator(".osone-settings").getByRole("button", { name: "Schließen" }).click();
+  });
+  await go("Deine Karten");
+
   // After a written exchange: leaving Karten still works, and the lines are there on return.
   await go("Start");
   await go("Gedächtnis");

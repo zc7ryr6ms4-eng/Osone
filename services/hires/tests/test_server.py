@@ -33,11 +33,11 @@ def test_speech_is_48k_and_unknown_voices_are_refused(tmp_path, monkeypatch):
     assert client.post("/v1/audio/speech", json={"input": "Hallo", "voice": "eva_k"}).status_code == 503
     model.write_bytes(b"x")
     said = []
-    monkeypatch.setattr(S.speaker, "speak", lambda sentence, voice: said.append((sentence, voice)) or b"\x01\x00" * 4800)
+    monkeypatch.setattr(S.speaker, "speak", lambda sentence, voice, speed=1.0: said.append((sentence, voice)) or b"\x01\x00" * 4800)
     assert client.post("/v1/audio/speech", json={"input": "Hallo", "voice": "jemand"}).status_code == 400
     r = client.post("/v1/audio/speech", json={"input": "Es sind 7 Grad. Schön!", "voice": "eva_k", "response_format": "wav"})
     w = wave.open(BytesIO(r.content))
     assert (w.getframerate(), w.getnchannels(), w.getsampwidth()) == (48000, 1, 2)
     assert said == [("Es sind sieben Grad.", "eva_k"), ("Schön!", "eva_k")]
     raw = client.post("/v1/audio/speech", json={"input": "Hallo.", "voice": "karlsson"})
-    assert raw.headers["content-type"].startswith("audio/pcm") and len(raw.content) == 2 * (4800 + 6000)
+    assert raw.headers["content-type"].startswith("audio/pcm") and len(raw.content) == 2 * (4800 + int(48000 * 0.22))
