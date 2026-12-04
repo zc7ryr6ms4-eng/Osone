@@ -42,7 +42,10 @@ SENTENCES = [
     "Der Wind weht mit 15 km/h, die Luftfeuchte liegt bei 80 %.",
     "Morgen scheint die Sonne, es bleibt aber kalt.",
 ]
-MUST_PASS = {"standard", "eva_k"}  # the voices One uses by default; the others are measured and reported
+# The voice One speaks with by default has to pass. The older standard voice (Ramona) is only her
+# fallback: it is measured and reported, and only its basics (pace, loudness) are required.
+MUST_PASS = {"eva_k"}
+BASICS = {"standard"}
 MIN_ACCURACY, MIN_SENTENCE = 0.92, 0.70
 
 
@@ -123,6 +126,9 @@ for line in Path(sys.argv[5]).read_text().splitlines() if len(sys.argv) > 5 else
     if key == "OSONE_LOCAL_TTS_VOICE":
         STANDARD["voice"] = value.strip()
 voices = ["standard"] + ([v["id"] for v in view["voices"]] if view["available"] else [])
+if not view["available"]:
+    print("SPEECH TEST FAILED\n  - the 48 kHz voices, One's default, are not available")
+    sys.exit(1)
 print(f"voices under test: {voices} (48 kHz voices available: {view['available']})")
 
 failures: list[str] = []
@@ -157,6 +163,8 @@ for voice in voices:
     print(f"{voice}: understood {mean:.1%} (worst sentence {min(scores):.0%}), {wpm:.0f} words/min, slow is {slower:.2f}x as long as normal, made {seconds_slow / max(took, 0.01):.1f}x faster than real time")
     if worst[0] < 1:
         print(f"   worst: wanted {worst[1]!r}\n          heard  {worst[2]!r}")
+    if voice in BASICS and slower < 1.08:
+        failures.append(f"{voice}: the slow pace is not slower than normal ({slower:.2f}x)")
     if voice in MUST_PASS:
         if mean < MIN_ACCURACY:
             failures.append(f"{voice}: only {mean:.1%} of the words were understood (needed {MIN_ACCURACY:.0%})")

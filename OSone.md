@@ -66,6 +66,14 @@ dem lokalen Modell, und stehen zusätzlich in Ones Anweisungen:
 3. **Ganz zuhören.** One antwortet erst, wenn du zu Ende gesprochen hast. Eine Sprechpause zählt
    erst nach 1,4 Sekunden Stille als Ende (einstellbar über `OSONE_LISTEN_PAUSE` in der `.env`).
 
+**Standardstimme seit 0.9.2: Eva (48 kHz).** Im Sprachtest liest jede Stimme zehn Sätze langsam
+vor, die Spracherkennung schreibt sie zurück, und die Wörter werden verglichen. Auf dem
+Testrechner wurden bei Eva rund 98 % der Wörter richtig verstanden, bei der bisherigen
+Standardstimme Ramona rund 76 %. Deshalb spricht One jetzt mit Eva, solange du in den
+Einstellungen nichts anderes gewählt hast; Ramona bleibt wählbar und springt ein, wenn der
+Dienst der 48-kHz-Stimmen nicht läuft. Der Test läuft bei jedem Bau; versteht die Erkennung die
+Standardstimme schlechter als 92 %, gibt es kein Paket.
+
 ### Alles per Stimme
 
 Der Sinn von OSone ist, dass du alles im Programm mit der Stimme steuerst. Diese Sätze führt das

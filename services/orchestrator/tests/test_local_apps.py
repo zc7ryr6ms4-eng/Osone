@@ -377,7 +377,14 @@ def test_voice_choice_is_stored_and_only_known_voices_are_taken(tmp_path, monkey
     from osone_orchestrator import voice_quality as V
 
     store = V.VoiceStore(tmp_path)
-    assert store.get() == {"engine": "standard", "voice": "", "pace": "slow"}  # slow reading is the rule
+    # Nothing chosen yet: the best understood voice, read slowly.
+    assert store.get() == {"engine": "hires", "voice": "eva_k", "pace": "slow"}
+    monkeypatch.setattr(V, "hires_available", lambda: False)
+    assert V.overview(store)["chosen"] == {"engine": "standard", "voice": "", "pace": "slow"}  # its server is down: Ramona speaks
+    monkeypatch.setattr(V, "hires_available", lambda: True)
+    assert V.overview(store)["chosen"]["voice"] == "eva_k"
+    assert store.set("standard", "") == {"engine": "standard", "voice": "", "pace": "slow"}
+    assert store.get()["engine"] == "standard"  # an explicit choice is kept
     assert store.set("hires", "eva_k") == {"engine": "hires", "voice": "eva_k", "pace": "slow"}
     assert V.VoiceStore(tmp_path).get() == {"engine": "hires", "voice": "eva_k", "pace": "slow"}
     assert store.set("hires", "eva_k", "normal")["pace"] == "normal"
@@ -389,7 +396,7 @@ def test_voice_choice_is_stored_and_only_known_voices_are_taken(tmp_path, monkey
         store.set("anders", "")
     assert store.set("standard", "", "slow") == {"engine": "standard", "voice": "", "pace": "slow"}
     (tmp_path / "voice.json").write_text("kaputt")
-    assert store.get()["engine"] == "standard"
+    assert store.get()["engine"] == "hires"  # unreadable counts as not chosen
 
     monkeypatch.setattr(V, "hires_available", lambda: False)
     view = V.overview(store)

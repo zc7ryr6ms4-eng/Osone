@@ -23,6 +23,7 @@ from .config import _env
 
 HIRES_URL = os.environ.get("OSONE_HIRES_URL", "http://127.0.0.1:8001").rstrip("/")
 HIRES_VOICES = ("eva_k", "hokuspokus", "karlsson", "friedrich", "bernd_ungerer")
+DEFAULT_HIRES_VOICE = "eva_k"
 
 
 PACES = {"very_slow": 0.75, "slow": 0.85, "normal": 1.0}
@@ -55,6 +56,9 @@ def reading_speed() -> float:
 def hires_choice() -> str | None:
     """The 48 kHz voice chosen in the settings, when that voice server is up; otherwise None."""
     chosen = _voice_choice()
+    if "engine" not in chosen:
+        # Nothing chosen yet: the voice the recogniser understands best in the build's speech test.
+        chosen = {"engine": "hires", "voice": DEFAULT_HIRES_VOICE}
     if chosen.get("engine") != "hires" or chosen.get("voice") not in HIRES_VOICES:
         return None
     try:
