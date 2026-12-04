@@ -20,7 +20,9 @@ def test_local_options(monkeypatch):
     tts = sp.tts_options(speed=0.96)
     assert tts["base_url"] == "http://127.0.0.1:8000/v1"
     assert tts["response_format"] == "pcm" and tts["sample_rate"] == 22050
-    assert (tts["model"], tts["voice"], tts["speed"]) == ("speaches-ai/piper-de_DE-mls-medium", "mls", 0.96)
+    # One reads at the slow pace of the settings (rule 2), whatever speed the voice profile asks for.
+    assert (tts["model"], tts["voice"], tts["speed"]) == ("speaches-ai/piper-de_DE-mls-medium", "mls", 0.85)
+    assert sp.tts_options(operator=True, speed=0.96)["speed"] == 0.96  # the operator of the first-run interview keeps its own
     stt = sp.stt_options()
     assert stt["language"] == "de" and stt["use_realtime"] is False and stt["base_url"].startswith("http://127.0.0.1")
     # the operator falls back to One's voice unless it gets its own
