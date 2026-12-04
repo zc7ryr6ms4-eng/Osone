@@ -66,10 +66,12 @@ def test_the_48k_voice_is_used_only_when_chosen_and_its_server_is_up(tmp_path, m
     assert sp.tts_options() == standard
 
 
-def test_without_a_choice_the_best_understood_voice_speaks_when_its_server_is_up(tmp_path, monkeypatch):
+def test_without_a_choice_the_standard_voice_speaks_even_when_the_48k_server_is_up(tmp_path, monkeypatch):
     from osone_voice import local_speech as LS
 
     monkeypatch.setenv("OSONE_STATE_DIR", str(tmp_path))  # no voice.json: nothing chosen yet
+    for name in ("OSONE_LOCAL_TTS_MODEL", "OSONE_LOCAL_TTS_VOICE", "OSONE_LOCAL_TTS_RATE"):
+        monkeypatch.delenv(name, raising=False)
 
     class Up:
         def __enter__(self):
@@ -83,10 +85,8 @@ def test_without_a_choice_the_best_understood_voice_speaks_when_its_server_is_up
 
     monkeypatch.setattr(LS.urllib.request, "urlopen", lambda *a, **k: Up())
     sp = LS.LocalSpeech.from_env()
-    assert (sp.tts_options()["voice"], sp.tts_options()["sample_rate"], sp.tts_options()["speed"]) == ("eva_k", 48000, 0.85)
-
-    def down(*a, **k):
-        raise OSError("refused")
-
-    monkeypatch.setattr(LS.urllib.request, "urlopen", down)
-    assert sp.tts_options()["sample_rate"] != 48000  # the standard voice takes over
+    tts = sp.tts_options()
+    # Since 0.9.3 the default is Eva from Piper, read slowly.
+    assert (tts["model"], tts["voice"], tts["sample_rate"], tts["speed"]) == ("speaches-ai/piper-de_DE-eva_k-x_low", "eva_k", 16000, 0.85)
+    assert tts["base_url"] == "http://127.0.0.1:8000/v1"
+    assert LS.hires_choice() is None

@@ -19,7 +19,7 @@ LOCAL_AI="${OSONE_LOCAL_AI:-1}"
 LLM_MODEL="${OSONE_LOCAL_LLM_MODEL:-qwen3.5:4b}"
 LLM_FALLBACK="qwen3.5:4b"   # used when the chosen model cannot be loaded
 STT_MODEL="${OSONE_LOCAL_STT_MODEL:-Systran/faster-whisper-small}"
-TTS_MODEL="${OSONE_LOCAL_TTS_MODEL:-speaches-ai/piper-de_DE-ramona-low}"
+TTS_MODEL="${OSONE_LOCAL_TTS_MODEL:-speaches-ai/piper-de_DE-eva_k-x_low}"
 
 say()  { printf '\n\033[1;38;5;209m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33mHinweis:\033[0m %s\n' "$*" >&2; }

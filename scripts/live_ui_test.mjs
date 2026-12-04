@@ -260,7 +260,7 @@ try {
     const rows = await voices.locator(".osone-voice-row:not(.osone-voice-pace)").count();
     if (rows !== 6) throw new Error(`expected the standard voice and five 48 kHz voices, saw ${rows} rows`);
     if (!(await voices.locator(".osone-voice-row").nth(1).textContent())?.includes("48 kHz")) throw new Error("48 kHz is not shown");
-    await voices.getByLabel(/Eva/).click();
+    await voices.getByLabel(/Eva · High-Res/).click();
     await voices.getByText(/Gespeichert/).waitFor({ timeout: 8000 });
     const stored = await (await api("GET", "/osone/local/voice")).json();
     if (stored.chosen.voice !== "eva_k") throw new Error(`stored: ${JSON.stringify(stored.chosen)}`);
