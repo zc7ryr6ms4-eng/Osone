@@ -284,6 +284,15 @@ try {
     if (stored.chosen.voice !== "eva_k") throw new Error(`stored: ${JSON.stringify(stored.chosen)}`);
     const sample = await api("GET", "/osone/local/voice/sample?voice=eva_k");
     if (!sample.ok || (await sample.arrayBuffer()).byteLength < 48000) throw new Error("no sample from the chosen voice");
+    // 0.9.4: the own voice. Nothing is made here; a path that is no recording gets a plain answer.
+    const own = voices.locator(".osone-own-voice");
+    await own.getByText("Eigene Stimme", { exact: true }).waitFor({ timeout: 8000 });
+    if ((await own.getByLabel("Name").inputValue()) !== "OSone Voice Lumen") throw new Error("the name is not prefilled");
+    await own.getByLabel(/Aufnahme/).fill("/etc/hostname");
+    await own.getByRole("button", { name: "Stimme erzeugen" }).click();
+    await own.getByText(/muss eine MP3-, WAV-, FLAC- oder OGG-Datei sein/).waitFor({ timeout: 8000 });
+    const ownState = await (await api("GET", "/osone/local/own-voice")).json();
+    if (ownState.made || ownState.busy) throw new Error(`own voice: ${JSON.stringify(ownState)}`);
     await voices.getByLabel(/Standard/).click();
     await page.waitForTimeout(800);
     if ((await (await api("GET", "/osone/local/voice")).json()).chosen.engine !== "standard") throw new Error("going back to the standard voice failed");

@@ -43,14 +43,16 @@ class VoiceStore:
             return {"engine": "standard", "voice": "", "pace": pace}
         if data.get("engine") == "hires" and data.get("voice") in HIRES_VOICES:
             return {"engine": "hires", "voice": str(data["voice"]), "pace": pace}
+        if data.get("engine") == "own":
+            return {"engine": "own", "voice": "", "pace": pace}
         return {"engine": "standard", "voice": "", "pace": pace}
 
     def set(self, engine: str, voice: str, pace: str = "") -> dict[str, str]:
         pace = pace if pace in PACES else self.get()["pace"]
         if engine == "hires" and voice in HIRES_VOICES:
             choice = {"engine": "hires", "voice": voice, "pace": pace}
-        elif engine == "standard":
-            choice = {"engine": "standard", "voice": "", "pace": pace}
+        elif engine in ("standard", "own"):
+            choice = {"engine": engine, "voice": "", "pace": pace}
         else:
             raise ValueError("unknown voice")
         self.path.parent.mkdir(parents=True, exist_ok=True)

@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 0.9.3 · 4. Dezember 2026
+Stand: Version 0.9.4 · 5. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch, läuft mit lokaler KI auf deinem Rechner und kann
@@ -23,7 +23,7 @@ liegt im privaten GitHub-Repo `zc7ryr6ms4-eng/Osone`.
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_0.9.3_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_0.9.4_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -235,7 +235,22 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
 
 - **Name der KI** (Vorgabe One).
 - **Ort für das Wetter:** Stadt und Land suchen und auswählen (Vorgabe Bergheim, NRW).
-- **Sprechtempo:** sehr langsam, langsam (Regel) oder normal; gilt ab dem nächsten Gespräch und nur für die High-Res-Stimmen.
+- **Eigene Stimme (seit 0.9.4):** One kann mit einer Stimme sprechen, die auf deinem Rechner aus
+  einer Aufnahme erzeugt wird (Technik: Pocket TTS von Kyutai, 24 kHz). So gehst du vor:
+  1. Einmalig: auf `huggingface.co/kyutai/pocket-tts` mit einem Konto die Bedingungen bestätigen
+     und im Terminal `uvx hf auth login` ausführen. Ohne diesen Schritt gibt der Hersteller das
+     Nachbilden einer Stimme nicht frei; OSone sagt dir das dann genau so.
+  2. Einstellungen → „Eigene Stimme": Namen eintragen (vorbelegt: „OSone Voice Lumen"), den
+     vollständigen Pfad zur Aufnahme (MP3, WAV, FLAC oder OGG) eintragen, „Stimme erzeugen".
+     Beim ersten Mal werden rund 1 GB Programmteile geladen; das dauert einige Minuten.
+  3. Danach steht die Stimme oben in der Liste („… · Eigene Stimme", mit Hörprobe) und lässt
+     sich wählen. Sie gilt ab dem nächsten Gespräch.
+  Verwendet werden die ersten 30 Sekunden Sprache der Aufnahme. Die Aufnahme wird nur gelesen und
+  bleibt, wo sie liegt; die erzeugte Stimme liegt in `~/.osone/ownvoice` und verlässt deinen
+  Rechner nicht. Sie ist nicht Teil des Pakets oder des Repositorys. „Entfernen" löscht die
+  erzeugte Stimme. Verwende nur Aufnahmen einer Stimme, die du verwenden darfst. Läuft der
+  Dienst der eigenen Stimme nicht, spricht One von selbst mit der Standardstimme.
+- **Sprechtempo:** sehr langsam, langsam (Regel) oder normal; gilt ab dem nächsten Gespräch und nur für die High-Res-Stimmen (nicht für Eva · Standard und nicht für die eigene Stimme).
 - **Was One gelernt hat:** die Regeln, die du ihr beigebracht hast, zum Entfernen und Ergänzen.
 - **Stimme von One:** die Standardstimme Eva von Piper (16 kHz) oder eine High-Res-Stimme mit 48 kHz:
   Eva, Hokuspokus, Karlsson, Friedrich, Bernd. Neben jeder Stimme steht „Probe hören". Die Wahl
@@ -330,6 +345,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.7.0 | Apps: alle Programme des Rechners nach Gruppen mit OSone-Symbol als Startknopf, neue Programme werden bei jedem Start erkannt und markiert; Einstellungen: Ursprung und Dank an Nick Vasilescu |
 | 0.9.0 | High-Res-Stimmen mit 48 kHz (Silero) zur Wahl in den Einstellungen, mit Hörprobe; Ramona bleibt Standard und Rückfall |
 | 0.9.1 | Internet ohne Nachfrage; One sucht selbst im Web und liest Seiten (Claude online und lokales Modell); „Such im Internet nach …" liefert eine gesprochene Antwort; One trägt Bleibendes selbst ins Gedächtnis ein |
+| 0.9.4 | Eigene Stimme: in den Einstellungen aus einer Aufnahme auf dem eigenen Rechner erzeugen und wählen (Pocket TTS, 24 kHz, Dienst `osone-ownvoice` auf `127.0.0.1:8002`) |
 | 0.9.3 | Die Piper-Stimme Eva (`eva_k`, x_low, 16 kHz) ersetzt Ramona und ist Standardstimme; die 48-kHz-Stimmen bleiben wählbar; neue Reiter „Deine Messages“ (startet Whatsie für WhatsApp) und „Meine Musik“ (öffnet Spotify) |
 | 0.9.2 | Drei feste Sprechregeln (erst ganze Antwort, langsam vorlesen, ganz zuhören); alles per Stimme: Wetter, jeder Reiter, Programme, Gedächtnis anlegen/ändern/löschen; Bearbeiten im Reiter Gedächtnis; Laufzeile oben; One lernt Regeln und kennt das Programm; Text wird fürs Ohr umgeschrieben; strenger Sprachtest im Bau |
 | 0.6.0 | Wetter automatisch neben Tag und Uhrzeit, Ort in den Einstellungen, neue Reihenfolge und Namen der Reiter, „Mein Ubuntu" und „Stimme" in den Einstellungen, Dein Tag von 08:00 bis 24:00 Uhr, Zahnrad bei Einstellungen, Mikrofon-Symbol mit Signalstärke, Linie auf Start immer zwischen den beiden Zeilen, Schwarm in den OSone-Farben |
@@ -374,7 +390,7 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
 
 ## 14. Was geprüft ist und was nicht
 
-**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 0.9.3: alles bestanden)
+**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 0.9.4: alles bestanden)
 
 - 177 Einzeltests der Dienste.
 - Echte Installation des Pakets, Start aller Dienste.
@@ -399,6 +415,11 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
   Test. Die festen Sätze aus Abschnitt 3 brauchen Claudes eigenes Zutun nicht.
 - Ein echtes Gespräch über das Mikrofon, das Zuhören bis zum Satzende und der Klang der Stimmen.
 - IONOS-Postfach, dein Kalender, Spotify, dein Bildordner.
+- Die eigene Stimme aus deiner Aufnahme. Der Testrechner hat kein Konto beim Hersteller, deshalb
+  entsteht dort keine Stimme aus einer Aufnahme. Geprüft ist: die Programmteile lassen sich
+  laden, der Dienst spricht Deutsch mit 24 kHz (mit einer Stimme aus dem Katalog der Technik),
+  das Einlesen von MP3, WAV und FLAC, das Speichern, die Auswahl, und die Meldung, die du ohne
+  bestätigte Bedingungen bekommst. Wie ähnlich die Stimme deiner Aufnahme klingt, hörst nur du.
 - Der Start von Whatsie und Spotify über die Reiter „Deine Messages“ und „Meine Musik“. Auf dem
   Testrechner sind beide Programme nicht installiert; geprüft ist dort die Meldung dazu und, in
   den Einzeltests, der Startbefehl gegen ein nachgestelltes Programm.

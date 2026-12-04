@@ -90,3 +90,37 @@ def test_without_a_choice_the_standard_voice_speaks_even_when_the_48k_server_is_
     assert (tts["model"], tts["voice"], tts["sample_rate"], tts["speed"]) == ("speaches-ai/piper-de_DE-eva_k-x_low", "eva_k", 16000, 0.85)
     assert tts["base_url"] == "http://127.0.0.1:8000/v1"
     assert LS.hires_choice() is None
+
+
+def test_the_own_voice_speaks_only_when_chosen_and_loaded(tmp_path, monkeypatch):
+    import json
+
+    from osone_voice import local_speech as LS
+
+    monkeypatch.setenv("OSONE_STATE_DIR", str(tmp_path))
+    (tmp_path / "voice.json").write_text(json.dumps({"engine": "own", "voice": "", "pace": "slow"}))
+    answer = {"ok": True, "loaded": True, "rate": 24000}
+
+    class Up:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return json.dumps(answer).encode()
+
+    monkeypatch.setattr(LS.urllib.request, "urlopen", lambda *a, **k: Up())
+    sp = LS.LocalSpeech.from_env()
+    tts = sp.tts_options()
+    assert (tts["model"], tts["sample_rate"], tts["base_url"], tts["response_format"]) == ("pocket-tts", 24000, "http://127.0.0.1:8002/v1", "pcm")
+    assert sp.tts_options(operator=True)["base_url"].endswith(":8000/v1")
+    answer["loaded"] = False  # still loading: the standard voice speaks meanwhile
+    assert sp.tts_options()["base_url"].endswith(":8000/v1")
+
+    def down(*a, **k):
+        raise OSError("refused")
+
+    monkeypatch.setattr(LS.urllib.request, "urlopen", down)
+    assert sp.tts_options()["base_url"].endswith(":8000/v1")

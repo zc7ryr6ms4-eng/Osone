@@ -22,6 +22,7 @@ from .config import _env
 
 
 HIRES_URL = os.environ.get("OSONE_HIRES_URL", "http://127.0.0.1:8001").rstrip("/")
+OWN_URL = os.environ.get("OSONE_OWNVOICE_URL", "http://127.0.0.1:8002").rstrip("/")
 HIRES_VOICES = ("eva_k", "hokuspokus", "karlsson", "friedrich", "bernd_ungerer")
 DEFAULT_HIRES_VOICE = "eva_k"
 
@@ -68,6 +69,18 @@ def hires_choice() -> str | None:
     return str(chosen["voice"])
 
 
+def own_choice() -> int | None:
+    """The sample rate of the user's own voice when it is chosen and its service has it loaded; otherwise None."""
+    if _voice_choice().get("engine") != "own":
+        return None
+    try:
+        with urllib.request.urlopen(f"{OWN_URL}/health", timeout=1.5) as r:  # noqa: S310 - fixed local address
+            up = json.loads(r.read())
+    except (OSError, ValueError):
+        return None  # the standard voice still works
+    return int(up.get("rate") or 24000) if up.get("ok") and up.get("loaded") else None
+
+
 @dataclass(frozen=True)
 class LocalSpeech:
     enabled: bool
@@ -107,6 +120,17 @@ class LocalSpeech:
         voice = None if operator else hires_choice()
         if not operator:
             speed = reading_speed()  # rule 2: read slowly enough that every word arrives
+        own_rate = None if operator else own_choice()
+        if own_rate:
+            return {
+                "model": "pocket-tts",
+                "voice": "own",
+                "sample_rate": own_rate,
+                "speed": 1.0,  # this voice reads at its own pace
+                "base_url": f"{OWN_URL}/v1",
+                "api_key": "local",
+                "response_format": "pcm",
+            }
         if voice:
             return {
                 "model": "silero-v3-de",
