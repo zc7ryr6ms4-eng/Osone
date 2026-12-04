@@ -62,7 +62,7 @@ _LOOKUPS: list[tuple[str, str, dict[str, str]]] = [
     (
         "open_tab",
         "Show one tab of the OSone window on their screen.",
-        {"tab": "One of: reden, start, tag, wetter, schwarm, karten, post, gedaechtnis, photos, apps, office, browser."},
+        {"tab": "One of: reden, start, tag, wetter, schwarm, karten, post, messages, gedaechtnis, photos, apps, office, browser."},
     ),
     (
         "start_program",
@@ -146,6 +146,8 @@ The window has these tabs (their German names in quotes), and you can open and r
 - "Schwarm" (schwarm): your memory drawn as a graph. "Gedächtnis" (gedaechtnis): your memory as a list,
   where entries are added, edited and removed.
 - "Deine Karten" (karten): this conversation as text; they can also write to you there.
+- "Deine Messages" (messages): starts the program Whatsie (WhatsApp) in its own window; you cannot read or
+  write messages there.
 - "Post" (post): their e-mail inbox, read-only. "Deine Photos" (photos): the pictures of their photo folder.
 - "Apps" (apps): e-mail, calendar, news, Spotify, browser, and every program installed on the computer.
 - "Office" (office): their documents, edited with Euro-Office. "Browser" (browser): web pages inside OSone.

@@ -681,6 +681,7 @@ TABS: dict[str, tuple[str, str]] = {
     "schwarm": ("surface", "swarm"),
     "karten": ("surface", "made_just_now"),
     "post": ("surface", "inbox_cascade"),
+    "messages": ("program", "whatsie"),
     "gedaechtnis": ("surface", "memory"),
     "photos": ("surface", "her_computer"),
     "apps": ("surface", "connectors"),
@@ -689,7 +690,7 @@ TABS: dict[str, tuple[str, str]] = {
 }
 TAB_LABELS = {
     "reden": "Reden", "start": "Start", "tag": "Dein Tag", "wetter": "Dein Wetter", "schwarm": "Schwarm",
-    "karten": "Deine Karten", "post": "Post", "gedaechtnis": "Gedächtnis", "photos": "Deine Photos", "apps": "Apps",
+    "karten": "Deine Karten", "post": "Post", "messages": "Deine Messages", "gedaechtnis": "Gedächtnis", "photos": "Deine Photos", "apps": "Apps",
     "office": "Office", "browser": "Browser",
 }  # fmt: skip
 _TAB_ALIASES = {
@@ -698,8 +699,11 @@ _TAB_ALIASES = {
     "mail": "post", "e-mail": "post", "email": "post", "mails": "post", "gedächtnis": "gedaechtnis", "memory": "gedaechtnis",
     "deine photos": "photos", "fotos": "photos", "bilder": "photos", "deine fotos": "photos", "programme": "apps",
     "dokumente": "office", "euro-office": "office", "internet": "browser", "gespräch": "reden", "home": "start",
-    "swarm": "schwarm",
+    "swarm": "schwarm", "deine messages": "messages", "whatsapp": "messages", "whatsie": "messages", "messenger": "messages",
 }  # fmt: skip
+
+
+MESSAGES_MISSING = "Whatsie ist auf diesem Rechner nicht installiert. Einrichten im Terminal: sudo snap install whatsie"
 
 
 def tab_key(name: str) -> str | None:
@@ -719,6 +723,14 @@ async def local_tab_open(req: TabRequest) -> dict[str, Any]:
     if key is None:
         return {"ok": False, "message": f"Den Reiter „{req.tab[:40]}“ gibt es nicht.", "tabs": list(TAB_LABELS.values())}
     kind, target = TABS[key]
+    if kind == "program":
+        # "Deine Messages" is a program of its own (Whatsie); the window stays where it is.
+        progs = await asyncio.to_thread(program_store.scan)
+        hit = next((a for a in progs if target in a["name"].casefold() or target in a["id"].casefold()), None)
+        if hit is None:
+            return {"ok": False, "tab": key, "label": TAB_LABELS[key], "message": MESSAGES_MISSING}
+        started = await asyncio.to_thread(local_apps.start_program, hit["id"])
+        return {**started, "tab": key, "label": TAB_LABELS[key]}
     if kind == "surface":
         if key == "post":
             await _fetch_local_inbox(12, show=True)  # the Post tab shows the mailbox, like a click on it
@@ -796,6 +808,8 @@ async def tab_text(key: str) -> str:
         return "Deine Karten shows this very conversation as text."
     if key == "browser":
         return "Browser: you cannot see the page that is open there; use read_page with an address to read a page."
+    if key == "messages":
+        return "Deine Messages opens the program Whatsie (WhatsApp) in its own window. You cannot read or send messages there."
     return f"{TAB_LABELS[key]} shows nothing you need to read."
 
 

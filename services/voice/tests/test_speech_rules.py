@@ -258,4 +258,6 @@ def test_detection_keeps_the_older_commands():
     assert detect("Öffne n-tv.de") == Intent("browser", "n-tv.de")
     assert detect("Wie ist das Wetter in Frankfurt am Main?") == Intent("weather", "now|Frankfurt am Main")
     assert detect("Wechsle zum Reiter Post") == Intent("tab", "post")
+    for said in ("Öffne Deine Messages", "Zeig mir WhatsApp", "Öffne Whatsie"):
+        assert detect(said) == Intent("tab", "messages"), said
     assert detect("Wie geht es dir?") is None

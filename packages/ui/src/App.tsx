@@ -840,6 +840,13 @@ export function App({ config }: { config: OsoneConfig }) {
   }, [live.officeAsked]);
   // "Wetter": now and the next days. `#preview=weather` shows it with sample data.
   const [weatherOpen, setWeatherOpen] = useState(() => window.location.hash.includes("preview=weather"));
+  // "Deine Messages" starts Whatsie; what happened is shown in the running line for a few seconds.
+  const [dockNote, setDockNote] = useState("");
+  useEffect(() => {
+    if (!dockNote) return;
+    const timer = window.setTimeout(() => setDockNote(""), 9000);
+    return () => window.clearTimeout(timer);
+  }, [dockNote]);
   // One opens tabs herself (by voice): the extra views follow what the services announce.
   useEffect(() => {
     if (live.tabAsked.n === 0) return;
@@ -1009,6 +1016,11 @@ export function App({ config }: { config: OsoneConfig }) {
           }}
           browserOpen={Boolean(live.browserUrl)}
           weatherOpen={weatherOpen}
+          onMessages={() => {
+            sound.tap();
+            setDockNote("Whatsie wird geöffnet …");
+            void live.localApi("POST", "tab", { tab: "messages" }).then((r) => setDockNote(r ? String(r.message ?? "") : "OSone antwortet gerade nicht."));
+          }}
           onWeather={() => {
             sound.tap();
             live.setBrowserUrl(null);
@@ -1068,7 +1080,7 @@ export function App({ config }: { config: OsoneConfig }) {
       {officeOpen && surface !== "startup" && <OfficeView api={live.officeApi} preview={Boolean(preview)} onBack={() => setOfficeOpen(false)} />}
 
       <OnlineIndicator active={live.online || window.location.hash.includes("preview=office")} />
-      {surface !== "startup" && <ActivityLine text={preview ? "One liest den Reiter Dein Tag" : live.activity} />}
+      {surface !== "startup" && <ActivityLine text={preview ? "One liest den Reiter Dein Tag" : dockNote || live.activity} />}
 
       {dayOpen && surface !== "startup" && <DayView api={live.localApi} preview={Boolean(preview)} onBack={() => setDayOpen(false)} />}
 

@@ -126,6 +126,15 @@ def test_one_can_open_and_read_every_tab(app_module, client, monkeypatch):
     assert set(app_module.TABS) == set(app_module.TAB_LABELS)
 
     monkeypatch.setattr(app_module.local_apps, "start_program", lambda ident: {"ok": True, "message": f"{ident} wird geöffnet."})
+    # "Deine Messages" starts Whatsie when it is installed and says how to get it when it is not.
+    missing = client.post("/osone/local/tab", json={"tab": "Deine Messages"}).json()
+    assert missing["ok"] is False and missing["tab"] == "messages" and "snap install whatsie" in missing["message"]
+    with_whatsie = [{"id": "whatsie_whatsie", "name": "WhatSie", "group": "tools", "new": False}]
+    monkeypatch.setattr(app_module.program_store, "scan", lambda: with_whatsie)
+    for spoken in ("Deine Messages", "whatsapp", "Reiter Whatsie"):
+        opened = client.post("/osone/local/tab", json={"tab": spoken}).json()
+        assert opened == {"ok": True, "message": "whatsie_whatsie wird geöffnet.", "tab": "messages", "label": "Deine Messages"}, spoken
+    monkeypatch.setattr(app_module.program_store, "scan", lambda: [{"id": "firefox", "name": "Firefox", "group": "browser", "new": False}])
     assert client.post("/osone/local/programs/start-by-name", json={"tab": "firefox"}).json()["message"] == "firefox wird geöffnet."
     assert client.post("/osone/local/programs/start-by-name", json={"tab": "Photoshop"}).json()["ok"] is False
 
