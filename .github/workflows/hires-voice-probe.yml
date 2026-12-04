@@ -1,7 +1,7 @@
 name: High-resolution voice probe
 
-# Exploratory: which German voices with 48 kHz output run on a plain CPU, and how fast.
-# Read-only: it measures and prints, it changes nothing in the repository.
+# Exploratory: which German voices run on a plain CPU, how fast, and how well a recogniser
+# understands them. Read-only: it measures and prints, it changes nothing in the repository.
 on:
   workflow_dispatch:
   push:
@@ -25,72 +25,66 @@ jobs:
         run: |
           curl -LsSf https://astral.sh/uv/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng
           mkdir -p /tmp/samples
 
-      - name: Ramona as she is now (reference for cloning and for comparing)
+      - name: Piper Ramona (the standard voice), slow as in OSone
+        continue-on-error: true
         run: |
-          curl -fsSL -o /tmp/ramona.mp3 "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/ramona/low/samples/speaker_0.mp3"
-          ffmpeg -loglevel error -y -i /tmp/ramona.mp3 -ar 16000 -ac 1 /tmp/samples/ramona-piper-16k.wav
-          ffmpeg -loglevel error -y -i /tmp/ramona.mp3 -ar 48000 -ac 1 /tmp/ramona-ref.wav
-          ls -la /tmp/samples /tmp/ramona-ref.wav
+          uv venv /tmp/piper --python 3.12
+          uv pip install --python /tmp/piper/bin/python piper-tts
+          base="https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/ramona/low"
+          curl -fsSL -o /tmp/ramona.onnx "$base/de_DE-ramona-low.onnx"
+          curl -fsSL -o /tmp/ramona.onnx.json "$base/de_DE-ramona-low.onnx.json"
+          /tmp/piper/bin/python -m piper --help | head -30 || true
+          /tmp/piper/bin/python -c 'import sys; sys.path.insert(0, "scripts/hires"); from sentences import SENTENCES; print("\n".join(SENTENCES))' > /tmp/sentences.txt
+          n=0
+          start=$(date +%s.%N)
+          while IFS= read -r line; do
+            n=$((n + 1))
+            printf '%s\n' "$line" | /tmp/piper/bin/python -m piper -m /tmp/ramona.onnx --length-scale 1.18 -f "$(printf '/tmp/samples/piper-ramona-slow-%02d.wav' "$n")"
+          done < /tmp/sentences.txt
+          echo "piper-ramona-slow: $n sentences in $(echo "$(date +%s.%N) - $start" | bc)s wall (each call loads the model)"
+          ls -la /tmp/samples | head -5
 
-      - name: Silero German, 48 kHz
+      - name: Silero Eva, 48 kHz, normal and slow
         continue-on-error: true
         run: |
           uv venv /tmp/silero --python 3.12
           uv pip install --python /tmp/silero/bin/python --index-url https://download.pytorch.org/whl/cpu torch
           uv pip install --python /tmp/silero/bin/python numpy
           curl -fsSL -o /tmp/v3_de.pt https://models.silero.ai/models/tts/de/v3_de.pt
-          ls -la /tmp/v3_de.pt
-          du -sh /tmp/silero
-          /tmp/silero/bin/python scripts/hires/probe_silero.py /tmp/samples /tmp/v3_de.pt
+          cd scripts/hires && /tmp/silero/bin/python probe_engines.py silero /tmp/samples /tmp/v3_de.pt
 
-      - name: MOSS-TTS-Nano (ONNX, CPU), set up
+      - name: Kitten TTS 2 Mini (German voices Lena and Greta)
         continue-on-error: true
         run: |
-          git clone --depth 1 https://github.com/OpenMOSS/MOSS-TTS-Nano.git /tmp/moss
-          cd /tmp/moss
-          git log -1 --format='moss-tts-nano %h %ad'
-          ls; echo "--- LICENSE"; head -n 5 LICENSE 2>/dev/null || echo "no LICENSE file"
-          echo "--- requirements"; cat requirements.txt
-          echo "--- pyproject"; head -n 60 pyproject.toml 2>/dev/null || true
-          ls assets/audio 2>/dev/null | head -40
-          uv venv .venv --python 3.12
-          uv pip install --python .venv/bin/python -r requirements.txt || true
-          uv pip install --python .venv/bin/python -e . || true
-          du -sh .venv
-          .venv/bin/python infer_onnx.py --help || true
-          .venv/bin/moss-tts-nano generate --help || true
-          .venv/bin/moss-tts-nano serve --help || true
-          grep -n "route\|@app\.\|add_api_route" app_onnx.py | head -40 || true
+          uv venv /tmp/kitten --python 3.12
+          uv pip install --python /tmp/kitten/bin/python kittenml soundfile numpy
+          du -sh /tmp/kitten
+          /tmp/kitten/bin/python -c 'import kittenml, inspect; print("kittenml", getattr(kittenml, "__version__", "?")); from kittenml import KittenTTS; print(inspect.signature(KittenTTS.generate))' || true
+          cd scripts/hires && /tmp/kitten/bin/python probe_engines.py kitten /tmp/samples
 
-      - name: MOSS-TTS-Nano speaks German with Ramona as reference
+      - name: Supertonic 3 (female presets F1 and F3, German)
         continue-on-error: true
-        working-directory: /tmp/moss
         run: |
-          text="Hallo, ich bin One. Schön, dass du da bist. Heute wird es regnerisch bei sieben Grad, nimm also lieber eine Jacke mit."
-          for n in 1 2; do
-            start=$(date +%s.%N)
-            .venv/bin/python infer_onnx.py --prompt-audio-path /tmp/ramona-ref.wav --text "$text" || true
-            end=$(date +%s.%N)
-            echo "moss run $n: $(echo "$end - $start" | bc)s wall (run 1 includes the model download)"
-          done
-          f="$(find . -name "*.wav" -newer /tmp/ramona-ref.wav -not -path "./assets/*" -not -path "./.venv/*" | head -n1)"
-          echo "output: $f"
-          test -n "$f" && cp "$f" /tmp/samples/moss-nano-ramona-48k.wav
-          du -sh models 2>/dev/null || true
+          uv venv /tmp/supertonic --python 3.12
+          uv pip install --python /tmp/supertonic/bin/python supertonic numpy
+          du -sh /tmp/supertonic
+          /tmp/supertonic/bin/python -c 'import inspect; from supertonic import TTS; print(inspect.signature(TTS.synthesize)); print(inspect.signature(TTS.__init__))' || true
+          cd scripts/hires && /tmp/supertonic/bin/python probe_engines.py supertonic /tmp/samples
 
-      - name: What a recogniser hears
+      - name: What a recogniser understands, voice by voice
         if: always()
         run: |
           uv venv /tmp/listen --python 3.12
-          uv pip install --python /tmp/listen/bin/python faster-whisper
-          /tmp/listen/bin/python scripts/hires/listen.py /tmp/samples
+          uv pip install --python /tmp/listen/bin/python faster-whisper numpy
+          ls /tmp/samples | sed 's/-[0-9][0-9]\.wav$//' | sort | uniq -c
+          /tmp/listen/bin/python scripts/hires/listen.py /tmp/samples "$PWD/scripts/hires" "$PWD/services/voice/osone_voice/speech_text.py"
 
       - name: Keep the samples with this run
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: hires-voice-samples
+          name: voice-samples
           path: /tmp/samples/*.wav
