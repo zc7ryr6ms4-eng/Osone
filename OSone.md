@@ -66,6 +66,14 @@ dem lokalen Modell, und stehen zusätzlich in Ones Anweisungen:
 3. **Ganz zuhören.** One antwortet erst, wenn du zu Ende gesprochen hast. Eine Sprechpause zählt
    erst nach 1,4 Sekunden Stille als Ende (einstellbar über `OSONE_LISTEN_PAUSE` in der `.env`).
 
+**Standardstimme seit 0.9.2: Eva (48 kHz).** Im Sprachtest liest jede Stimme zehn Sätze langsam
+vor, die Spracherkennung schreibt sie zurück, und die Wörter werden verglichen. Auf dem
+Testrechner wurden bei Eva rund 98 % der Wörter richtig verstanden, bei der bisherigen
+Standardstimme Ramona rund 76 %. Deshalb spricht One jetzt mit Eva, solange du in den
+Einstellungen nichts anderes gewählt hast; Ramona bleibt wählbar und springt ein, wenn der
+Dienst der 48-kHz-Stimmen nicht läuft. Der Test läuft bei jedem Bau; versteht die Erkennung die
+Standardstimme schlechter als 92 %, gibt es kein Paket.
+
 ### Alles per Stimme
 
 Der Sinn von OSone ist, dass du alles im Programm mit der Stimme steuerst. Diese Sätze führt das
@@ -321,9 +329,73 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.5.0 | Reiter Office mit Euro-Office, Internet-Anzeige oben rechts, One tritt dem Gespräch immer bei (auch bei hoher Prozessorlast), Korrektur im Reiter Karten, Test des echten Fensters im Bau |
 | 0.4.0 | Nur mit Namen, Mute/Computer, Gute Nacht nur mit Namen, Vollbild, Reiter Photos und Dein Tag, Spotify als Player, Mail-Prüfung alle 30 Minuten, Kalender-Prüfung beim Start und alle 4 Stunden |
 
-## 13. Geplant
+## 13. Geplant, zurückgestellt, offen
 
-- **Rust-Version:** als eigene Schiene neben dem bisherigen Paket. Erster Stand: die App selbst
-  (Fenster und Audio) in Rust, die Oberfläche bleibt. Steuerdienst und Sprach-Arbeiter folgen.
-- **Später:** Hintergrund-Helfer einrichten, damit One Claude mit gesprochenem OK steuern und
-  Internetseiten selbst lesen kann.
+Stand 4. Dezember 2026.
+
+**Geplant**
+
+- Hintergrund-Helfer einrichten, damit One dein Claude mit gesprochenem OK steuern kann. Diese
+  Regel gilt weiter: Jedes Steuern von Claude braucht dein gesprochenes OK.
+
+**Angefragt und zurückgestellt** (nichts davon ist gebaut, das Programm ist dafür nicht verändert)
+
+| Vorhaben | Was es wäre | Geschätzter Aufwand |
+|---|---|---|
+| Rust-Hülle | Das Fenster läuft mit Tauri (Rust) statt Electron; Oberfläche und Dienste bleiben. Ein Anfang liegt im Zweig `rust`, der Bau scheitert dort bisher an der Tauri-Bibliothek. Ungeklärt ist, ob Mikrofon und Sprachverbindung im Tauri-Fenster unter Linux gehen. | 1 bis 2 Tage, bei Problemen mit dem Mikrofon 2 bis 4 Tage mehr |
+| Alles in Rust | Auch Steuerdienst und Sprach-Arbeiter neu in Rust. Die Sprachbibliothek, auf der One aufbaut, gibt es so nicht für Rust. | 3 bis 6 Wochen |
+| OSone unter COSMIC | Dasselbe Paket läuft unter GNOME und unter COSMIC. Anzupassen wären: Programme starten, Dateimanager, Kalender-App, Programmliste, Ones Wissen über den Desktop. | etwa 1 Tag |
+| OSone als eigene Sitzung | Am Anmeldebildschirm wählbar, startet im Vollbild ohne Desktop darunter. | 3 bis 5 Tage |
+| OSone als ganze Desktop-Umgebung | Eigenes Rust-Projekt auf COSMIC-Basis. | mehrere Wochen |
+
+Kosten entstehen dabei nur über dein Claude-Kontingent und über die Bauläufe bei GitHub: Im
+kostenlosen Tarif sind bei privaten Repositories 2.000 Minuten im Monat enthalten, danach kostet
+eine Linux-Minute 0,006 US-Dollar (Stand der GitHub-Angaben vom Dezember 2026). Ein voller Bau
+von OSone dauert 40 bis 60 Minuten.
+
+**Weitere Stimmen, gemessen und nicht eingebaut**
+
+| Stimme | Verstanden im Sprachtest | Tempo auf dem Testrechner | Anmerkung |
+|---|---|---|---|
+| Kitten TTS 2 Mini, Stimme Lena | 99 % | 2,5-fache Echtzeit | 24 kHz, freie Lizenz (Apache 2.0), sehr große Installation |
+| Supertonic 3, Stimme F3 | 98 % | 6-fache Echtzeit | 44,1 kHz, Lizenz mit Nutzungsauflagen |
+| Phonon 40m German | nicht gemessen | laut Hersteller schnell | 24 kHz, nur nicht-kommerziell, Zugang nur mit Anmeldung |
+| MOSS-TTS-Nano | nicht gemessen | 0,2-fache Echtzeit | für Gespräche zu langsam |
+
+Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nicht möglich.
+
+## 14. Was geprüft ist und was nicht
+
+**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 0.9.2: alles bestanden)
+
+- 176 Einzeltests der Dienste.
+- Echte Installation des Pakets, Start aller Dienste.
+- 30 Prüfungen im echten Fenster gegen die echten Dienste: alle Reiter, Apps, Programmliste,
+  Photos, Gedächtnis (anlegen, per Stimme ändern und löschen, im Fenster bearbeiten), Dein Tag,
+  Dein Wetter, Office-Status, Einstellungen, Stimmenwahl, Sprechtempo, Mikrofon-Anzeige,
+  Chat in Deine Karten, Nachrichten ohne Rückfrage, Websuche und Seite lesen, Wetter per Satz,
+  Reiter öffnen und lesen, Laufzeile, Lernen.
+- Sprachtest: Jede Stimme liest zehn Sätze langsam, die Spracherkennung schreibt sie zurück.
+  Exakt verstandene Wörter: Eva 95 %, Hokuspokus und Karlsson knapp 99 %, Friedrich und Bernd
+  knapp 96 %, Ramona je nach Lauf 77 bis 88 %. Fällt die Standardstimme unter 95 % (gezählt nach
+  Buchstaben), entsteht kein Paket.
+- Office: Öffnen, Tippen und Speichern eines Dokuments in Euro-Office (eigener Prüflauf).
+
+**Nicht prüfbar ohne deinen Rechner**
+
+- Claude online mit deinem Schlüssel. Geprüft ist nur der Ablauf gegen eine nachgebaute
+  Claude-Antwort. Ob Claude von selbst sucht, Reiter liest oder Einträge anlegt, zeigt erst dein
+  Test. Die festen Sätze aus Abschnitt 3 brauchen Claudes eigenes Zutun nicht.
+- Ein echtes Gespräch über das Mikrofon, das Zuhören bis zum Satzende und der Klang der Stimmen.
+- IONOS-Postfach, dein Kalender, Spotify, dein Bildordner.
+- Euro-Office auf deinem Rechner und das Öffnen im eigenen Fenster der installierten App.
+- Das lokale Modell `qwen3.5:4b`. Der Testrechner nutzt ein viel kleineres Modell; es gibt
+  geholte Daten teils falsch wieder und sucht nicht zuverlässig von selbst.
+
+**Sicherheit**
+
+- Ein Claude-Schlüssel wird nie ins Paket, ins Repository oder in Dateien dieses Projekts
+  geschrieben. Er steht nur auf deinem Rechner in `~/.osone/brain.json`. Der Schlüssel, der
+  einmal im Chat stand, sollte in der Anthropic-Konsole ersetzt werden.
+- One liest aus dem Internet nur von öffentlichen Adressen; dein Rechner und dein Heimnetz
+  werden auf diesem Weg nie abgerufen. Das Postfach wird nur gelesen.

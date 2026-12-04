@@ -20,7 +20,9 @@ def test_local_options(monkeypatch):
     tts = sp.tts_options(speed=0.96)
     assert tts["base_url"] == "http://127.0.0.1:8000/v1"
     assert tts["response_format"] == "pcm" and tts["sample_rate"] == 22050
-    assert (tts["model"], tts["voice"], tts["speed"]) == ("speaches-ai/piper-de_DE-mls-medium", "mls", 0.96)
+    # One reads at the slow pace of the settings (rule 2), whatever speed the voice profile asks for.
+    assert (tts["model"], tts["voice"], tts["speed"]) == ("speaches-ai/piper-de_DE-mls-medium", "mls", 0.85)
+    assert sp.tts_options(operator=True, speed=0.96)["speed"] == 0.96  # the operator of the first-run interview keeps its own
     stt = sp.stt_options()
     assert stt["language"] == "de" and stt["use_realtime"] is False and stt["base_url"].startswith("http://127.0.0.1")
     # the operator falls back to One's voice unless it gets its own
@@ -62,3 +64,29 @@ def test_the_48k_voice_is_used_only_when_chosen_and_its_server_is_up(tmp_path, m
     (tmp_path / "voice.json").write_text(json.dumps({"engine": "hires", "voice": "../x"}))
     monkeypatch.setattr(LS.urllib.request, "urlopen", lambda *a, **k: Up())
     assert sp.tts_options() == standard
+
+
+def test_without_a_choice_the_best_understood_voice_speaks_when_its_server_is_up(tmp_path, monkeypatch):
+    from osone_voice import local_speech as LS
+
+    monkeypatch.setenv("OSONE_STATE_DIR", str(tmp_path))  # no voice.json: nothing chosen yet
+
+    class Up:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return b'{"ok": true}'
+
+    monkeypatch.setattr(LS.urllib.request, "urlopen", lambda *a, **k: Up())
+    sp = LS.LocalSpeech.from_env()
+    assert (sp.tts_options()["voice"], sp.tts_options()["sample_rate"], sp.tts_options()["speed"]) == ("eva_k", 48000, 0.85)
+
+    def down(*a, **k):
+        raise OSError("refused")
+
+    monkeypatch.setattr(LS.urllib.request, "urlopen", down)
+    assert sp.tts_options()["sample_rate"] != 48000  # the standard voice takes over

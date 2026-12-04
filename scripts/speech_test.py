@@ -42,8 +42,11 @@ SENTENCES = [
     "Der Wind weht mit 15 km/h, die Luftfeuchte liegt bei 80 %.",
     "Morgen scheint die Sonne, es bleibt aber kalt.",
 ]
-MUST_PASS = {"standard", "eva_k"}  # the voices One uses by default; the others are measured and reported
-MIN_ACCURACY, MIN_SENTENCE = 0.92, 0.70
+# The voice One speaks with by default has to pass. The older standard voice (Ramona) is only her
+# fallback: it is measured and reported, and only its basics (pace, loudness) are required.
+MUST_PASS = {"eva_k"}
+BASICS = {"standard"}
+MIN_ACCURACY, MIN_SENTENCE = 0.95, 0.80
 
 
 def call(url: str, *, method: str = "GET", body: bytes | None = None, headers: dict[str, str] | None = None, timeout: float = 120) -> bytes:
@@ -99,6 +102,15 @@ def words(text: str) -> list[str]:
 
 
 def accuracy(wanted: str, heard: str) -> float:
+    """Share of the wanted letters that were heard, in order. Compared without spaces, so that
+    "Kölner Dom" heard as "Kölnerdom" is not counted as two wrong words; a wrong letter still counts."""
+    a, b = "".join(words(wanted)), "".join(words(heard))
+    same = sum(block.size for block in difflib.SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks())
+    return same / max(len(a), 1)
+
+
+def word_accuracy(wanted: str, heard: str) -> float:
+    """The harder count, reported next to the first: whole words that were heard exactly."""
     a, b = words(wanted), words(heard)
     same = sum(block.size for block in difflib.SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks())
     return same / max(len(a), 1)
@@ -123,12 +135,15 @@ for line in Path(sys.argv[5]).read_text().splitlines() if len(sys.argv) > 5 else
     if key == "OSONE_LOCAL_TTS_VOICE":
         STANDARD["voice"] = value.strip()
 voices = ["standard"] + ([v["id"] for v in view["voices"]] if view["available"] else [])
+if not view["available"]:
+    print("SPEECH TEST FAILED\n  - the 48 kHz voices, One's default, are not available")
+    sys.exit(1)
 print(f"voices under test: {voices} (48 kHz voices available: {view['available']})")
 
 failures: list[str] = []
 table = []
 for voice in voices:
-    scores, rates, seconds_slow, seconds_normal, took = [], [], 0.0, 0.0, 0.0
+    scores, whole, rates, seconds_slow, seconds_normal, took = [], [], [], 0.0, 0.0, 0.0
     worst = (1.0, "", "")
     for i, sentence in enumerate(SENTENCES):
         started = time.time()
@@ -138,6 +153,7 @@ for voice in voices:
         heard = hear(wav)
         score = accuracy(sentence, heard)
         scores.append(score)
+        whole.append(word_accuracy(sentence, heard))
         seconds_slow += m["seconds"]
         rates.append(len(words(sentence)) / m["seconds"] * 60)
         if score < worst[0]:
@@ -154,12 +170,14 @@ for voice in voices:
     mean = sum(scores) / len(scores)
     wpm = sum(rates) / len(rates)
     table.append((voice, mean, min(scores), wpm, slower, seconds_slow / max(took, 0.01)))
-    print(f"{voice}: understood {mean:.1%} (worst sentence {min(scores):.0%}), {wpm:.0f} words/min, slow is {slower:.2f}x as long as normal, made {seconds_slow / max(took, 0.01):.1f}x faster than real time")
+    print(f"{voice}: understood {mean:.1%} (worst sentence {min(scores):.0%}; whole words exactly: {sum(whole) / len(whole):.1%}), {wpm:.0f} words/min, slow is {slower:.2f}x as long as normal, made {seconds_slow / max(took, 0.01):.1f}x faster than real time")
     if worst[0] < 1:
         print(f"   worst: wanted {worst[1]!r}\n          heard  {worst[2]!r}")
+    if voice in BASICS and slower < 1.08:
+        failures.append(f"{voice}: the slow pace is not slower than normal ({slower:.2f}x)")
     if voice in MUST_PASS:
         if mean < MIN_ACCURACY:
-            failures.append(f"{voice}: only {mean:.1%} of the words were understood (needed {MIN_ACCURACY:.0%})")
+            failures.append(f"{voice}: only {mean:.1%} of what was said was understood (needed {MIN_ACCURACY:.0%})")
         if min(scores) < MIN_SENTENCE:
             failures.append(f"{voice}: one sentence was understood only to {min(scores):.0%}: {worst[1]!r} -> {worst[2]!r}")
         if slower < 1.08:

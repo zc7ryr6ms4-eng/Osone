@@ -257,7 +257,7 @@ try {
     await page.getByRole("button", { name: "Einstellungen" }).click();
     const voices = page.locator(".osone-settings .osone-voices");
     await voices.getByText("Stimme von One").waitFor({ timeout: 8000 });
-    const rows = await voices.locator(".osone-voice-row").count();
+    const rows = await voices.locator(".osone-voice-row:not(.osone-voice-pace)").count();
     if (rows !== 6) throw new Error(`expected the standard voice and five 48 kHz voices, saw ${rows} rows`);
     if (!(await voices.locator(".osone-voice-row").nth(1).textContent())?.includes("48 kHz")) throw new Error("48 kHz is not shown");
     await voices.getByLabel(/Eva/).click();
@@ -412,15 +412,20 @@ try {
     await go("Gedächtnis");
     const card = page.locator(".osone-paper-card", { hasText: "Probe vor dem Bearbeiten" }).first();
     await card.getByRole("button", { name: "Bearbeiten" }).click();
-    await page.getByLabel("Eintrag bearbeiten").fill("Probe nach dem Bearbeiten");
-    await page.getByRole("button", { name: "Speichern" }).click();
-    await page.getByText("Probe nach dem Bearbeiten").first().waitFor({ timeout: 8000 });
+    const form = page.locator(".osone-memory-edit");
+    await form.getByLabel("Eintrag bearbeiten").fill("Probe nach dem Bearbeiten");
+    await form.getByRole("button", { name: "Speichern" }).click();
+    // Saved means: the edit field closes by itself and the card shows the new text.
+    await form.waitFor({ state: "detached", timeout: 8000 }).catch(() => {
+      throw new Error("the edit field stayed open after saving");
+    });
+    await page.locator(".osone-paper-card", { hasText: "Probe nach dem Bearbeiten" }).first().waitFor({ timeout: 8000 });
     const now = await memories();
     if (!now.includes("Probe nach dem Bearbeiten") || now.includes("Probe vor dem Bearbeiten")) throw new Error(`stored: ${JSON.stringify(now).slice(0, 200)}`);
-    if (await page.getByLabel("Eintrag bearbeiten").count()) throw new Error("the edit field stayed open after saving");
+    if (await page.getByText("Konnte nicht gespeichert werden").count()) throw new Error("the window says saving failed");
   });
   await check("Einstellungen: the reading pace is slow by rule and can be changed; lessons are listed", async () => {
-    await page.getByRole("button", { name: "Einstellungen" }).click();
+    if (!(await page.locator(".osone-settings").count())) await page.getByRole("button", { name: "Einstellungen" }).click();
     const pace = page.locator("#osone-pace");
     await pace.waitFor({ timeout: 8000 });
     if ((await pace.inputValue()) !== "slow") throw new Error(`pace is ${await pace.inputValue()}`);

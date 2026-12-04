@@ -73,6 +73,17 @@ def test_weather_for_the_chosen_place_and_for_a_named_one(app_module, client, mo
     assert named["place"]["name"] == "Köln" and "latitude=50.94" in asked[-1]
     assert client.get("/osone/local/weather", params={"place": "Nirgendwo"}).json()["ok"] is False
 
+    tries = []
+
+    def flaky(url, timeout=15.0):
+        tries.append(url)
+        if len(tries) == 1:
+            raise OSError("handshake timed out")
+        return url, "application/json", FORECAST
+
+    monkeypatch.setattr(app_module.web, "_get", flaky)
+    assert client.get("/osone/local/weather").json()["ok"] and len(tries) == 2  # one dropped connection is tried again
+
     def offline(url, timeout=15.0):
         raise OSError("offline")
 

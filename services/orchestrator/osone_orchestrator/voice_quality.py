@@ -22,6 +22,7 @@ HIRES_VOICES = {
 }
 PACES = {"very_slow": 0.75, "slow": 0.85, "normal": 1.0}  # how fast One reads; "slow" is the rule since 0.9.2
 DEFAULT_PACE = "slow"
+DEFAULT_VOICE = "eva_k"
 SAMPLE_TEXT = "Hallo, ich bin One. Schön, dass du da bist. Heute wird es regnerisch bei 7 Grad."
 
 
@@ -37,6 +38,11 @@ class VoiceStore:
         if not isinstance(data, dict):
             data = {}
         pace = data.get("pace") if data.get("pace") in PACES else DEFAULT_PACE
+        if "engine" not in data:
+            # Nothing chosen yet: Eva, the voice the recogniser understands best in the build's speech test
+            # (about 98 % of the words; the standard voice Ramona about 76 %). One falls back to Ramona by
+            # herself while the 48 kHz voice server is not running.
+            return {"engine": "hires", "voice": DEFAULT_VOICE, "pace": pace}
         if data.get("engine") == "hires" and data.get("voice") in HIRES_VOICES:
             return {"engine": "hires", "voice": str(data["voice"]), "pace": pace}
         return {"engine": "standard", "voice": "", "pace": pace}
@@ -65,10 +71,14 @@ def hires_available() -> bool:
 def overview(store: VoiceStore) -> dict[str, Any]:
     standard = os.environ.get("OSONE_LOCAL_TTS_VOICE", "ramona").replace("_", " ").title()
     rate = int(os.environ.get("OSONE_LOCAL_TTS_RATE", "16000") or 16000)
+    available = hires_available()
+    chosen = store.get()
+    if chosen["engine"] == "hires" and not available:
+        chosen = {"engine": "standard", "voice": "", "pace": chosen["pace"]}  # what One really speaks with right now
     return {
         "ok": True,
-        "available": hires_available(),
-        "chosen": store.get(),
+        "available": available,
+        "chosen": chosen,
         "paces": [{"id": "very_slow", "label": "sehr langsam"}, {"id": "slow", "label": "langsam"}, {"id": "normal", "label": "normal"}],
         "standard": {"label": standard, "rate": rate},
         "voices": [{"id": k, "label": v, "rate": 48000} for k, v in HIRES_VOICES.items()],

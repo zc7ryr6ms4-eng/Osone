@@ -54,6 +54,12 @@ def _spoken(n: int) -> str:
     return word + "s" if word.endswith("ein") and abs(n) % 100 == 1 else word
 
 
+def _ordinal(n: int) -> str:
+    """'dritten', 'zwölften', 'einunddreißigsten' (the form after "am")."""
+    special = {1: "ersten", 3: "dritten", 7: "siebten", 8: "achten"}
+    return special.get(n) or number_words(n) + ("ten" if n < 20 else "sten")
+
+
 def _year_or_number(m: re.Match[str]) -> str:
     digits = m.group(0)
     n = int(digits)
@@ -76,8 +82,16 @@ def for_speech(text: str) -> str:
     text = re.sub(r"\s*\n+\s*", " ", text)
     for pattern, spoken in _ABBREVIATIONS:
         text = re.sub(pattern, spoken, text, flags=re.I)
+    text = re.sub(r"\b(\d{1,2})\.(\d{2})\s?Uhr\b", r"\1:\2 Uhr", text)  # 14.30 Uhr is a time, not a number
     text = re.sub(r"\b(\d{1,2}):(\d{2})(?:\s?Uhr)?\b", lambda m: f"{_spoken(int(m.group(1)))} Uhr" + (f" {_spoken(int(m.group(2)))}" if int(m.group(2)) else ""), text)
     text = re.sub(r"(?<=\d)\.(?=\d{3}\b)", "", text)  # 12.500 -> 12500
+    text = re.sub(  # dates: 3.12.2026 -> dritten zwölften 2026
+        r"\b([0-3]?\d)\.([01]?\d)\.(\d{4})?",
+        lambda m: f"{_ordinal(int(m.group(1)))} {_ordinal(int(m.group(2)))} {m.group(3) or ''}" if 0 < int(m.group(1)) < 32 and 0 < int(m.group(2)) < 13 else m.group(0),
+        text,
+    )
+    text = re.sub(r"(\d+)[.,](\d{2})\s?(?:Euro\b|€)", r"\1 Euro \2", text)  # 14,30 € -> vierzehn Euro dreißig
+    text = re.sub(r"(\d+)\.(\d+)", lambda m: f"{m.group(1)} Punkt {' '.join(m.group(2))}", text)  # 26.04 -> … Punkt null vier
     for pattern, spoken in _UNITS:
         text = re.sub(pattern, f" {spoken} " if not spoken.startswith(" ") else spoken, text)
     text = re.sub(r"(\d+),(\d+)", lambda m: f"{_spoken(int(m.group(1)))} Komma {' '.join(_spoken(int(d)) for d in m.group(2))}", text)
