@@ -73,7 +73,7 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 75
     permissions:
       contents: write   # publishes the rolling "latest" release on main
     steps:
