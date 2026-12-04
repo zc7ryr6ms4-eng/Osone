@@ -63,44 +63,6 @@ elif ENGINE == "supertonic":
             return wav
 
         run(f"supertonic-{voice.lower()}", rate, speak)
-elif ENGINE == "pocket":
-    # Pocket TTS, German, with a voice taken from a reference recording (argv[3]) on this machine.
-    import inspect
-
-    import pocket_tts
-    from pocket_tts import TTSModel
-
-    print("pocket_tts", getattr(pocket_tts, "__version__", "?"), "| load_model", inspect.signature(TTSModel.load_model))
-    reference = sys.argv[3]
-    for variant in sys.argv[4:] or ["german"]:
-        try:
-            started = time.time()
-            model = TTSModel.load_model(language=variant)
-            print(f"pocket-{variant}: model loaded in {time.time() - started:.1f}s, {model.sample_rate} Hz")
-            started = time.time()
-            voice = model.get_state_for_audio_prompt(reference)
-            print(f"pocket-{variant}: voice taken from the reference in {time.time() - started:.1f}s")
-            try:
-                from pocket_tts import export_model_state
-
-                export_model_state(voice, f"/tmp/pocket-{variant}.safetensors")
-                started = time.time()
-                voice = model.get_state_for_audio_prompt(f"/tmp/pocket-{variant}.safetensors")
-                import os
-
-                print(f"pocket-{variant}: stored voice is {os.path.getsize(f'/tmp/pocket-{variant}.safetensors') / 1e6:.1f} MB, reloads in {time.time() - started:.2f}s")
-            except Exception as exc:  # noqa: BLE001
-                print(f"pocket-{variant}: storing the voice failed: {exc!r}")
-            if hasattr(model, "generate_audio_stream"):
-                started = time.time()
-                first = next(iter(model.generate_audio_stream(voice, SENTENCES[0])))
-                print(f"pocket-{variant}: streaming, first piece after {time.time() - started:.2f}s ({len(first) / model.sample_rate:.2f}s of sound)")
-            run(f"pocket-{variant}", int(model.sample_rate), lambda text, m=model, v=voice: m.generate_audio(v, text).detach().cpu().numpy())
-        except Exception as exc:  # noqa: BLE001 - report and go on with the next variant
-            import traceback
-
-            print(f"pocket-{variant}: FAILED: {exc!r}")
-            traceback.print_exc()
 elif ENGINE == "silero":
     import torch
 
