@@ -56,9 +56,7 @@ def reading_speed() -> float:
 def hires_choice() -> str | None:
     """The 48 kHz voice chosen in the settings, when that voice server is up; otherwise None."""
     chosen = _voice_choice()
-    if "engine" not in chosen:
-        # Nothing chosen yet: the voice the recogniser understands best in the build's speech test.
-        chosen = {"engine": "hires", "voice": DEFAULT_HIRES_VOICE}
+    # Nothing chosen yet: the standard voice speaks (Eva from Piper since 0.9.3, the user's decision).
     if chosen.get("engine") != "hires" or chosen.get("voice") not in HIRES_VOICES:
         return None
     try:
@@ -86,8 +84,8 @@ class LocalSpeech:
 
     @classmethod
     def from_env(cls) -> LocalSpeech:
-        tts_model = _env("OSONE_LOCAL_TTS_MODEL", "speaches-ai/piper-de_DE-ramona-low")
-        tts_voice = _env("OSONE_LOCAL_TTS_VOICE", "ramona")
+        tts_model = _env("OSONE_LOCAL_TTS_MODEL", "speaches-ai/piper-de_DE-eva_k-x_low")
+        tts_voice = _env("OSONE_LOCAL_TTS_VOICE", "eva_k")
         tts_rate = int(_env("OSONE_LOCAL_TTS_RATE", "16000"))
         return cls(
             enabled=_env("OSONE_SPEECH", "fish").lower() == "local",

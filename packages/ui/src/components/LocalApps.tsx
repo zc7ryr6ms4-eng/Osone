@@ -410,9 +410,9 @@ interface VoiceView {
 
 const SAMPLE_VOICES: VoiceView = {
   available: true,
-  chosen: { engine: "hires", voice: "eva_k", pace: "slow" },
+  chosen: { engine: "standard", voice: "", pace: "slow" },
   paces: [{ id: "very_slow", label: "sehr langsam" }, { id: "slow", label: "langsam" }, { id: "normal", label: "normal" }],
-  standard: { label: "Ramona", rate: 16000 },
+  standard: { label: "Eva", rate: 16000 },
   voices: ["Eva", "Hokuspokus", "Karlsson", "Friedrich", "Bernd"].map((label, i) => ({
     id: ["eva_k", "hokuspokus", "karlsson", "friedrich", "bernd_ungerer"][i],
     label,

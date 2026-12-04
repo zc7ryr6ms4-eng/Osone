@@ -377,10 +377,15 @@ def test_voice_choice_is_stored_and_only_known_voices_are_taken(tmp_path, monkey
     from osone_orchestrator import voice_quality as V
 
     store = V.VoiceStore(tmp_path)
-    # Nothing chosen yet: the best understood voice, read slowly.
-    assert store.get() == {"engine": "hires", "voice": "eva_k", "pace": "slow"}
+    # Nothing chosen yet: the standard voice (Eva from Piper since 0.9.3), read slowly.
+    assert store.get() == {"engine": "standard", "voice": "", "pace": "slow"}
+    monkeypatch.delenv("OSONE_LOCAL_TTS_VOICE", raising=False)
+    monkeypatch.setattr(V, "hires_available", lambda: True)
+    assert V.overview(store)["chosen"]["engine"] == "standard" and V.overview(store)["standard"]["label"] == "Eva"
+    assert V.standard_label("thorsten_emotional") == "Thorsten Emotional"
+    store.set("hires", "eva_k")
     monkeypatch.setattr(V, "hires_available", lambda: False)
-    assert V.overview(store)["chosen"] == {"engine": "standard", "voice": "", "pace": "slow"}  # its server is down: Ramona speaks
+    assert V.overview(store)["chosen"] == {"engine": "standard", "voice": "", "pace": "slow"}  # its server is down: the standard voice speaks
     monkeypatch.setattr(V, "hires_available", lambda: True)
     assert V.overview(store)["chosen"]["voice"] == "eva_k"
     assert store.set("standard", "") == {"engine": "standard", "voice": "", "pace": "slow"}
@@ -396,7 +401,7 @@ def test_voice_choice_is_stored_and_only_known_voices_are_taken(tmp_path, monkey
         store.set("anders", "")
     assert store.set("standard", "", "slow") == {"engine": "standard", "voice": "", "pace": "slow"}
     (tmp_path / "voice.json").write_text("kaputt")
-    assert store.get()["engine"] == "hires"  # unreadable counts as not chosen
+    assert store.get()["engine"] == "standard"  # unreadable counts as not chosen
 
     monkeypatch.setattr(V, "hires_available", lambda: False)
     view = V.overview(store)

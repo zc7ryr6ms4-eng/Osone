@@ -138,7 +138,9 @@ jobs:
           grep -q '^OSONE_LOCAL_LLM_URL=http://127.0.0.1:11435' "$prefix/.env"
           test -d "$prefix/ollama/models"
           grep -q '^OSONE_SPEECH=local' "$prefix/.env"
-          grep -q '^OSONE_LOCAL_TTS_VOICE=ramona' "$prefix/.env"
+          grep -q '^OSONE_LOCAL_TTS_VOICE=eva_k' "$prefix/.env"
+          grep -q '^OSONE_LOCAL_TTS_MODEL=speaches-ai/piper-de_DE-eva_k-x_low' "$prefix/.env"
+          grep -q '^OSONE_LOCAL_TTS_RATE=16000' "$prefix/.env"
           curl -fsS http://127.0.0.1:11435/api/version
           curl -fsS http://127.0.0.1:8000/health
           curl -fsS http://127.0.0.1:7880
