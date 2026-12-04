@@ -682,6 +682,7 @@ TABS: dict[str, tuple[str, str]] = {
     "karten": ("surface", "made_just_now"),
     "post": ("surface", "inbox_cascade"),
     "messages": ("program", "whatsie"),
+    "musik": ("music", "spotify"),
     "gedaechtnis": ("surface", "memory"),
     "photos": ("surface", "her_computer"),
     "apps": ("surface", "connectors"),
@@ -690,7 +691,7 @@ TABS: dict[str, tuple[str, str]] = {
 }
 TAB_LABELS = {
     "reden": "Reden", "start": "Start", "tag": "Dein Tag", "wetter": "Dein Wetter", "schwarm": "Schwarm",
-    "karten": "Deine Karten", "post": "Post", "messages": "Deine Messages", "gedaechtnis": "Gedächtnis", "photos": "Deine Photos", "apps": "Apps",
+    "karten": "Deine Karten", "post": "Post", "messages": "Deine Messages", "musik": "Meine Musik", "gedaechtnis": "Gedächtnis", "photos": "Deine Photos", "apps": "Apps",
     "office": "Office", "browser": "Browser",
 }  # fmt: skip
 _TAB_ALIASES = {
@@ -700,6 +701,7 @@ _TAB_ALIASES = {
     "deine photos": "photos", "fotos": "photos", "bilder": "photos", "deine fotos": "photos", "programme": "apps",
     "dokumente": "office", "euro-office": "office", "internet": "browser", "gespräch": "reden", "home": "start",
     "swarm": "schwarm", "deine messages": "messages", "whatsapp": "messages", "whatsie": "messages", "messenger": "messages",
+    "meine musik": "musik", "deine musik": "musik", "music": "musik", "spotify": "musik",
 }  # fmt: skip
 
 
@@ -731,6 +733,10 @@ async def local_tab_open(req: TabRequest) -> dict[str, Any]:
             return {"ok": False, "tab": key, "label": TAB_LABELS[key], "message": MESSAGES_MISSING}
         started = await asyncio.to_thread(local_apps.start_program, hit["id"])
         return {**started, "tab": key, "label": TAB_LABELS[key]}
+    if kind == "music":
+        # "Meine Musik" is the Spotify program on this computer; the window stays where it is.
+        opened = await asyncio.to_thread(local_apps.music, "open")
+        return {"ok": bool(opened.get("ok")), "message": str(opened.get("message", "")), "tab": key, "label": TAB_LABELS[key]}
     if kind == "surface":
         if key == "post":
             await _fetch_local_inbox(12, show=True)  # the Post tab shows the mailbox, like a click on it
@@ -808,6 +814,10 @@ async def tab_text(key: str) -> str:
         return "Deine Karten shows this very conversation as text."
     if key == "browser":
         return "Browser: you cannot see the page that is open there; use read_page with an address to read a page."
+    if key == "musik":
+        now = await asyncio.to_thread(local_apps.music_status)
+        playing = " – ".join(str(now.get(k)) for k in ("artist", "title") if now.get(k))
+        return "Meine Musik opens the Spotify program on this computer. " + (f"Right now: {playing}." if playing else "Nothing is playing right now.")
     if key == "messages":
         return "Deine Messages opens the program Whatsie (WhatsApp) in its own window. You cannot read or send messages there."
     return f"{TAB_LABELS[key]} shows nothing you need to read."

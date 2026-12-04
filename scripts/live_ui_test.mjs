@@ -216,7 +216,7 @@ try {
     await page.locator(".osone-settings").getByRole("button", { name: "Schließen" }).click();
   });
   await check("Tab bar: the order asked for, without Mein Ubuntu and Stimme", async () => {
-    const want = "Reden|Start|Dein Tag|Dein Wetter|Schwarm|Deine Karten|Post|Deine Messages|Gedächtnis|Deine Photos|Apps|Office|Browser";
+    const want = "Reden|Start|Dein Tag|Dein Wetter|Schwarm|Deine Karten|Post|Deine Messages|Meine Musik|Gedächtnis|Deine Photos|Apps|Office|Browser";
     const got = (await page.locator("nav.osone-dock button").allTextContents()).join("|");
     if (got !== want) throw new Error(`order is ${got}`);
   });
@@ -226,6 +226,14 @@ try {
     await page.locator(".osone-activity", { hasText: /Whatsie ist auf diesem Rechner nicht installiert/ }).waitFor({ timeout: 8000 });
     const asked = await (await api("POST", "/osone/local/tab", { tab: "WhatsApp" })).json();
     if (asked.ok !== false || asked.tab !== "messages" || !/snap install whatsie/.test(asked.message)) throw new Error(JSON.stringify(asked));
+  });
+  await check("Meine Musik: the tab asks for Spotify and says plainly when it is not installed", async () => {
+    await page.locator("nav.osone-dock").getByRole("button", { name: "Meine Musik", exact: true }).click();
+    await page.locator(".osone-activity", { hasText: /Spotify ist auf diesem Rechner nicht installiert/ }).waitFor({ timeout: 15_000 });
+    const asked = await (await api("POST", "/osone/local/tab", { tab: "Meine Musik" })).json();
+    if (asked.ok !== false || asked.tab !== "musik") throw new Error(JSON.stringify(asked));
+    const read = await (await api("GET", "/osone/local/tab/read?tab=musik")).json();
+    if (!read.ok || !/Spotify/.test(read.text)) throw new Error(JSON.stringify(read));
   });
   await check("Corner: day, time and the weather stand together and the weather loads by itself", async () => {
     await go("Start");

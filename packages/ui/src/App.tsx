@@ -840,7 +840,7 @@ export function App({ config }: { config: OsoneConfig }) {
   }, [live.officeAsked]);
   // "Wetter": now and the next days. `#preview=weather` shows it with sample data.
   const [weatherOpen, setWeatherOpen] = useState(() => window.location.hash.includes("preview=weather"));
-  // "Deine Messages" starts Whatsie; what happened is shown in the running line for a few seconds.
+  // "Deine Messages" starts Whatsie and "Meine Musik" Spotify; what happened is shown in the running line for a few seconds.
   const [dockNote, setDockNote] = useState("");
   useEffect(() => {
     if (!dockNote) return;
@@ -1016,10 +1016,10 @@ export function App({ config }: { config: OsoneConfig }) {
           }}
           browserOpen={Boolean(live.browserUrl)}
           weatherOpen={weatherOpen}
-          onMessages={() => {
+          onProgram={(tab) => {
             sound.tap();
-            setDockNote("Whatsie wird geöffnet …");
-            void live.localApi("POST", "tab", { tab: "messages" }).then((r) => setDockNote(r ? String(r.message ?? "") : "OSone antwortet gerade nicht."));
+            setDockNote(tab === "musik" ? "Spotify wird geöffnet …" : "Whatsie wird geöffnet …");
+            void live.localApi("POST", "tab", { tab }).then((r) => setDockNote(r ? String(r.message ?? "") : "OSone antwortet gerade nicht."));
           }}
           onWeather={() => {
             sound.tap();
