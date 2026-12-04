@@ -246,8 +246,8 @@ def test_the_rules_and_the_program_are_part_of_what_every_model_is_told():
     assert "by talking to you" in PROGRAM_GUIDE
     names = [t["name"] for t in claude_tools()]
     assert names == ["web_search", "read_page", "weather", "read_tab", "open_tab", "start_program", "remember", "change_memory", "learn", "forget_memory"]
-    # A small local model never gets the tools that alter or remove stored entries.
-    assert [t["function"]["name"] for t in local_tools()] == [n for n in names if n not in ("change_memory", "forget_memory")]
+    # A small local model gets few tools, and never one that alters or removes stored entries.
+    assert [t["function"]["name"] for t in local_tools()] == ["web_search", "read_page", "weather", "read_tab", "remember"]
     assert claude_tools()[7]["input_schema"]["required"] == ["old", "new"]
 
 
