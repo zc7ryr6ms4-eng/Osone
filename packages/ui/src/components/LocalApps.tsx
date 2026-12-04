@@ -495,6 +495,7 @@ export function VoiceQuality({ api, load, preview = false }: { api: LocalApi; lo
           ))}
         </select>
       </div>
+      <div className="osone-settings-note">Das Sprechtempo gilt für die High-Res-Stimmen. Eva · Standard liest in ihrem eigenen Tempo.</div>
       {!view.available && <div className="osone-settings-note">Die High-Res-Stimmen sind auf diesem Rechner nicht eingerichtet oder laufen gerade nicht.</div>}
       {note && <div className="osone-settings-note" role="status">{note}</div>}
     </div>
