@@ -68,7 +68,10 @@ try {
     const broken = await page.getByText("Diese Ansicht hat einen Fehler").count();
     if (broken) fail(`tab ${tab}: ${await page.locator("code").first().textContent()}`);
   };
+  // "Deine Messages" and "Meine Musik" start a program instead of showing a view; they have checks of their own below.
+  const PROGRAM_TABS = ["Deine Messages", "Meine Musik"];
   for (const tab of tabs) {
+    if (PROGRAM_TABS.includes(tab)) continue;
     await go(tab).catch((e) => fail(`tab ${tab}: ${String(e).slice(0, 200)}`));
     if (tab === "Browser") await tabButton("Browser").click(); // close it again
   }
