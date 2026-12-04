@@ -103,16 +103,17 @@ def claude_tools() -> list[dict[str, Any]]:
     return [{"name": n, "description": d, "input_schema": _schema(args)} for n, d, args in _LOOKUPS]
 
 
-# A small local model calls tools it should not. So it never gets the two that alter or remove what is
-# stored; those stay with the spoken commands ("Ändere im Gedächtnis …", "Vergiss …"), which are exact.
-_NOT_FOR_LOCAL = {"change_memory", "forget_memory"}
+# A small local model gets few tools: every tool description lengthens what it has to read before each
+# answer, and it calls tools it should not. Everything else stays with the spoken commands ("Zeig mir …",
+# "Starte …", "Ändere im Gedächtnis …", "Vergiss …", "In Zukunft …"), which the program carries out exactly.
+_FOR_LOCAL = ("web_search", "read_page", "weather", "read_tab", "remember")
 
 
 def local_tools() -> list[dict[str, Any]]:
     return [
         {"type": "function", "function": {"name": n, "description": d, "parameters": _schema(args)}}
         for n, d, args in _LOOKUPS
-        if n not in _NOT_FOR_LOCAL
+        if n in _FOR_LOCAL
     ]
 
 
@@ -277,7 +278,8 @@ class Brain:
         """One streaming chat call to the Ollama server on this computer: the words, and last, if the
         model wants to look something up, the list of lookups."""
         if self._local_http is None:
-            self._local_http = httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=3.0))
+            # Long: a small computer may need minutes for a long answer, and One waits for the whole of it.
+            self._local_http = httpx.AsyncClient(timeout=httpx.Timeout(300.0, connect=3.0))
         body = local_request(self.settings, self._persona, messages, note, memory)
         if tools and not self._no_local_tools:
             body["tools"] = local_tools()
