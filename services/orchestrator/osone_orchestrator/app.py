@@ -20,7 +20,7 @@ import urllib.error
 import urllib.request
 import uuid
 from datetime import datetime
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -29,7 +29,7 @@ import websockets
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
 from livekit import api
 from pydantic import BaseModel, Field
 
@@ -37,7 +37,7 @@ from .brain_settings import BrainSettingsStore, public_view, check_claude
 from .bus import StateHub
 from .cards import CanvasPayload, validate_cards
 from .composio_client import ComposioClient
-from . import local_apps, office, voice_quality, weather, web
+from . import eleven, local_apps, office, voice_quality, weather, web
 from .director import MEMORY_THRESHOLD, JevDirector
 from .pills import match_pill
 from .store import CONNECTOR_POLICIES, DEFAULT_PROFILE, MEMORY_CATEGORIES, OsoneStore
@@ -62,6 +62,7 @@ brain_store = BrainSettingsStore(STATE_DIR)
 mail_store = local_apps.MailStore(STATE_DIR)
 program_store = local_apps.ProgramStore(STATE_DIR)
 voice_store = voice_quality.VoiceStore(STATE_DIR)
+eleven_store = eleven.ElevenStore(STATE_DIR)
 place_store = weather.PlaceStore(STATE_DIR)
 photo_store = local_apps.PhotoStore(STATE_DIR)
 THUMB_DIR = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "osone" / "thumbs"
@@ -237,6 +238,21 @@ class VoiceChoice(BaseModel):
     engine: str
     voice: str = ""
     pace: str = ""
+
+
+class ElevenSettings(BaseModel):
+    key: str | None = None
+    voice_id: str | None = None
+    voice_name: str | None = None
+    model: str | None = None
+
+
+class SpeechRequest(BaseModel):
+    input: str = Field(max_length=8000)
+    voice: str = ""
+    model: str = ""
+    response_format: str = "pcm"
+    speed: float = 1.0
 
 
 class PlaceChoice(BaseModel):
@@ -878,7 +894,107 @@ async def local_page(url: str) -> dict[str, Any]:
 @app.get("/osone/local/voice", dependencies=authed)
 async def local_voice() -> dict[str, Any]:
     """The voices One can speak with on this computer and which one is chosen."""
-    return await asyncio.to_thread(voice_quality.overview, voice_store)
+    view = await asyncio.to_thread(voice_quality.overview, voice_store)
+    return {**view, "eleven": {**eleven_store.public(), "problem": _eleven_last["problem"]}}
+
+
+# ------------------------------------------------------------------ ElevenLabs: an online voice from the user's own account
+_eleven_last = {"problem": ""}  # why ElevenLabs could not speak the last time; shown in the settings
+
+
+def _local_pcm(text: str) -> bytes:
+    """The same sentence from a voice on this computer, at ElevenLabs' rate: One is never left without a voice."""
+    if voice_quality.hires_available():
+        try:
+            pcm = voice_quality._post(f"{voice_quality.HIRES_URL}/v1/audio/speech", {"input": text, "voice": voice_quality.DEFAULT_VOICE, "response_format": "pcm", "speed": 0.85}, 120)
+            return eleven.resample(pcm, 48000)
+        except OSError:
+            pass
+    try:
+        rate = int(os.environ.get("OSONE_LOCAL_TTS_RATE", "16000") or 16000)
+        body = {
+            "input": text,
+            "model": os.environ.get("OSONE_LOCAL_TTS_MODEL", "speaches-ai/piper-de_DE-ramona-low"),
+            "voice": os.environ.get("OSONE_LOCAL_TTS_VOICE", "ramona"),
+            "response_format": "pcm",
+            "speed": 0.85,
+        }
+        return eleven.resample(voice_quality._post(f"{voice_quality.SPEECH_URL}/v1/audio/speech", body, 120), rate)
+    except (OSError, ValueError):
+        return b""
+
+
+def _eleven_pcm(text: str) -> Iterator[bytes]:
+    """ElevenLabs' samples as they arrive; the local voice instead when ElevenLabs cannot speak."""
+    try:
+        stream = eleven.speak(eleven_store.read(), text)
+        _eleven_last["problem"] = ""
+    except eleven.ElevenError as exc:
+        _eleven_last["problem"] = str(exc)
+        log.warning("ElevenLabs could not speak (%s); a local voice speaks instead", exc)
+        yield _local_pcm(text)
+        return
+    yield from stream
+
+
+@app.get("/osone/local/eleven", dependencies=authed)
+async def local_eleven() -> dict[str, Any]:
+    return {"ok": True, **eleven_store.public(), "problem": _eleven_last["problem"]}
+
+
+@app.put("/osone/local/eleven", dependencies=authed)
+async def local_eleven_set(req: ElevenSettings) -> dict[str, Any]:
+    """Store the key, the voice or the model. A new key is tried against ElevenLabs before it is kept."""
+    if req.key is not None and req.key.strip():
+        try:
+            async with going_online():
+                await asyncio.to_thread(eleven.voices, req.key.strip())
+        except eleven.ElevenError as exc:
+            return {"ok": False, "message": str(exc), **eleven_store.public()}
+    try:
+        eleven_store.write(key=req.key if req.key and req.key.strip() else None, voice_id=req.voice_id, voice_name=req.voice_name, model=req.model)
+    except ValueError:
+        raise HTTPException(400, "Diese Angabe passt nicht.") from None
+    _eleven_last["problem"] = ""
+    return {"ok": True, **eleven_store.public()}
+
+
+@app.delete("/osone/local/eleven", dependencies=authed)
+async def local_eleven_remove() -> dict[str, Any]:
+    eleven_store.remove()
+    if voice_store.get()["engine"] == "eleven":
+        voice_store.set("standard", "")
+    return {"ok": True, **eleven_store.public()}
+
+
+@app.get("/osone/local/eleven/voices", dependencies=authed)
+async def local_eleven_voices() -> dict[str, Any]:
+    """The voices and speech models of the user's ElevenLabs account. Goes online."""
+    key = eleven_store.read()["key"]
+    try:
+        async with going_online():
+            found = await asyncio.to_thread(eleven.voices, key)
+            try:
+                kinds = await asyncio.to_thread(eleven.models, key)
+            except eleven.ElevenError:
+                kinds = []  # the voices are what matters; the model stays as it is
+    except eleven.ElevenError as exc:
+        return {"ok": False, "message": str(exc), "voices": [], "models": []}
+    return {"ok": True, "voices": found, "models": kinds}
+
+
+@app.post("/osone/eleven/v1/audio/speech", dependencies=authed)
+async def eleven_speech(req: SpeechRequest) -> StreamingResponse:
+    """What One's voice worker calls when the ElevenLabs voice is chosen. The text goes online to ElevenLabs."""
+
+    async def chunks() -> AsyncIterator[bytes]:
+        async with going_online():
+            it = _eleven_pcm(req.input)
+            while (piece := await asyncio.to_thread(next, it, None)) is not None:
+                if piece:
+                    yield piece
+
+    return StreamingResponse(chunks(), media_type="audio/pcm")
 
 
 @app.put("/osone/local/voice", dependencies=authed)
@@ -887,12 +1003,21 @@ async def local_voice_choose(req: VoiceChoice) -> dict[str, Any]:
         voice_store.set(req.engine.strip(), req.voice.strip(), req.pace.strip())
     except ValueError:
         raise HTTPException(400, "Diese Stimme gibt es nicht.") from None
-    return await asyncio.to_thread(voice_quality.overview, voice_store)
+    view = await asyncio.to_thread(voice_quality.overview, voice_store)
+    return {**view, "eleven": {**eleven_store.public(), "problem": _eleven_last["problem"]}}
 
 
 @app.get("/osone/local/voice/sample", dependencies=authed)
 async def local_voice_sample(voice: str = "standard") -> Response:
     speed = voice_quality.PACES[voice_store.get()["pace"]]
+    if voice == "eleven":
+        try:
+            async with going_online():
+                stream = await asyncio.to_thread(eleven.speak, eleven_store.read(), voice_quality.SAMPLE_TEXT)
+                pcm = await asyncio.to_thread(lambda: b"".join(stream))
+        except eleven.ElevenError as exc:
+            raise HTTPException(503, str(exc)) from None
+        return Response(voice_quality.wav_bytes(pcm, eleven.RATE), media_type="audio/wav")
     data = await asyncio.to_thread(voice_quality.sample, voice, speed)
     if data is None:
         raise HTTPException(503, "Diese Stimme ist gerade nicht bereit.")
