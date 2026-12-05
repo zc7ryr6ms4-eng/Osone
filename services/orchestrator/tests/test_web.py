@@ -76,3 +76,26 @@ def test_addresses_with_umlauts_are_encoded_before_the_request():
     assert W.ascii_url("https://de.wikipedia.org/wiki/K%C3%B6lner_Dom?a=1&b=ü#x") == "https://de.wikipedia.org/wiki/K%C3%B6lner_Dom?a=1&b=%C3%BC"
     assert W.ascii_url("https://müller.example/weg") == "https://xn--mller-kva.example/weg"
     assert W.ascii_url("http://example.org:8080/a b") == "http://example.org:8080/a%20b"
+
+
+def test_the_connection_goes_only_to_the_address_that_was_checked(monkeypatch):
+    """DNS rebinding: a name that is public for the check and this computer for the connection gets nowhere."""
+    answers = iter(["93.184.216.34", "127.0.0.1"])
+    monkeypatch.setattr(W.socket, "getaddrinfo", lambda host, port, *a, **k: [(2, 1, 6, "", (next(answers), port))])
+    monkeypatch.setattr(W.urllib.request, "getproxies", lambda: {})
+    reached = []
+    monkeypatch.setattr(W.socket, "create_connection", lambda addr, *a, **k: reached.append(addr) or (_ for _ in ()).throw(OSError("no network in tests")))
+    with pytest.raises(OSError):
+        W._get("http://rebind.example/")
+    assert reached == []  # the second answer (this computer) was refused before any connection
+    # A name that stays public is connected by its checked number, never by a new lookup of the name.
+    monkeypatch.setattr(W.socket, "getaddrinfo", lambda host, port, *a, **k: [(2, 1, 6, "", ("93.184.216.34", port))])
+    with pytest.raises(OSError):
+        W._get("http://example.org/")
+    assert reached == [("93.184.216.34", 80)]
+
+
+@pytest.mark.parametrize("ip", ["127.0.0.1", "10.0.0.7", "192.168.1.5", "169.254.169.254", "::1", "fe80::1%eth0", "::ffff:127.0.0.1", "::ffff:192.168.1.5", "0.0.0.0", "kein-ip"])
+def test_addresses_of_this_computer_and_the_local_network_are_not_public(ip):
+    assert W.is_public(ip) is False
+    assert W.is_public("93.184.216.34") is True and W.is_public("2606:4700:4700::1111") is True
