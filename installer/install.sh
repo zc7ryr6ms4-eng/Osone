@@ -307,7 +307,12 @@ print(new[0] if new else guess if guess in now else (now[0] if now else ""))
     LIVEKIT_BIN="$PREFIX/livekit/livekit-server"
     if [[ ! -x "$LIVEKIT_BIN" ]]; then
       mkdir -p "$PREFIX/livekit"
-      tag="$(curl -fsSL https://api.github.com/repos/livekit/livekit/releases/latest | python3 -c 'import json, sys; print(json.load(sys.stdin)["tag_name"])' || true)"
+      tag="$(curl -fsSL https://api.github.com/repos/livekit/livekit/releases/latest 2>/dev/null | python3 -c 'import json, sys; print(json.load(sys.stdin)["tag_name"])' 2>/dev/null || true)"
+      if [[ -z "$tag" ]]; then
+        # GitHub's API turns anonymous callers away at times (error 403). The releases page itself says where
+        # "latest" points to, without that limit.
+        tag="$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/livekit/livekit/releases/latest 2>/dev/null | sed -n 's#.*/releases/tag/##p' || true)"
+      fi
       if [[ -n "$tag" ]]; then
         echo "Lade LiveKit-Server $tag …"
         curl -fsSL "https://github.com/livekit/livekit/releases/download/$tag/livekit_${tag#v}_linux_amd64.tar.gz" \
