@@ -400,19 +400,7 @@ export function AppsSurface({
 
 /* ---- Voice quality: the standard voice or a 48 kHz voice ---- */
 
-interface ElevenView {
-  configured: boolean;
-  key_hint: string;
-  voice_id: string;
-  voice_name: string;
-  model: string;
-  ready: boolean;
-  rate: number;
-  problem?: string;
-}
-
 interface VoiceView {
-  eleven?: ElevenView;
   available: boolean;
   chosen: { engine: string; voice: string; pace?: string };
   paces?: { id: string; label: string }[];
@@ -451,7 +439,6 @@ export function VoiceQuality({ api, load, preview = false }: { api: LocalApi; lo
   const rows = [
     { engine: "standard", id: "", label: `${view.standard.label} · Standard`, rate: view.standard.rate, ready: true },
     ...view.voices.map((v) => ({ engine: "hires", id: v.id, label: `${v.label} · High-Res`, rate: v.rate, ready: view.available })),
-    ...(view.eleven?.ready ? [{ engine: "eleven", id: "", label: `${view.eleven.voice_name || "Stimme"} · ElevenLabs (online)`, rate: view.eleven.rate, ready: true }] : []),
   ];
   const choose = async (engine: string, voice: string, pace = view.chosen.pace ?? "slow") => {
     if (preview) return;
@@ -482,8 +469,8 @@ export function VoiceQuality({ api, load, preview = false }: { api: LocalApi; lo
     <div className="osone-settings-section osone-voices">
       <div className="osone-settings-label">Stimme von One</div>
       {rows.map((row) => {
-        const key = row.engine === "hires" ? row.id : row.engine;
-        const checked = view.chosen.engine === row.engine && (row.engine !== "hires" || view.chosen.voice === row.id);
+        const key = row.engine === "standard" ? "standard" : row.id;
+        const checked = view.chosen.engine === row.engine && (row.engine === "standard" || view.chosen.voice === row.id);
         return (
           <div className="osone-voice-row" key={key}>
             <label>
@@ -510,103 +497,6 @@ export function VoiceQuality({ api, load, preview = false }: { api: LocalApi; lo
       </div>
       {!view.available && <div className="osone-settings-note">Die High-Res-Stimmen sind auf diesem Rechner nicht eingerichtet oder laufen gerade nicht.</div>}
       {note && <div className="osone-settings-note" role="status">{note}</div>}
-      {view.eleven && <ElevenVoice api={api} eleven={view.eleven} preview={preview} onChange={(eleven) => setView((v) => (v ? { ...v, eleven } : v))} />}
-    </div>
-  );
-}
-
-/** Settings: an online voice from the user's own ElevenLabs account. The key is stored on this computer only. */
-function ElevenVoice({ api, eleven, preview, onChange }: { api: LocalApi; eleven: ElevenView; preview: boolean; onChange: (e: ElevenView) => void }) {
-  const [key, setKey] = useState("");
-  const [note, setNote] = useState("");
-  const [voices, setVoices] = useState<{ id: string; name: string; category: string }[]>([]);
-  const [models, setModels] = useState<{ id: string; name: string }[]>([]);
-  const configured = eleven.configured;
-
-  useEffect(() => {
-    if (preview || !configured) return;
-    void api("GET", "eleven/voices").then((r) => {
-      if (r?.ok) {
-        setVoices((r.voices as { id: string; name: string; category: string }[]) ?? []);
-        setModels((r.models as { id: string; name: string }[]) ?? []);
-      } else setNote(r ? String(r.message ?? "") : "OSone antwortet gerade nicht.");
-    });
-  }, [api, preview, configured]);
-
-  const store = async (body: Record<string, unknown>, done: string) => {
-    if (preview) return;
-    setNote("");
-    const r = await api("PUT", "eleven", body);
-    if (!r) return setNote("OSone antwortet gerade nicht.");
-    onChange(r as unknown as ElevenView);
-    setNote(r.ok ? done : String(r.message ?? "Konnte nicht gespeichert werden."));
-    if (r.ok) setKey("");
-  };
-  const remove = async () => {
-    if (preview) return;
-    const r = await api("DELETE", "eleven");
-    if (r) onChange(r as unknown as ElevenView);
-    setVoices([]);
-    setModels([]);
-    setNote(r ? "Der Schlüssel wurde von diesem Rechner entfernt." : "OSone antwortet gerade nicht.");
-  };
-
-  return (
-    <div className="osone-eleven">
-      <div className="osone-settings-label">ElevenLabs (online)</div>
-      <div className="osone-settings-note">
-        One kann mit einer Stimme aus deinem ElevenLabs-Konto sprechen. Dafür geht der Text jeder Antwort an ElevenLabs und zählt dort gegen dein Kontingent.
-        Der Schlüssel bleibt auf diesem Rechner. Ohne Internet spricht One mit einer lokalen Stimme.
-      </div>
-      <div className="osone-eleven-form">
-        <label>
-          API-Schlüssel {configured && <small>gespeichert ({eleven.key_hint})</small>}
-          <input type="password" autoComplete="off" value={key} placeholder={configured ? "neuen Schlüssel eintragen" : "sk_…"} onChange={(e) => setKey(e.target.value)} />
-        </label>
-        <div>
-          <button type="button" disabled={preview || key.trim().length < 12} onClick={() => void store({ key }, "Schlüssel gespeichert. Wähle jetzt die Stimme.")}>
-            Schlüssel speichern
-          </button>
-          {configured && (
-            <button type="button" disabled={preview} onClick={() => void remove()}>
-              Schlüssel entfernen
-            </button>
-          )}
-        </div>
-        {configured && (
-          <label>
-            Stimme aus deinem Konto
-            <select
-              id="osone-eleven-voice"
-              value={eleven.voice_id}
-              onChange={(e) => void store({ voice_id: e.target.value, voice_name: voices.find((v) => v.id === e.target.value)?.name ?? "" }, "Stimme gespeichert. Wähle sie oben unter „Stimme von One“.")}
-            >
-              <option value="">bitte wählen</option>
-              {eleven.voice_id && !voices.some((v) => v.id === eleven.voice_id) && <option value={eleven.voice_id}>{eleven.voice_name || eleven.voice_id}</option>}
-              {voices.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.name}
-                  {v.category && v.category !== "premade" ? " (deine)" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {configured && models.length > 0 && (
-          <label>
-            Sprachmodell von ElevenLabs
-            <select id="osone-eleven-model" value={eleven.model} onChange={(e) => void store({ model: e.target.value }, "Sprachmodell gespeichert.")}>
-              {!models.some((m) => m.id === eleven.model) && <option value={eleven.model}>{eleven.model}</option>}
-              {models.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-      </div>
-      {(note || eleven.problem) && <div className="osone-settings-note" role="status">{note || `Letzter Versuch: ${eleven.problem} One hat mit einer lokalen Stimme gesprochen.`}</div>}
     </div>
   );
 }

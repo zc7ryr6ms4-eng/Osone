@@ -284,15 +284,6 @@ try {
     if (stored.chosen.voice !== "eva_k") throw new Error(`stored: ${JSON.stringify(stored.chosen)}`);
     const sample = await api("GET", "/osone/local/voice/sample?voice=eva_k");
     if (!sample.ok || (await sample.arrayBuffer()).byteLength < 48000) throw new Error("no sample from the chosen voice");
-    // 0.9.6: ElevenLabs. A made-up key is tried against the real service and has to be refused in plain words.
-    const eleven = voices.locator(".osone-eleven");
-    await eleven.getByText("ElevenLabs (online)", { exact: true }).waitFor({ timeout: 8000 });
-    await eleven.getByLabel(/API-Schlüssel/).fill("sk_osone_test_kein_echter_schluessel");
-    await eleven.getByRole("button", { name: "Schlüssel speichern" }).click();
-    await eleven.getByText(/nimmt den Schlüssel nicht an|nicht erreichbar|antwortet mit Fehler/).waitFor({ timeout: 30_000 });
-    console.log("   ElevenLabs said:", await eleven.locator("[role=status]").innerText());
-    const elevenState = await (await api("GET", "/osone/local/eleven")).json();
-    if (elevenState.configured) throw new Error("a refused key was stored");
     await voices.getByLabel(/Standard/).click();
     await page.waitForTimeout(800);
     if ((await (await api("GET", "/osone/local/voice")).json()).chosen.engine !== "standard") throw new Error("going back to the standard voice failed");

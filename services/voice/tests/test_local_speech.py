@@ -90,28 +90,3 @@ def test_without_a_choice_the_best_understood_voice_speaks_when_its_server_is_up
 
     monkeypatch.setattr(LS.urllib.request, "urlopen", down)
     assert sp.tts_options()["sample_rate"] != 48000  # the standard voice takes over
-
-
-def test_the_elevenlabs_voice_goes_through_the_orchestrator_on_this_computer(tmp_path, monkeypatch):
-    import json
-
-    from osone_voice import local_speech as LS
-
-    monkeypatch.setenv("OSONE_STATE_DIR", str(tmp_path))
-    monkeypatch.setenv("OSONE_CLIENT_TOKEN", "test-token")
-    monkeypatch.delenv("ORCHESTRATOR_URL", raising=False)
-
-    def down(*a, **k):
-        raise OSError("refused")
-
-    monkeypatch.setattr(LS.urllib.request, "urlopen", down)
-    (tmp_path / "voice.json").write_text(json.dumps({"engine": "eleven", "voice": "", "pace": "slow"}))
-    sp = LS.LocalSpeech.from_env()
-    assert sp.tts_options()["base_url"].endswith(":8000/v1")  # chosen, but no key stored: the standard voice
-    (tmp_path / "eleven.json").write_text(json.dumps({"key": "sk_test_0123456789abcdef", "voice_id": "JBFqnCBsd6RMkjVDRZzb"}))
-    tts = sp.tts_options()
-    assert (tts["base_url"], tts["api_key"], tts["sample_rate"], tts["response_format"]) == ("http://127.0.0.1:8787/osone/eleven/v1", "test-token", 24000, "pcm")
-    assert "sk_test" not in json.dumps(tts)  # the worker never holds the ElevenLabs key
-    assert sp.tts_options(operator=True)["base_url"].endswith(":8000/v1")
-    (tmp_path / "voice.json").write_text(json.dumps({"engine": "standard", "voice": ""}))
-    assert sp.tts_options()["base_url"].endswith(":8000/v1")
