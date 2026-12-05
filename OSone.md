@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 0.9.6 · 5. Dezember 2026
+Stand: Version 0.9.7 · 5. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch, läuft mit lokaler KI auf deinem Rechner und kann
@@ -23,7 +23,7 @@ liegt im privaten GitHub-Repo `zc7ryr6ms4-eng/Osone`.
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_0.9.6_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_0.9.7_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -51,6 +51,14 @@ Weckwort ist nicht nötig.
 
 Da One auf alles reagiert, was sie hört, antwortet sie auch auf Gespräche im Raum oder den
 Fernseher. Dafür ist der Mikro-Schalter da.
+
+### Nur Spracheingabe (seit 0.9.7)
+
+One hört dir über das Mikrofon zu und antwortet als **Text im Fenster** (im Reiter Reden und in
+Deine Karten). Sie spricht ihre Antworten nicht mehr vor. Alle Sprachbefehle funktionieren wie
+bisher; die Laufzeile oben zeigt, was One gerade tut. Wer die Stimme wieder möchte: Einstellungen
+→ „Sprachausgabe" → „One spricht ihre Antworten" anhaken. Das gilt ab dem nächsten Gespräch (Mikro
+aus und wieder an). Die Stimmenliste darunter gilt nur bei eingeschalteter Sprachausgabe.
 
 ### Die drei festen Sprechregeln (seit 0.9.2)
 
@@ -332,6 +340,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.7.0 | Apps: alle Programme des Rechners nach Gruppen mit OSone-Symbol als Startknopf, neue Programme werden bei jedem Start erkannt und markiert; Einstellungen: Ursprung und Dank an Nick Vasilescu |
 | 0.9.0 | High-Res-Stimmen mit 48 kHz (Silero) zur Wahl in den Einstellungen, mit Hörprobe; Ramona bleibt Standard und Rückfall |
 | 0.9.1 | Internet ohne Nachfrage; One sucht selbst im Web und liest Seiten (Claude online und lokales Modell); „Such im Internet nach …" liefert eine gesprochene Antwort; One trägt Bleibendes selbst ins Gedächtnis ein |
+| 0.9.7 | Nur Spracheingabe: One hört über das Mikrofon zu und antwortet als Text im Fenster; die Sprachausgabe lässt sich in den Einstellungen wieder einschalten |
 | 0.9.6 | Zurück zur alten Stimmenliste: Eva (48 kHz) ist die Stimme von One, dazu Hokuspokus, Karlsson, Friedrich und Bernd (48 kHz) und Ramona (16 kHz) als Rückfall; die eigene Stimme aus 0.9.4 und alles dazu (Dienst, Programmteile, erzeugte Stimme) wird beim Update entfernt; ElevenLabs ist nicht eingebaut |
 | 0.9.5 | (nicht veröffentlicht) |
 | 0.9.4 | Eigene Stimme aus einer Aufnahme (in 0.9.6 wieder entfernt) |

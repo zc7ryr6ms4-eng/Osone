@@ -401,6 +401,7 @@ export function AppsSurface({
 /* ---- Voice quality: the standard voice or a 48 kHz voice ---- */
 
 interface VoiceView {
+  speak?: boolean;
   available: boolean;
   chosen: { engine: string; voice: string; pace?: string };
   paces?: { id: string; label: string }[];
@@ -467,6 +468,27 @@ export function VoiceQuality({ api, load, preview = false }: { api: LocalApi; lo
 
   return (
     <div className="osone-settings-section osone-voices">
+      <div className="osone-settings-label">Sprachausgabe</div>
+      <label className="osone-speak-switch">
+        <input
+          type="checkbox"
+          checked={view.speak === true}
+          onChange={(e) => {
+            if (preview) return;
+            const speak = e.target.checked;
+            setView({ ...view, speak }); // shown at once; taken back if it cannot be stored
+            void api("PUT", "voice/output", { speak }).then((r) => {
+              if (r?.ok) setNote("Gespeichert. Gilt ab dem nächsten Gespräch (Mikro aus und wieder an).");
+              else {
+                setView((v) => (v ? { ...v, speak: !speak } : v));
+                setNote("Konnte nicht gespeichert werden.");
+              }
+            });
+          }}
+        />
+        One spricht ihre Antworten
+      </label>
+      <div className="osone-settings-note">Aus: One hört dir über das Mikrofon zu und antwortet als Text im Fenster. Die Stimmen unten gelten nur bei eingeschalteter Sprachausgabe.</div>
       <div className="osone-settings-label">Stimme von One</div>
       {rows.map((row) => {
         const key = row.engine === "standard" ? "standard" : row.id;

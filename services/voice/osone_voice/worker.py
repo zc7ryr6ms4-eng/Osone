@@ -25,7 +25,7 @@ from .brain import Brain
 from .bus import Bus, Phase
 from .config import Settings, Voice, voices
 from .hermes import HermesRuns, new_session_id, voice_llm
-from .local_speech import listen_pause, LocalSpeech
+from .local_speech import listen_pause, speak_aloud, LocalSpeech
 from .jev import Jev
 from .onboarding import Dossier, OperatorAgent
 from .orchestrator_client import OrchestratorClient
@@ -123,6 +123,8 @@ async def entrypoint(ctx: JobContext) -> None:
     brain = Brain("drama3")
     engines: list[TurnEngine] = []
 
+    # Speech output can be switched off in the settings: One then listens to the microphone and answers as text.
+    aloud = speak_aloud() if SPEECH.enabled else True
     session = AgentSession(
         vad=ctx.proc.userdata["vad"],
         stt=SPEECH.stt() if SPEECH.enabled else fishaudio.STT(),
@@ -150,6 +152,7 @@ async def entrypoint(ctx: JobContext) -> None:
             brain=brain,
             bus=bus,
             tts=make_tts(voice),
+            aloud=aloud,
             voice_key=voice.key,
             orch=orch,
             user_name=profile.get("name", ""),
@@ -210,7 +213,10 @@ async def entrypoint(ctx: JobContext) -> None:
     await session.start(
         agent=agent,
         room=ctx.room,
-        room_options=room_io.RoomOptions(text_input=room_io.TextInputOptions(text_input_cb=on_text_input)),
+        room_options=room_io.RoomOptions(
+            text_input=room_io.TextInputOptions(text_input_cb=on_text_input),
+            **({} if aloud else {"audio_output": False}),  # no sound track at all when she is not to speak
+        ),
     )
 
 

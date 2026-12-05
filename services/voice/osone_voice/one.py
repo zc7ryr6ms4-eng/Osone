@@ -38,8 +38,10 @@ class OneAgent(Agent):
         voice_key: str,
         orch: OrchestratorClient | None = None,
         user_name: str = "",
+        aloud: bool = True,
     ) -> None:
         super().__init__(instructions="(persona lives in osone_voice.brain)", tts=tts)
+        self._aloud = aloud  # False: the answer is shown as text in the window and not spoken
         self._engine = engine
         self._brain = brain
         self._bus = bus
@@ -277,6 +279,13 @@ class OneAgent(Agent):
         finally:
             if online:
                 await self._orch.local("POST", "online", json={"active": False})
+        if not self._aloud:
+            # Speech output is off: the answer goes to the window as she wrote it (numbers stay numbers).
+            written = answer.strip()
+            if written:
+                await self._doing("One antwortet")
+                yield written
+            return
         spoken = for_speech(answer)
         if spoken:
             await self._doing("One spricht")
