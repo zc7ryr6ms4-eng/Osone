@@ -383,7 +383,15 @@ try {
       });
       await local.locator("#osone-local-voice-text").fill("Noch ein Satz.");
       await local.getByRole("button", { name: "Text sprechen" }).click();
-      await page.waitForFunction((old) => document.querySelector(".osone-local-voice-player audio")?.getAttribute("src") !== old, src, { timeout: 15_000 });
+      // The player is taken away while the new sound is being made: wait until it is back with another address.
+      await page.waitForFunction(
+        (old) => {
+          const now = document.querySelector(".osone-local-voice-player audio")?.getAttribute("src");
+          return Boolean(now) && now !== old;
+        },
+        src,
+        { timeout: 15_000 },
+      );
       const freed = await page.evaluate((u) => window.__osoneFreed.includes(u), src);
       if (!freed) throw new Error("the replaced sound was not freed");
       asked.length = 0;
