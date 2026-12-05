@@ -401,6 +401,22 @@ try {
     await until("the entry was not removed", async () => !(await memories()).some((m) => m.includes("Rex")));
     await answer();
   });
+  await check("Gedächtnis by voice: a backup is made, and restoring happens only after the spoken yes", async () => {
+    const overview = async () => (await api("GET", "/osone/local/backup")).json();
+    let answer = await tell("Sichere dein Gedächtnis");
+    await until("no backup was made", async () => (await overview()).backups.some((b) => b.kind === "voice"));
+    const made = (await overview()).backups.length;
+    console.log("   One:", (await answer()).slice(0, 140));
+    await (await api("POST", "/osone/memories", { category: "places", summary: "Nur bis zum gesprochenen Ja" })).json();
+    answer = await tell("Stell die letzte Sicherung wieder her");
+    console.log("   One:", (await answer()).slice(0, 160));
+    if (!(await memories()).includes("Nur bis zum gesprochenen Ja")) throw new Error("the memory was restored before the yes");
+    if ((await overview()).backups.some((b) => b.kind === "before-restore") || (await overview()).backups.length < made) throw new Error("something was restored before the yes");
+    answer = await tell("Ja");
+    await until("the yes did not restore the backup", async () => !(await memories()).includes("Nur bis zum gesprochenen Ja"), 30_000);
+    await answer();
+    if (!(await overview()).backups.some((b) => b.kind === "before-restore")) throw new Error("today's state was not backed up before restoring");
+  });
   await check("One learns by voice: a lesson is stored and handed to her from then on", async () => {
     const answer = await tell("Ab jetzt antwortest du mir immer in höchstens zwei Sätzen");
     await until("the lesson was not stored", async () => (await (await api("GET", "/osone/local/lessons")).json()).items.some((l) => /zwei Sätzen/.test(l.text)));
@@ -454,6 +470,54 @@ try {
     const now = await memories();
     if (!now.includes("Probe nach dem Bearbeiten") || now.includes("Probe vor dem Bearbeiten")) throw new Error(`stored: ${JSON.stringify(now).slice(0, 200)}`);
     if (await page.getByText("Konnte nicht gespeichert werden").count()) throw new Error("the window says saving failed");
+  });
+  await check("Gedächtnis: the memory is backed up and restored from the window, and restoring asks first", async () => {
+    const overview = async () => (await api("GET", "/osone/local/backup")).json();
+    const had = (await overview()).backups.length;
+    await go("Gedächtnis");
+    await page.getByRole("button", { name: "Sicherung", exact: true }).click();
+    const card = page.locator(".osone-backup");
+    await card.getByText(/Zuletzt gesichert|Noch nicht gesichert/).waitFor({ timeout: 8000 });
+    await card.getByRole("button", { name: "Jetzt sichern" }).click();
+    await card.getByText("Gesichert.").waitFor({ timeout: 10_000 });
+    const after = await overview();
+    if (after.backups.length <= had || after.last.kind !== "manual") throw new Error(`backups: ${had} -> ${after.backups.length}, last ${after.last?.kind}`);
+    const before = after.backups.filter((b) => b.kind === "before-restore").length;
+    if (!/^Zuletzt gesichert: Heute, \d\d:\d\d$/.test((await card.locator("h3").first().textContent()) ?? "")) throw new Error(`headline: ${await card.locator("h3").first().textContent()}`);
+    // The backup holds the memory and never the mail access or the key.
+    const text = await (await import("node:fs/promises")).readFile(`${process.env.HOME}/OSone-Sicherung/${after.last.id}.json`, "utf8");
+    if (!text.includes("Probe nach dem Bearbeiten")) throw new Error("the backup file does not hold the memory");
+    if (/password|api_key|sk-ant-/i.test(text)) throw new Error("the backup file holds a secret");
+    // An entry made after the backup is gone after restoring it; "Abbrechen" changes nothing.
+    await (await api("POST", "/osone/memories", { category: "places", summary: "Nur bis zum Wiederherstellen" })).json();
+    await page.locator(".osone-paper-card", { hasText: "Nur bis zum Wiederherstellen" }).first().waitFor({ timeout: 8000 });
+    const ask = page.locator(".osone-backup-ask");
+    await card.getByRole("button", { name: "Wiederherstellen…" }).first().click();
+    await ask.getByText(/zurückholen\?/).waitFor({ timeout: 5000 });
+    await ask.getByRole("button", { name: "Abbrechen" }).click();
+    await ask.waitFor({ state: "detached", timeout: 5000 });
+    if (!(await memories()).includes("Nur bis zum Wiederherstellen")) throw new Error("Abbrechen changed the memory");
+    await card.getByRole("button", { name: "Wiederherstellen…" }).first().click();
+    await ask.getByRole("button", { name: "Wiederherstellen", exact: true }).click();
+    await card.getByText(/^Wiederhergestellt/).waitFor({ timeout: 10_000 });
+    await until("the entry made after the backup is still there", async () => !(await memories()).includes("Nur bis zum Wiederherstellen"));
+    if (!(await memories()).includes("Probe nach dem Bearbeiten")) throw new Error("the backed-up entry is missing after restoring");
+    await page.locator(".osone-paper-card", { hasText: "Nur bis zum Wiederherstellen" }).first().waitFor({ state: "detached", timeout: 8000 });
+    const restored = await overview();
+    if (restored.backups.filter((b) => b.kind === "before-restore").length !== before + 1) throw new Error("today's state was not backed up before restoring");
+    // The folder: a place outside the home folder is refused with the reason; the daily backup can be switched.
+    await card.getByRole("button", { name: "Ändern…" }).click();
+    await card.getByLabel("Ordner").fill("/etc/osone");
+    await card.getByRole("button", { name: "Übernehmen" }).click();
+    await card.getByText(/persönlichen Ordner/).waitFor({ timeout: 8000 });
+    await card.getByRole("button", { name: "Abbrechen" }).click();
+    if ((await overview()).dir !== "~/OSone-Sicherung") throw new Error("the refused folder was stored");
+    await card.getByLabel(/Täglich automatisch sichern/).click();
+    await until("the daily backup was not switched off", async () => (await overview()).auto === false);
+    await card.getByLabel(/Täglich automatisch sichern/).click();
+    await until("the daily backup was not switched on again", async () => (await overview()).auto === true);
+    await page.getByRole("button", { name: "Sicherung", exact: true }).click();
+    if (await card.count()) throw new Error("the backup card did not close");
   });
   await check("Einstellungen: the reading pace is slow by rule and can be changed; lessons are listed", async () => {
     if (!(await page.locator(".osone-settings").count())) await page.getByRole("button", { name: "Einstellungen" }).click();

@@ -1,0 +1,147 @@
+"""Backing up One's memory by voice: the sentences, the question first, and only a spoken yes restores."""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import datetime
+
+import pytest
+from osone_voice import backup_voice as V
+from osone_voice.memory import parse_forget, parse_remember
+from osone_voice.one import OneAgent
+
+NOW = datetime(2026, 12, 5, 21, 0).timestamp()
+TODAY, YESTERDAY, OLDER = datetime(2026, 12, 5, 3, 0).timestamp(), datetime(2026, 12, 4, 18, 42).timestamp(), datetime(2026, 11, 3, 3, 0).timestamp()
+
+
+@pytest.mark.parametrize(
+    ("said", "means"),
+    [
+        ("Sichere dein Gedächtnis", ("make", "")),
+        ("One, sichere bitte dein Gedächtnis.", ("make", "")),
+        ("Mach eine Sicherung", ("make", "")),
+        ("Erstelle bitte ein Backup vom Gedächtnis", ("make", "")),
+        ("Kannst du dein Gedächtnis sichern?", ("make", "")),
+        ("Wann wurde zuletzt gesichert?", ("when", "")),
+        ("Wann war die letzte Sicherung?", ("when", "")),
+        ("Gibt es eine Sicherung von deinem Gedächtnis?", ("when", "")),
+        ("Stell die letzte Sicherung wieder her", ("restore", "latest")),
+        ("Hol die Sicherung von gestern zurück", ("restore", "yesterday")),
+        ("Stelle dein Gedächtnis von gestern wieder her", ("restore", "yesterday")),
+        ("Kannst du das Backup wiederherstellen?", ("restore", "latest")),
+        ("Bist du sicher?", None),
+        ("Das ist sicher ein schöner Tag", None),
+        ("Merk dir, dass ich die Sicherung am Sonntag prüfe", None),
+        ("Öffne den Reiter Gedächtnis", None),
+        ("Wie ist das Wetter?", None),
+        ("", None),
+    ],
+)
+def test_the_sentences_one_understands(said, means):
+    assert V.parse_backup(said) == means
+
+
+def test_backup_sentences_are_not_taken_for_remembering_or_forgetting():
+    for said in ("Sichere dein Gedächtnis", "Stell die letzte Sicherung wieder her", "Wann wurde zuletzt gesichert?"):
+        assert parse_remember(said) is None and parse_forget(said) is None
+
+
+@pytest.mark.parametrize("said", ["Ja", "ja bitte", "Ja, mach das.", "Okay", "Genau", "Jawohl!", "Mach das"])
+def test_a_clear_yes(said):
+    assert V.is_yes(said) is True
+
+
+@pytest.mark.parametrize("said", ["Nein", "Ja, nein, lieber nicht", "Jahreszeiten sind schön", "", "Vielleicht", "Was ist das Wetter", "Ja aber erzähl mir vorher noch was über den Stand von gestern bitte"])
+def test_everything_else_is_not_a_yes(said):
+    assert V.is_yes(said) is False
+
+
+def test_times_are_said_the_way_people_say_them():
+    assert V.spoken_when(TODAY, NOW) == "heute um 03:00 Uhr"
+    assert V.spoken_when(YESTERDAY, NOW) == "gestern um 18:42 Uhr"
+    assert V.spoken_when(OLDER, NOW) == "am 3. November um 03:00 Uhr"
+    assert V.entries(1) == "1 Eintrag" and V.entries(3) == "3 Einträge" and V.entries(None) == "0 Einträge"
+    backups = [{"id": "a", "created_at": TODAY}, {"id": "b", "created_at": YESTERDAY}]
+    assert V.pick(backups, "latest", NOW)["id"] == "a" and V.pick(backups, "yesterday", NOW)["id"] == "b"
+    assert V.pick(backups[:1], "yesterday", NOW) is None and V.pick([], "latest", NOW) is None
+
+
+class Orch:
+    def __init__(self):
+        self.calls: list[tuple[str, str]] = []
+        self.backups = [{"id": "gedaechtnis-2026-12-05_030000", "created_at": TODAY, "memories": 2}]
+        self.fail = False
+
+    async def local(self, method, path, *, json=None, params=None):
+        self.calls.append((method, path))
+        if path == "activity":
+            return {"ok": True}
+        if self.fail:
+            return {"ok": False, "message": "Diese Sicherung gibt es nicht."}
+        if method == "GET":
+            return {"auto": True, "dir": "~/OSone-Sicherung", "backups": self.backups, "today": {"memories": 3}}
+        if path == "backup":
+            return {"ok": True, "backup": {"memories": 3}, "dir": "~/OSone-Sicherung"}
+        return {"ok": True, "restored": self.backups[0]}
+
+
+def agent() -> tuple[OneAgent, Orch]:
+    a = OneAgent.__new__(OneAgent)
+    a._orch = Orch()
+    return a, a._orch
+
+
+def did(orch: Orch) -> list[tuple[str, str]]:
+    return [c for c in orch.calls if c[1] != "activity"]
+
+
+def test_backing_up_and_asking_when():
+    a, orch = agent()
+    note = asyncio.run(a._backup_command("Sichere dein Gedächtnis"))
+    assert "just backed up" in note and "3 Einträge" in note and did(orch) == [("POST", "backup")]
+    note = asyncio.run(a._backup_command("Wann wurde zuletzt gesichert?"))
+    assert "last backed up" in note and "03:00 Uhr" in note and "2 Einträge" in note
+    orch.backups = []
+    assert "no backup of your memory yet" in asyncio.run(a._backup_command("Wann war die letzte Sicherung?"))
+    assert asyncio.run(a._backup_command("Wie geht es dir?")) is None
+
+
+def test_restoring_needs_the_spoken_yes():
+    a, orch = agent()
+    note = asyncio.run(a._backup_command("Stell die letzte Sicherung wieder her"))
+    assert "Nothing has been restored yet" in note and "Soll ich den Stand von" in note and "3 Einträge durch 2 Einträge" in note
+    assert did(orch) == [("GET", "backup")]  # asked only; nothing was changed
+    note = asyncio.run(a._backup_command("Ja, mach das"))
+    assert "brought your memory back" in note and did(orch)[-1] == ("POST", "backup/gedaechtnis-2026-12-05_030000/restore")
+    # The yes is used up: a second "Ja" restores nothing.
+    assert asyncio.run(a._backup_command("Ja")) is None and len(did(orch)) == 2
+
+
+def test_no_or_anything_else_restores_nothing():
+    a, orch = agent()
+    asyncio.run(a._backup_command("Stell die letzte Sicherung wieder her"))
+    assert "nothing was restored" in asyncio.run(a._backup_command("Nein, lieber nicht"))
+    assert asyncio.run(a._backup_command("Ja")) is None  # the question is gone with the no
+    asyncio.run(a._backup_command("Hol die Sicherung zurück"))
+    assert asyncio.run(a._backup_command("Wie wird das Wetter?")) is None  # another sentence drops the question
+    assert asyncio.run(a._backup_command("Ja")) is None
+    assert [c for c in did(orch) if c[0] == "POST"] == []
+
+
+def test_a_yes_that_comes_too_late_restores_nothing(monkeypatch):
+    a, orch = agent()
+    asyncio.run(a._backup_command("Stell die letzte Sicherung wieder her"))
+    a._restore_pending = (a._restore_pending[0], a._restore_pending[1] - V.CONFIRM_SECONDS - 1)
+    assert asyncio.run(a._backup_command("Ja")) is None and [c for c in did(orch) if c[0] == "POST"] == []
+
+
+def test_a_yes_without_a_question_and_failures_are_said_honestly():
+    a, orch = agent()
+    assert asyncio.run(a._backup_command("Ja")) is None and did(orch) == []
+    assert "no backup from yesterday" in asyncio.run(a._backup_command("Hol die Sicherung von gestern zurück"))
+    assert a._restore_pending is None
+    asyncio.run(a._backup_command("Stell die letzte Sicherung wieder her"))
+    orch.fail = True
+    note = asyncio.run(a._backup_command("Ja"))
+    assert "did not work" in note and "Nothing was changed" in note
+    assert "did not work" in asyncio.run(a._backup_command("Sichere dein Gedächtnis"))

@@ -1,4 +1,6 @@
 import { type FormEvent, useState } from "react";
+import type { LocalApi } from "../components/LocalApps";
+import { MemoryBackup } from "../components/MemoryBackup";
 import { SayChips } from "../components/SayChips";
 import type { MemoryCategory, MemoryItem, VoiceSettings } from "../types";
 
@@ -138,14 +140,20 @@ export function MemorySurface({
   onChange,
   onForget,
   onBack,
+  api,
+  preview = false,
 }: {
   memories: MemoryItem[];
   onAdd: (category: MemoryCategory, summary: string) => void;
   onChange?: (memoryId: string, summary: string) => Promise<boolean>;
   onForget: (memoryId: string) => void;
   onBack: () => void;
+  /** With it, the tab offers backups of the memory (1.0.1). */
+  api?: LocalApi;
+  preview?: boolean;
 }) {
   const [cat, setCat] = useState<MemoryCategory | "all">("all");
+  const [backupOpen, setBackupOpen] = useState(false);
   // One entry at a time can be edited in place; "Speichern" writes it to the memory.
   const [editing, setEditing] = useState<{ id: string; text: string; failed?: boolean } | null>(null);
   const saveEdit = async () => {
@@ -187,9 +195,22 @@ export function MemorySurface({
           </div>
           <h2 style={{ margin: "6px 0 0", font: "200 40px/1.1 var(--font-sans)" }}>Was sie sich merkt</h2>
         </div>
-        <button type="button" className="osone-pill" onClick={onBack}>
-          Zurück zum Gespräch
-        </button>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "flex-end" }}>
+          {api && (
+            <button
+              type="button"
+              className="osone-pill"
+              aria-pressed={backupOpen}
+              style={{ background: backupOpen ? "var(--paper)" : undefined, color: backupOpen ? "var(--coral-deep)" : undefined }}
+              onClick={() => setBackupOpen((open) => !open)}
+            >
+              Sicherung
+            </button>
+          )}
+          <button type="button" className="osone-pill" onClick={onBack}>
+            Zurück zum Gespräch
+          </button>
+        </div>
       </div>
 
       {/* Category filter pills */}
@@ -215,7 +236,8 @@ export function MemorySurface({
         ))}
       </div>
 
-      {/* Ledger list */}
+      {/* Ledger list, with the backups beside it when they are open */}
+      <div className="osone-memory-body" data-backup={backupOpen && Boolean(api)}>
       <div
         className="osone-scroll"
         style={{
@@ -309,6 +331,8 @@ export function MemorySurface({
             );
           })
         )}
+      </div>
+      {backupOpen && api && <MemoryBackup api={api} preview={preview} />}
       </div>
 
       {/* Add a moment directly */}

@@ -186,6 +186,10 @@ The window has these tabs (their German names in quotes), and you can open and r
 - "Dein Wetter" (wetter): the weather at their place, now and the next days.
 - "Schwarm" (schwarm): your memory drawn as a graph. "Gedächtnis" (gedaechtnis): your memory as a list,
   where entries are added, edited and removed.
+- Backups of your memory: in the Gedächtnis tab the button "Sicherung" backs it up, restores a backup and sets the
+  daily backup and its folder. By voice they say "Sichere dein Gedächtnis", "Wann wurde zuletzt gesichert?" or
+  "Stell die letzte Sicherung wieder her" (you then ask, and only their "Ja" restores). You have no tool for this
+  yourself; the program carries these sentences out. The mail access and the API key are never in a backup.
 - "Deine Karten" (karten): this conversation as text; they can also write to you there.
 - "Deine Messages" (messages): starts the program Whatsie (WhatsApp) in its own window; you cannot read or
   write messages there.

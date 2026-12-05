@@ -1,0 +1,84 @@
+"""Backing up One's memory by voice.
+
+"Sichere dein Gedächtnis" makes a backup at once. "Wann wurde zuletzt gesichert?" tells when.
+"Stell die letzte Sicherung wieder her" changes nothing by itself: One asks first, and only the
+person's spoken "Ja" in their next sentence brings the old state back. These are fixed commands
+of the person; the language model has no tool for any of it, so no text it reads can trigger them.
+"""
+
+from __future__ import annotations
+
+import re
+import time
+from datetime import datetime, timedelta
+from typing import Any
+
+CONFIRM_SECONDS = 180.0  # One speaks the question slowly; the yes has to be the very next sentence anyway
+MONTHS = ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember")
+
+_WORD = r"(?:sicherung|sicherungskopie|backup)"
+_MAKE = re.compile(
+    r"\bsicher(?:e|st|n)?\s+(?:(?:bitte|mal|jetzt)\s+)*(?:dein|das|mein)\s+gedächtnis\b"
+    r"|\b(?:mach|mache|machst|erstell|erstelle|erstellst|leg|lege|legst)\b[^.?!]{0,30}\b" + _WORD + r"\b"
+    r"|\bgedächtnis\b[^.?!]{0,20}\bsichern\b",
+    re.IGNORECASE,
+)
+_WHEN = re.compile(
+    r"\bwann\b[^.?!]{0,60}\b(?:gesichert|" + _WORD + r")\b|\b(?:gibt\s+es|hast\s+du)\b[^.?!]{0,30}\b" + _WORD + r"\b"
+    r"|\bletzte[nr]?\s+" + _WORD + r"\b[^.?!]{0,20}\bwann\b",
+    re.IGNORECASE,
+)
+_RESTORE = re.compile(
+    r"\b(?:" + _WORD + r"|gedächtnis)\b[^.?!]{0,60}\b(?:wieder\s*her(?:stellen|gestellt)?|zurück(?:holen|spielen|setzen)?|wiederherstellen)\b"
+    r"|\b(?:wiederherstellen|stell\w*|hol\w*|spiel\w*)\b[^.?!]{0,60}\b(?:" + _WORD + r"|gedächtnis)\b[^.?!]{0,40}\b(?:wieder\s*her|zurück|ein)\b",
+    re.IGNORECASE,
+)
+_YES = re.compile(r"^\W*(?:ja+|jawohl|jep|genau|ok(?:ay)?|mach(?:\s+das)?|bitte|tu\s+das|einverstanden)\b", re.IGNORECASE)
+_NO = re.compile(r"\b(?:nein|nee|nicht|stopp?|abbrechen|lass)\b", re.IGNORECASE)
+
+
+def parse_backup(text: str) -> tuple[str, str] | None:
+    """('make', '') | ('when', '') | ('restore', 'latest'|'yesterday') | None. A question about when wins over the rest."""
+    said = text or ""
+    if not re.search(r"sicher|backup|gedächtnis", said, re.IGNORECASE):
+        return None
+    if _RESTORE.search(said):
+        return ("restore", "yesterday" if re.search(r"\bgestern|gestrig", said, re.IGNORECASE) else "latest")
+    if _WHEN.search(said):
+        return ("when", "")
+    if _MAKE.search(said):
+        return ("make", "")
+    return None
+
+
+def is_yes(text: str) -> bool:
+    """A clear yes in a short sentence; anything with a no in it is not a yes."""
+    said = (text or "").strip()
+    return bool(_YES.match(said)) and not _NO.search(said) and len(said.split()) <= 6
+
+
+def is_no(text: str) -> bool:
+    return bool(_NO.search(text or "")) and len((text or "").split()) <= 8
+
+
+def spoken_when(stamp: float, now: float | None = None) -> str:
+    """'heute um 03:00 Uhr', 'gestern um 18:42 Uhr', 'am 3. Dezember um 03:00 Uhr'."""
+    then, today = datetime.fromtimestamp(stamp), datetime.fromtimestamp(time.time() if now is None else now)
+    clock = f"um {then:%H:%M} Uhr"
+    if then.date() == today.date():
+        return f"heute {clock}"
+    if then.date() == (today - timedelta(days=1)).date():
+        return f"gestern {clock}"
+    return f"am {then.day}. {MONTHS[then.month - 1]} {clock}"
+
+
+def pick(backups: list[dict[str, Any]], which: str, now: float | None = None) -> dict[str, Any] | None:
+    """The backup the person means: the newest one, or the newest one of yesterday."""
+    if which != "yesterday":
+        return backups[0] if backups else None
+    yesterday = (datetime.fromtimestamp(time.time() if now is None else now) - timedelta(days=1)).date()
+    return next((b for b in backups if datetime.fromtimestamp(float(b.get("created_at") or 0)).date() == yesterday), None)
+
+
+def entries(n: Any) -> str:
+    return "1 Eintrag" if n == 1 else f"{int(n or 0)} Einträge"

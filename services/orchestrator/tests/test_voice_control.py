@@ -219,3 +219,39 @@ def test_speech_output_is_on_until_switched_off(app_module, client):
         assert client.get(path).status_code == 404
     for path in ("/osone/openai/v1/audio/speech", "/osone/localvoice/v1/audio/speech", "/osone/local/local-voice/speak"):
         assert client.post(path, json={"input": "Hallo.", "text": "Hallo."}).status_code == 404
+
+
+def test_memory_backup_by_button_with_restore_and_reasons_in_words(app_module, client, tmp_path, monkeypatch):
+    """1.0.1: back up the memory, restore it, switch the daily backup, choose the folder."""
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    assert TestClient(app_module.app).get("/osone/local/backup").status_code == 401  # never without the token
+    assert TestClient(app_module.app).post("/osone/local/backup/x/restore").status_code == 401
+    first = client.get("/osone/local/backup").json()
+    assert first["backups"] == [] and first["last"] is None and first["auto"] is True and first["dir"] == "~/OSone-Sicherung"
+    client.post("/osone/memories", json={"category": "people", "summary": "Anna ist meine Schwester"})
+    made = client.post("/osone/local/backup").json()
+    assert made["ok"] is True and made["backup"]["memories"] == 1 and made["last"]["id"] == made["backup"]["id"]
+    assert (tmp_path / "home" / "OSone-Sicherung" / f"{made['backup']['id']}.json").exists()
+    client.post("/osone/memories", json={"category": "places", "summary": "Köln am Rhein"})
+    assert len(client.get("/osone/memories").json()["items"]) == 2
+    done = client.post(f"/osone/local/backup/{made['backup']['id']}/restore").json()
+    assert done["ok"] is True and done["before"]["kind"] == "before-restore" and done["before"]["memories"] == 2
+    assert [m["summary"] for m in client.get("/osone/memories").json()["items"]] == ["Anna ist meine Schwester"]
+    assert len(done["backups"]) == 2 and done["today"]["memories"] == 1
+    # What cannot be done is said in words and changes nothing.
+    missing = client.post("/osone/local/backup/gedaechtnis-2020-01-01_000000/restore").json()
+    assert missing == {"ok": False, "message": "Diese Sicherung gibt es nicht."}
+    assert client.post("/osone/local/backup/..%2F..%2Fmail/restore").json().get("ok") is not True
+    refused = client.put("/osone/local/backup/settings", json={"dir": "/etc/osone"}).json()
+    assert refused["ok"] is False and "persönlichen Ordner" in refused["message"]
+    assert client.get("/osone/local/backup").json()["dir"] == "~/OSone-Sicherung"
+    changed = client.put("/osone/local/backup/settings", json={"auto": False, "dir": "~/Stick/One"}).json()
+    assert changed["ok"] is True and changed["auto"] is False and changed["dir"] == "~/Stick/One" and changed["backups"] == []
+    # The daily backup: nothing while it is switched off, one when it is on and none was made today.
+    import asyncio
+
+    assert asyncio.run(app_module.daily_backup_now()) == {"ok": True, "made": False}
+    client.put("/osone/local/backup/settings", json={"auto": True})
+    monkeypatch.setattr(app_module.backup_store, "due", lambda: True)
+    assert asyncio.run(app_module.daily_backup_now()) == {"ok": True, "made": True}
+    assert client.get("/osone/local/backup").json()["last"]["kind_label"] == "automatisch"
