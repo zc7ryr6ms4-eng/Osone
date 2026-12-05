@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 0.9.5 · 5. Dezember 2026
+Stand: Version 0.9.6 · 5. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch, läuft mit lokaler KI auf deinem Rechner und kann
@@ -23,7 +23,7 @@ liegt im privaten GitHub-Repo `zc7ryr6ms4-eng/Osone`.
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_0.9.5_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_0.9.6_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -78,7 +78,7 @@ Dienst der 48-kHz-Stimmen nicht läuft. Der Test läuft bei jedem Bau; versteht 
 48-kHz-Eva schlechter als 95 % (gezählt nach Buchstaben), gibt es kein Paket.
 
 In 0.9.3 und 0.9.4 war vorübergehend die Piper-Stimme Eva (16 kHz) die Standardstimme, und 0.9.4
-hatte eine „eigene Stimme“ aus einer Aufnahme. Beides ist seit 0.9.5 wieder entfernt; es gilt die
+hatte eine „eigene Stimme“ aus einer Aufnahme. Beides ist seit 0.9.6 wieder entfernt; es gilt die
 alte Stimmenliste.
 
 ### Alles per Stimme
@@ -332,9 +332,10 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.7.0 | Apps: alle Programme des Rechners nach Gruppen mit OSone-Symbol als Startknopf, neue Programme werden bei jedem Start erkannt und markiert; Einstellungen: Ursprung und Dank an Nick Vasilescu |
 | 0.9.0 | High-Res-Stimmen mit 48 kHz (Silero) zur Wahl in den Einstellungen, mit Hörprobe; Ramona bleibt Standard und Rückfall |
 | 0.9.1 | Internet ohne Nachfrage; One sucht selbst im Web und liest Seiten (Claude online und lokales Modell); „Such im Internet nach …" liefert eine gesprochene Antwort; One trägt Bleibendes selbst ins Gedächtnis ein |
-| 0.9.5 | Zurück zur alten Stimmenliste: Ramona (16 kHz) als Standardstimme und Rückfall, Eva (48 kHz) voreingestellt, dazu Hokuspokus, Karlsson, Friedrich und Bernd; die eigene Stimme aus 0.9.4 und alles dazu (Dienst, Programmteile, erzeugte Stimme) wird beim Update entfernt |
-| 0.9.4 | Eigene Stimme aus einer Aufnahme (in 0.9.5 wieder entfernt) |
-| 0.9.3 | Neue Reiter „Deine Messages“ (startet Whatsie für WhatsApp) und „Meine Musik“ (öffnet Spotify); Piper-Stimme Eva als Standardstimme (in 0.9.5 zurückgenommen) |
+| 0.9.6 | Zurück zur alten Stimmenliste: Eva (48 kHz) ist die Stimme von One, dazu Hokuspokus, Karlsson, Friedrich und Bernd (48 kHz) und Ramona (16 kHz) als Rückfall; die eigene Stimme aus 0.9.4 und alles dazu (Dienst, Programmteile, erzeugte Stimme) wird beim Update entfernt; ElevenLabs ist nicht eingebaut |
+| 0.9.5 | (nicht veröffentlicht) |
+| 0.9.4 | Eigene Stimme aus einer Aufnahme (in 0.9.6 wieder entfernt) |
+| 0.9.3 | Neue Reiter „Deine Messages“ (startet Whatsie für WhatsApp) und „Meine Musik“ (öffnet Spotify); Piper-Stimme Eva als Standardstimme (in 0.9.6 zurückgenommen) |
 | 0.9.2 | Drei feste Sprechregeln (erst ganze Antwort, langsam vorlesen, ganz zuhören); alles per Stimme: Wetter, jeder Reiter, Programme, Gedächtnis anlegen/ändern/löschen; Bearbeiten im Reiter Gedächtnis; Laufzeile oben; One lernt Regeln und kennt das Programm; Text wird fürs Ohr umgeschrieben; strenger Sprachtest im Bau |
 | 0.6.0 | Wetter automatisch neben Tag und Uhrzeit, Ort in den Einstellungen, neue Reihenfolge und Namen der Reiter, „Mein Ubuntu" und „Stimme" in den Einstellungen, Dein Tag von 08:00 bis 24:00 Uhr, Zahnrad bei Einstellungen, Mikrofon-Symbol mit Signalstärke, Linie auf Start immer zwischen den beiden Zeilen, Schwarm in den OSone-Farben |
 | 0.5.1 | Reiter Wetter, Euro-Office in eigenem Fenster, One antwortet wieder auf alles ohne Namen (Namen-Regel, Mute und Computer entfernt), Funktionsprüfung aller Reiter im Bau |
@@ -378,7 +379,7 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
 
 ## 14. Was geprüft ist und was nicht
 
-**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 0.9.5: alles bestanden)
+**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 0.9.6: alles bestanden)
 
 - 177 Einzeltests der Dienste.
 - Echte Installation des Pakets, Start aller Dienste.

@@ -257,7 +257,7 @@ print(new[0] if new else guess if guess in now else (now[0] if now else ""))
   fi
   [[ "$speech_ok" == 1 ]] || warn "Der Sprachdienst ist nicht bereit. Protokoll: $LOG_DIR/osone-speech.log bzw. journalctl --user -u osone-speech"
 
-  # 0.9.5 took the own voice of 0.9.4 out again: remove its service, its programs (about 1 GB), the voice
+  # 0.9.6 took the own voice of 0.9.4 out again: remove its service, its programs (about 1 GB), the voice
   # that was made and the engine's downloaded files. The recording it was made from is not touched.
   if [[ -e "$UNIT_DIR/osone-ownvoice.service" || -d "$PREFIX/ownvoice" || -d "$HOME/.osone/ownvoice" ]]; then
     say "Eigene Stimme aus 0.9.4 entfernen"
