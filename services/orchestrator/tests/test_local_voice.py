@@ -108,8 +108,8 @@ def test_the_service_state_is_shown_and_only_this_computer_is_asked(app_module, 
     up = client.put("/osone/local/local-voice", json={"port": service.port}).json()
     assert up["ok"] and up["up"] is True and up["address"] == f"http://127.0.0.1:{service.port}" and "qwen3-tts" in up["status"]
     assert client.get("/osone/local/voice").json()["local"]["up"] is True
-    with pytest.raises(app_module.local_voice.LocalVoiceError):
-        app_module.local_voice._open("GET", "http://example.com/health", None, 2)  # never anywhere else
+    with pytest.raises(app_module.user_voice.LocalVoiceError):
+        app_module.user_voice._open("GET", "http://example.com/health", None, 2)  # never anywhere else
     assert client.get("/osone/local/local-voice", headers={"Authorization": "Bearer falsch"}).status_code in (401, 403)
 
 
@@ -162,28 +162,28 @@ def test_a_slow_service_keeps_the_connection_open_and_a_too_slow_one_is_given_up
     import time
 
     client.put("/osone/local/local-voice", json={"port": service.port})
-    real = app_module.local_voice.synthesize
+    real = app_module.user_voice.synthesize
 
     def slow(store, text):
         time.sleep(2.6)  # longer than one waiting step
         return real(store, text)
 
-    monkeypatch.setattr(app_module.local_voice, "synthesize", slow)
+    monkeypatch.setattr(app_module.user_voice, "synthesize", slow)
     spoken = client.post("/osone/localvoice/v1/audio/speech", json={"input": "Hallo."})
     one = 24000 + int(24000 * 0.25)
     assert len(spoken.content) == 2 * one + 2 * int(24000 * 0.1)  # one piece of silence was sent while waiting
 
     def too_slow(store, text):
-        raise app_module.local_voice.LocalVoiceError("Die lokale Stimme hat nach 600 Sekunden noch keinen Ton geliefert.")
+        raise app_module.user_voice.LocalVoiceError("Die lokale Stimme hat nach 600 Sekunden noch keinen Ton geliefert.")
 
-    monkeypatch.setattr(app_module.local_voice, "synthesize", too_slow)
+    monkeypatch.setattr(app_module.user_voice, "synthesize", too_slow)
     monkeypatch.setattr(app_module.voice_quality, "_post", lambda url, body, timeout: b"\x05\x00" * 16000)
     assert len(client.post("/osone/localvoice/v1/audio/speech", json={"input": "Hallo."}).content) == 48000
     assert "600 Sekunden" in client.get("/osone/local/local-voice").json()["problem"]
 
 
 def test_wav_files_of_any_common_shape_are_understood(app_module):
-    L = app_module.local_voice
+    L = app_module.user_voice
     for channels, width, rate in ((1, 2, 24000), (2, 2, 44100), (1, 1, 16000), (1, 3, 48000), (2, 4, 22050)):
         pcm, got = L.pcm16_mono(wav_file(0.5, rate, channels, width))
         assert got == rate and len(pcm) == 2 * int(rate * 0.5), (channels, width, rate)
