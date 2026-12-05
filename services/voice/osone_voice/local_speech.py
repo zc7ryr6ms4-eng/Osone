@@ -21,12 +21,7 @@ from livekit.plugins import openai as lk_openai
 from .config import _env
 
 
-HIRES_URL = os.environ.get("OSONE_HIRES_URL", "http://127.0.0.1:8001").rstrip("/")
-HIRES_VOICES = ("eva_k", "hokuspokus", "karlsson", "friedrich", "bernd_ungerer")
-DEFAULT_HIRES_VOICE = "eva_k"
-
-
-PACES = {"very_slow": 0.75, "slow": 0.85, "normal": 1.0}
+PACES = {"very_slow": 0.65, "slow": 0.75, "normal": 1.0}  # the same values as in the orchestrator's voice_quality
 
 
 def _voice_choice() -> dict[str, Any]:
@@ -39,13 +34,13 @@ def _voice_choice() -> dict[str, Any]:
 
 
 def speak_aloud() -> bool:
-    """Whether One speaks her answers aloud (settings). Off unless switched on: she then answers as text only."""
+    """Whether One speaks her answers aloud (settings). On unless switched off: off means she answers as text only."""
     path = Path(os.environ.get("OSONE_STATE_DIR", Path.home() / ".osone")) / "output.json"
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return False
-    return bool(isinstance(data, dict) and data.get("speak") is True)
+        return True
+    return not (isinstance(data, dict) and data.get("speak") is False)
 
 
 def listen_pause() -> float:
@@ -63,21 +58,16 @@ def reading_speed() -> float:
     return PACES.get(str(_voice_choice().get("pace")), PACES["slow"])
 
 
-def hires_choice() -> str | None:
-    """The 48 kHz voice chosen in the settings, when that voice server is up; otherwise None."""
-    chosen = _voice_choice()
-    if "engine" not in chosen:
-        # Nothing chosen yet: the voice the recogniser understands best in the build's speech test.
-        chosen = {"engine": "hires", "voice": DEFAULT_HIRES_VOICE}
-    if chosen.get("engine") != "hires" or chosen.get("voice") not in HIRES_VOICES:
-        return None
+def openai_choice() -> bool:
+    """True when the OpenAI voice is chosen and a key is stored for it."""
+    if _voice_choice().get("engine") != "openai":
+        return False
+    path = Path(os.environ.get("OSONE_STATE_DIR", Path.home() / ".osone")) / "openai.json"
     try:
-        with urllib.request.urlopen(f"{HIRES_URL}/health", timeout=1.5) as r:  # noqa: S310 - fixed local address
-            if not json.loads(r.read()).get("ok"):
-                return None
+        stored = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return None  # the standard voice still works
-    return str(chosen["voice"])
+        return False
+    return isinstance(stored, dict) and bool(stored.get("key"))
 
 
 @dataclass(frozen=True)
@@ -116,17 +106,18 @@ class LocalSpeech:
         )
 
     def tts_options(self, *, operator: bool = False, speed: float = 1.0) -> dict[str, Any]:
-        voice = None if operator else hires_choice()
         if not operator:
             speed = reading_speed()  # rule 2: read slowly enough that every word arrives
-        if voice:
+        if not operator and openai_choice():
+            # Through the orchestrator on this computer: it holds the key, sends the text to OpenAI and lets
+            # Ramona speak the sentence when OpenAI cannot.
             return {
-                "model": "silero-v3-de",
-                "voice": voice,
-                "sample_rate": 48000,
-                "speed": speed,
-                "base_url": f"{HIRES_URL}/v1",
-                "api_key": "local",
+                "model": "openai",
+                "voice": "openai",
+                "sample_rate": 24000,
+                "speed": 1.0,
+                "base_url": os.environ.get("ORCHESTRATOR_URL", "http://127.0.0.1:8787").rstrip("/") + "/osone/openai/v1",
+                "api_key": os.environ.get("OSONE_CLIENT_TOKEN", "") or "local",
                 "response_format": "pcm",
             }
         return {

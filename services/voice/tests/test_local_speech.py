@@ -21,7 +21,7 @@ def test_local_options(monkeypatch):
     assert tts["base_url"] == "http://127.0.0.1:8000/v1"
     assert tts["response_format"] == "pcm" and tts["sample_rate"] == 22050
     # One reads at the slow pace of the settings (rule 2), whatever speed the voice profile asks for.
-    assert (tts["model"], tts["voice"], tts["speed"]) == ("speaches-ai/piper-de_DE-mls-medium", "mls", 0.85)
+    assert (tts["model"], tts["voice"], tts["speed"]) == ("speaches-ai/piper-de_DE-mls-medium", "mls", 0.75)
     assert sp.tts_options(operator=True, speed=0.96)["speed"] == 0.96  # the operator of the first-run interview keeps its own
     stt = sp.stt_options()
     assert stt["language"] == "de" and stt["use_realtime"] is False and stt["base_url"].startswith("http://127.0.0.1")
@@ -30,78 +30,42 @@ def test_local_options(monkeypatch):
     assert sp.tts(operator=True) is not None and sp.stt() is not None
 
 
-def test_the_48k_voice_is_used_only_when_chosen_and_its_server_is_up(tmp_path, monkeypatch):
+def test_ramona_speaks_unless_the_openai_voice_is_chosen_and_has_a_key(tmp_path, monkeypatch):
     import json
 
     from osone_voice import local_speech as LS
 
     monkeypatch.setenv("OSONE_STATE_DIR", str(tmp_path))
+    monkeypatch.setenv("OSONE_CLIENT_TOKEN", "test-token")
+    for name in ("ORCHESTRATOR_URL", "OSONE_LOCAL_TTS_MODEL", "OSONE_LOCAL_TTS_VOICE", "OSONE_LOCAL_TTS_RATE"):
+        monkeypatch.delenv(name, raising=False)
     sp = LS.LocalSpeech.from_env()
-    standard = sp.tts_options()
-    (tmp_path / "voice.json").write_text(json.dumps({"engine": "hires", "voice": "eva_k"}))
+    ramona = sp.tts_options()
+    assert (ramona["model"], ramona["voice"], ramona["sample_rate"], ramona["speed"]) == ("speaches-ai/piper-de_DE-ramona-low", "ramona", 16000, 0.75)
+    assert ramona["base_url"] == "http://127.0.0.1:8000/v1"
+    # A choice left over from an older version (a 48 kHz voice) is Ramona now.
+    (tmp_path / "voice.json").write_text(json.dumps({"engine": "hires", "voice": "eva_k", "pace": "normal"}))
+    assert (sp.tts_options()["voice"], sp.tts_options()["speed"]) == ("ramona", 1.0)
 
-    class Up:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *a):
-            return False
-
-        def read(self):
-            return b'{"ok": true}'
-
-    monkeypatch.setattr(LS.urllib.request, "urlopen", lambda *a, **k: Up())
-    chosen = sp.tts_options()
-    assert (chosen["voice"], chosen["sample_rate"], chosen["response_format"]) == ("eva_k", 48000, "pcm")
-    assert chosen["base_url"].endswith(":8001/v1")
-    assert sp.tts_options(operator=True) == sp.tts_options(operator=True) and sp.tts_options(operator=True)["sample_rate"] != 48000 or standard["sample_rate"] == 48000
-
-    def down(*a, **k):
-        raise OSError("refused")
-
-    monkeypatch.setattr(LS.urllib.request, "urlopen", down)
-    assert sp.tts_options() == standard  # server down: the standard voice keeps working
-    (tmp_path / "voice.json").write_text(json.dumps({"engine": "hires", "voice": "../x"}))
-    monkeypatch.setattr(LS.urllib.request, "urlopen", lambda *a, **k: Up())
-    assert sp.tts_options() == standard
+    (tmp_path / "voice.json").write_text(json.dumps({"engine": "openai", "voice": "", "pace": "slow"}))
+    assert sp.tts_options()["voice"] == "ramona"  # chosen, but no key stored
+    (tmp_path / "openai.json").write_text(json.dumps({"key": "sk-test-0123456789abcdef", "voice": "marin"}))
+    tts = sp.tts_options()
+    assert (tts["base_url"], tts["api_key"], tts["sample_rate"], tts["response_format"]) == ("http://127.0.0.1:8787/osone/openai/v1", "test-token", 24000, "pcm")
+    assert "sk-test" not in json.dumps(tts)  # the worker never holds the OpenAI key
+    assert sp.tts_options(operator=True)["voice"] == "ramona"
+    (tmp_path / "voice.json").write_text(json.dumps({"engine": "standard", "voice": ""}))
+    assert sp.tts_options()["voice"] == "ramona"
 
 
-def test_without_a_choice_the_best_understood_voice_speaks_when_its_server_is_up(tmp_path, monkeypatch):
-    from osone_voice import local_speech as LS
-
-    monkeypatch.setenv("OSONE_STATE_DIR", str(tmp_path))  # no voice.json: nothing chosen yet
-
-    class Up:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *a):
-            return False
-
-        def read(self):
-            return b'{"ok": true}'
-
-    monkeypatch.setattr(LS.urllib.request, "urlopen", lambda *a, **k: Up())
-    sp = LS.LocalSpeech.from_env()
-    assert (sp.tts_options()["voice"], sp.tts_options()["sample_rate"], sp.tts_options()["speed"]) == ("eva_k", 48000, 0.85)
-
-    def down(*a, **k):
-        raise OSError("refused")
-
-    monkeypatch.setattr(LS.urllib.request, "urlopen", down)
-    assert sp.tts_options()["sample_rate"] != 48000  # the standard voice takes over
-
-
-def test_one_speaks_aloud_only_when_it_is_switched_on(tmp_path, monkeypatch):
+def test_one_speaks_aloud_unless_it_is_switched_off(tmp_path, monkeypatch):
     from osone_voice import local_speech as LS
 
     monkeypatch.setenv("OSONE_STATE_DIR", str(tmp_path))
-    assert LS.speak_aloud() is False  # nothing stored: she answers as text
-    (tmp_path / "output.json").write_text('{"speak": true}')
-    assert LS.speak_aloud() is True
+    assert LS.speak_aloud() is True  # nothing stored: she speaks
     (tmp_path / "output.json").write_text('{"speak": false}')
     assert LS.speak_aloud() is False
-    (tmp_path / "output.json").write_text('{"speak": "ja"}')
-    assert LS.speak_aloud() is False  # only a plain yes counts
+    (tmp_path / "output.json").write_text('{"speak": true}')
+    assert LS.speak_aloud() is True
     (tmp_path / "output.json").write_text("kaputt")
-    assert LS.speak_aloud() is False
+    assert LS.speak_aloud() is True

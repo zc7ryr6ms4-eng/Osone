@@ -377,29 +377,30 @@ def test_voice_choice_is_stored_and_only_known_voices_are_taken(tmp_path, monkey
     from osone_orchestrator import voice_quality as V
 
     store = V.VoiceStore(tmp_path)
-    # Nothing chosen yet: the best understood voice, read slowly.
-    assert store.get() == {"engine": "hires", "voice": "eva_k", "pace": "slow"}
-    monkeypatch.setattr(V, "hires_available", lambda: False)
-    assert V.overview(store)["chosen"] == {"engine": "standard", "voice": "", "pace": "slow"}  # its server is down: Ramona speaks
-    monkeypatch.setattr(V, "hires_available", lambda: True)
-    assert V.overview(store)["chosen"]["voice"] == "eva_k"
-    assert store.set("standard", "") == {"engine": "standard", "voice": "", "pace": "slow"}
-    assert store.get()["engine"] == "standard"  # an explicit choice is kept
-    assert store.set("hires", "eva_k") == {"engine": "hires", "voice": "eva_k", "pace": "slow"}
-    assert V.VoiceStore(tmp_path).get() == {"engine": "hires", "voice": "eva_k", "pace": "slow"}
-    assert store.set("hires", "eva_k", "normal")["pace"] == "normal"
-    assert store.set("hires", "karlsson")["pace"] == "normal"  # the pace stays when only the voice changes
-    assert store.set("hires", "eva_k", "rasend")["pace"] == "normal"
-    with pytest.raises(ValueError):
-        store.set("hires", "../x")
-    with pytest.raises(ValueError):
-        store.set("anders", "")
-    assert store.set("standard", "", "slow") == {"engine": "standard", "voice": "", "pace": "slow"}
+    # 0.9.9: Ramona is the only voice on this computer; nothing chosen means Ramona, read slowly.
+    assert store.get() == {"engine": "standard", "voice": "", "pace": "slow"}
+    assert store.set("openai") == {"engine": "openai", "voice": "", "pace": "slow"}
+    assert V.VoiceStore(tmp_path).get() == {"engine": "openai", "voice": "", "pace": "slow"}
+    assert store.set("standard", "", "normal")["pace"] == "normal"
+    assert store.set("openai")["pace"] == "normal"  # the pace stays when only the voice changes
+    assert store.set("standard", "", "rasend")["pace"] == "normal"
+    for gone in ("hires", "own", "eleven", "../x"):
+        with pytest.raises(ValueError):
+            store.set(gone, "eva_k")
+    # A choice from an older version (a 48 kHz voice) counts as Ramona.
+    (tmp_path / "voice.json").write_text('{"engine": "hires", "voice": "eva_k", "pace": "very_slow"}')
+    assert store.get() == {"engine": "standard", "voice": "", "pace": "very_slow"}
     (tmp_path / "voice.json").write_text("kaputt")
-    assert store.get()["engine"] == "hires"  # unreadable counts as not chosen
-
-    monkeypatch.setattr(V, "hires_available", lambda: False)
+    assert store.get()["engine"] == "standard"  # unreadable counts as not chosen
+    monkeypatch.delenv("OSONE_LOCAL_TTS_VOICE", raising=False)
     view = V.overview(store)
-    assert view["available"] is False and [v["id"] for v in view["voices"]][0] == "eva_k"
-    assert all(v["rate"] == 48000 for v in view["voices"])
-    assert V.sample("unbekannt") is None
+    assert view["voices"] == [] and view["available"] is False and view["standard"] == {"label": "Ramona", "rate": 16000}
+    assert V.sample("eva_k") is None
+
+    # Speech output is on unless it was switched off.
+    out = V.OutputStore(tmp_path)
+    assert out.speak() is True
+    assert out.set(False) is False and V.OutputStore(tmp_path).speak() is False
+    assert out.set(True) is True and out.speak() is True
+    (tmp_path / "output.json").write_text("kaputt")
+    assert out.speak() is True

@@ -42,11 +42,12 @@ SENTENCES = [
     "Der Wind weht mit 15 km/h, die Luftfeuchte liegt bei 80 %.",
     "Morgen scheint die Sonne, es bleibt aber kalt.",
 ]
-# The voice One speaks with by default has to pass. The older standard voice (Ramona) is only her
-# fallback: it is measured and reported, and only its basics (pace, loudness) are required.
-MUST_PASS = {"eva_k"}
-BASICS = {"standard"}
-MIN_ACCURACY, MIN_SENTENCE = 0.95, 0.80
+# Ramona is the only voice on this computer since 0.9.9, so she has to pass: understood well enough, loud
+# enough, not clipped, and clearly slower at the slow pace. Her pace is compared over all ten sentences:
+# a single reading of hers varies by about a tenth in length, which two sentences cannot tell from a pace.
+SLOW = 0.75
+MIN_ACCURACY, MIN_SENTENCE = 0.85, 0.55
+MIN_SLOWER = 1.12
 
 
 def call(url: str, *, method: str = "GET", body: bytes | None = None, headers: dict[str, str] | None = None, timeout: float = 120) -> bytes:
@@ -134,11 +135,11 @@ for line in Path(sys.argv[5]).read_text().splitlines() if len(sys.argv) > 5 else
         STANDARD["model"] = value.strip()
     if key == "OSONE_LOCAL_TTS_VOICE":
         STANDARD["voice"] = value.strip()
-voices = ["standard"] + ([v["id"] for v in view["voices"]] if view["available"] else [])
-if not view["available"]:
-    print("SPEECH TEST FAILED\n  - the 48 kHz voices, One's default, are not available")
+voices = ["standard"]
+if view["voices"]:
+    print("SPEECH TEST FAILED\n  - other voices than the standard one are still offered:", view["voices"])
     sys.exit(1)
-print(f"voices under test: {voices} (48 kHz voices available: {view['available']})")
+print(f"voice under test: {STANDARD['voice']} ({STANDARD['model']}, {STANDARD['rate']} Hz)")
 
 failures: list[str] = []
 table = []
@@ -147,7 +148,7 @@ for voice in voices:
     worst = (1.0, "", "")
     for i, sentence in enumerate(SENTENCES):
         started = time.time()
-        wav = speak(voice, sentence, 0.85)
+        wav = speak(voice, sentence, SLOW)
         took += time.time() - started
         m = measure(wav)
         heard = hear(wav)
@@ -164,30 +165,22 @@ for voice in voices:
             failures.append(f"{voice}: sentence {i + 1} is too quiet (peak {m['peak']:.2f})")
         if i < 2:
             (OUT / f"{voice}-{i + 1}.wav").write_bytes(wav)
-            seconds_normal += measure(speak(voice, sentence, 1.0))["seconds"]
-    slow_first_two = sum(measure((OUT / f"{voice}-{i + 1}.wav").read_bytes())["seconds"] for i in range(2))
-    slower = slow_first_two / max(seconds_normal, 0.01)
+        seconds_normal += measure(speak(voice, sentence, 1.0))["seconds"]
+    slower = seconds_slow / max(seconds_normal, 0.01)
     mean = sum(scores) / len(scores)
     wpm = sum(rates) / len(rates)
     table.append((voice, mean, min(scores), wpm, slower, seconds_slow / max(took, 0.01)))
     print(f"{voice}: understood {mean:.1%} (worst sentence {min(scores):.0%}; whole words exactly: {sum(whole) / len(whole):.1%}), {wpm:.0f} words/min, slow is {slower:.2f}x as long as normal, made {seconds_slow / max(took, 0.01):.1f}x faster than real time")
     if worst[0] < 1:
         print(f"   worst: wanted {worst[1]!r}\n          heard  {worst[2]!r}")
-    if voice in BASICS and slower < 1.08:
-        # Open since 4 December 2026: on the build's test computer the standard (Piper) voice no longer reads
-        # slower at the slow pace (0.95x to 1.03x; it was 1.21x in the 0.9.2 build), with the same speech server
-        # code and the same voice. The cause is not found yet. It is the fallback voice, so this is reported
-        # in the build and in OSone.md instead of stopping the package; the 48 kHz voices are still required to.
-        print(f"   NOTE: the pace setting does not slow the standard voice here ({slower:.2f}x)")
-    if voice in MUST_PASS:
-        if mean < MIN_ACCURACY:
-            failures.append(f"{voice}: only {mean:.1%} of what was said was understood (needed {MIN_ACCURACY:.0%})")
-        if min(scores) < MIN_SENTENCE:
-            failures.append(f"{voice}: one sentence was understood only to {min(scores):.0%}: {worst[1]!r} -> {worst[2]!r}")
-        if slower < 1.08:
-            failures.append(f"{voice}: the slow pace is not slower than normal ({slower:.2f}x)")
-        if not 80 <= wpm <= 165:
-            failures.append(f"{voice}: reads {wpm:.0f} words per minute at the slow pace; clear reading is 80 to 165")
+    if mean < MIN_ACCURACY:
+        failures.append(f"{voice}: only {mean:.1%} of what was said was understood (needed {MIN_ACCURACY:.0%})")
+    if min(scores) < MIN_SENTENCE:
+        failures.append(f"{voice}: one sentence was understood only to {min(scores):.0%}: {worst[1]!r} -> {worst[2]!r}")
+    if slower < MIN_SLOWER:
+        failures.append(f"{voice}: the slow pace is not clearly slower than normal ({slower:.2f}x, needed {MIN_SLOWER}x)")
+    if not 80 <= wpm <= 165:
+        failures.append(f"{voice}: reads {wpm:.0f} words per minute at the slow pace; clear reading is 80 to 165")
 
 best = max(table, key=lambda row: (round(row[1], 3), row[2]))
 print(f"BEST UNDERSTOOD: {best[0]} ({best[1]:.1%})")

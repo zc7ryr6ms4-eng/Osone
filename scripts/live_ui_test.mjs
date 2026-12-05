@@ -271,32 +271,37 @@ try {
     if ((await page.locator("main").getAttribute("data-surface")) !== "your_computer") throw new Error("Mein Ubuntu did not open");
     await go("Reden");
   });
-  await check("Einstellungen: the 48 kHz voices are offered, one can be chosen and the choice is kept", async () => {
+  await check("Einstellungen: Ramona is the only local voice, speech output can be switched, an OpenAI key is checked", async () => {
     await page.getByRole("button", { name: "Einstellungen" }).click();
     const voices = page.locator(".osone-settings .osone-voices");
     await voices.getByText("Stimme von One").waitFor({ timeout: 8000 });
-    // 0.9.7: speech output is off until switched on, and the switch is kept.
+    // Speech output is on unless switched off, and the switch is kept.
     const speak = voices.getByLabel("One spricht ihre Antworten");
-    if (await speak.isChecked()) throw new Error("speech output is on without having been switched on");
+    if (!(await speak.isChecked())) throw new Error("speech output is off without having been switched off");
     const spoken = async () => (await (await api("GET", "/osone/local/voice")).json()).speak;
     await speak.click();
-    await voices.getByText(/Gespeichert/).waitFor({ timeout: 8000 });
-    if ((await spoken()) !== true) throw new Error("speech output was not switched on");
+    await voices.getByText(/Gespeichert/).first().waitFor({ timeout: 8000 });
+    if ((await spoken()) !== false) throw new Error("speech output was not switched off");
     await speak.click();
     await page.waitForTimeout(1200);
-    if ((await spoken()) !== false) throw new Error("speech output was not switched off");
-    const rows = await voices.locator(".osone-voice-row:not(.osone-voice-pace)").count();
-    if (rows !== 6) throw new Error(`expected the standard voice and five 48 kHz voices, saw ${rows} rows`);
-    if (!(await voices.locator(".osone-voice-row").nth(1).textContent())?.includes("48 kHz")) throw new Error("48 kHz is not shown");
-    await voices.getByLabel(/Eva · High-Res/).click();
-    await voices.getByText(/Gespeichert/).waitFor({ timeout: 8000 });
-    const stored = await (await api("GET", "/osone/local/voice")).json();
-    if (stored.chosen.voice !== "eva_k") throw new Error(`stored: ${JSON.stringify(stored.chosen)}`);
-    const sample = await api("GET", "/osone/local/voice/sample?voice=eva_k");
-    if (!sample.ok || (await sample.arrayBuffer()).byteLength < 48000) throw new Error("no sample from the chosen voice");
-    await voices.getByLabel(/Standard/).click();
-    await page.waitForTimeout(800);
-    if ((await (await api("GET", "/osone/local/voice")).json()).chosen.engine !== "standard") throw new Error("going back to the standard voice failed");
+    if ((await spoken()) !== true) throw new Error("speech output was not switched on again");
+    // 0.9.9: one local voice.
+    const rows = voices.locator(".osone-voice-row:not(.osone-voice-pace)");
+    if ((await rows.count()) !== 1) throw new Error(`expected Ramona alone, saw ${await rows.count()} rows`);
+    const row = (await rows.first().textContent()) ?? "";
+    if (!row.includes("Ramona") || !row.includes("16 kHz")) throw new Error(`the voice row says: ${row}`);
+    const sample = await api("GET", "/osone/local/voice/sample?voice=standard");
+    if (!sample.ok || (await sample.arrayBuffer()).byteLength < 16000) throw new Error("no sample from Ramona");
+    // OpenAI: a made-up key is tried against the real service and has to be refused in plain words.
+    const openai = voices.locator(".osone-openai");
+    await openai.getByText("OpenAI-Stimme (online)", { exact: true }).waitFor({ timeout: 8000 });
+    await openai.getByLabel(/API-Schlüssel/).fill("sk-osone-test-kein-echter-schluessel");
+    await openai.getByRole("button", { name: "Schlüssel speichern" }).click();
+    await openai.getByText(/nimmt den Schlüssel nicht an|nicht erreichbar|antwortet mit Fehler/).waitFor({ timeout: 30_000 });
+    console.log("   OpenAI said:", await openai.locator("[role=status]").innerText());
+    const state = await (await api("GET", "/osone/local/openai")).json();
+    if (state.configured) throw new Error("a refused key was stored");
+    if ((await rows.count()) !== 1) throw new Error("an OpenAI voice is offered without a key");
     await page.locator(".osone-settings").getByRole("button", { name: "Schließen" }).click();
   });
   await check("Mikrofon: the symbol shows the signal strength (a test tone is fed into the microphone)", async () => {
