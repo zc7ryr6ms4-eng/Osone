@@ -42,13 +42,11 @@ SENTENCES = [
     "Der Wind weht mit 15 km/h, die Luftfeuchte liegt bei 80 %.",
     "Morgen scheint die Sonne, es bleibt aber kalt.",
 ]
-# The 48 kHz Eva keeps the strict bar. The standard voice is One's default since 0.9.3 (Eva from Piper,
-# 16 kHz, chosen by the user): its loudness is required and it must not fall below a
-# floor; its exact figures are printed so they can be reported as they are.
+# The voice One speaks with by default has to pass. The older standard voice (Ramona) is only her
+# fallback: it is measured and reported, and only its basics (pace, loudness) are required.
 MUST_PASS = {"eva_k"}
 BASICS = {"standard"}
 MIN_ACCURACY, MIN_SENTENCE = 0.95, 0.80
-STANDARD_FLOOR = 0.85
 
 
 def call(url: str, *, method: str = "GET", body: bytes | None = None, headers: dict[str, str] | None = None, timeout: float = 120) -> bytes:
@@ -129,7 +127,7 @@ def measure(wav: bytes) -> dict[str, float]:
 
 
 view = json.loads(orch("GET", "/osone/local/voice"))
-STANDARD = {"model": "speaches-ai/piper-de_DE-eva_k-x_low", "voice": "eva_k", "rate": int(view["standard"]["rate"])}
+STANDARD = {"model": "speaches-ai/piper-de_DE-ramona-low", "voice": "ramona", "rate": int(view["standard"]["rate"])}
 for line in Path(sys.argv[5]).read_text().splitlines() if len(sys.argv) > 5 else []:
     key, _, value = line.partition("=")
     if key == "OSONE_LOCAL_TTS_MODEL":
@@ -138,7 +136,7 @@ for line in Path(sys.argv[5]).read_text().splitlines() if len(sys.argv) > 5 else
         STANDARD["voice"] = value.strip()
 voices = ["standard"] + ([v["id"] for v in view["voices"]] if view["available"] else [])
 if not view["available"]:
-    print("SPEECH TEST FAILED\n  - the 48 kHz voices are not available")
+    print("SPEECH TEST FAILED\n  - the 48 kHz voices, One's default, are not available")
     sys.exit(1)
 print(f"voices under test: {voices} (48 kHz voices available: {view['available']})")
 
@@ -176,11 +174,7 @@ for voice in voices:
     if worst[0] < 1:
         print(f"   worst: wanted {worst[1]!r}\n          heard  {worst[2]!r}")
     if voice in BASICS and slower < 1.08:
-        # Measured on 4 December 2026: Eva from Piper reads at her own pace whatever speed is asked for.
-        # The user decided that she may ("dann nicht langsam vorlesen"), so this is reported, not required.
-        print(f"   note: the pace setting does not slow the standard voice ({slower:.2f}x)")
-    if voice in BASICS and mean < STANDARD_FLOOR:
-        failures.append(f"{voice}: the default voice was understood only to {mean:.1%} (floor {STANDARD_FLOOR:.0%})")
+        failures.append(f"{voice}: the slow pace is not slower than normal ({slower:.2f}x)")
     if voice in MUST_PASS:
         if mean < MIN_ACCURACY:
             failures.append(f"{voice}: only {mean:.1%} of what was said was understood (needed {MIN_ACCURACY:.0%})")

@@ -1,4 +1,4 @@
-"""Which voice One speaks with: the standard voice (Piper; Eva since 0.9.3) or a 48 kHz voice (Silero), both on this computer."""
+"""Which voice One speaks with: the standard voice (Piper) or a 48 kHz voice (Silero), both on this computer."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ HIRES_VOICES = {
 }
 PACES = {"very_slow": 0.75, "slow": 0.85, "normal": 1.0}  # how fast One reads; "slow" is the rule since 0.9.2
 DEFAULT_PACE = "slow"
-DEFAULT_VOICE = "eva_k"  # the 48 kHz voice the installer tests
+DEFAULT_VOICE = "eva_k"
 SAMPLE_TEXT = "Hallo, ich bin One. Schön, dass du da bist. Heute wird es regnerisch bei 7 Grad."
 
 
@@ -39,30 +39,25 @@ class VoiceStore:
             data = {}
         pace = data.get("pace") if data.get("pace") in PACES else DEFAULT_PACE
         if "engine" not in data:
-            # Nothing chosen yet: the standard voice. Since 0.9.3 that is Eva from Piper, by the user's decision.
-            return {"engine": "standard", "voice": "", "pace": pace}
+            # Nothing chosen yet: Eva, the voice the recogniser understands best in the build's speech test
+            # (about 98 % of the words; the standard voice Ramona about 76 %). One falls back to Ramona by
+            # herself while the 48 kHz voice server is not running.
+            return {"engine": "hires", "voice": DEFAULT_VOICE, "pace": pace}
         if data.get("engine") == "hires" and data.get("voice") in HIRES_VOICES:
             return {"engine": "hires", "voice": str(data["voice"]), "pace": pace}
-        if data.get("engine") == "own":
-            return {"engine": "own", "voice": "", "pace": pace}
         return {"engine": "standard", "voice": "", "pace": pace}
 
     def set(self, engine: str, voice: str, pace: str = "") -> dict[str, str]:
         pace = pace if pace in PACES else self.get()["pace"]
         if engine == "hires" and voice in HIRES_VOICES:
             choice = {"engine": "hires", "voice": voice, "pace": pace}
-        elif engine in ("standard", "own"):
-            choice = {"engine": engine, "voice": "", "pace": pace}
+        elif engine == "standard":
+            choice = {"engine": "standard", "voice": "", "pace": pace}
         else:
             raise ValueError("unknown voice")
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text(json.dumps(choice), encoding="utf-8")
         return choice
-
-
-def standard_label(voice: str) -> str:
-    """The standard voice's name as shown: "eva_k" is Eva, anything else by its own name."""
-    return {"eva_k": "Eva"}.get(voice) or voice.replace("_", " ").title()
 
 
 def hires_available() -> bool:
@@ -74,7 +69,7 @@ def hires_available() -> bool:
 
 
 def overview(store: VoiceStore) -> dict[str, Any]:
-    standard = standard_label(os.environ.get("OSONE_LOCAL_TTS_VOICE", "eva_k"))
+    standard = os.environ.get("OSONE_LOCAL_TTS_VOICE", "ramona").replace("_", " ").title()
     rate = int(os.environ.get("OSONE_LOCAL_TTS_RATE", "16000") or 16000)
     available = hires_available()
     chosen = store.get()
@@ -109,8 +104,8 @@ def sample(voice: str, speed: float = PACES[DEFAULT_PACE]) -> bytes | None:
             f"{SPEECH_URL}/v1/audio/speech",
             {
                 "input": SAMPLE_TEXT,
-                "model": os.environ.get("OSONE_LOCAL_TTS_MODEL", "speaches-ai/piper-de_DE-eva_k-x_low"),
-                "voice": os.environ.get("OSONE_LOCAL_TTS_VOICE", "eva_k"),
+                "model": os.environ.get("OSONE_LOCAL_TTS_MODEL", "speaches-ai/piper-de_DE-ramona-low"),
+                "voice": os.environ.get("OSONE_LOCAL_TTS_VOICE", "ramona"),
                 "response_format": "pcm",
                 "speed": speed,
             },

@@ -57,7 +57,7 @@ main() {
   while IFS= read -r model; do
     [[ -n "$model" ]] && rm -rf "$hf/models--${model//\//--}"
   done <<< "$models"
-  rm -rf "$hf"/models--kyutai--pocket-tts* 2>/dev/null || true   # the engine of the own voice
+  rm -rf "$hf"/models--kyutai--pocket-tts* 2>/dev/null || true   # left by the own voice of 0.9.4
   if [[ "$ollama_by_osone" == "1" && "$ollama_home_by_osone" == "1" ]]; then
     rm -rf "$HOME/.ollama"            # the language models OSone downloaded
   elif [[ "$ollama_by_osone" == "1" ]]; then
