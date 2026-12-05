@@ -400,8 +400,8 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
   Chat in Deine Karten, Nachrichten ohne Rückfrage, Websuche und Seite lesen, Wetter per Satz,
   Reiter öffnen und lesen, Laufzeile, Lernen.
 - Sprachtest: Jede Stimme liest zehn Sätze, die Spracherkennung schreibt sie zurück. Die
-  Standardstimme Eva von Piper: 98,0 % der Buchstaben und 95,5 bis 97,3 % der Wörter richtig
-  verstanden (drei Läufe), 140 bis 148 Wörter pro Minute; die Tempo-Einstellung verlangsamt sie
+  Standardstimme Eva von Piper: 96,7 bis 98,5 % der Buchstaben und 93,7 bis 97,3 % der Wörter
+  richtig verstanden (vier Läufe), 140 bis 148 Wörter pro Minute; die Tempo-Einstellung verlangsamt sie
   nicht (gemessen 0,96- bis 1,03-fache Dauer). Die 48-kHz-Stimmen, exakt verstandene Wörter: Eva
   95 %, Hokuspokus und Karlsson knapp 99 %, Friedrich und Bernd knapp 96 %; sie lesen im
   langsamen Tempo 110 bis 130 Wörter pro Minute. Fällt die Standardstimme unter 85 % oder die
