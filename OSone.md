@@ -400,7 +400,7 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
 
 **Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 1.0.0: alles bestanden)
 
-- 194 Einzeltests der Dienste, darunter die Prüfungen zu fremdem Text und zum Webabruf (Abschnitt 7).
+- 192 Einzeltests der Dienste, darunter die Prüfungen zu fremdem Text und zum Webabruf (Abschnitt 7).
 - Echte Installation des Pakets, Start aller Dienste.
 - 32 Prüfungen im echten Fenster gegen die echten Dienste: alle Reiter (auch Deine Messages und Meine Musik), Apps, Programmliste,
   Photos, Gedächtnis (anlegen, per Stimme ändern und löschen, im Fenster bearbeiten), Dein Tag,
