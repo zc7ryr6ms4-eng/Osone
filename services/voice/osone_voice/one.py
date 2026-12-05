@@ -330,8 +330,6 @@ class OneAgent(Agent):
                     provider=str(chosen.get("provider") or ""),
                     claude_model=str(chosen.get("claude_model") or ""),
                     api_key=str(chosen.get("api_key") or ""),
-                    local_model=str(chosen.get("local_model") or ""),
-                    local_url=str(chosen.get("local_url") or ""),
                 )
         return "\n\n".join(t for t in (self._name_text, self._lessons_text, self._memory_text) if t)
 

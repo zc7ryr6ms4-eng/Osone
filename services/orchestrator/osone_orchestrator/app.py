@@ -37,7 +37,7 @@ from .brain_settings import BrainSettingsStore, public_view, check_claude
 from .bus import StateHub
 from .cards import CanvasPayload, validate_cards
 from .composio_client import ComposioClient
-from . import backup, brain_settings, local_apps, office, voice_quality, weather, web
+from . import backup, local_apps, office, voice_quality, weather, web
 from .director import MEMORY_THRESHOLD, JevDirector
 from .pills import match_pill
 from .store import CONNECTOR_POLICIES, DEFAULT_PROFILE, MEMORY_CATEGORIES, OsoneStore
@@ -175,8 +175,7 @@ async def patch_profile(fields: dict[str, Any]) -> dict[str, Any]:
 @app.get("/osone/system/status", dependencies=authed)
 async def system_status() -> dict[str, Any]:
     """For the Einstellungen panel: Ollama, the language model, speech and audio, plus the assistant's name."""
-    chosen = brain_store.read()
-    status = await collect_status(model=chosen["local_model"], ollama_url=chosen["local_url"])
+    status = await collect_status()
     status["assistant_name"] = str(read_profile().get("assistant_name") or "One")
     status["brain_provider"] = brain_store.read()["provider"]
     status["brain"] = public_view(brain_store.read())
@@ -187,7 +186,6 @@ class BrainPatch(BaseModel):
     provider: str | None = None
     claude_model: str | None = None
     api_key: str | None = None
-    local_model: str | None = Field(default=None, max_length=200)
 
 
 @app.get("/osone/brain", dependencies=authed)
@@ -198,27 +196,11 @@ def get_brain(secret: bool = False) -> dict[str, Any]:
 
 
 @app.patch("/osone/brain", dependencies=authed)
-async def patch_brain(req: BrainPatch) -> dict[str, Any]:
-    local_url = None
-    if req.local_model is not None:
-        # Only a model that is really installed in Ollama on this computer can be chosen.
-        found = next((m for m in await brain_settings.local_models() if m["name"] == req.local_model.strip()), None)
-        if found is None:
-            raise HTTPException(400, f"Das Modell {req.local_model.strip()[:80]} ist in Ollama auf diesem Rechner nicht installiert.")
-        local_url = found["url"]
+def patch_brain(req: BrainPatch) -> dict[str, Any]:
     try:
-        return public_view(
-            brain_store.write(provider=req.provider, claude_model=req.claude_model, api_key=req.api_key, local_model=req.local_model, local_url=local_url)
-        )
+        return public_view(brain_store.write(provider=req.provider, claude_model=req.claude_model, api_key=req.api_key))
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
-
-
-@app.get("/osone/local/models", dependencies=authed)
-async def brain_local_models() -> dict[str, Any]:
-    """The local models that can be chosen in Einstellungen: what is installed in Ollama on this computer."""
-    chosen = brain_store.read()
-    return {"ok": True, "chosen": chosen["local_model"], "items": await brain_settings.local_models()}
 
 
 @app.post("/osone/brain/test", dependencies=authed)
