@@ -83,6 +83,10 @@ main() {
 
   echo
   echo "OSone ist entfernt."
+  # Backups of the memory are the person's own files and stay; they are only pointed out.
+  if compgen -G "$HOME/OSone-Sicherung/gedaechtnis-*.json" >/dev/null; then
+    echo "Die Sicherungen des Gedächtnisses bleiben erhalten: $HOME/OSone-Sicherung"
+  fi
 }
 
 # The whole script is read before it runs, because removing the package deletes this file.

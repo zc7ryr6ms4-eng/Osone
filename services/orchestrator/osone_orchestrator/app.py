@@ -37,7 +37,7 @@ from .brain_settings import BrainSettingsStore, public_view, check_claude
 from .bus import StateHub
 from .cards import CanvasPayload, validate_cards
 from .composio_client import ComposioClient
-from . import local_apps, office, voice_quality, weather, web
+from . import backup, local_apps, office, voice_quality, weather, web
 from .director import MEMORY_THRESHOLD, JevDirector
 from .pills import match_pill
 from .store import CONNECTOR_POLICIES, DEFAULT_PROFILE, MEMORY_CATEGORIES, OsoneStore
@@ -429,6 +429,7 @@ async def _start_regular_checks() -> None:
     app.state.checks = [
         asyncio.create_task(_every(local_apps.MAIL_CHECK_MINUTES * 60, 60, check_mail_now)),
         asyncio.create_task(_every(local_apps.CALENDAR_CHECK_HOURS * 3600, 20, check_calendar_now)),
+        asyncio.create_task(_every(600, 45, daily_backup_now)),
     ]
 
 
@@ -655,6 +656,67 @@ class LessonStore:
 
 
 lesson_store = LessonStore(STATE_DIR)
+
+
+backup_store = backup.BackupStore(STATE_DIR)
+
+
+class BackupSettings(BaseModel):
+    auto: bool | None = None
+    dir: str | None = Field(default=None, max_length=400)
+
+
+class BackupKind(BaseModel):
+    kind: str = "manual"
+
+
+@app.get("/osone/local/backup", dependencies=authed)
+async def local_backup() -> dict[str, Any]:
+    """Backups of One's memory: settings, today's size, and the backups there are (newest first)."""
+    return await asyncio.to_thread(backup_store.overview)
+
+
+@app.post("/osone/local/backup", dependencies=authed)
+async def local_backup_now(req: BackupKind | None = None) -> dict[str, Any]:
+    kind = req.kind if req is not None and req.kind in ("manual", "voice") else "manual"
+    try:
+        made = await asyncio.to_thread(backup_store.create, kind)
+    except backup.BackupError as exc:  # the window shows the reason
+        return {"ok": False, "message": str(exc)}
+    return {"ok": True, "backup": made, **await asyncio.to_thread(backup_store.overview)}
+
+
+@app.put("/osone/local/backup/settings", dependencies=authed)
+async def local_backup_settings(req: BackupSettings) -> dict[str, Any]:
+    try:
+        await asyncio.to_thread(lambda: backup_store.set(auto=req.auto, folder=req.dir))
+    except backup.BackupError as exc:  # the window shows the reason
+        return {"ok": False, "message": str(exc)}
+    return {"ok": True, **await asyncio.to_thread(backup_store.overview)}
+
+
+@app.post("/osone/local/backup/{backup_id}/restore", dependencies=authed)
+async def local_backup_restore(backup_id: str) -> dict[str, Any]:
+    """Replace today's memory with a backup. Today's state is backed up first, so this can be taken back.
+    Only the window's button and the spoken "Ja" reach this; it is not among the model's own lookups."""
+    try:
+        done = await asyncio.to_thread(backup_store.restore, backup_id)
+    except backup.BackupError as exc:  # the window shows the reason
+        return {"ok": False, "message": str(exc)}
+    await hub.broadcast()
+    return {"ok": True, **done, **await asyncio.to_thread(backup_store.overview)}
+
+
+async def daily_backup_now() -> dict[str, Any]:
+    """The daily backup, when it is switched on and none was made since 03:00 today."""
+    if not await asyncio.to_thread(backup_store.due):
+        return {"ok": True, "made": False}
+    try:
+        await asyncio.to_thread(backup_store.create, "auto")
+    except backup.BackupError as exc:
+        log.warning("daily backup failed: %s", exc)
+        return {"ok": False, "made": False}
+    return {"ok": True, "made": True}
 
 
 class LessonText(BaseModel):

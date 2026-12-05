@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 1.0.0 · 5. Dezember 2026
+Stand: Version 1.0.1 · 5. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch, läuft mit lokaler KI auf deinem Rechner und kann
@@ -23,7 +23,7 @@ liegt im privaten GitHub-Repo `zc7ryr6ms4-eng/Osone`.
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_1.0.0_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_1.0.1_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -100,6 +100,9 @@ Deine Karten):
 | „Merk dir, dass …", „Kannst du dir merken, dass …", „Trag ins Gedächtnis ein, dass …" | Neuer Eintrag im Gedächtnis |
 | „Ändere im Gedächtnis Bello in Rex" | Der Eintrag wird geändert und gespeichert |
 | „Vergiss, dass …", „Lösche den Eintrag … aus dem Gedächtnis" | Der Eintrag wird entfernt (nur wenn genau einer passt) |
+| „Sichere dein Gedächtnis", „Mach eine Sicherung" | Eine Sicherung wird sofort angelegt |
+| „Wann wurde zuletzt gesichert?" | One nennt Zeitpunkt und Zahl der Sicherungen |
+| „Stell die letzte Sicherung wieder her", „Hol die Sicherung von gestern zurück" | One fragt nach; erst dein „Ja" im nächsten Satz holt den Stand zurück |
 | „In Zukunft …", „Ab jetzt …", „Lerne: …" | One lernt eine Regel für ihr Sprechen und Handeln |
 
 Dazu kommen die Befehle für E-Mail, Kalender, Nachrichten, Spotify, Browser und Office aus
@@ -135,7 +138,7 @@ In dieser Reihenfolge stehen sie in der Leiste unten:
 | 7 | Post | Posteingang des IONOS-Kontos, ungelesene hervorgehoben. Nur lesend. |
 | 8 | Deine Messages | Startet das Programm Whatsie (WhatsApp) in einem eigenen Fenster. Auch per Stimme: „Öffne Deine Messages“ oder „Öffne WhatsApp“. Ist Whatsie nicht installiert, sagt OSone das in der Laufzeile und nennt den Befehl `sudo snap install whatsie`. One kann in Whatsie weder lesen noch schreiben. |
 | 9 | Meine Musik | Öffnet das Programm Spotify auf deinem Rechner. Auch per Stimme: „Öffne Meine Musik“. Abspielen, Pause und nächster Titel gehen wie bisher per Stimme oder im Reiter Apps. Ist Spotify nicht installiert, sagt OSone das in der Laufzeile. |
-| 10 | Gedächtnis | Was One sich merkt; Einträge hinzufügen und löschen. Das Modell bekommt sie bei jeder Antwort mit. |
+| 10 | Gedächtnis | Was One sich merkt; Einträge hinzufügen, bearbeiten und löschen. Das Modell bekommt sie bei jeder Antwort mit. Der Knopf „Sicherung" öffnet die Sicherungen des Gedächtnisses. |
 | 11 | Deine Photos | Bildbibliothek für `/run/media/tuxlux/Volume/bilder 2026` samt Unterordnern: Raster, Lupe mit Filmstreifen, Pfeiltasten. Ein Klick auf den Pfad wählt einen anderen Ordner. |
 | 12 | Apps | E-Mail, Kalender, Nachrichten, Spotify, Browser, jeweils mit eigenem Symbol (siehe Abschnitt 5). Darunter, nach einem Trennstrich, alle Programme dieses Rechners nach Gruppen. |
 | 13 | Office | Euro-Office in OSone: Texte, Tabellen, Präsentationen und PDFs aus `Dokumente/OSone` (siehe Abschnitt 6). |
@@ -227,6 +230,23 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
   selbst, wenn du etwas Bleibendes erzählst, oder im Reiter Gedächtnis. Dort hat jeder Eintrag
   „Bearbeiten" (Text ändern, „Speichern") und „Vergessen…". Per Stimme geändert oder gelöscht
   wird nur, wenn genau ein Eintrag passt; sonst fragt One nach.
+- **Sicherung des Gedächtnisses** (seit 1.0.1). Im Reiter Gedächtnis öffnet „Sicherung" eine Karte:
+  - **Jetzt sichern** legt sofort eine Sicherung an. Zusätzlich sichert OSone einmal am Tag von
+    selbst (ab 03:00 Uhr; war der Rechner aus, beim nächsten Start). Der Schalter dafür steht in
+    der Karte.
+  - **Was gesichert wird:** die Einträge, das Gelernte und dein Profil, als eine lesbare Datei
+    je Sicherung. **Nie** enthalten sind der Mail-Zugang und der API-Schlüssel.
+  - **Wohin:** in den Ordner `~/OSone-Sicherung`. Über „Ändern…" wählst du einen anderen Ordner
+    in deinem persönlichen Ordner oder auf einem eingehängten Laufwerk (USB-Stick, zweite
+    Platte). Gegen einen Schaden der Festplatte hilft nur ein Ordner auf einem anderen Laufwerk.
+    Die letzten 14 Sicherungen bleiben, ältere werden entfernt.
+  - **Wiederherstellen** ersetzt das heutige Gedächtnis durch den gesicherten Stand. OSone
+    zeigt vorher beide Stände nebeneinander und fragt nach. Der heutige Stand wird davor selbst
+    gesichert, du kannst also jederzeit wieder zurück.
+  - **Per Stimme** gelten die Sätze aus Abschnitt 3. Wiederhergestellt wird nur nach deinem
+    gesprochenen „Ja" direkt auf Ones Rückfrage. Das Sprachmodell selbst kann weder sichern noch
+    wiederherstellen; ein gelesener Text kann es also auch nicht auslösen.
+  - Der Deinstaller lässt die Sicherungen stehen und nennt dir den Ordner.
 - **Wetter:** One kennt den Ort aus den Einstellungen und fragt den Wetterdienst (Open-Meteo)
   direkt, statt im Web zu suchen. Mit Ortsnamen im Satz gilt der genannte Ort.
 - **Kalender:** wird beim Start und alle 4 Stunden gelesen (lokal, kein Internet). Beim Start
@@ -276,7 +296,8 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
 | `/opt/OSone` | das Programm |
 | `~/.local/share/osone` | Dienste, Sprachmodelle, Protokolle |
 | `~/.config/osone` | Verbindungsdaten der App |
-| `~/.osone` | Profil, Gedächtnis, Mail-Zugang (`mail.json`), KI-Wahl (`brain.json`), Bildordner (`photos.json`), bekannte Programme (`programs.json`), Stimmwahl (`voice.json`), Wetter-Ort (`place.json`), Gelerntes (`lessons.json`), High-Res-Stimmmodell (`hires/`) |
+| `~/.osone` | Profil, Gedächtnis, Mail-Zugang (`mail.json`), KI-Wahl (`brain.json`), Bildordner (`photos.json`), bekannte Programme (`programs.json`), Stimmwahl (`voice.json`), Wetter-Ort (`place.json`), Gelerntes (`lessons.json`), Einstellungen der Sicherung (`backup.json`) |
+| `~/OSone-Sicherung` | Sicherungen des Gedächtnisses (`gedaechtnis-<Datum>_<Uhrzeit>.json`), sofern kein anderer Ordner gewählt ist. Bleibt beim Deinstallieren erhalten. |
 | `~/.cache/osone/thumbs` | Vorschaubilder |
 | `Dokumente/OSone` | deine Office-Dokumente |
 
@@ -345,6 +366,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.7.0 | Apps: alle Programme des Rechners nach Gruppen mit OSone-Symbol als Startknopf, neue Programme werden bei jedem Start erkannt und markiert; Einstellungen: Ursprung und Dank an Nick Vasilescu |
 | 0.9.0 | High-Res-Stimmen mit 48 kHz (Silero) zur Wahl in den Einstellungen, mit Hörprobe; Ramona bleibt Standard und Rückfall |
 | 0.9.1 | Internet ohne Nachfrage; One sucht selbst im Web und liest Seiten (Claude online und lokales Modell); „Such im Internet nach …" liefert eine gesprochene Antwort; One trägt Bleibendes selbst ins Gedächtnis ein |
+| 1.0.1 | Sicherung des Gedächtnisses: Karte „Sicherung" im Reiter Gedächtnis (jetzt sichern, tägliche Sicherung, Ordner wählen, wiederherstellen mit Rückfrage), Sprachbefehle zum Sichern und Wiederherstellen (nur nach gesprochenem „Ja"), eine lesbare Datei je Sicherung ohne Mail-Zugang und API-Schlüssel, die letzten 14 bleiben; der heutige Stand wird vor jedem Wiederherstellen selbst gesichert. |
 | 1.0.0 | Sicherheit: fremder Text (Webseiten, Suchergebnisse, E-Mails, Nachrichten, Dokumente) wird als fremd gekennzeichnet und kann One keine Befehle geben; nach dem Lesen fremden Textes speichert, ändert, löscht, lernt und startet One in derselben Antwort nichts und liest nur Adressen aus dem Text oder von dir; Webabruf verbindet sich nur mit der geprüften öffentlichen Adresse (Schutz gegen umgestellte Namen); geprüft wurden außerdem alle Zugänge der Dienste, die Rechte der Dateien mit Schlüsseln, das Fenster und alle Programmaufrufe. Funktionen wie 0.9.11. |
 | 0.9.11 | Nur noch Ramona (16 kHz, lokal): die OpenAI-Stimme und die Anbindung der lokalen Stimme Lumen2 sind entfernt, ihre Einstellungen und der gespeicherte OpenAI-Schlüssel werden beim Update gelöscht; OSones Sprachdienst bleibt auf Port 8003 |
 | 0.9.10 | Lokale Stimme vollständig: Stimme Lumen2, „Text sprechen“ mit Ladeanzeige, Abbrechen, Audioplayer und Herunterladen; OSone speichert weder Text noch Ton; OSones eigener Sprachdienst zieht von Port 8000 auf 8003 um, damit der eigene Stimmdienst auf 8000 bleiben kann |
@@ -398,12 +420,13 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
 
 ## 14. Was geprüft ist und was nicht
 
-**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 1.0.0: alles bestanden)
+**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 1.0.1: alles bestanden)
 
-- 192 Einzeltests der Dienste, darunter die Prüfungen zu fremdem Text und zum Webabruf (Abschnitt 7).
+- 244 Einzeltests der Dienste, darunter die Prüfungen zu fremdem Text, zum Webabruf und zur Sicherung des Gedächtnisses (Abschnitt 7).
 - Echte Installation des Pakets, Start aller Dienste.
-- 32 Prüfungen im echten Fenster gegen die echten Dienste: alle Reiter (auch Deine Messages und Meine Musik), Apps, Programmliste,
-  Photos, Gedächtnis (anlegen, per Stimme ändern und löschen, im Fenster bearbeiten), Dein Tag,
+- 34 Prüfungen im echten Fenster gegen die echten Dienste: alle Reiter (auch Deine Messages und Meine Musik), Apps, Programmliste,
+  Photos, Gedächtnis (anlegen, per Stimme ändern und löschen, im Fenster bearbeiten, sichern und
+  wiederherstellen im Fenster und per Stimme mit gesprochenem Ja), Dein Tag,
   Dein Wetter, Office-Status, Einstellungen, Stimmenwahl, Sprechtempo, Mikrofon-Anzeige,
   Chat in Deine Karten, Nachrichten ohne Rückfrage, Websuche und Seite lesen, Wetter per Satz,
   Reiter öffnen und lesen, Laufzeile, Lernen.

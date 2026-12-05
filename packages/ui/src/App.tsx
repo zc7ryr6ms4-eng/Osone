@@ -998,6 +998,8 @@ export function App({ config }: { config: OsoneConfig }) {
               onChange={(id, summary) => live.changeMemory(id, summary)}
               onForget={(id) => void live.requestForgetMemory(id)}
               onBack={() => onSelectSurface("conversation")}
+              api={live.localApi}
+              preview={Boolean(preview)}
             />
           )}
           </SurfaceBoundary>

@@ -8,11 +8,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections.abc import AsyncIterable
 from typing import Any
 
 from livekit.agents import Agent, ModelSettings, StopResponse, llm
 
+from .backup_voice import CONFIRM_SECONDS, entries, is_no, is_yes, parse_backup, pick, spoken_when
 from .brain import Brain
 from .bus import Bus, Phase
 from .cues import strip_cues_stream
@@ -51,6 +53,8 @@ class OneAgent(Agent):
         self._next_note: str | None = None
         # The note for the next answer holds text written by strangers (mail, news, a page, a helper's report).
         self._next_outside = False
+        # A restore One has asked about: (backup id, when asked). Only a spoken yes right after carries it out.
+        self._restore_pending: tuple[str, float] | None = None
         self._orch = orch
         self._user_name = user_name
         self._memory_text = ""
@@ -101,9 +105,12 @@ class OneAgent(Agent):
         spoken = bool(text) and not text.startswith("<background-update")
         if spoken:
             await self._doing(f"One hat zugehört: „{text[:90]}“")
-        # Memory by voice: remember, correct, forget. Done here, so it works with every model.
+        # Memory by voice: back up, restore (only after a spoken yes), remember, correct, forget.
+        # Done here, so it works with every model and no text the model reads can set it off.
         if spoken and self._orch is not None:
-            memory_note = await self._memory_command(text)
+            memory_note = await self._backup_command(text)
+            if memory_note is None:
+                memory_note = await self._memory_command(text)
             if memory_note is not None:
                 self._engine.recent.append(f"user: {text}")
                 self._next_note = memory_note
@@ -122,6 +129,61 @@ class OneAgent(Agent):
         self._next_note = result.note
         self._next_outside = not spoken  # a helper's report may quote pages and mails
         return result.note
+
+    async def _backup_command(self, text: str) -> str | None:
+        """'Sichere dein Gedächtnis', 'Wann wurde zuletzt gesichert?', 'Stell die letzte Sicherung wieder her' (then: 'Ja')."""
+        assert self._orch is not None
+        tell = " Say it in German, in one or two warm sentences."
+        pending, self._restore_pending = getattr(self, "_restore_pending", None), None
+        if pending is not None and time.time() - pending[1] <= CONFIRM_SECONDS:
+            if is_yes(text):
+                await self._doing("One holt die Sicherung zurück")
+                data = await self._orch.local("POST", f"backup/{pending[0]}/restore")
+                if data is None or not data.get("ok"):
+                    why = (data or {}).get("message") or "the memory could not be reached"
+                    return f"Restoring the backup did not work ({why}). Nothing was changed. Say so honestly." + tell
+                got = data.get("restored") or {}
+                return (
+                    f"They said yes, so you have just brought your memory back to the state of {spoken_when(float(got.get('created_at') or 0))} "
+                    f"({entries(got.get('memories'))}). The state from before was backed up first, so this can be taken back. Confirm it."
+                ) + tell
+            if is_no(text):
+                return "They did not confirm, so nothing was restored and your memory is unchanged. Tell them briefly." + tell
+        command = parse_backup(text)
+        if command is None:
+            return None
+        what, which = command
+        if what == "make":
+            await self._doing("One sichert ihr Gedächtnis")
+            data = await self._orch.local("POST", "backup", json={"kind": "voice"})
+            if data is None or not data.get("ok"):
+                why = (data or {}).get("message") or "the memory could not be reached"
+                return f"Backing up your memory did not work ({why}). Say so honestly." + tell
+            made = data.get("backup") or {}
+            return f"You have just backed up your memory: {entries(made.get('memories'))}, in the folder {data.get('dir')}. Confirm it." + tell
+        await self._doing("One sieht nach ihren Sicherungen")
+        data = await self._orch.local("GET", "backup")
+        if data is None:
+            return "You could not look at your backups just now. Say so honestly." + tell
+        backups = data.get("backups") or []
+        if what == "when":
+            if not backups:
+                return "There is no backup of your memory yet. Tell them, and that they can say 'Sichere dein Gedächtnis'." + tell
+            last = backups[0]
+            daily = "A backup is made automatically every day." if data.get("auto") else "The daily backup is switched off."
+            return (
+                f"Your memory was last backed up {spoken_when(float(last.get('created_at') or 0))} ({entries(last.get('memories'))}); "
+                f"there are {len(backups)} backups. {daily} Tell them."
+            ) + tell
+        chosen = pick(backups, which)
+        if chosen is None:
+            return ("There is no backup from yesterday." if which == "yesterday" and backups else "There is no backup yet.") + " Nothing was changed. Tell them." + tell
+        self._restore_pending = (str(chosen.get("id")), time.time())
+        today = (data.get("today") or {}).get("memories")
+        return (
+            f"Nothing has been restored yet. Ask them exactly this and nothing else: 'Soll ich den Stand von {spoken_when(float(chosen.get('created_at') or 0))} "
+            f"zurückholen? Das ersetzt dein heutiges Gedächtnis mit {entries(today)} durch {entries(chosen.get('memories'))}.' Only their yes will do it."
+        )
 
     async def _memory_command(self, text: str) -> str | None:
         """'Merk dir …', 'Ändere im Gedächtnis … in …', 'Vergiss …', 'In Zukunft …' -> what happened, as a note."""
