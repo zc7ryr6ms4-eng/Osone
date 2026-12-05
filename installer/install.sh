@@ -212,6 +212,22 @@ if [[ "$LOCAL_AI" == "1" ]]; then
   fi
   [[ "$llm_ok" == 1 ]] || warn "Das Sprachmodell $LLM_MODEL konnte nicht geladen werden."
 
+  # 0.9.6 took the own voice of 0.9.4 out again: remove its service, its programs (about 1 GB), the voice
+  # that was made and the engine's downloaded files. The recording it was made from is not touched.
+  if [[ -e "$UNIT_DIR/osone-ownvoice.service" || -d "$PREFIX/ownvoice" || -d "$HOME/.osone/ownvoice" ]]; then
+    say "Eigene Stimme aus 0.9.4 entfernen"
+    systemctl --user stop osone-ownvoice.service >/dev/null 2>&1 || true
+    systemctl --user disable osone-ownvoice.service >/dev/null 2>&1 || true
+    rm -f "$UNIT_DIR/osone-ownvoice.service"
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+    rm -rf "$PREFIX/ownvoice" "$PREFIX/services/ownvoice" "$HOME/.osone/ownvoice"
+  fi
+  # The engine's downloaded files go in any case: with them in the model folder the speech server answers
+  # its list of voices with an error, and the setup stopped there (seen on the user's computer, 0.9.7).
+  rm -rf "${HF_HOME:-$HOME/.cache/huggingface}"/hub/models--kyutai--pocket-tts* "${HF_HOME:-$HOME/.cache/huggingface}"/hub/models--kyutai--tts-voices 2>/dev/null || true
+  # A voice choice the program no longer knows goes back to "nothing chosen".
+  if grep -q '"engine": *"own"' "$HOME/.osone/voice.json" 2>/dev/null; then rm -f "$HOME/.osone/voice.json"; fi
+
   say "Lokale Sprache: Speaches (Erkennung und Stimme)"
   SPEACHES_DIR="$PREFIX/speaches"
   if [[ ! -d "$SPEACHES_DIR/.git" ]]; then
@@ -236,9 +252,12 @@ if [[ "$LOCAL_AI" == "1" ]]; then
     before="$(curl -fsS http://127.0.0.1:8000/v1/audio/voices || echo '{}')"
     uvx speaches-cli model download "$TTS_MODEL" >/dev/null
     # Voice name: the one this model added (or the name inside the model id); sample rate: from a test sentence.
-    tts_voice="$(curl -fsS http://127.0.0.1:8000/v1/audio/voices | BEFORE="$before" MODEL="$TTS_MODEL" python3 -c '
+    tts_voice="$( (curl -fsS http://127.0.0.1:8000/v1/audio/voices || echo '{}') | BEFORE="$before" MODEL="$TTS_MODEL" python3 -c '
 import json, os, re, sys
-now = [v["id"] for v in json.load(sys.stdin).get("voices", [])]
+try:
+    now = [v["id"] for v in json.load(sys.stdin).get("voices", [])]
+except ValueError:
+    now = []  # the server could not list its voices; the name inside the model id still serves
 try:
     old = {v["id"] for v in json.loads(os.environ["BEFORE"]).get("voices", [])}
 except ValueError:
@@ -246,7 +265,7 @@ except ValueError:
 new = [v for v in now if v not in old]
 m = re.search(r"piper-[a-z]{2}_[A-Z]{2}-(.+)-(?:x_low|low|medium|high)$", os.environ["MODEL"])
 guess = m.group(1) if m else ""
-print(new[0] if new else guess if guess in now else (now[0] if now else ""))
+print(new[0] if new else guess if (guess in now or not now) else now[0])
 ')"
     if [[ -n "$tts_voice" ]]; then
       curl -fsS http://127.0.0.1:8000/v1/audio/speech -H "Content-Type: application/json" -o "$LOG_DIR/voice-test.wav" \
@@ -256,20 +275,6 @@ print(new[0] if new else guess if guess in now else (now[0] if now else ""))
     [[ -n "$tts_voice" && -n "$tts_rate" ]] && speech_ok=1
   fi
   [[ "$speech_ok" == 1 ]] || warn "Der Sprachdienst ist nicht bereit. Protokoll: $LOG_DIR/osone-speech.log bzw. journalctl --user -u osone-speech"
-
-  # 0.9.6 took the own voice of 0.9.4 out again: remove its service, its programs (about 1 GB), the voice
-  # that was made and the engine's downloaded files. The recording it was made from is not touched.
-  if [[ -e "$UNIT_DIR/osone-ownvoice.service" || -d "$PREFIX/ownvoice" || -d "$HOME/.osone/ownvoice" ]]; then
-    say "Eigene Stimme aus 0.9.4 entfernen"
-    systemctl --user stop osone-ownvoice.service >/dev/null 2>&1 || true
-    systemctl --user disable osone-ownvoice.service >/dev/null 2>&1 || true
-    rm -f "$UNIT_DIR/osone-ownvoice.service"
-    systemctl --user daemon-reload >/dev/null 2>&1 || true
-    rm -rf "$PREFIX/ownvoice" "$PREFIX/services/ownvoice" "$HOME/.osone/ownvoice"
-    rm -rf "${HF_HOME:-$HOME/.cache/huggingface}"/hub/models--kyutai--pocket-tts* 2>/dev/null || true
-  fi
-  # A voice choice the program no longer knows goes back to "nothing chosen".
-  if grep -q '"engine": *"own"' "$HOME/.osone/voice.json" 2>/dev/null; then rm -f "$HOME/.osone/voice.json"; fi
 
   # High-resolution voices (48 kHz): a second, small speech server. One keeps her standard voice
   # until another one is chosen in the settings, and falls back to it whenever this server is down.
