@@ -200,14 +200,15 @@ def test_the_running_line_is_told_what_one_does(app_module, client, monkeypatch)
     assert client.post("/osone/local/activity", json={"text": "x" * 200}).status_code == 422
 
 
-def test_speech_output_is_off_until_switched_on(app_module, client):
-    # 0.9.7: One listens to the microphone and answers as text; speaking aloud is a choice in the settings.
-    assert client.get("/osone/local/voice").json()["speak"] is False
-    assert client.put("/osone/local/voice/output", json={"speak": True}).json() == {"ok": True, "speak": True}
+def test_speech_output_is_on_until_switched_off(app_module, client):
+    # 0.9.9: One speaks again unless the user switches it off; off means she answers as text only.
     assert client.get("/osone/local/voice").json()["speak"] is True
-    assert app_module.voice_quality.OutputStore(app_module.STATE_DIR).speak() is True  # kept on disk
-    assert client.put("/osone/local/voice", json={"engine": "standard"}).json()["speak"] is True  # choosing a voice leaves it
-    assert client.put("/osone/local/voice/output", json={"speak": False}).json()["speak"] is False
-    (app_module.STATE_DIR / "output.json").write_text("kaputt")
+    assert client.put("/osone/local/voice/output", json={"speak": False}).json() == {"ok": True, "speak": False}
     assert client.get("/osone/local/voice").json()["speak"] is False
+    assert app_module.voice_quality.OutputStore(app_module.STATE_DIR).speak() is False  # kept on disk
+    assert client.put("/osone/local/voice", json={"engine": "standard"}).json()["speak"] is False  # choosing a voice leaves it
+    assert client.put("/osone/local/voice/output", json={"speak": True}).json()["speak"] is True
     assert client.put("/osone/local/voice/output", json={"speak": "vielleicht"}).status_code == 422
+    # The 48 kHz voices are gone: they cannot be chosen any more.
+    assert client.put("/osone/local/voice", json={"engine": "hires", "voice": "eva_k"}).status_code == 400
+    assert client.get("/osone/local/voice/sample", params={"voice": "eva_k"}).status_code == 503

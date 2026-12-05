@@ -400,7 +400,21 @@ export function AppsSurface({
 
 /* ---- Voice quality: the standard voice or a 48 kHz voice ---- */
 
+interface OpenAIView {
+  configured: boolean;
+  key_hint: string;
+  voice: string;
+  method: string;
+  speech_model: string;
+  realtime_model: string;
+  voices: string[];
+  ready: boolean;
+  rate: number;
+  problem?: string;
+}
+
 interface VoiceView {
+  openai?: OpenAIView;
   speak?: boolean;
   available: boolean;
   chosen: { engine: string; voice: string; pace?: string };
@@ -410,15 +424,12 @@ interface VoiceView {
 }
 
 const SAMPLE_VOICES: VoiceView = {
-  available: true,
-  chosen: { engine: "hires", voice: "eva_k", pace: "slow" },
+  available: false,
+  speak: true,
+  chosen: { engine: "standard", voice: "", pace: "slow" },
   paces: [{ id: "very_slow", label: "sehr langsam" }, { id: "slow", label: "langsam" }, { id: "normal", label: "normal" }],
   standard: { label: "Ramona", rate: 16000 },
-  voices: ["Eva", "Hokuspokus", "Karlsson", "Friedrich", "Bernd"].map((label, i) => ({
-    id: ["eva_k", "hokuspokus", "karlsson", "friedrich", "bernd_ungerer"][i],
-    label,
-    rate: 48000,
-  })),
+  voices: [],
 };
 
 /** Settings: which voice One speaks with. Each voice can be heard before it is chosen. */
@@ -439,7 +450,7 @@ export function VoiceQuality({ api, load, preview = false }: { api: LocalApi; lo
   const kHz = (rate: number) => `${String(rate / 1000).replace(".", ",")} kHz`;
   const rows = [
     { engine: "standard", id: "", label: `${view.standard.label} · Standard`, rate: view.standard.rate, ready: true },
-    ...view.voices.map((v) => ({ engine: "hires", id: v.id, label: `${v.label} · High-Res`, rate: v.rate, ready: view.available })),
+    ...(view.openai?.ready ? [{ engine: "openai", id: "", label: `${view.openai.voice} · OpenAI (online)`, rate: view.openai.rate, ready: true }] : []),
   ];
   const choose = async (engine: string, voice: string, pace = view.chosen.pace ?? "slow") => {
     if (preview) return;
@@ -472,7 +483,7 @@ export function VoiceQuality({ api, load, preview = false }: { api: LocalApi; lo
       <label className="osone-speak-switch">
         <input
           type="checkbox"
-          checked={view.speak === true}
+          checked={view.speak !== false}
           onChange={(e) => {
             if (preview) return;
             const speak = e.target.checked;
@@ -488,11 +499,11 @@ export function VoiceQuality({ api, load, preview = false }: { api: LocalApi; lo
         />
         One spricht ihre Antworten
       </label>
-      <div className="osone-settings-note">Aus: One hört dir über das Mikrofon zu und antwortet als Text im Fenster. Die Stimmen unten gelten nur bei eingeschalteter Sprachausgabe.</div>
+      <div className="osone-settings-note">Aus: One hört dir über das Mikrofon zu und antwortet als Text im Fenster.</div>
       <div className="osone-settings-label">Stimme von One</div>
       {rows.map((row) => {
-        const key = row.engine === "standard" ? "standard" : row.id;
-        const checked = view.chosen.engine === row.engine && (row.engine === "standard" || view.chosen.voice === row.id);
+        const key = row.engine;
+        const checked = view.chosen.engine === row.engine;
         return (
           <div className="osone-voice-row" key={key}>
             <label>
@@ -517,8 +528,93 @@ export function VoiceQuality({ api, load, preview = false }: { api: LocalApi; lo
           ))}
         </select>
       </div>
-      {!view.available && <div className="osone-settings-note">Die High-Res-Stimmen sind auf diesem Rechner nicht eingerichtet oder laufen gerade nicht.</div>}
       {note && <div className="osone-settings-note" role="status">{note}</div>}
+      {view.openai && <OpenAIVoice api={api} openai={view.openai} preview={preview} onChange={(openai) => setView((v) => (v ? { ...v, openai } : v))} />}
+    </div>
+  );
+}
+
+/** Settings: an online voice from the user's own OpenAI account. The key is stored on this computer only. */
+function OpenAIVoice({ api, openai, preview, onChange }: { api: LocalApi; openai: OpenAIView; preview: boolean; onChange: (o: OpenAIView) => void }) {
+  const [key, setKey] = useState("");
+  const [custom, setCustom] = useState("");
+  const [note, setNote] = useState("");
+  const configured = openai.configured;
+
+  const store = async (body: Record<string, unknown>, done: string) => {
+    if (preview) return;
+    setNote("");
+    const r = await api("PUT", "openai", body);
+    if (!r) return setNote("OSone antwortet gerade nicht.");
+    onChange(r as unknown as OpenAIView);
+    setNote(r.ok ? done : String(r.message ?? "Konnte nicht gespeichert werden."));
+    if (r.ok) {
+      setKey("");
+      setCustom("");
+    }
+  };
+  const remove = async () => {
+    if (preview) return;
+    const r = await api("DELETE", "openai");
+    if (r) onChange(r as unknown as OpenAIView);
+    setNote(r ? "Der Schlüssel wurde von diesem Rechner entfernt." : "OSone antwortet gerade nicht.");
+  };
+
+  return (
+    <div className="osone-openai">
+      <div className="osone-settings-label">OpenAI-Stimme (online)</div>
+      <div className="osone-settings-note">
+        One kann mit einer Stimme aus deinem OpenAI-Konto sprechen. Dafür geht der Text jeder Antwort an OpenAI und wird dort deinem Konto berechnet. Der Schlüssel bleibt auf
+        diesem Rechner. Kann OpenAI nicht sprechen, übernimmt Ramona.
+      </div>
+      <div className="osone-openai-form">
+        <label>
+          API-Schlüssel {configured && <small>gespeichert ({openai.key_hint})</small>}
+          <input type="password" autoComplete="off" value={key} placeholder={configured ? "neuen Schlüssel eintragen" : "sk-…"} onChange={(e) => setKey(e.target.value)} />
+        </label>
+        <div>
+          <button type="button" disabled={preview || key.trim().length < 12} onClick={() => void store({ key }, "Schlüssel gespeichert. Wähle oben „OpenAI (online)“ als Stimme von One.")}>
+            Schlüssel speichern
+          </button>
+          {configured && (
+            <button type="button" disabled={preview} onClick={() => void remove()}>
+              Schlüssel entfernen
+            </button>
+          )}
+        </div>
+        {configured && (
+          <>
+            <label>
+              Stimme
+              <select id="osone-openai-voice" value={openai.voices.includes(openai.voice) ? openai.voice : ""} onChange={(e) => e.target.value && void store({ voice: e.target.value }, "Stimme gespeichert.")}>
+                {!openai.voices.includes(openai.voice) && <option value="">{openai.voice} (eigene)</option>}
+                {openai.voices.map((v) => (
+                  <option key={v} value={v}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Eigene Stimme aus deinem Konto (Kennung, optional)
+              <input type="text" value={custom} placeholder="voice_…" onChange={(e) => setCustom(e.target.value)} />
+            </label>
+            <div>
+              <button type="button" disabled={preview || custom.trim().length < 2} onClick={() => void store({ voice: custom.trim() }, "Eigene Stimme gespeichert.")}>
+                Eigene Stimme verwenden
+              </button>
+            </div>
+            <label>
+              Verfahren
+              <select id="osone-openai-method" value={openai.method} onChange={(e) => void store({ method: e.target.value }, "Verfahren gespeichert.")}>
+                <option value="speech">Speech-API ({openai.speech_model}) – läuft bei OpenAI bis 6. Januar 2027</option>
+                <option value="realtime">Realtime-API ({openai.realtime_model}) – der Weg danach</option>
+              </select>
+            </label>
+          </>
+        )}
+      </div>
+      {(note || openai.problem) && <div className="osone-settings-note" role="status">{note || `Letzter Versuch: ${openai.problem} Ramona hat stattdessen gesprochen.`}</div>}
     </div>
   );
 }

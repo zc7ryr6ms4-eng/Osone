@@ -226,9 +226,9 @@ def test_rule_2_one_reads_slowly_unless_told_otherwise(tmp_path, monkeypatch):
 
     monkeypatch.setenv("OSONE_STATE_DIR", str(tmp_path))
     sp = LS.LocalSpeech.from_env()
-    assert sp.tts_options()["speed"] == 0.85  # slow is the rule
+    assert sp.tts_options()["speed"] == 0.75  # slow is the rule
     (tmp_path / "voice.json").write_text(json.dumps({"engine": "standard", "voice": "", "pace": "very_slow"}))
-    assert sp.tts_options()["speed"] == 0.75
+    assert sp.tts_options()["speed"] == 0.65
     (tmp_path / "voice.json").write_text(json.dumps({"engine": "standard", "voice": "", "pace": "normal"}))
     assert sp.tts_options()["speed"] == 1.0
 

@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 0.9.8 · 5. Dezember 2026
+Stand: Version 0.9.9 · 5. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch, läuft mit lokaler KI auf deinem Rechner und kann
@@ -13,7 +13,7 @@ liegt im privaten GitHub-Repo `zc7ryr6ms4-eng/Osone`.
 |---|---|
 | Programm | OSone (Paket `osone`, Start über das App-Menü oder `osone`) |
 | KI | One: weiblich, 31, freundlich, humorvoll, genau; kennt sich mit Linux, Ubuntu und GNOME aus |
-| Stimme | Ramona (Piper, `speaches-ai/piper-de_DE-ramona-low`, 16 kHz); wahlweise High-Res-Stimmen mit 48 kHz (Silero) |
+| Stimme | Ramona (Piper, `speaches-ai/piper-de_DE-ramona-low`, 16 kHz) auf dem Rechner; wahlweise eine Online-Stimme aus dem eigenen OpenAI-Konto |
 | Spracherkennung | faster-whisper small, lokal |
 | Lokales Sprachmodell | `qwen3.5:4b` über Ollama |
 | Online-KI (wahlweise) | Claude, umschaltbar in den Einstellungen, auch während OSone läuft |
@@ -23,7 +23,7 @@ liegt im privaten GitHub-Repo `zc7ryr6ms4-eng/Osone`.
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_0.9.8_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_0.9.9_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -52,18 +52,14 @@ Weckwort ist nicht nötig.
 Da One auf alles reagiert, was sie hört, antwortet sie auch auf Gespräche im Raum oder den
 Fernseher. Dafür ist der Mikro-Schalter da.
 
-### Nur Spracheingabe (seit 0.9.7)
+### Sprachausgabe an oder aus
 
-One hört dir über das Mikrofon zu und antwortet als **Text im Fenster** (im Reiter Reden und in
-Deine Karten). Sie spricht ihre Antworten nicht mehr vor. Alle Sprachbefehle funktionieren wie
-bisher; die Laufzeile oben zeigt, was One gerade tut. Wer die Stimme wieder möchte: Einstellungen
-→ „Sprachausgabe" → „One spricht ihre Antworten" anhaken. Das gilt ab dem nächsten Gespräch (Mikro
-aus und wieder an). Die Stimmenliste darunter gilt nur bei eingeschalteter Sprachausgabe.
+One spricht ihre Antworten (seit 0.9.9 wieder die Voreinstellung). Wer nur Spracheingabe möchte:
+Einstellungen → „Sprachausgabe" → Haken bei „One spricht ihre Antworten" entfernen. Dann hört One
+über das Mikrofon zu und antwortet als **Text im Fenster** (Reiter Reden und Deine Karten). Das
+gilt ab dem nächsten Gespräch (Mikro aus und wieder an).
 
 ### Die drei festen Sprechregeln (seit 0.9.2)
-
-Diese Regeln setzt das Programm selbst durch. Sie gelten deshalb immer, mit Claude online und mit
-dem lokalen Modell, und stehen zusätzlich in Ones Anweisungen:
 
 1. **Erst die ganze Antwort, dann sprechen.** One spricht erst, wenn ihre Antwort vollständig
    fertig ist. Vorher hörst du nichts; die Laufzeile oben zeigt, dass sie nachdenkt.
@@ -71,23 +67,19 @@ dem lokalen Modell, und stehen zusätzlich in Ones Anweisungen:
    sehr langsam, langsam, normal). Vor dem Sprechen wird der Text fürs Ohr umgeschrieben: Zahlen,
    Uhrzeiten, Einheiten und Abkürzungen als Wörter, keine Zeichen, Emojis oder Webadressen.
    Zwischen den Sätzen liegt eine deutliche Pause.
-   **Offener Punkt:** Auf dem Testrechner liest die Standardstimme Ramona seit dem 4. Dezember im
-   langsamen Tempo nicht mehr langsamer als im normalen (in 0.9.2 war sie es noch). Die Ursache ist
-   noch nicht gefunden. Die 48-kHz-Stimmen sind nicht betroffen.
+   Ramona liest in drei Tempi: normal, langsam (um ein Viertel gedehnt) und sehr langsam (um ein
+   gutes Drittel gedehnt). Ihre Sprechdauer schwankt von Mal zu Mal um etwa ein Zehntel; das ist
+   eine Eigenart dieser Stimme. Der frühere „offene Punkt" (Ramona lese nicht langsamer) war ein
+   Messfehler meines Tests: Er verglich nur zwei Sätze, und der Unterschied ging in dieser
+   Schwankung unter. Seit 0.9.9 misst der Test alle zehn Sätze.
 3. **Ganz zuhören.** One antwortet erst, wenn du zu Ende gesprochen hast. Eine Sprechpause zählt
    erst nach 1,4 Sekunden Stille als Ende (einstellbar über `OSONE_LISTEN_PAUSE` in der `.env`).
 
-**Standardstimme seit 0.9.2: Eva (48 kHz).** Im Sprachtest liest jede Stimme zehn Sätze langsam
-vor, die Spracherkennung schreibt sie zurück, und die Wörter werden verglichen. Auf dem
-Testrechner wurden bei Eva 95 % der Wörter exakt verstanden (98,9 % der Buchstaben), bei der
-Standardstimme Ramona je nach Lauf 77 bis 88 % der Wörter. Deshalb spricht One mit Eva, solange du in den
-Einstellungen nichts anderes gewählt hast; Ramona bleibt wählbar und springt ein, wenn der
-Dienst der 48-kHz-Stimmen nicht läuft. Der Test läuft bei jedem Bau; versteht die Erkennung die
-48-kHz-Eva schlechter als 95 % (gezählt nach Buchstaben), gibt es kein Paket.
-
-In 0.9.3 und 0.9.4 war vorübergehend die Piper-Stimme Eva (16 kHz) die Standardstimme, und 0.9.4
-hatte eine „eigene Stimme“ aus einer Aufnahme. Beides ist seit 0.9.6 wieder entfernt; es gilt die
-alte Stimmenliste.
+**Stimmen seit 0.9.9.** Auf dem Rechner gibt es nur noch **Ramona** (Piper, 16 kHz). Die fünf
+48-kHz-Stimmen (Eva, Hokuspokus, Karlsson, Friedrich, Bernd) sind auf deinen Wunsch entfernt,
+samt ihrem Dienst und rund 1 GB Programmteilen; das Update räumt sie von deinem Rechner. Dazu
+kommt wahlweise eine **Online-Stimme aus deinem OpenAI-Konto** (siehe Einstellungen). Frühere
+Versuche (Piper-Eva in 0.9.3, „eigene Stimme" in 0.9.4, ElevenLabs) sind nicht mehr enthalten.
 
 ### Alles per Stimme
 
@@ -247,10 +239,25 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
 - **Ort für das Wetter:** Stadt und Land suchen und auswählen (Vorgabe Bergheim, NRW).
 - **Sprechtempo:** sehr langsam, langsam (Regel) oder normal; gilt ab dem nächsten Gespräch.
 - **Was One gelernt hat:** die Regeln, die du ihr beigebracht hast, zum Entfernen und Ergänzen.
-- **Stimme von One:** die Standardstimme Ramona (16 kHz) oder eine High-Res-Stimme mit 48 kHz:
-  Eva, Hokuspokus, Karlsson, Friedrich, Bernd. Neben jeder Stimme steht „Probe hören". Die Wahl
-  gilt ab dem nächsten Gespräch (Mikro aus und wieder an). Läuft der High-Res-Dienst nicht,
-  spricht One von selbst wieder mit Ramona.
+- **Sprachausgabe:** „One spricht ihre Antworten" an oder aus (aus: Antwort nur als Text).
+- **Stimme von One:** Ramona (16 kHz) mit „Probe hören" und, wenn ein OpenAI-Schlüssel gespeichert
+  ist, die Zeile „… · OpenAI (online)". Die Wahl gilt ab dem nächsten Gespräch.
+- **OpenAI-Stimme (online, seit 0.9.9):**
+  1. API-Schlüssel von OpenAI eintragen, „Schlüssel speichern". OSone prüft ihn sofort bei OpenAI
+     und speichert ihn nur, wenn er angenommen wird.
+  2. Stimme wählen (13 fertige Stimmen; OpenAI empfiehlt marin und cedar) oder die Kennung einer
+     eigenen Stimme aus deinem Konto eintragen.
+  3. Verfahren wählen: **Speech-API** (einfach; OpenAI schaltet deren Modelle am 6. Januar 2027
+     ab) oder **Realtime-API** (der Weg danach). Bei der Realtime-API liest ein Gesprächsmodell
+     den Text vor; es ist angewiesen, wortwörtlich vorzulesen, kann sich aber im Einzelfall
+     Freiheiten nehmen.
+  4. Oben unter „Stimme von One" die OpenAI-Zeile wählen.
+  Was du wissen musst: Der Text jeder Antwort geht an OpenAI und wird dort deinem Konto berechnet
+  (auch jede Hörprobe). Der Schlüssel liegt nur auf deinem Rechner in `~/.osone/openai.json`, nur
+  für dich lesbar; das Fenster bekommt ihn nie zurück, und er ist nicht Teil des Pakets oder des
+  Repositorys. Kann OpenAI nicht sprechen (kein Internet, Guthaben leer, Schlüssel widerrufen),
+  spricht Ramona denselben Satz, und die Einstellungen zeigen den Grund. Das Sprechtempo von
+  OSone gilt nur für Ramona.
 - **Weitere Bereiche:** „Mein Ubuntu" und „Stimme".
 - **Welche KI antwortet:** „Lokal" (`qwen3.5:4b`) oder „Online mit Claude". Umschalten wirkt ab
   der nächsten Antwort.
@@ -274,7 +281,7 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
 | `~/.cache/osone/thumbs` | Vorschaubilder |
 | `Dokumente/OSone` | deine Office-Dokumente |
 
-Dienste (nur während OSone läuft): `osone-ollama`, `osone-speech`, `osone-hires`, `osone-livekit`,
+Dienste (nur während OSone läuft): `osone-ollama`, `osone-speech`, `osone-livekit`,
 `osone-orchestrator`, `osone-voice`, dazu der Container `osone-office`. Protokoll bei Problemen:
 
 ```bash
@@ -297,13 +304,11 @@ journalctl --user -u osone-voice -n 60 --no-pager
 
 ## 11. Bekannte Grenzen
 
-- **High-Res-Stimmen:** Sie kommen vom Modell Silero `v3_de` und laufen lokal (Dienst `osone-hires`,
-  `127.0.0.1:8001`, rund 0,9 GB zusätzlich). Ramona selbst gibt es nicht in 48 kHz; die
-  High-Res-Stimmen sind andere Sprecher. Ausgegeben wird 48 kHz mit 16 Bit: Die Tonstrecke von
-  OSone arbeitet mit 16 Bit, 24 Bit sind dort nicht möglich. Die Silero-Stimmen stehen unter
-  CC BY-NC 4.0 (nur nicht-kommerzielle Nutzung). Zahlen, Uhrzeiten und Zeichen wie % oder °C
-  werden vor dem Sprechen in Wörter umgesetzt. Das Sprechtempo kennt bei diesen Stimmen nur die
-  Stufen des Modells (normal, langsam, sehr langsam).
+- **Ramona:** 16 kHz, 16 Bit. Eine Ramona in höherer Auflösung gibt es nicht. Im Sprachtest
+  versteht die Erkennung je nach Lauf 77 bis 88 % ihrer Wörter exakt; sie ist verständlich, aber
+  nicht fehlerfrei.
+- **OpenAI-Stimme:** Beide Verfahren sind gegen nachgestellte Antworten von OpenAI geprüft, nicht
+  mit einem echten Schlüssel. Ob sie mit deinem Konto auf Anhieb sprechen, zeigt dein erster Satz.
 
 - Die Spracherkennung (kleines Modell) verhört sich gelegentlich, besonders bei kurzen Wörtern.
 - Spricht One gerade und es wird im Raum geredet, wird sie unterbrochen und antwortet darauf.
@@ -340,6 +345,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.7.0 | Apps: alle Programme des Rechners nach Gruppen mit OSone-Symbol als Startknopf, neue Programme werden bei jedem Start erkannt und markiert; Einstellungen: Ursprung und Dank an Nick Vasilescu |
 | 0.9.0 | High-Res-Stimmen mit 48 kHz (Silero) zur Wahl in den Einstellungen, mit Hörprobe; Ramona bleibt Standard und Rückfall |
 | 0.9.1 | Internet ohne Nachfrage; One sucht selbst im Web und liest Seiten (Claude online und lokales Modell); „Such im Internet nach …" liefert eine gesprochene Antwort; One trägt Bleibendes selbst ins Gedächtnis ein |
+| 0.9.9 | Nur noch Ramona als lokale Stimme (die 48-kHz-Stimmen und ihr Dienst sind entfernt); Online-Stimme aus dem eigenen OpenAI-Konto, wahlweise über Speech-API oder Realtime-API; Sprachausgabe wieder eingeschaltet; langsames Tempo deutlicher |
 | 0.9.8 | Vollständig geprüfte Fassung von 0.9.7; die Einrichtung findet den Audio-Server auch dann, wenn GitHub die Versionsabfrage ablehnt |
 | 0.9.7 | Nur Spracheingabe: One hört über das Mikrofon zu und antwortet als Text im Fenster; die Sprachausgabe lässt sich in den Einstellungen wieder einschalten |
 | 0.9.6 | Zurück zur alten Stimmenliste: Eva (48 kHz) ist die Stimme von One, dazu Hokuspokus, Karlsson, Friedrich und Bernd (48 kHz) und Ramona (16 kHz) als Rückfall; die eigene Stimme aus 0.9.4 und alles dazu (Dienst, Programmteile, erzeugte Stimme) wird beim Update entfernt; ElevenLabs ist nicht eingebaut |
@@ -389,7 +395,7 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
 
 ## 14. Was geprüft ist und was nicht
 
-**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 0.9.8: alles bestanden)
+**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 0.9.9: alles bestanden)
 
 - 177 Einzeltests der Dienste.
 - Echte Installation des Pakets, Start aller Dienste.
@@ -398,10 +404,10 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
   Dein Wetter, Office-Status, Einstellungen, Stimmenwahl, Sprechtempo, Mikrofon-Anzeige,
   Chat in Deine Karten, Nachrichten ohne Rückfrage, Websuche und Seite lesen, Wetter per Satz,
   Reiter öffnen und lesen, Laufzeile, Lernen.
-- Sprachtest: Jede Stimme liest zehn Sätze langsam, die Spracherkennung schreibt sie zurück.
-  Exakt verstandene Wörter: Eva 95 %, Hokuspokus und Karlsson knapp 99 %, Friedrich und Bernd
-  knapp 96 %, Ramona je nach Lauf 77 bis 88 %. Fällt die Standardstimme unter 95 % (gezählt nach
-  Buchstaben), entsteht kein Paket.
+- Sprachtest: Ramona liest zehn Sätze langsam und normal, die Spracherkennung schreibt sie zurück.
+  Verlangt sind: mindestens 85 % richtig verstanden (gezählt nach Buchstaben), kein Satz unter
+  55 %, laut genug, nicht übersteuert, 80 bis 165 Wörter pro Minute und langsam mindestens
+  1,12-mal so lang wie normal. Sonst entsteht kein Paket.
 - Office: Öffnen, Tippen und Speichern eines Dokuments in Euro-Office (eigener Prüflauf).
 
 **Nicht prüfbar ohne deinen Rechner**
