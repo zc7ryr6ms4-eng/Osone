@@ -241,6 +241,10 @@ class LocalVoiceSettings(BaseModel):
     port: int
 
 
+class LocalVoiceText(BaseModel):
+    text: str = Field(max_length=4000)
+
+
 class OpenAISettings(BaseModel):
     key: str | None = None
     voice: str | None = None
@@ -916,6 +920,7 @@ _local_voice_last = {"problem": ""}  # why the local voice could not speak the l
 def _local_voice_view() -> dict[str, Any]:
     state = user_voice.health(local_voice_store)
     return {
+        "name": local_voice_store.name(),
         "port": local_voice_store.port(),
         "address": local_voice_store.url(),
         "up": bool(state["up"]),
@@ -975,6 +980,19 @@ async def local_local_voice_set(req: LocalVoiceSettings) -> dict[str, Any]:
         return {"ok": False, "message": str(exc), **await asyncio.to_thread(_local_voice_view)}
     _local_voice_last["problem"] = ""
     return {"ok": True, **await asyncio.to_thread(_local_voice_view)}
+
+
+@app.post("/osone/local/local-voice/speak", dependencies=authed)
+async def local_local_voice_speak(req: LocalVoiceText) -> Response:
+    """„Text sprechen" in the settings: the given text as one WAV file from the user's service. The text and
+    the sound are passed through and not stored."""
+    if not req.text.strip():
+        raise HTTPException(400, "Bitte gib einen Text ein.")
+    try:
+        wav = await asyncio.to_thread(user_voice.synthesize, local_voice_store, req.text.strip())
+    except user_voice.LocalVoiceError as exc:
+        raise HTTPException(503, str(exc)) from None
+    return Response(wav, media_type="audio/wav", headers={"Cache-Control": "no-store"})
 
 
 @app.post("/osone/localvoice/v1/audio/speech", dependencies=authed)

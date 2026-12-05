@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 0.9.9 · 5. Dezember 2026
+Stand: Version 0.9.10 · 5. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch, läuft mit lokaler KI auf deinem Rechner und kann
@@ -23,7 +23,7 @@ liegt im privaten GitHub-Repo `zc7ryr6ms4-eng/Osone`.
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_0.9.9_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_0.9.10_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -242,25 +242,30 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
 - **Sprachausgabe:** „One spricht ihre Antworten" an oder aus (aus: Antwort nur als Text).
 - **Stimme von One:** Ramona (16 kHz) mit „Probe hören" und, wenn ein OpenAI-Schlüssel gespeichert
   ist, die Zeile „… · OpenAI (online)". Die Wahl gilt ab dem nächsten Gespräch.
-- **Lokale Stimme (seit 0.9.9):** dein eigener Stimmdienst auf diesem Rechner, zum Beispiel dein
-  Qwen3-TTS-Projekt. OSone spricht ihn nur über `127.0.0.1` an und schickt nichts davon ins Netz.
-  - Erwartet wird: `GET /health` und `POST /speak` mit `{"text": "…"}`, Antwort eine WAV-Datei.
-  - **Wichtig:** Port 8000 gehört OSones eigenem Sprachdienst. Starte deinen Dienst auf einem
-    anderen Port, am einfachsten 8010 (Vorgabe in OSone), zum Beispiel
-    `uvicorn server:app --host 127.0.0.1 --port 8010`. Einen anderen Port trägst du in den
-    Einstellungen ein.
-  - **Start:** erst deinen Dienst starten, dann in OSone Einstellungen → „Lokale Stimme" →
-    „Status prüfen". Steht dort „● Die lokale Stimme ist bereit", den Schalter „Lokale Stimme
-    verwenden" einschalten. Mit „Probe hören" in der Zeile „Lokale Stimme" hörst du einen Satz.
-  - **Stopp:** Schalter ausschalten (oder Ramona wählen) und deinen Dienst beenden. OSone startet
-    und stoppt deinen Dienst nicht selbst.
-  - **Ablauf:** One schickt Satz für Satz an deinen Dienst und wartet je Satz bis zu 600
-    Sekunden. Die zuletzt gelieferte WAV-Datei liegt in `~/.osone/local_voice/last.wav`.
-  - **Fehlerbehebung:** „nicht erreichbar" heißt, auf dem Port antwortet nichts (Dienst läuft
-    nicht oder anderer Port; prüfen mit `curl http://127.0.0.1:8010/health`). „Fehler 500" kommt
-    aus deinem Dienst; die Meldung steht dabei. „keine WAV-Datei" heißt, die Antwort war kein
-    unkomprimiertes WAV. In all diesen Fällen spricht Ramona den Satz, und der Grund steht in den
-    Einstellungen unter „Letzter Versuch".
+- **Lokale Stimme (seit 0.9.9, vollständig seit 0.9.10):** dein eigener Stimmdienst „Lumen
+  Offline Voice" mit der Stimme **Lumen2** auf diesem Rechner. OSone spricht ihn nur über
+  `127.0.0.1` an; Text und Ton verlassen den Rechner nicht und werden von OSone nicht gespeichert.
+  - **Schnittstelle** (nach deiner Beschreibung; den Servercode selbst konnte ich nicht einsehen):
+    `GET http://127.0.0.1:8000/health` und `POST http://127.0.0.1:8000/speak` mit
+    `{"text": "…"}`, Antwort eine WAV-Datei.
+  - **Port:** Dein Dienst bleibt auf Port 8000. OSones eigener Sprachdienst ist dafür in 0.9.10
+    von 8000 auf 8003 umgezogen. Einen anderen Port trägst du in den Einstellungen ein.
+  - **Dienst starten:** im Terminal `lumen-voice`; Zustand prüfen mit `lumen-voice-status` oder
+    `curl http://127.0.0.1:8000/health`.
+  - **Verbindung in OSone testen:** Einstellungen → „Lokale Stimme" → „Status prüfen". Bei
+    laufendem Dienst steht dort „● Die lokale Stimme ist bereit".
+  - **Einen Text sprechen lassen:** dort Stimme „Lumen2", Text eintragen, „Text sprechen". Während
+    der Erzeugung läuft eine Anzeige mit Sekunden; „Abbrechen" beendet die Anfrage. Danach
+    erscheint der Audioplayer mit „Herunterladen". Ein neuer Text ersetzt den alten Ton.
+  - **One damit sprechen lassen:** Schalter „Lokale Stimme verwenden" einschalten (oder oben die
+    Zeile „Lumen2 · Lokale Stimme" wählen). One schickt dann Satz für Satz an deinen Dienst und
+    wartet je Satz bis zu 600 Sekunden.
+  - **Stopp:** Schalter ausschalten (oder Ramona wählen) und `lumen-voice` beenden (Strg+C). OSone
+    startet und stoppt deinen Dienst nicht selbst.
+  - **Fehlermeldungen:** „nicht erreichbar" (auf dem Port antwortet nichts), „meldet einen Fehler
+    bei der Erzeugung" (Fehler aus deinem Dienst; Einzelheiten stehen in dessen Protokoll und in
+    `journalctl --user -u osone-orchestrator`), „keine WAV-Datei geliefert", „Bitte gib einen
+    Text ein", „Abgebrochen". Im Gespräch spricht in diesen Fällen Ramona den Satz.
 - **OpenAI-Stimme (online, seit 0.9.9):**
   1. API-Schlüssel von OpenAI eintragen, „Schlüssel speichern". OSone prüft ihn sofort bei OpenAI
      und speichert ihn nur, wenn er angenommen wird.
@@ -329,8 +334,8 @@ journalctl --user -u osone-voice -n 60 --no-pager
   anderen.
 - **Lokale Stimme (dein eigener Dienst):** Geprüft ist die Anbindung gegen einen nachgestellten
   Dienst, nicht gegen dein Modell. Wie lange dein Modell für einen Satz braucht und wie es klingt,
-  zeigt erst dein Rechner. Port 8000 ist von OSones eigenem Sprachdienst belegt; dein Dienst muss
-  auf einem anderen Port laufen (Vorgabe in OSone: 8010).
+  zeigt erst dein Rechner. Auf einem Rechner ohne Grafikbeschleunigung kann ein Satz deutlich
+  länger dauern als sein Vorlesen; für flüssige Gespräche ist das dann zu langsam.
 - **OpenAI-Stimme:** Beide Verfahren sind gegen nachgestellte Antworten von OpenAI geprüft, nicht
   mit einem echten Schlüssel. Ob sie mit deinem Konto auf Anhieb sprechen, zeigt dein erster Satz.
 
@@ -369,6 +374,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.7.0 | Apps: alle Programme des Rechners nach Gruppen mit OSone-Symbol als Startknopf, neue Programme werden bei jedem Start erkannt und markiert; Einstellungen: Ursprung und Dank an Nick Vasilescu |
 | 0.9.0 | High-Res-Stimmen mit 48 kHz (Silero) zur Wahl in den Einstellungen, mit Hörprobe; Ramona bleibt Standard und Rückfall |
 | 0.9.1 | Internet ohne Nachfrage; One sucht selbst im Web und liest Seiten (Claude online und lokales Modell); „Such im Internet nach …" liefert eine gesprochene Antwort; One trägt Bleibendes selbst ins Gedächtnis ein |
+| 0.9.10 | Lokale Stimme vollständig: Stimme Lumen2, „Text sprechen“ mit Ladeanzeige, Abbrechen, Audioplayer und Herunterladen; OSone speichert weder Text noch Ton; OSones eigener Sprachdienst zieht von Port 8000 auf 8003 um, damit der eigene Stimmdienst auf 8000 bleiben kann |
 | 0.9.9 | Nur noch Ramona als eingebaute Stimme (die 48-kHz-Stimmen und ihr Dienst sind entfernt); „Lokale Stimme“: Anbindung des eigenen Stimmdienstes auf dem Rechner (`/health`, `/speak`); Online-Stimme aus dem eigenen OpenAI-Konto, wahlweise über Speech-API oder Realtime-API; Sprachausgabe wieder eingeschaltet; langsames Tempo deutlicher |
 | 0.9.8 | Vollständig geprüfte Fassung von 0.9.7; die Einrichtung findet den Audio-Server auch dann, wenn GitHub die Versionsabfrage ablehnt |
 | 0.9.7 | Nur Spracheingabe: One hört über das Mikrofon zu und antwortet als Text im Fenster; die Sprachausgabe lässt sich in den Einstellungen wieder einschalten |
@@ -419,7 +425,7 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
 
 ## 14. Was geprüft ist und was nicht
 
-**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 0.9.9: alles bestanden)
+**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 0.9.10: alles bestanden)
 
 - 177 Einzeltests der Dienste.
 - Echte Installation des Pakets, Start aller Dienste.

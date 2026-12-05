@@ -141,7 +141,7 @@ jobs:
           grep -q '^OSONE_LOCAL_TTS_MODEL=speaches-ai/piper-de_DE-ramona-low' "$prefix/.env"
           grep -q '^OSONE_LOCAL_TTS_RATE=16000' "$prefix/.env"
           curl -fsS http://127.0.0.1:11435/api/version
-          curl -fsS http://127.0.0.1:8000/health
+          curl -fsS http://127.0.0.1:8003/health
           curl -fsS http://127.0.0.1:7880
           # One speaks, understands herself and answers, using only the installed local services.
           cd "$prefix/services/voice"
@@ -163,7 +163,7 @@ jobs:
           curl -fsS http://127.0.0.1:11435/api/generate -d "{\"model\": \"$model\", \"keep_alive\": 0}" >/dev/null || true
           sleep 3
           free -m | head -2
-          curl -fsS http://127.0.0.1:8000/health
+          curl -fsS http://127.0.0.1:8003/health
           cd "$prefix/services/voice"
           .venv/bin/python -c 'from osone_voice.local_speech import LocalSpeech; o = LocalSpeech.from_env().tts_options(); print("voice in use:", o["voice"], o["sample_rate"]); assert (o["voice"], o["sample_rate"]) == ("ramona", 16000)'
           # Ramona's readings differ from one to the next and the recogniser mishears a short greeting now and
@@ -177,7 +177,7 @@ jobs:
           # Strict speech test: every voice reads ten sentences slowly, the recogniser writes them back, and
           # the words are compared. Fails when a voice One uses by default is not understood, is clipped,
           # too quiet, or when "slow" is not slower.
-          python3 "$GITHUB_WORKSPACE/scripts/speech_test.py" http://127.0.0.1:8787 "$OSONE_CLIENT_TOKEN" http://127.0.0.1:8000 /tmp/speech-test "$prefix/.env"
+          python3 "$GITHUB_WORKSPACE/scripts/speech_test.py" http://127.0.0.1:8787 "$OSONE_CLIENT_TOKEN" http://127.0.0.1:8003 /tmp/speech-test "$prefix/.env"
           # The voice worker is running.
           sleep 10
           pgrep -f osone_voice.worker
@@ -301,7 +301,7 @@ jobs:
           test ! -e "$HOME/.cache/huggingface/hub/models--Systran--faster-whisper-small"
           if ls "$HOME"/.config/systemd/user/osone-*.service 2>/dev/null; then echo "units left behind"; exit 1; fi
           if dpkg -s osone 2>/dev/null | grep -q "Status: install ok installed"; then echo "package still installed"; exit 1; fi
-          if curl -fsS http://127.0.0.1:8787/health || curl -fsS http://127.0.0.1:11435/api/version || curl -fsS http://127.0.0.1:11434/api/version || curl -fsS http://127.0.0.1:8000/health; then echo "a service still answers"; exit 1; fi
+          if curl -fsS http://127.0.0.1:8787/health || curl -fsS http://127.0.0.1:11435/api/version || curl -fsS http://127.0.0.1:11434/api/version || curl -fsS http://127.0.0.1:8003/health; then echo "a service still answers"; exit 1; fi
 
       - name: Upload packages
         uses: actions/upload-artifact@v4

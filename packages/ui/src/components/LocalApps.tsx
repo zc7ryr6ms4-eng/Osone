@@ -414,6 +414,7 @@ interface OpenAIView {
 }
 
 interface LocalVoiceView {
+  name?: string;
   port: number;
   address: string;
   up: boolean;
@@ -443,11 +444,31 @@ const SAMPLE_VOICES: VoiceView = {
 };
 
 /** Settings: which voice One speaks with. Each voice can be heard before it is chosen. */
-export function VoiceQuality({ api, load, preview = false }: { api: LocalApi; load: (path: string) => Promise<string | null>; preview?: boolean }) {
+export type LocalSpeak = (text: string, signal?: AbortSignal) => Promise<{ url?: string; message?: string; cancelled?: boolean }>;
+
+export function VoiceQuality({
+  api,
+  load,
+  speak,
+  preview = false,
+}: {
+  api: LocalApi;
+  load: (path: string) => Promise<string | null>;
+  speak?: LocalSpeak;
+  preview?: boolean;
+}) {
   const [view, setView] = useState<VoiceView | null>(preview ? SAMPLE_VOICES : null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState("");
   const player = useRef<HTMLAudioElement | null>(null);
+  const sampleUrl = useRef("");
+  useEffect(
+    () => () => {
+      player.current?.pause();
+      if (sampleUrl.current) URL.revokeObjectURL(sampleUrl.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (preview) return;
@@ -460,7 +481,7 @@ export function VoiceQuality({ api, load, preview = false }: { api: LocalApi; lo
   const kHz = (rate: number) => `${String(rate / 1000).replace(".", ",")} kHz`;
   const rows = [
     { engine: "standard", id: "", label: `${view.standard.label} · Standard`, rate: view.standard.rate, ready: true },
-    ...(view.local ? [{ engine: "local", id: "", label: "Lokale Stimme · dein eigener Dienst", rate: view.local.rate, ready: view.local.up }] : []),
+    ...(view.local ? [{ engine: "local", id: "", label: `${view.local.name ?? "Lumen2"} · Lokale Stimme`, rate: view.local.rate, ready: view.local.up }] : []),
     ...(view.openai?.ready ? [{ engine: "openai", id: "", label: `${view.openai.voice} · OpenAI (online)`, rate: view.openai.rate, ready: true }] : []),
   ];
   const choose = async (engine: string, voice: string, pace = view.chosen.pace ?? "slow") => {
@@ -484,6 +505,8 @@ export function VoiceQuality({ api, load, preview = false }: { api: LocalApi; lo
     setBusy("");
     if (!url) return setNote("Diese Stimme ist gerade nicht bereit.");
     player.current?.pause();
+    if (sampleUrl.current) URL.revokeObjectURL(sampleUrl.current); // the sample before this one is not needed any more
+    sampleUrl.current = url;
     player.current = new Audio(url);
     void player.current.play().catch(() => setNote("Die Probe konnte nicht abgespielt werden."));
   };
@@ -545,6 +568,7 @@ export function VoiceQuality({ api, load, preview = false }: { api: LocalApi; lo
           api={api}
           local={view.local}
           chosen={view.chosen.engine === "local"}
+          speak={speak}
           preview={preview}
           onSwitch={(on) => void choose(on ? "local" : "standard", "")}
           onChange={(local) => setView((v) => (v ? { ...v, local } : v))}
@@ -560,6 +584,7 @@ function LocalVoice({
   api,
   local,
   chosen,
+  speak,
   preview,
   onSwitch,
   onChange,
@@ -567,12 +592,50 @@ function LocalVoice({
   api: LocalApi;
   local: LocalVoiceView;
   chosen: boolean;
+  speak?: LocalSpeak;
   preview: boolean;
   onSwitch: (on: boolean) => void;
   onChange: (l: LocalVoiceView) => void;
 }) {
   const [port, setPort] = useState(String(local.port));
   const [note, setNote] = useState("");
+  // „Text sprechen": the text, the request under way, its result as a playable address, and what went wrong.
+  const [text, setText] = useState("");
+  const [working, setWorking] = useState(0); // seconds the service has been at it; 0 = idle
+  const [audio, setAudio] = useState("");
+  const [problem, setProblem] = useState("");
+  const request = useRef<AbortController | null>(null);
+  const made = useRef("");
+  const name = local.name ?? "Lumen2";
+  useEffect(
+    () => () => {
+      request.current?.abort(); // leaving the settings ends a request under way ...
+      if (made.current) URL.revokeObjectURL(made.current); // ... and frees the sound that was made
+    },
+    [],
+  );
+  useEffect(() => {
+    if (!working) return;
+    const timer = window.setInterval(() => setWorking((s) => (s ? s + 1 : 0)), 1000);
+    return () => window.clearInterval(timer);
+  }, [working > 0]);
+  const sayText = async () => {
+    if (preview || !speak || working) return;
+    setProblem("");
+    if (!text.trim()) return setProblem("Bitte gib einen Text ein.");
+    if (text.length > 4000) return setProblem("Der Text ist zu lang (höchstens 4000 Zeichen).");
+    const control = new AbortController();
+    request.current = control;
+    setWorking(1);
+    const result = await speak(text.trim(), control.signal);
+    if (request.current === control) request.current = null;
+    setWorking(0);
+    if (result.cancelled) return setProblem("Abgebrochen.");
+    if (!result.url) return setProblem(result.message ?? "Die lokale Stimme konnte den Text nicht sprechen.");
+    if (made.current) URL.revokeObjectURL(made.current); // the sound before this one is replaced
+    made.current = result.url;
+    setAudio(result.url);
+  };
   const ask = async (method: "GET" | "PUT", body?: Record<string, unknown>) => {
     if (preview) return;
     setNote("");
@@ -589,7 +652,8 @@ function LocalVoice({
         Lokale Stimme verwenden
       </label>
       <div className="osone-settings-note">
-        One spricht dann mit deinem eigenen Stimmdienst auf diesem Rechner ({local.address}). Nichts davon verlässt den Rechner. Antwortet der Dienst nicht, spricht Ramona.
+        One spricht dann mit {name}, deinem eigenen Stimmdienst auf diesem Rechner ({local.address}). Text und Ton verlassen den Rechner nicht und werden von OSone nicht gespeichert.
+        Antwortet der Dienst nicht, spricht Ramona.
       </div>
       <div className="osone-local-voice-status" data-up={local.up} role="status">
         {local.up ? "●" : "○"} {local.status}
@@ -605,6 +669,38 @@ function LocalVoice({
         </button>
       </div>
       {(note || local.problem) && <div className="osone-settings-note" role="status">{note || `Letzter Versuch: ${local.problem} Ramona hat stattdessen gesprochen.`}</div>}
+      <div className="osone-local-voice-speak">
+        <label htmlFor="osone-local-voice-name">Stimme</label>
+        <select id="osone-local-voice-name" value={name} onChange={() => undefined}>
+          <option value={name}>{name}</option>
+        </select>
+        <label htmlFor="osone-local-voice-text">Text</label>
+        <textarea id="osone-local-voice-text" rows={3} maxLength={4000} value={text} placeholder="Guten Tag! Wie kann ich dir helfen?" onChange={(e) => setText(e.target.value)} />
+        <div>
+          <button type="button" disabled={preview || !speak || working > 0} onClick={() => void sayText()}>
+            Text sprechen
+          </button>
+          {working > 0 && (
+            <button type="button" onClick={() => request.current?.abort()}>
+              Abbrechen
+            </button>
+          )}
+        </div>
+        {working > 0 && (
+          <div className="osone-local-voice-working" role="status">
+            <i /> {name} erzeugt den Ton … {working} s (das kann bei langen Texten Minuten dauern)
+          </div>
+        )}
+        {problem && <div className="osone-settings-note" role="alert">{problem}</div>}
+        {audio && working === 0 && (
+          <div className="osone-local-voice-player">
+            <audio controls src={audio} autoPlay />
+            <a href={audio} download={`${name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "stimme"}.wav`}>
+              Herunterladen
+            </a>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -330,17 +330,44 @@ try {
     await local.locator(".osone-local-voice-status", { hasText: /nicht erreichbar/ }).waitFor({ timeout: 8000 });
     if (await local.getByLabel("Lokale Stimme verwenden").isEnabled()) throw new Error("the switch can be turned on although the service is down");
     // OSone's own port is refused in plain words.
-    await local.locator("#osone-local-voice-port").fill("8000");
+    await local.locator("#osone-local-voice-port").fill("8003");
     await local.getByRole("button", { name: "Port speichern" }).click();
-    await local.getByText(/Port 8000 gehört zu OSones Sprachdienst/).waitFor({ timeout: 8000 });
-    await local.locator("#osone-local-voice-port").fill("8010");
-    await new Promise((resolve) => server.listen(8010, "127.0.0.1", resolve));
+    await local.getByText(/Port 8003 gehört zu OSones Sprachdienst/).waitFor({ timeout: 8000 });
+    await local.locator("#osone-local-voice-port").fill("8000");
+    // „Text sprechen" while the service is down, and without a text: plain sentences.
+    await local.getByRole("button", { name: "Text sprechen" }).click();
+    await local.getByText("Bitte gib einen Text ein.").waitFor({ timeout: 5000 });
+    await local.locator("#osone-local-voice-text").fill("Guten Tag! Wie kann ich dir helfen?");
+    await local.getByRole("button", { name: "Text sprechen" }).click();
+    await local.locator("[role=alert]", { hasText: /nicht erreichbar/ }).waitFor({ timeout: 15_000 });
+    if (await local.locator("audio").count()) throw new Error("a player is shown although nothing was made");
+    // The stand-in listens on port 8000, the port the user's service uses (OSone's own speech server left it).
+    await new Promise((resolve) => server.listen(8000, "127.0.0.1", resolve));
     try {
       await local.getByRole("button", { name: "Status prüfen" }).click();
       await local.locator(".osone-local-voice-status", { hasText: /ist bereit/ }).waitFor({ timeout: 8000 });
       await local.getByLabel("Lokale Stimme verwenden").check();
       await page.locator(".osone-settings .osone-voices").getByText(/Gespeichert/).first().waitFor({ timeout: 8000 });
       if ((await (await api("GET", "/osone/local/voice")).json()).chosen.engine !== "local") throw new Error("the local voice was not chosen");
+      const row = (await page.locator(".osone-settings .osone-voice-row", { hasText: "Lokale Stimme" }).textContent()) ?? "";
+      if (!row.includes("Lumen2")) throw new Error(`the voice is not called Lumen2: ${row}`);
+      // „Text sprechen": loading display, then the player with the WAV file, and a download link.
+      await local.getByRole("button", { name: "Text sprechen" }).click();
+      const player = local.locator(".osone-local-voice-player audio");
+      await player.waitFor({ timeout: 15_000 });
+      const src = (await player.getAttribute("src")) ?? "";
+      if (!src.startsWith("blob:")) throw new Error(`the player has no sound: ${src}`);
+      const size = await page.evaluate(async (u) => (await (await fetch(u)).blob()).size, src);
+      if (size !== tone.length) throw new Error(`the player holds ${size} bytes, the service made ${tone.length}`);
+      if ((await local.locator(".osone-local-voice-player a").getAttribute("download")) !== "lumen2.wav") throw new Error("no download link");
+      if (asked[0]?.text !== "Guten Tag! Wie kann ich dir helfen?") throw new Error(`asked: ${JSON.stringify(asked)}`);
+      // A second text replaces the first sound; the first address is given back.
+      await local.locator("#osone-local-voice-text").fill("Noch ein Satz.");
+      await local.getByRole("button", { name: "Text sprechen" }).click();
+      await page.waitForFunction((old) => document.querySelector(".osone-local-voice-player audio")?.getAttribute("src") !== old, src, { timeout: 15_000 });
+      const freed = await page.evaluate(async (u) => fetch(u).then(() => false, () => true), src);
+      if (!freed) throw new Error("the replaced sound was not freed");
+      asked.length = 0;
       const sample = await api("GET", "/osone/local/voice/sample?voice=local");
       if (!sample.ok || (await sample.arrayBuffer()).byteLength !== tone.length) throw new Error("the sample is not the service's WAV file");
       const spoken = await api("POST", "/osone/localvoice/v1/audio/speech", { input: "Hallo. Ich bin One.", response_format: "pcm" });

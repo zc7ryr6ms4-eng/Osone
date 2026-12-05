@@ -241,18 +241,19 @@ if [[ "$LOCAL_AI" == "1" ]]; then
     # The pinned ctranslate2 asks for an executable stack, which current Ubuntu kernels refuse.
     uv pip install -U ctranslate2
   )
-  service osone-speech "OSone speech server (Speaches on 127.0.0.1:8000)" "$SPEACHES_DIR" \
-    "$SPEACHES_DIR/.venv/bin/uvicorn" --factory --host 127.0.0.1 --port 8000 speaches.main:create_app
+  # Port 8003 since 0.9.10 (it was 8000): port 8000 is left to the user's own voice service („Lokale Stimme").
+  service osone-speech "OSone speech server (Speaches on 127.0.0.1:8003)" "$SPEACHES_DIR" \
+    "$SPEACHES_DIR/.venv/bin/uvicorn" --factory --host 127.0.0.1 --port 8003 speaches.main:create_app
   tts_voice=""; tts_rate=""
-  if wait_for http://127.0.0.1:8000/health 120; then
-    export SPEACHES_BASE_URL=http://127.0.0.1:8000
+  if wait_for http://127.0.0.1:8003/health 120; then
+    export SPEACHES_BASE_URL=http://127.0.0.1:8003
     note "HF_MODEL=$STT_MODEL"
     note "HF_MODEL=$TTS_MODEL"
     uvx speaches-cli model download "$STT_MODEL" >/dev/null
-    before="$(curl -fsS http://127.0.0.1:8000/v1/audio/voices || echo '{}')"
+    before="$(curl -fsS http://127.0.0.1:8003/v1/audio/voices || echo '{}')"
     uvx speaches-cli model download "$TTS_MODEL" >/dev/null
     # Voice name: the one this model added (or the name inside the model id); sample rate: from a test sentence.
-    tts_voice="$( (curl -fsS http://127.0.0.1:8000/v1/audio/voices || echo '{}') | BEFORE="$before" MODEL="$TTS_MODEL" python3 -c '
+    tts_voice="$( (curl -fsS http://127.0.0.1:8003/v1/audio/voices || echo '{}') | BEFORE="$before" MODEL="$TTS_MODEL" python3 -c '
 import json, os, re, sys
 try:
     now = [v["id"] for v in json.load(sys.stdin).get("voices", [])]
@@ -268,7 +269,7 @@ guess = m.group(1) if m else ""
 print(new[0] if new else guess if (guess in now or not now) else now[0])
 ')"
     if [[ -n "$tts_voice" ]]; then
-      curl -fsS http://127.0.0.1:8000/v1/audio/speech -H "Content-Type: application/json" -o "$LOG_DIR/voice-test.wav" \
+      curl -fsS http://127.0.0.1:8003/v1/audio/speech -H "Content-Type: application/json" -o "$LOG_DIR/voice-test.wav" \
         --data "{\"input\": \"Hallo, ich bin One.\", \"model\": \"$TTS_MODEL\", \"voice\": \"$tts_voice\", \"response_format\": \"wav\"}" || true
       tts_rate="$(python3 -c 'import sys, wave; print(wave.open(sys.argv[1]).getframerate())' "$LOG_DIR/voice-test.wav" 2>/dev/null || true)"
     fi
@@ -323,7 +324,7 @@ print(new[0] if new else guess if (guess in now or not now) else now[0])
   fi
   if [[ "$speech_ok" == 1 ]]; then
     set_env OSONE_SPEECH local
-    set_env OSONE_SPEECH_URL http://127.0.0.1:8000
+    set_env OSONE_SPEECH_URL http://127.0.0.1:8003
     set_env OSONE_SPEECH_LANGUAGE de
     set_env OSONE_LOCAL_STT_MODEL "$STT_MODEL"
     set_env OSONE_LOCAL_TTS_MODEL "$TTS_MODEL"

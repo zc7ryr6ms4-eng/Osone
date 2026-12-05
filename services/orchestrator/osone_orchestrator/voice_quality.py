@@ -11,7 +11,7 @@ import wave
 from pathlib import Path
 from typing import Any
 
-SPEECH_URL = os.environ.get("OSONE_SPEECH_URL", "http://127.0.0.1:8000").rstrip("/")
+SPEECH_URL = os.environ.get("OSONE_SPEECH_URL", "http://127.0.0.1:8003").rstrip("/")
 # How fast Ramona reads; "slow" is the rule since 0.9.2. Measured on 5 December 2026 over eleven sentences,
 # twice each: normal 165 to 177 words a minute, 0.75 about 148 (a good tenth longer), 0.6 about 125. Her length
 # of speech also varies by several percent from one reading to the next. She is understood best between 0.85

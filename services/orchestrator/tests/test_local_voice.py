@@ -97,12 +97,23 @@ def client(app_module):
         yield c
 
 
-def test_the_service_state_is_shown_and_only_this_computer_is_asked(app_module, client, service):
+def free_port() -> int:
+    import socket
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def test_the_service_state_is_shown_and_only_this_computer_is_asked(app_module, client, service, monkeypatch):
+    assert app_module.user_voice.DEFAULT_PORT == 8000  # the port the user's service uses
+    monkeypatch.setattr(app_module.user_voice, "DEFAULT_PORT", free_port())  # for the test: a port nothing listens on
     start = client.get("/osone/local/local-voice").json()
-    assert start["port"] == 8010 and start["address"] == "http://127.0.0.1:8010" and start["up"] is False and "nicht erreichbar" in start["status"]
-    # OSone's own ports are refused with a plain sentence; port 8000 is its speech server.
-    refused = client.put("/osone/local/local-voice", json={"port": 8000}).json()
-    assert refused["ok"] is False and "OSones Sprachdienst" in refused["message"] and refused["port"] == 8010
+    assert start["name"] == "Lumen2" and start["address"] == f"http://127.0.0.1:{start['port']}" and start["up"] is False
+    assert "nicht erreichbar" in start["status"] and "lumen-voice" in start["status"]
+    # OSone's own ports are refused with a plain sentence; its speech server is on 8003 since 0.9.10.
+    refused = client.put("/osone/local/local-voice", json={"port": 8003}).json()
+    assert refused["ok"] is False and "OSones Sprachdienst" in refused["message"] and refused["port"] == start["port"]
     assert client.put("/osone/local/local-voice", json={"port": 80}).json()["ok"] is False
     assert client.put("/osone/local/local-voice", json={"port": "abc"}).status_code == 422
     up = client.put("/osone/local/local-voice", json={"port": service.port}).json()
@@ -113,7 +124,7 @@ def test_the_service_state_is_shown_and_only_this_computer_is_asked(app_module, 
     assert client.get("/osone/local/local-voice", headers={"Authorization": "Bearer falsch"}).status_code in (401, 403)
 
 
-def test_text_is_sent_the_wav_is_kept_and_played(app_module, client, service):
+def test_text_is_sent_and_the_wav_comes_back_for_the_player(app_module, client, service, tmp_path):
     client.put("/osone/local/local-voice", json={"port": service.port})
     chosen = client.put("/osone/local/voice", json={"engine": "local"}).json()
     assert chosen["chosen"]["engine"] == "local"
@@ -121,8 +132,19 @@ def test_text_is_sent_the_wav_is_kept_and_played(app_module, client, service):
     sample = client.get("/osone/local/voice/sample", params={"voice": "local"})
     assert sample.status_code == 200 and sample.content == wav_file()
     assert service.asked[-1]["path"] == "/speak" and set(service.asked[-1]) == {"path", "text"} and service.asked[-1]["text"]
-    kept = app_module.local_voice_store.dir / "last.wav"
-    assert kept.read_bytes() == wav_file()
+    # „Text sprechen": the text as typed, the answer as binary WAV data for the audio player.
+    said = client.post("/osone/local/local-voice/speak", json={"text": "  Guten Tag! Wie kann ich dir helfen?  "})
+    assert said.status_code == 200 and said.headers["content-type"] == "audio/wav" and said.content == wav_file()
+    assert service.asked[-1] == {"path": "/speak", "text": "Guten Tag! Wie kann ich dir helfen?"}
+    for empty in ("", "   \n"):
+        refused = client.post("/osone/local/local-voice/speak", json={"text": empty})
+        assert refused.status_code == 400 and refused.json()["detail"] == "Bitte gib einen Text ein."
+    assert client.post("/osone/local/local-voice/speak", json={"text": "x" * 4001}).status_code == 422
+    assert client.post("/osone/local/local-voice/speak", json={"text": "x"}, headers={"Authorization": "Bearer falsch"}).status_code in (401, 403)
+    # Neither the text nor the sound is stored by OSone.
+    stored = [f for f in (tmp_path / "state").rglob("*") if f.is_file()]
+    assert not [f for f in stored if f.suffix == ".wav"]
+    assert not [f for f in stored if f.suffix in (".json", ".txt") and "Guten Tag" in f.read_text(errors="ignore")]
     # In a conversation: sentence by sentence, as 16-bit mono at 24 kHz for the voice worker.
     service.asked.clear()
     spoken = client.post("/osone/localvoice/v1/audio/speech", json={"input": "Hallo. Ich bin One.", "voice": "local", "model": "local", "response_format": "pcm", "speed": 1.0})
@@ -141,19 +163,23 @@ def test_errors_are_said_plainly_and_ramona_takes_over(app_module, client, servi
     said = client.post("/osone/localvoice/v1/audio/speech", json={"input": "Hallo. Ich bin One."})
     assert said.status_code == 200 and len(said.content) == 48000  # Ramona spoke everything, once
     problem = client.get("/osone/local/local-voice").json()["problem"]
-    assert "Fehler 500" in problem and "model crashed" in problem
+    assert "Fehler 500" in problem and "model crashed" not in problem  # the service's own words go to the log
     sample = client.get("/osone/local/voice/sample", params={"voice": "local"})
     assert sample.status_code == 503 and "Fehler 500" in sample.json()["detail"]
+    typed = client.post("/osone/local/local-voice/speak", json={"text": "Hallo."})
+    assert typed.status_code == 503 and "Fehler 500" in typed.json()["detail"]
     service.mode = "nowav"
     client.post("/osone/localvoice/v1/audio/speech", json={"input": "Hallo."})
     assert "keine WAV-Datei" in client.get("/osone/local/local-voice").json()["problem"]
+    assert "keine WAV-Datei" in client.post("/osone/local/local-voice/speak", json={"text": "Hallo."}).json()["detail"]
     service.mode = "ok"
     client.post("/osone/localvoice/v1/audio/speech", json={"input": "Hallo."})
     assert client.get("/osone/local/local-voice").json()["problem"] == ""
     # The service is not running at all.
     service.stop()
     down = client.get("/osone/local/local-voice").json()
-    assert down["up"] is False and "nicht erreichbar" in down["status"] and "Läuft der Dienst?" in down["status"]
+    assert down["up"] is False and "nicht erreichbar" in down["status"] and "Läuft der Dienst" in down["status"]
+    assert "nicht erreichbar" in client.post("/osone/local/local-voice/speak", json={"text": "Hallo."}).json()["detail"]
     assert len(client.post("/osone/localvoice/v1/audio/speech", json={"input": "Hallo."}).content) == 48000
     assert "nicht erreichbar" in client.get("/osone/local/local-voice").json()["problem"]
 

@@ -1129,7 +1129,7 @@ export function App({ config }: { config: OsoneConfig }) {
           onClose={() => setSettingsOpen(false)}
         >
           <PlacePicker />
-          <VoiceQuality api={live.localApi} load={live.localBlob} preview={Boolean(preview)} />
+          <VoiceQuality api={live.localApi} load={live.localBlob} speak={live.localSpeak} preview={Boolean(preview)} />
           <Lessons api={live.localApi} preview={Boolean(preview)} />
           <div className="osone-settings-section">
             <div className="osone-settings-label">Weitere Bereiche</div>
