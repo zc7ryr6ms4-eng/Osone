@@ -82,3 +82,35 @@ def pick(backups: list[dict[str, Any]], which: str, now: float | None = None) ->
 
 def entries(n: Any) -> str:
     return "1 Eintrag" if n == 1 else f"{int(n or 0)} Einträge"
+
+
+def with_entries(n: Any) -> str:
+    """After "mit": 'einem Eintrag', '3 Einträgen'."""
+    return "einem Eintrag" if n == 1 else f"{int(n or 0)} Einträgen"
+
+
+def through_entries(n: Any) -> str:
+    """After "durch": 'einen Eintrag', '3 Einträge'."""
+    return "einen Eintrag" if n == 1 else f"{int(n or 0)} Einträge"
+
+
+_UNITS = ("", "ein", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun")
+_FIRST = ("", "ersten", "zweiten", "dritten", "vierten", "fünften", "sechsten", "siebten", "achten", "neunten", "zehnten", "elften", "zwölften",
+          "dreizehnten", "vierzehnten", "fünfzehnten", "sechzehnten", "siebzehnten", "achtzehnten", "neunzehnten")  # fmt: skip
+
+
+def day_word(day: int) -> str:
+    """The day of the month as it is said after "vom": 'dritten', 'einundzwanzigsten'."""
+    if day < 20:
+        return _FIRST[day]
+    tens = "zwanzigsten" if day < 30 else "dreißigsten"
+    return tens if day % 10 == 0 else f"{_UNITS[day % 10]}und{tens}"
+
+
+def stand(stamp: float, now: float | None = None) -> str:
+    """For "der Stand …": 'von heute um 03:00 Uhr', 'von gestern um 18:42 Uhr', 'vom dritten Dezember um 03:00 Uhr'."""
+    said = spoken_when(stamp, now)
+    if said.startswith("am "):
+        then = datetime.fromtimestamp(stamp)
+        return f"vom {day_word(then.day)} {MONTHS[then.month - 1]} um {then:%H:%M} Uhr"
+    return f"von {said}"
