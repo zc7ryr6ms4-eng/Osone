@@ -1,0 +1,41 @@
+name: Quick package (unchecked)
+
+# Builds the .deb only and puts it on the "downloads-quick" branch, without installing or testing it.
+# For when the user asks for the package before the full build has finished its checks.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build .deb
+        run: scripts/build-linux.sh deb
+      - name: Push it to the downloads-quick branch
+        run: |
+          mkdir out
+          cp apps/desktop/dist/osone_*_amd64.deb installer/uninstall.sh OSone.md out/
+          cd out
+          mv uninstall.sh osone-uninstall.sh
+          echo "v$(tr -d '[:space:]' < ../VERSION) ${GITHUB_SHA} unchecked" > RELEASE.txt
+          sha256sum osone_*_amd64.deb osone-uninstall.sh OSone.md > SHA256SUMS
+          cat RELEASE.txt SHA256SUMS; ls -la
+          git init -q -b downloads-quick
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Unchecked package of $(cat RELEASE.txt)"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" downloads-quick
