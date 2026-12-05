@@ -23,9 +23,10 @@ async def _get(client: httpx.AsyncClient, url: str) -> httpx.Response | None:
         return None
 
 
-async def collect_status(client: httpx.AsyncClient | None = None) -> dict[str, Any]:
-    ollama_url = _env("OSONE_LOCAL_LLM_URL", "http://127.0.0.1:11434").rstrip("/")
-    model = _env("OSONE_LOCAL_LLM_MODEL", "qwen3.5:4b")
+async def collect_status(client: httpx.AsyncClient | None = None, *, model: str = "", ollama_url: str = "") -> dict[str, Any]:
+    """`model` and `ollama_url`: the local model chosen in Einstellungen; without them the installer's."""
+    ollama_url = (ollama_url or _env("OSONE_LOCAL_LLM_URL", "http://127.0.0.1:11434")).rstrip("/")
+    model = model or _env("OSONE_LOCAL_LLM_MODEL", "qwen3.5:4b")
     speech_url = _env("OSONE_SPEECH_URL", "http://127.0.0.1:8003").rstrip("/")
     livekit_ws = _env("LIVEKIT_URL")
     livekit_http = livekit_ws.replace("wss://", "https://").replace("ws://", "http://")

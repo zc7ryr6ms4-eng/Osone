@@ -281,8 +281,14 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
 - **Sprachausgabe:** „One spricht ihre Antworten" an oder aus (aus: Antwort nur als Text).
 - **Stimme von One:** Ramona (16 kHz) mit „Probe hören". Eine andere Stimme gibt es nicht.
 - **Weitere Bereiche:** „Mein Ubuntu" und „Stimme".
-- **Welche KI antwortet:** „Lokal" (`qwen3.5:4b`) oder „Online mit Claude". Umschalten wirkt ab
-  der nächsten Antwort.
+- **Welche KI antwortet:** „Lokal" oder „Online mit Claude". Umschalten wirkt ab der nächsten
+  Antwort.
+- **Lokales Modell** (seit 1.0.1): Auswahl aus allen Modellen, die in Ollama auf diesem Rechner
+  installiert sind (Vorgabe `qwen3.5:4b`). Ein neues Modell holst du im Terminal mit
+  `ollama pull <Name>`, zum Beispiel `ollama pull qwen3.5:9b`; nach dem erneuten Öffnen der
+  Einstellungen steht es zur Wahl. Die Wahl wirkt ab dem nächsten Satz (der erste dauert länger,
+  weil das Modell geladen wird) und bleibt bei Updates erhalten. Größere Modelle antworten
+  klüger, aber langsamer; ohne Grafikkarte ist das deutlich zu spüren.
 - **Claude online:** API-Schlüssel und Modellname eintragen, „Speichern", „Verbindung testen".
   Modellnamen: `claude-sonnet-5-5` (Vorgabe), `claude-haiku-5-5` (schneller, günstiger),
   `claude-opus-5-5` (stärker). Der Schlüssel liegt nur in `~/.osone/brain.json` auf deinem
@@ -369,7 +375,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.7.0 | Apps: alle Programme des Rechners nach Gruppen mit OSone-Symbol als Startknopf, neue Programme werden bei jedem Start erkannt und markiert; Einstellungen: Ursprung und Dank an Nick Vasilescu |
 | 0.9.0 | High-Res-Stimmen mit 48 kHz (Silero) zur Wahl in den Einstellungen, mit Hörprobe; Ramona bleibt Standard und Rückfall |
 | 0.9.1 | Internet ohne Nachfrage; One sucht selbst im Web und liest Seiten (Claude online und lokales Modell); „Such im Internet nach …" liefert eine gesprochene Antwort; One trägt Bleibendes selbst ins Gedächtnis ein |
-| 1.0.1 | Sicherung des Gedächtnisses: Karte „Sicherung" im Reiter Gedächtnis (jetzt sichern, tägliche Sicherung, Ordner wählen, wiederherstellen mit Rückfrage), Sprachbefehle zum Sichern und Wiederherstellen (nur nach gesprochenem „Ja"), eine lesbare Datei je Sicherung ohne Mail-Zugang und API-Schlüssel, die letzten 14 bleiben; der heutige Stand wird vor jedem Wiederherstellen selbst gesichert. Außerdem: Das lokale Modell bekommt jetzt Platz für die ganze Anfrage (8192 statt 4096 Token); vorher wurde sie bei langen Antworten vorn abgeschnitten, wodurch Regeln verloren gingen und die Antwort Minuten dauerte. |
+| 1.0.1 | Sicherung des Gedächtnisses: Karte „Sicherung" im Reiter Gedächtnis (jetzt sichern, tägliche Sicherung, Ordner wählen, wiederherstellen mit Rückfrage), Sprachbefehle zum Sichern und Wiederherstellen (nur nach gesprochenem „Ja"), eine lesbare Datei je Sicherung ohne Mail-Zugang und API-Schlüssel, die letzten 14 bleiben; der heutige Stand wird vor jedem Wiederherstellen selbst gesichert. Außerdem: Das lokale Modell bekommt jetzt Platz für die ganze Anfrage (8192 statt 4096 Token); vorher wurde sie bei langen Antworten vorn abgeschnitten, wodurch Regeln verloren gingen und die Antwort Minuten dauerte. Neu in den Einstellungen: Wahl des lokalen Modells aus allem, was in Ollama auf diesem Rechner installiert ist (zum Beispiel `qwen3.5:9b`); die Wahl bleibt bei Updates erhalten. |
 | 1.0.0 | Sicherheit: fremder Text (Webseiten, Suchergebnisse, E-Mails, Nachrichten, Dokumente) wird als fremd gekennzeichnet und kann One keine Befehle geben; nach dem Lesen fremden Textes speichert, ändert, löscht, lernt und startet One in derselben Antwort nichts und liest nur Adressen aus dem Text oder von dir; Webabruf verbindet sich nur mit der geprüften öffentlichen Adresse (Schutz gegen umgestellte Namen); geprüft wurden außerdem alle Zugänge der Dienste, die Rechte der Dateien mit Schlüsseln, das Fenster und alle Programmaufrufe. Funktionen wie 0.9.11. |
 | 0.9.11 | Nur noch Ramona (16 kHz, lokal): die OpenAI-Stimme und die Anbindung der lokalen Stimme Lumen2 sind entfernt, ihre Einstellungen und der gespeicherte OpenAI-Schlüssel werden beim Update gelöscht; OSones Sprachdienst bleibt auf Port 8003 |
 | 0.9.10 | Lokale Stimme vollständig: Stimme Lumen2, „Text sprechen“ mit Ladeanzeige, Abbrechen, Audioplayer und Herunterladen; OSone speichert weder Text noch Ton; OSones eigener Sprachdienst zieht von Port 8000 auf 8003 um, damit der eigene Stimmdienst auf 8000 bleiben kann |
@@ -425,7 +431,7 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
 
 **Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 1.0.1: alles bestanden)
 
-- 245 Einzeltests der Dienste, darunter die Prüfungen zu fremdem Text, zum Webabruf und zur Sicherung des Gedächtnisses (Abschnitt 7).
+- 248 Einzeltests der Dienste, darunter die Prüfungen zu fremdem Text, zum Webabruf und zur Sicherung des Gedächtnisses (Abschnitt 7).
 - Echte Installation des Pakets, Start aller Dienste.
 - 34 Prüfungen im echten Fenster gegen die echten Dienste: alle Reiter (auch Deine Messages und Meine Musik), Apps, Programmliste,
   Photos, Gedächtnis (anlegen, per Stimme ändern und löschen, im Fenster bearbeiten, sichern und

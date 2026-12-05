@@ -8,13 +8,21 @@ export interface SystemStatus {
   model: { name: string; installed: boolean; loaded: boolean };
   speech: { url: string; enabled: boolean; reachable: boolean; voice: string; stt_model: string };
   livekit: { url: string; reachable: boolean };
-  brain: { provider: "local" | "claude"; claude_model: string; has_key: boolean; key_hint: string };
+  brain: { provider: "local" | "claude"; claude_model: string; has_key: boolean; key_hint: string; local_model?: string };
+}
+
+/** A model installed in Ollama on this computer. */
+export interface LocalModel {
+  name: string;
+  size_gb: number;
+  parameters: string;
 }
 
 export interface BrainPatch {
   provider?: "local" | "claude";
   claude_model?: string;
   api_key?: string;
+  local_model?: string;
 }
 
 function Row({ label, ok, text }: { label: string; ok: boolean | null; text: string }) {
@@ -38,6 +46,7 @@ export function SettingsPanel({
   saveName,
   saveBrain,
   testBrain,
+  loadLocalModels,
   onClose,
   children,
 }: {
@@ -47,6 +56,8 @@ export function SettingsPanel({
   saveName: (name: string) => Promise<boolean>;
   saveBrain: (patch: BrainPatch) => Promise<boolean>;
   testBrain: () => Promise<{ ok: boolean; message: string } | null>;
+  /** The models installed in Ollama on this computer; with it, the local model can be chosen (1.0.1). */
+  loadLocalModels?: () => Promise<LocalModel[] | null>;
   onClose: () => void;
   /** Further sections: the place for the weather, and the way to Mein Ubuntu and Stimme. */
   children?: ReactNode;
@@ -59,6 +70,30 @@ export function SettingsPanel({
   const [model, setModel] = useState("");
   const [brainNote, setBrainNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [localModels, setLocalModels] = useState<LocalModel[]>([]);
+
+  useEffect(() => {
+    if (!loadLocalModels) return;
+    let alive = true;
+    void loadLocalModels().then((items) => {
+      if (alive && items) setLocalModels(items);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [loadLocalModels]);
+
+  const chooseLocalModel = async (local_model: string) => {
+    setBusy(true);
+    const ok = await saveBrain({ local_model });
+    setBrainNote(
+      ok
+        ? `One antwortet ab dem nächsten Satz mit ${local_model}. Der erste Satz dauert länger, weil das Modell geladen wird.`
+        : `${local_model} konnte nicht gewählt werden. Ist es in Ollama installiert?`,
+    );
+    await refresh();
+    setBusy(false);
+  };
 
   const refresh = useCallback(async () => {
     const next = await loadStatus();
@@ -165,6 +200,28 @@ export function SettingsPanel({
             />
             Lokal auf diesem Rechner ({status.model.name}). Nichts verlässt den Rechner.
           </label>
+          {localModels.length > 0 && (
+            <div className="osone-settings-local-model">
+              <label htmlFor="osone-local-model">Lokales Modell</label>
+              <select
+                id="osone-local-model"
+                value={localModels.some((m) => m.name === status.model.name) ? status.model.name : ""}
+                disabled={busy}
+                onChange={(e) => {
+                  if (e.target.value) void chooseLocalModel(e.target.value);
+                }}
+              >
+                {!localModels.some((m) => m.name === status.model.name) && <option value="">{status.model.name} (nicht installiert)</option>}
+                {localModels.map((m) => (
+                  <option key={m.name} value={m.name}>
+                    {m.name}
+                    {m.size_gb > 0 ? ` · ${m.size_gb.toLocaleString("de-DE")} GB` : ""}
+                  </option>
+                ))}
+              </select>
+              <small>Zur Wahl steht, was in Ollama auf diesem Rechner installiert ist. Größere Modelle antworten klüger, aber langsamer.</small>
+            </div>
+          )}
           <label>
             <input
               type="radio"
