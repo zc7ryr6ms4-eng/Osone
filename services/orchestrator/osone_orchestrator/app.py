@@ -37,7 +37,8 @@ from .brain_settings import BrainSettingsStore, public_view, check_claude
 from .bus import StateHub
 from .cards import CanvasPayload, validate_cards
 from .composio_client import ComposioClient
-from . import local_apps, local_voice, office, openai_voice, voice_quality, weather, web
+from . import local_apps, office, openai_voice, voice_quality, weather, web
+from . import local_voice as user_voice  # „Lokale Stimme"; the name local_voice is an endpoint further down
 from .director import MEMORY_THRESHOLD, JevDirector
 from .pills import match_pill
 from .store import CONNECTOR_POLICIES, DEFAULT_PROFILE, MEMORY_CATEGORIES, OsoneStore
@@ -64,7 +65,7 @@ program_store = local_apps.ProgramStore(STATE_DIR)
 voice_store = voice_quality.VoiceStore(STATE_DIR)
 output_store = voice_quality.OutputStore(STATE_DIR)
 openai_store = openai_voice.OpenAIStore(STATE_DIR)
-local_voice_store = local_voice.LocalVoiceStore(STATE_DIR)
+local_voice_store = user_voice.LocalVoiceStore(STATE_DIR)
 place_store = weather.PlaceStore(STATE_DIR)
 photo_store = local_apps.PhotoStore(STATE_DIR)
 THUMB_DIR = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "osone" / "thumbs"
@@ -913,7 +914,7 @@ _local_voice_last = {"problem": ""}  # why the local voice could not speak the l
 
 
 def _local_voice_view() -> dict[str, Any]:
-    state = local_voice.health(local_voice_store)
+    state = user_voice.health(local_voice_store)
     return {
         "port": local_voice_store.port(),
         "address": local_voice_store.url(),
@@ -930,18 +931,18 @@ def _local_voice_pcm(text: str) -> Iterator[bytes]:
     service cannot speak, Ramona speaks what is still to be said."""
     import concurrent.futures
 
-    parts = local_voice.sentences(text) or [text]
+    parts = user_voice.sentences(text) or [text]
     pause = b"\x00\x00" * int(openai_voice.RATE * 0.25)
     with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
         for i, part in enumerate(parts):
-            job = pool.submit(local_voice.synthesize, local_voice_store, part)
+            job = pool.submit(user_voice.synthesize, local_voice_store, part)
             while True:
                 try:
                     wav = job.result(timeout=2)
                     break
                 except concurrent.futures.TimeoutError:
                     yield b"\x00\x00" * int(openai_voice.RATE * 0.1)
-                except local_voice.LocalVoiceError as exc:
+                except user_voice.LocalVoiceError as exc:
                     wav = None
                     _local_voice_last["problem"] = str(exc)
                     log.warning("the local voice could not speak (%s); Ramona speaks instead", exc)
@@ -950,8 +951,8 @@ def _local_voice_pcm(text: str) -> Iterator[bytes]:
                 yield _ramona_pcm(" ".join(parts[i:]))
                 return
             try:
-                pcm, rate = local_voice.pcm16_mono(wav)
-            except local_voice.LocalVoiceError as exc:
+                pcm, rate = user_voice.pcm16_mono(wav)
+            except user_voice.LocalVoiceError as exc:
                 _local_voice_last["problem"] = str(exc)
                 yield _ramona_pcm(" ".join(parts[i:]))
                 return
@@ -1085,8 +1086,8 @@ async def local_voice_sample(voice: str = "standard") -> Response:
     speed = voice_quality.PACES[voice_store.get()["pace"]]
     if voice == "local":
         try:
-            wav = await asyncio.to_thread(local_voice.synthesize, local_voice_store, voice_quality.SAMPLE_TEXT)
-        except local_voice.LocalVoiceError as exc:
+            wav = await asyncio.to_thread(user_voice.synthesize, local_voice_store, voice_quality.SAMPLE_TEXT)
+        except user_voice.LocalVoiceError as exc:
             raise HTTPException(503, str(exc)) from None
         return Response(wav, media_type="audio/wav")
     if voice == "openai":
