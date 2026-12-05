@@ -45,14 +45,16 @@ class VoiceStore:
             return {"engine": "hires", "voice": DEFAULT_VOICE, "pace": pace}
         if data.get("engine") == "hires" and data.get("voice") in HIRES_VOICES:
             return {"engine": "hires", "voice": str(data["voice"]), "pace": pace}
+        if data.get("engine") == "eleven":
+            return {"engine": "eleven", "voice": "", "pace": pace}
         return {"engine": "standard", "voice": "", "pace": pace}
 
     def set(self, engine: str, voice: str, pace: str = "") -> dict[str, str]:
         pace = pace if pace in PACES else self.get()["pace"]
         if engine == "hires" and voice in HIRES_VOICES:
             choice = {"engine": "hires", "voice": voice, "pace": pace}
-        elif engine == "standard":
-            choice = {"engine": "standard", "voice": "", "pace": pace}
+        elif engine in ("standard", "eleven"):
+            choice = {"engine": engine, "voice": "", "pace": pace}
         else:
             raise ValueError("unknown voice")
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -83,6 +85,16 @@ def overview(store: VoiceStore) -> dict[str, Any]:
         "standard": {"label": standard, "rate": rate},
         "voices": [{"id": k, "label": v, "rate": 48000} for k, v in HIRES_VOICES.items()],
     }
+
+
+def wav_bytes(pcm: bytes, rate: int) -> bytes:
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(pcm)
+    return buf.getvalue()
 
 
 def _post(url: str, body: dict[str, Any], timeout: float) -> bytes:
