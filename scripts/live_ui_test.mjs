@@ -321,6 +321,14 @@ try {
     await mic.click();
     if ((await mic.getAttribute("aria-checked")) !== before) throw new Error("did not change back");
   });
+  // From here on One is written to. The test browser's microphone plays a tone without end, and now and then
+  // the speech recognition hears a sentence in it ("Das war's."), which then takes the place of the written one.
+  // So the microphone is switched off for the written checks, as a person would do who types.
+  {
+    const mic = page.locator(".osone-mic");
+    if ((await mic.getAttribute("aria-checked")) === "true") await mic.click();
+    console.log("microphone for the written checks:", (await mic.getAttribute("aria-checked")) === "true" ? "on" : "off");
+  }
 
   // Karten: write to One, her answer has to appear as text.
   await page.locator("nav.osone-dock button", { hasText: /^Deine Karten$/ }).click();
