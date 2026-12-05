@@ -306,24 +306,35 @@ class Brain:
         self._no_local_tools = False  # set once the local model has turned lookups down
         self.lookup: Lookup | None = None  # web search and page reading, when the agent provides them
 
-    def configure(self, *, provider: str, claude_model: str = "", api_key: str = "") -> None:
-        """Switch between the local model and Claude online (Einstellungen). Takes effect on the next turn."""
+    def configure(
+        self, *, provider: str, claude_model: str = "", api_key: str = "", local_model: str = "", local_url: str = ""
+    ) -> None:
+        """Switch between the local model and Claude online, and between local models (Einstellungen).
+        Takes effect on the next turn."""
         if provider not in ("local", "claude"):
             provider = self.settings.provider
         model = claude_model or self.settings.model
-        if (provider, model, api_key) == (self.settings.provider, self.settings.model, self._api_key):
+        local_model = local_model or self.settings.local_model
+        local_url = (local_url or self.settings.local_url).rstrip("/")
+        now = (self.settings.provider, self.settings.model, self._api_key, self.settings.local_model, self.settings.local_url)
+        if (provider, model, api_key, local_model, local_url) == now:
             return
+        if (local_model, local_url) != (self.settings.local_model, self.settings.local_url):
+            self._no_local_tools = False  # another model may well take lookups
+            log.info("local model switched to %s at %s", local_model, local_url)
         self.settings = dataclasses.replace(
             self.settings,
             provider=provider,
             model=model,
+            local_model=local_model,
+            local_url=local_url,
             fallbacks=_env("OSONE_FAST_FALLBACKS", "1") == "1" and "haiku" not in model,
         )
         self._api_key = api_key
         self._client = None
         self._plain = False
         self._no_tools = False
-        log.info("brain switched to %s", "local model" if provider == "local" else f"Claude online ({model})")
+        log.info("brain switched to %s", f"local model ({local_model})" if provider == "local" else f"Claude online ({model})")
 
     async def _stream_local(
         self, messages: list[dict[str, Any]], note: str | None, memory: str | None = None, *, tools: bool = False

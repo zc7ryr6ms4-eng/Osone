@@ -216,6 +216,16 @@ try {
     await page.getByRole("button", { name: "Einstellungen" }).click();
     for (const label of ["Ollama", "KI-Modell", "Sprache", "Audio"]) await page.locator(".osone-settings-row", { hasText: label }).first().waitFor({ timeout: 10_000 });
     await page.locator(".osone-settings-row .osone-settings-dot.ok").first().waitFor({ timeout: 10_000 });
+    // 1.0.1: the local model is chosen from what is installed in Ollama on this computer.
+    const models = await (await api("GET", "/osone/local/models")).json();
+    console.log(`   local models: ${models.items.map((m) => m.name).join(", ")} (chosen: ${models.chosen})`);
+    if (!models.items.some((m) => m.name === models.chosen)) throw new Error("the chosen model is not among the installed ones");
+    const choice = page.locator("#osone-local-model");
+    await choice.waitFor({ timeout: 10_000 });
+    if ((await choice.inputValue()) !== models.chosen) throw new Error(`the settings show ${await choice.inputValue()}, in use is ${models.chosen}`);
+    if ((await choice.locator("option").count()) < models.items.length) throw new Error("not every installed model is offered");
+    if ((await api("PATCH", "/osone/brain", { local_model: "gibt-es-nicht:1b" })).status !== 400) throw new Error("a model that is not installed could be chosen");
+    if ((await (await api("GET", "/osone/brain")).json()).local_model !== models.chosen) throw new Error("the refused model was stored");
     await page.locator(".osone-settings").getByRole("button", { name: "Schließen" }).click();
   });
   await check("Tab bar: the order asked for, without Mein Ubuntu and Stimme", async () => {
