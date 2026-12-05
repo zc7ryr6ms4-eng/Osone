@@ -29,9 +29,6 @@ jobs:
       - name: Voice tests
         working-directory: services/voice
         run: uv run pytest -q
-      - name: High-resolution voice server tests
-        working-directory: services/hires
-        run: uv run --no-project --with fastapi --with httpx --with pytest pytest -q
 
   screenshots:
     runs-on: ubuntu-latest
@@ -149,34 +146,28 @@ jobs:
           # One speaks, understands herself and answers, using only the installed local services.
           cd "$prefix/services/voice"
           PROBE_SKIP=speech PROBE_FORCE_LOCAL_BRAIN=0 .venv/bin/python "$GITHUB_WORKSPACE/scripts/probe_local_ai.py"
-          # High-resolution voices: the second speech server speaks at 48 kHz, also through the orchestrator.
+          # 0.9.9: Ramona is the only voice on this computer; the 48 kHz voices and their service are gone.
           cd "$GITHUB_WORKSPACE"
           . "$HOME/.config/osone/desktop.env"
           auth="Authorization: Bearer $OSONE_CLIENT_TOKEN"
-          curl -fsS http://127.0.0.1:8001/health | grep '"ok":true'
-          curl -fsS -H "$auth" http://127.0.0.1:8787/osone/local/voice | tee /dev/stderr | grep -q '"available":true'
-          for v in standard eva_k karlsson; do
-            /usr/bin/time -f "sample $v: %es" curl -fsS -H "$auth" -o "/tmp/sample-$v.wav" "http://127.0.0.1:8787/osone/local/voice/sample?voice=$v"
-            python3 -c 'import sys, wave; w = wave.open(sys.argv[1]); print(sys.argv[1], w.getframerate(), "Hz", round(w.getnframes() / w.getframerate(), 2), "s")' "/tmp/sample-$v.wav"
-          done
-          test "$(python3 -c 'import wave; print(wave.open("/tmp/sample-eva_k.wav").getframerate())')" = 48000
-          test "$(curl -s -o /dev/null -w '%{http_code}' -H "$auth" "http://127.0.0.1:8787/osone/local/voice/sample?voice=niemand")" = 503
-          # With a 48 kHz voice chosen, One speaks through her own libraries and the recogniser understands her.
-          curl -fsS -X PUT -H "$auth" -H "Content-Type: application/json" --data '{"engine": "hires", "voice": "eva_k"}' http://127.0.0.1:8787/osone/local/voice | grep -q '"voice":"eva_k"'
+          test ! -e "$HOME/.config/systemd/user/osone-hires.service"
+          test ! -d "$prefix/hires"
+          curl -fsS -H "$auth" http://127.0.0.1:8787/osone/local/voice | tee /dev/stderr | python3 -c 'import json, sys; v = json.load(sys.stdin); assert v["voices"] == [] and v["standard"]["label"] == "Ramona" and v["chosen"]["engine"] == "standard", v'
+          /usr/bin/time -f "sample standard: %es" curl -fsS -H "$auth" -o /tmp/sample-standard.wav "http://127.0.0.1:8787/osone/local/voice/sample?voice=standard"
+          python3 -c 'import wave; w = wave.open("/tmp/sample-standard.wav"); print(w.getframerate(), "Hz", round(w.getnframes() / w.getframerate(), 2), "s"); assert w.getframerate() == 16000'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H "$auth" "http://127.0.0.1:8787/osone/local/voice/sample?voice=eva_k")" = 503
+          # One speaks with Ramona through her own libraries and the recogniser understands her.
           # This test machine has little memory: take the language model out of memory first, as Ollama
-          # itself does after five idle minutes. (The first try ran out of memory here.)
-          free -m | head -2
-          systemctl --user show osone-hires osone-speech osone-ollama -p Id -p MemoryCurrent || true
+          # itself does after five idle minutes.
           model="$(sed -n 's/^OSONE_LOCAL_LLM_MODEL=//p' "$prefix/.env" | tail -n1)"
           curl -fsS http://127.0.0.1:11435/api/generate -d "{\"model\": \"$model\", \"keep_alive\": 0}" >/dev/null || true
           sleep 3
           free -m | head -2
           curl -fsS http://127.0.0.1:8000/health
           cd "$prefix/services/voice"
-          .venv/bin/python -c 'from osone_voice.local_speech import LocalSpeech; o = LocalSpeech.from_env().tts_options(); print("voice in use:", o["voice"], o["sample_rate"]); assert o["sample_rate"] == 48000'
-          PROBE_SKIP=speech,brain .venv/bin/python "$GITHUB_WORKSPACE/scripts/probe_local_ai.py" | tee /tmp/probe-48k.log
-          grep -i "SESSION speech" /tmp/probe-48k.log | grep -i "hörst du mich"
-          curl -fsS -X PUT -H "$auth" -H "Content-Type: application/json" --data '{"engine": "standard"}' http://127.0.0.1:8787/osone/local/voice | grep -q '"engine":"standard"'
+          .venv/bin/python -c 'from osone_voice.local_speech import LocalSpeech; o = LocalSpeech.from_env().tts_options(); print("voice in use:", o["voice"], o["sample_rate"]); assert (o["voice"], o["sample_rate"]) == ("ramona", 16000)'
+          PROBE_SKIP=speech,brain .venv/bin/python "$GITHUB_WORKSPACE/scripts/probe_local_ai.py" | tee /tmp/probe-voice.log
+          grep -i "SESSION speech" /tmp/probe-voice.log | grep -i "hörst du mich"
           # Strict speech test: every voice reads ten sentences slowly, the recogniser writes them back, and
           # the words are compared. Fails when a voice One uses by default is not understood, is clipped,
           # too quiet, or when "slow" is not slower.
@@ -243,7 +234,7 @@ jobs:
       - name: The AI runs only while the app is open
         run: |
           set -x
-          units="osone-ollama osone-speech osone-hires osone-livekit osone-orchestrator osone-voice"
+          units="osone-ollama osone-speech osone-livekit osone-orchestrator osone-voice"
           systemctl --user stop $units
           sleep 3
           if curl -fsS http://127.0.0.1:8787/health; then echo "still running before the app start"; exit 1; fi

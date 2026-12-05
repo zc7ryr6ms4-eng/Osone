@@ -276,35 +276,18 @@ print(new[0] if new else guess if (guess in now or not now) else now[0])
   fi
   [[ "$speech_ok" == 1 ]] || warn "Der Sprachdienst ist nicht bereit. Protokoll: $LOG_DIR/osone-speech.log bzw. journalctl --user -u osone-speech"
 
-  # High-resolution voices (48 kHz): a second, small speech server. One keeps her standard voice
-  # until another one is chosen in the settings, and falls back to it whenever this server is down.
-  if [[ "${OSONE_SKIP_HIRES:-0}" != "1" ]]; then
-    say "High-Res-Stimmen (48 kHz) einrichten"
-    HIRES_DIR="$PREFIX/hires"
-    HIRES_MODEL="$HOME/.osone/hires/v3_de.pt"
-    hires_ok=0
-    mkdir -p "$HIRES_DIR" "$(dirname "$HIRES_MODEL")"
-    hires_env=0
-    (
-      cd "$HIRES_DIR"
-      [[ -d .venv ]] || uv venv --python 3.12
-      uv pip install --python .venv/bin/python --index-url https://download.pytorch.org/whl/cpu torch
-      uv pip install --python .venv/bin/python numpy fastapi uvicorn
-    ) && hires_env=1
-    if [[ "$hires_env" == 1 && ! -s "$HIRES_MODEL" ]]; then
-      curl -fsSL -o "$HIRES_MODEL.part" https://models.silero.ai/models/tts/de/v3_de.pt && mv "$HIRES_MODEL.part" "$HIRES_MODEL" || true
-    fi
-    if [[ "$hires_env" == 1 && -s "$HIRES_MODEL" ]]; then
-      SERVICE_ENV=("OSONE_HIRES_MODEL=$HIRES_MODEL")
-      service osone-hires "OSone high-resolution voices (48 kHz on 127.0.0.1:8001)" "$PREFIX/services/hires" \
-        "$HIRES_DIR/.venv/bin/uvicorn" server:app --host 127.0.0.1 --port 8001
-      if wait_for http://127.0.0.1:8001/health 40 && curl -fsS http://127.0.0.1:8001/v1/audio/speech -H "Content-Type: application/json" \
-           -o "$LOG_DIR/voice-test-48k.wav" --data '{"input": "Hallo, ich bin One.", "voice": "eva_k", "response_format": "wav"}'; then
-        hires_ok=1
-      fi
-    fi
-    [[ "$hires_ok" == 1 ]] || warn "Die High-Res-Stimmen sind nicht bereit; One spricht mit der Standardstimme. Protokoll: $LOG_DIR/osone-hires.log bzw. journalctl --user -u osone-hires"
+  # 0.9.9: Ramona is the only voice on this computer. The 48 kHz voices (0.9.0 to 0.9.8) are taken off:
+  # their service, their programs (about 1 GB) and their model file.
+  if [[ -e "$UNIT_DIR/osone-hires.service" || -d "$PREFIX/hires" || -d "$HOME/.osone/hires" ]]; then
+    say "High-Res-Stimmen entfernen"
+    systemctl --user stop osone-hires.service >/dev/null 2>&1 || true
+    systemctl --user disable osone-hires.service >/dev/null 2>&1 || true
+    rm -f "$UNIT_DIR/osone-hires.service"
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+    rm -rf "$PREFIX/hires" "$PREFIX/services/hires" "$HOME/.osone/hires"
   fi
+  # A choice of one of those voices goes back to "nothing chosen", which is Ramona.
+  if grep -q '"engine": *"hires"' "$HOME/.osone/voice.json" 2>/dev/null; then rm -f "$HOME/.osone/voice.json"; fi
 
   say "Audioverbindung: LiveKit-Server"
   LIVEKIT_BIN="$(command -v livekit-server || true)"
