@@ -56,6 +56,11 @@ def test_ramona_speaks_unless_the_openai_voice_is_chosen_and_has_a_key(tmp_path,
     assert sp.tts_options(operator=True)["voice"] == "ramona"
     (tmp_path / "voice.json").write_text(json.dumps({"engine": "standard", "voice": ""}))
     assert sp.tts_options()["voice"] == "ramona"
+    # „Lokale Stimme": the user's own service on this computer, asked through the orchestrator.
+    (tmp_path / "voice.json").write_text(json.dumps({"engine": "local", "voice": ""}))
+    local = sp.tts_options()
+    assert (local["base_url"], local["api_key"], local["sample_rate"], local["response_format"]) == ("http://127.0.0.1:8787/osone/localvoice/v1", "test-token", 24000, "pcm")
+    assert sp.tts_options(operator=True)["voice"] == "ramona"
 
 
 def test_one_speaks_aloud_unless_it_is_switched_off(tmp_path, monkeypatch):

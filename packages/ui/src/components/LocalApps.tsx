@@ -413,7 +413,17 @@ interface OpenAIView {
   problem?: string;
 }
 
+interface LocalVoiceView {
+  port: number;
+  address: string;
+  up: boolean;
+  status: string;
+  rate: number;
+  problem?: string;
+}
+
 interface VoiceView {
+  local?: LocalVoiceView;
   openai?: OpenAIView;
   speak?: boolean;
   available: boolean;
@@ -450,6 +460,7 @@ export function VoiceQuality({ api, load, preview = false }: { api: LocalApi; lo
   const kHz = (rate: number) => `${String(rate / 1000).replace(".", ",")} kHz`;
   const rows = [
     { engine: "standard", id: "", label: `${view.standard.label} · Standard`, rate: view.standard.rate, ready: true },
+    ...(view.local ? [{ engine: "local", id: "", label: "Lokale Stimme · dein eigener Dienst", rate: view.local.rate, ready: view.local.up }] : []),
     ...(view.openai?.ready ? [{ engine: "openai", id: "", label: `${view.openai.voice} · OpenAI (online)`, rate: view.openai.rate, ready: true }] : []),
   ];
   const choose = async (engine: string, voice: string, pace = view.chosen.pace ?? "slow") => {
@@ -529,7 +540,71 @@ export function VoiceQuality({ api, load, preview = false }: { api: LocalApi; lo
         </select>
       </div>
       {note && <div className="osone-settings-note" role="status">{note}</div>}
+      {view.local && (
+        <LocalVoice
+          api={api}
+          local={view.local}
+          chosen={view.chosen.engine === "local"}
+          preview={preview}
+          onSwitch={(on) => void choose(on ? "local" : "standard", "")}
+          onChange={(local) => setView((v) => (v ? { ...v, local } : v))}
+        />
+      )}
       {view.openai && <OpenAIVoice api={api} openai={view.openai} preview={preview} onChange={(openai) => setView((v) => (v ? { ...v, openai } : v))} />}
+    </div>
+  );
+}
+
+/** Settings: „Lokale Stimme", the user's own speech service on this computer (127.0.0.1 only). */
+function LocalVoice({
+  api,
+  local,
+  chosen,
+  preview,
+  onSwitch,
+  onChange,
+}: {
+  api: LocalApi;
+  local: LocalVoiceView;
+  chosen: boolean;
+  preview: boolean;
+  onSwitch: (on: boolean) => void;
+  onChange: (l: LocalVoiceView) => void;
+}) {
+  const [port, setPort] = useState(String(local.port));
+  const [note, setNote] = useState("");
+  const ask = async (method: "GET" | "PUT", body?: Record<string, unknown>) => {
+    if (preview) return;
+    setNote("");
+    const r = await api(method, "local-voice", body);
+    if (!r) return setNote("OSone antwortet gerade nicht.");
+    onChange(r as unknown as LocalVoiceView);
+    if (!r.ok) setNote(String(r.message ?? "Konnte nicht gespeichert werden."));
+  };
+  return (
+    <div className="osone-local-voice">
+      <div className="osone-settings-label">Lokale Stimme</div>
+      <label className="osone-speak-switch">
+        <input type="checkbox" checked={chosen} disabled={preview || (!local.up && !chosen)} onChange={(e) => onSwitch(e.target.checked)} />
+        Lokale Stimme verwenden
+      </label>
+      <div className="osone-settings-note">
+        One spricht dann mit deinem eigenen Stimmdienst auf diesem Rechner ({local.address}). Nichts davon verlässt den Rechner. Antwortet der Dienst nicht, spricht Ramona.
+      </div>
+      <div className="osone-local-voice-status" data-up={local.up} role="status">
+        {local.up ? "●" : "○"} {local.status}
+      </div>
+      <div className="osone-local-voice-form">
+        <label htmlFor="osone-local-voice-port">Port auf diesem Rechner</label>
+        <input id="osone-local-voice-port" type="number" min={1024} max={65535} value={port} onChange={(e) => setPort(e.target.value)} />
+        <button type="button" disabled={preview || !/^\d{4,5}$/.test(port) || Number(port) === local.port} onClick={() => void ask("PUT", { port: Number(port) })}>
+          Port speichern
+        </button>
+        <button type="button" disabled={preview} onClick={() => void ask("GET")}>
+          Status prüfen
+        </button>
+      </div>
+      {(note || local.problem) && <div className="osone-settings-note" role="status">{note || `Letzter Versuch: ${local.problem} Ramona hat stattdessen gesprochen.`}</div>}
     </div>
   );
 }
