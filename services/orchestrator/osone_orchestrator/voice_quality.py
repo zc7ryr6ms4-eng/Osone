@@ -1,4 +1,4 @@
-"""Which voice One speaks with: Ramona (Piper) on this computer, or an online voice from the user's OpenAI account."""
+"""The voice One speaks with: Ramona (Piper, 16 kHz) on this computer, and how fast she reads."""
 
 from __future__ import annotations
 
@@ -18,9 +18,7 @@ SPEECH_URL = os.environ.get("OSONE_SPEECH_URL", "http://127.0.0.1:8003").rstrip(
 # and 0.75 (93 to 96 % of the letters) and worse below 0.65.
 PACES = {"very_slow": 0.6, "slow": 0.75, "normal": 1.0}
 DEFAULT_PACE = "slow"
-# Ramona on this computer, the user's own speech service on this computer ("Lokale Stimme"), or a voice
-# from the user's OpenAI account (online).
-ENGINES = ("standard", "local", "openai")
+ENGINES = ("standard",)  # Ramona on this computer; the only voice since 0.9.11
 SAMPLE_TEXT = "Hallo, ich bin One. Schön, dass du da bist. Heute wird es regnerisch bei 7 Grad."
 
 

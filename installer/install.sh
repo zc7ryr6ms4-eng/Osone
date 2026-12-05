@@ -287,8 +287,18 @@ print(new[0] if new else guess if (guess in now or not now) else now[0])
     systemctl --user daemon-reload >/dev/null 2>&1 || true
     rm -rf "$PREFIX/hires" "$PREFIX/services/hires" "$HOME/.osone/hires"
   fi
-  # A choice of one of those voices goes back to "nothing chosen", which is Ramona.
-  if grep -q '"engine": *"hires"' "$HOME/.osone/voice.json" 2>/dev/null; then rm -f "$HOME/.osone/voice.json"; fi
+  # 0.9.11: the OpenAI voice and the connection to a local voice service are taken out again. Their settings go,
+  # the stored OpenAI key with them.
+  rm -rf "$HOME/.osone/openai.json" "$HOME/.osone/local_voice.json" "$HOME/.osone/local_voice"
+  # A choice of a voice that no longer exists goes back to "nothing chosen", which is Ramona. The pace is kept.
+  if grep -q -E '"engine": *"(hires|openai|local|eleven|own)"' "$HOME/.osone/voice.json" 2>/dev/null; then
+    python3 - "$HOME/.osone/voice.json" <<'PY' || rm -f "$HOME/.osone/voice.json"
+import json, sys
+path = sys.argv[1]
+data = json.load(open(path))
+json.dump({"engine": "standard", "voice": "", "pace": data.get("pace", "slow")}, open(path, "w"))
+PY
+  fi
 
   say "Audioverbindung: LiveKit-Server"
   LIVEKIT_BIN="$(command -v livekit-server || true)"

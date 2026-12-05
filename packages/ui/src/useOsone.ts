@@ -587,27 +587,6 @@ export function useOsone(config: OsoneConfig) {
     [apiFetch],
   );
 
-  /** „Text sprechen" with the user's own voice service: the WAV file as an address the page can play, or
-   *  the reason it could not be made. The request can be cancelled through `signal`. */
-  const localSpeak = useCallback(
-    async (text: string, signal?: AbortSignal): Promise<{ url?: string; message?: string; cancelled?: boolean }> => {
-      try {
-        const r = await apiFetch("/osone/local/local-voice/speak", { method: "POST", body: JSON.stringify({ text }), signal });
-        if (!r.ok) {
-          const detail = ((await r.json().catch(() => null)) as { detail?: unknown } | null)?.detail;
-          return { message: typeof detail === "string" ? detail : "Die lokale Stimme konnte den Text nicht sprechen." };
-        }
-        const blob = await r.blob(); // the WAV file as binary data, never read as text
-        if (!blob.type.startsWith("audio/")) return { message: "Die lokale Stimme hat keine Audiodatei geliefert." };
-        return { url: URL.createObjectURL(blob) };
-      } catch (err) {
-        if ((err as Error)?.name === "AbortError") return { cancelled: true };
-        return { message: "OSone antwortet gerade nicht." };
-      }
-    },
-    [apiFetch],
-  );
-
   const revokeCua = useCallback(async () => {
     // Also trigger local Electron kill switch if running inside Desktop app.
     try {
@@ -706,7 +685,6 @@ export function useOsone(config: OsoneConfig) {
     testBrain,
     localApi,
     localBlob,
-    localSpeak,
     chat,
     clearChat,
     notice,

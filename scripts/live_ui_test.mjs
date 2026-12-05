@@ -271,7 +271,7 @@ try {
     if ((await page.locator("main").getAttribute("data-surface")) !== "your_computer") throw new Error("Mein Ubuntu did not open");
     await go("Reden");
   });
-  await check("Einstellungen: Ramona is the only local voice, speech output can be switched, an OpenAI key is checked", async () => {
+  await check("Einstellungen: Ramona is the only voice and speech output can be switched", async () => {
     await page.getByRole("button", { name: "Einstellungen" }).click();
     const voices = page.locator(".osone-settings .osone-voices");
     await voices.getByText("Stimme von One").waitFor({ timeout: 8000 });
@@ -287,131 +287,19 @@ try {
     if ((await spoken()) !== true) throw new Error("speech output was not switched on again");
     // 0.9.9: one local voice.
     const rows = voices.locator(".osone-voice-row:not(.osone-voice-pace)");
-    if ((await rows.count()) !== 2) throw new Error(`expected Ramona and the local voice, saw ${await rows.count()} rows`);
+    if ((await rows.count()) !== 1) throw new Error(`expected Ramona alone, saw ${await rows.count()} rows`);
     const row = (await rows.first().textContent()) ?? "";
     if (!row.includes("Ramona") || !row.includes("16 kHz")) throw new Error(`the voice row says: ${row}`);
     const sample = await api("GET", "/osone/local/voice/sample?voice=standard");
     if (!sample.ok || (await sample.arrayBuffer()).byteLength < 16000) throw new Error("no sample from Ramona");
-    // OpenAI: a made-up key is tried against the real service and has to be refused in plain words.
-    const openai = voices.locator(".osone-openai");
-    await openai.getByText("OpenAI-Stimme (online)", { exact: true }).waitFor({ timeout: 8000 });
-    await openai.getByLabel(/API-Schlüssel/).fill("sk-osone-test-kein-echter-schluessel");
-    await openai.getByRole("button", { name: "Schlüssel speichern" }).click();
-    await openai.getByText(/nimmt den Schlüssel nicht an|nicht erreichbar|antwortet mit Fehler/).waitFor({ timeout: 30_000 });
-    console.log("   OpenAI said:", await openai.locator("[role=status]").innerText());
-    const state = await (await api("GET", "/osone/local/openai")).json();
-    if (state.configured) throw new Error("a refused key was stored");
-    if ((await rows.count()) !== 2) throw new Error("an OpenAI voice is offered without a key");
-    await page.locator(".osone-settings").getByRole("button", { name: "Schließen" }).click();
-  });
-  await check("Lokale Stimme: status, switch, sample and speech with a stand-in for the user's own voice service", async () => {
-    // A small server on this computer stands in for the user's service: GET /health, POST /speak -> WAV.
-    const http = await import("node:http");
-    const rate = 22050;
-    const tone = Buffer.alloc(44 + rate * 2);
-    tone.write("RIFF", 0); tone.writeUInt32LE(36 + rate * 2, 4); tone.write("WAVEfmt ", 8); tone.writeUInt32LE(16, 16);
-    tone.writeUInt16LE(1, 20); tone.writeUInt16LE(1, 22); tone.writeUInt32LE(rate, 24); tone.writeUInt32LE(rate * 2, 28);
-    tone.writeUInt16LE(2, 32); tone.writeUInt16LE(16, 34); tone.write("data", 36); tone.writeUInt32LE(rate * 2, 40);
-    for (let i = 0; i < rate; i++) tone.writeInt16LE(Math.round(9000 * Math.sin(i / 12)), 44 + i * 2);
-    const asked = [];
-    const server = http.createServer((req, res) => {
-      if (req.method === "GET" && req.url === "/health") return res.writeHead(200, { "Content-Type": "application/json" }).end('{"status":"ok","model":"stand-in"}');
-      let body = "";
-      req.on("data", (c) => (body += c));
-      req.on("end", () => {
-        asked.push({ url: req.url, ...JSON.parse(body || "{}") });
-        res.writeHead(200, { "Content-Type": "audio/wav", "Content-Length": tone.length }).end(tone);
-      });
-    });
-    await page.getByRole("button", { name: "Einstellungen" }).click();
-    const local = page.locator(".osone-settings .osone-local-voice");
-    await local.getByText("Lokale Stimme", { exact: true }).waitFor({ timeout: 8000 });
-    // Not running yet: the status says so, and the switch cannot be turned on.
-    await local.locator(".osone-local-voice-status", { hasText: /nicht erreichbar/ }).waitFor({ timeout: 8000 });
-    if (await local.getByLabel("Lokale Stimme verwenden").isEnabled()) throw new Error("the switch can be turned on although the service is down");
-    // OSone's own port is refused in plain words.
-    await local.locator("#osone-local-voice-port").fill("8003");
-    await local.getByRole("button", { name: "Port speichern" }).click();
-    await local.getByText(/Port 8003 gehört zu OSones Sprachdienst/).waitFor({ timeout: 8000 });
-    await local.locator("#osone-local-voice-port").fill("8000");
-    // „Text sprechen" while the service is down, and without a text: plain sentences.
-    await local.getByRole("button", { name: "Text sprechen" }).click();
-    await local.getByText("Bitte gib einen Text ein.").waitFor({ timeout: 5000 });
-    await local.locator("#osone-local-voice-text").fill("Guten Tag! Wie kann ich dir helfen?");
-    await local.getByRole("button", { name: "Text sprechen" }).click();
-    await local.locator("[role=alert]", { hasText: /nicht erreichbar/ }).waitFor({ timeout: 15_000 });
-    if (await local.locator("audio").count()) throw new Error("a player is shown although nothing was made");
-    // The stand-in listens on port 8000, the port the user's service uses (OSone's own speech server left it).
-    await new Promise((resolve) => server.listen(8000, "127.0.0.1", resolve));
-    try {
-      await local.getByRole("button", { name: "Status prüfen" }).click();
-      await local.locator(".osone-local-voice-status", { hasText: /ist bereit/ }).waitFor({ timeout: 8000 });
-      await local.getByLabel("Lokale Stimme verwenden").check();
-      await page.locator(".osone-settings .osone-voices").getByText(/Gespeichert/).first().waitFor({ timeout: 8000 });
-      if ((await (await api("GET", "/osone/local/voice")).json()).chosen.engine !== "local") throw new Error("the local voice was not chosen");
-      const row = (await page.locator(".osone-settings .osone-voice-row", { hasText: "Lokale Stimme" }).textContent()) ?? "";
-      if (!row.includes("Lumen2")) throw new Error(`the voice is not called Lumen2: ${row}`);
-      // „Text sprechen": loading display, then the player with the WAV file, and a download link.
-      await local.getByRole("button", { name: "Text sprechen" }).click();
-      const player = local.locator(".osone-local-voice-player audio");
-      await player.waitFor({ timeout: 15_000 });
-      const src = (await player.getAttribute("src")) ?? "";
-      if (!src.startsWith("blob:")) throw new Error(`the player has no sound: ${src}`);
-      // The window may play such an address but not fetch it (its content policy), so the player itself is asked:
-      // the stand-in's WAV file is exactly one second long.
-      const seconds = await player.evaluate(
-        (a) =>
-          new Promise((resolve) => {
-            if (a.readyState >= 1) return resolve(a.duration);
-            a.addEventListener("loadedmetadata", () => resolve(a.duration), { once: true });
-            a.addEventListener("error", () => resolve(-1), { once: true });
-            setTimeout(() => resolve(-2), 8000);
-          }),
-      );
-      if (Math.abs(seconds - 1) > 0.05) throw new Error(`the player holds ${seconds} s of sound, the service made 1 s`);
-      if ((await local.locator(".osone-local-voice-player a").getAttribute("download")) !== "lumen2.wav") throw new Error("no download link");
-      if (asked[0]?.text !== "Guten Tag! Wie kann ich dir helfen?") throw new Error(`asked: ${JSON.stringify(asked)}`);
-      // A second text replaces the first sound; the first address is given back. (Whether an address was given
-      // back is recorded here; trying to play it again does not tell, the browser may still hold the sound.)
-      await page.evaluate(() => {
-        window.__osoneFreed = [];
-        const giveBack = URL.revokeObjectURL.bind(URL);
-        URL.revokeObjectURL = (u) => {
-          window.__osoneFreed.push(u);
-          giveBack(u);
-        };
-      });
-      await local.locator("#osone-local-voice-text").fill("Noch ein Satz.");
-      await local.getByRole("button", { name: "Text sprechen" }).click();
-      // The player is taken away while the new sound is being made: wait until it is back with another address.
-      await page.waitForFunction(
-        (old) => {
-          const now = document.querySelector(".osone-local-voice-player audio")?.getAttribute("src");
-          return Boolean(now) && now !== old;
-        },
-        src,
-        { timeout: 15_000 },
-      );
-      const freed = await page.evaluate((u) => window.__osoneFreed.includes(u), src);
-      if (!freed) throw new Error("the replaced sound was not freed");
-      asked.length = 0;
-      const sample = await api("GET", "/osone/local/voice/sample?voice=local");
-      if (!sample.ok || (await sample.arrayBuffer()).byteLength !== tone.length) throw new Error("the sample is not the service's WAV file");
-      const spoken = await api("POST", "/osone/localvoice/v1/audio/speech", { input: "Hallo. Ich bin One.", response_format: "pcm" });
-      const bytes = (await spoken.arrayBuffer()).byteLength;
-      if (!spoken.ok || bytes !== 2 * 2 * (24000 + 6000)) throw new Error(`speech: ${spoken.status}, ${bytes} bytes`);
-      if (asked.length !== 3 || asked[1].text !== "Hallo." || asked[2].text !== "Ich bin One." || asked.some((a) => a.url !== "/speak")) throw new Error(`asked: ${JSON.stringify(asked)}`);
-    } finally {
-      await new Promise((resolve) => server.close(resolve));
+    // 0.9.11: no other voice and no way to one: neither sections nor addresses for the OpenAI voice or a local voice service.
+    if (await voices.locator(".osone-openai, .osone-local-voice").count()) throw new Error("a section for another voice is still shown");
+    for (const path of ["/osone/local/openai", "/osone/local/local-voice"]) {
+      const gone = await api("GET", path);
+      if (gone.status !== 404) throw new Error(`${path} still answers (${gone.status})`);
     }
-    // The service stops: Ramona takes over and the settings say why.
-    const fallback = await api("POST", "/osone/localvoice/v1/audio/speech", { input: "Hallo.", response_format: "pcm" });
-    if (!fallback.ok || (await fallback.arrayBuffer()).byteLength < 16000) throw new Error("Ramona did not take over");
-    const state = await (await api("GET", "/osone/local/local-voice")).json();
-    if (state.up || !/nicht erreichbar/.test(state.problem)) throw new Error(JSON.stringify(state));
-    await page.locator(".osone-settings .osone-voices").getByLabel(/Ramona · Standard/).click();
-    await page.waitForTimeout(800);
-    if ((await (await api("GET", "/osone/local/voice")).json()).chosen.engine !== "standard") throw new Error("going back to Ramona failed");
+    const view = await (await api("GET", "/osone/local/voice")).json();
+    if (view.voices.length || view.openai || view.local || view.chosen.engine !== "standard") throw new Error(JSON.stringify(view));
     await page.locator(".osone-settings").getByRole("button", { name: "Schließen" }).click();
   });
   await check("Mikrofon: the symbol shows the signal strength (a test tone is fed into the microphone)", async () => {
