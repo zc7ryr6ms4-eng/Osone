@@ -63,6 +63,9 @@ dem lokalen Modell, und stehen zusätzlich in Ones Anweisungen:
    sehr langsam, langsam, normal). Vor dem Sprechen wird der Text fürs Ohr umgeschrieben: Zahlen,
    Uhrzeiten, Einheiten und Abkürzungen als Wörter, keine Zeichen, Emojis oder Webadressen.
    Zwischen den Sätzen liegt eine deutliche Pause.
+   **Offener Punkt:** Auf dem Testrechner liest die Standardstimme Ramona seit dem 4. Dezember im
+   langsamen Tempo nicht mehr langsamer als im normalen (in 0.9.2 war sie es noch). Die Ursache ist
+   noch nicht gefunden. Die 48-kHz-Stimmen sind nicht betroffen.
 3. **Ganz zuhören.** One antwortet erst, wenn du zu Ende gesprochen hast. Eine Sprechpause zählt
    erst nach 1,4 Sekunden Stille als Ende (einstellbar über `OSONE_LISTEN_PAUSE` in der `.env`).
 
