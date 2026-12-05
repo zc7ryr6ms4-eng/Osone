@@ -21,7 +21,7 @@ from livekit.plugins import openai as lk_openai
 from .config import _env
 
 
-PACES = {"very_slow": 0.65, "slow": 0.75, "normal": 1.0}  # the same values as in the orchestrator's voice_quality
+PACES = {"very_slow": 0.6, "slow": 0.75, "normal": 1.0}  # the same values as in the orchestrator's voice_quality
 
 
 def _voice_choice() -> dict[str, Any]:
@@ -108,6 +108,18 @@ class LocalSpeech:
     def tts_options(self, *, operator: bool = False, speed: float = 1.0) -> dict[str, Any]:
         if not operator:
             speed = reading_speed()  # rule 2: read slowly enough that every word arrives
+        if not operator and _voice_choice().get("engine") == "local":
+            # „Lokale Stimme": the user's own speech service on this computer, asked through the orchestrator,
+            # which lets Ramona speak when that service does not answer.
+            return {
+                "model": "local",
+                "voice": "local",
+                "sample_rate": 24000,
+                "speed": 1.0,
+                "base_url": os.environ.get("ORCHESTRATOR_URL", "http://127.0.0.1:8787").rstrip("/") + "/osone/localvoice/v1",
+                "api_key": os.environ.get("OSONE_CLIENT_TOKEN", "") or "local",
+                "response_format": "pcm",
+            }
         if not operator and openai_choice():
             # Through the orchestrator on this computer: it holds the key, sends the text to OpenAI and lets
             # Ramona speak the sentence when OpenAI cannot.

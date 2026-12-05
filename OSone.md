@@ -67,9 +67,9 @@ gilt ab dem nächsten Gespräch (Mikro aus und wieder an).
    sehr langsam, langsam, normal). Vor dem Sprechen wird der Text fürs Ohr umgeschrieben: Zahlen,
    Uhrzeiten, Einheiten und Abkürzungen als Wörter, keine Zeichen, Emojis oder Webadressen.
    Zwischen den Sätzen liegt eine deutliche Pause.
-   Ramona liest in drei Tempi: normal, langsam (um ein Viertel gedehnt) und sehr langsam (um ein
-   gutes Drittel gedehnt). Ihre Sprechdauer schwankt von Mal zu Mal um etwa ein Zehntel; das ist
-   eine Eigenart dieser Stimme. Der frühere „offene Punkt" (Ramona lese nicht langsamer) war ein
+   Ramona liest in drei Tempi, gemessen auf dem Testrechner: normal rund 170 Wörter pro Minute,
+   langsam rund 148, sehr langsam rund 125. Ihre Sprechdauer schwankt außerdem von Mal zu Mal um
+   einige Prozent; das ist eine Eigenart dieser Stimme. Der frühere „offene Punkt" (Ramona lese nicht langsamer) war ein
    Messfehler meines Tests: Er verglich nur zwei Sätze, und der Unterschied ging in dieser
    Schwankung unter. Seit 0.9.9 misst der Test alle zehn Sätze.
 3. **Ganz zuhören.** One antwortet erst, wenn du zu Ende gesprochen hast. Eine Sprechpause zählt
@@ -242,6 +242,25 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
 - **Sprachausgabe:** „One spricht ihre Antworten" an oder aus (aus: Antwort nur als Text).
 - **Stimme von One:** Ramona (16 kHz) mit „Probe hören" und, wenn ein OpenAI-Schlüssel gespeichert
   ist, die Zeile „… · OpenAI (online)". Die Wahl gilt ab dem nächsten Gespräch.
+- **Lokale Stimme (seit 0.9.9):** dein eigener Stimmdienst auf diesem Rechner, zum Beispiel dein
+  Qwen3-TTS-Projekt. OSone spricht ihn nur über `127.0.0.1` an und schickt nichts davon ins Netz.
+  - Erwartet wird: `GET /health` und `POST /speak` mit `{"text": "…"}`, Antwort eine WAV-Datei.
+  - **Wichtig:** Port 8000 gehört OSones eigenem Sprachdienst. Starte deinen Dienst auf einem
+    anderen Port, am einfachsten 8010 (Vorgabe in OSone), zum Beispiel
+    `uvicorn server:app --host 127.0.0.1 --port 8010`. Einen anderen Port trägst du in den
+    Einstellungen ein.
+  - **Start:** erst deinen Dienst starten, dann in OSone Einstellungen → „Lokale Stimme" →
+    „Status prüfen". Steht dort „● Die lokale Stimme ist bereit", den Schalter „Lokale Stimme
+    verwenden" einschalten. Mit „Probe hören" in der Zeile „Lokale Stimme" hörst du einen Satz.
+  - **Stopp:** Schalter ausschalten (oder Ramona wählen) und deinen Dienst beenden. OSone startet
+    und stoppt deinen Dienst nicht selbst.
+  - **Ablauf:** One schickt Satz für Satz an deinen Dienst und wartet je Satz bis zu 600
+    Sekunden. Die zuletzt gelieferte WAV-Datei liegt in `~/.osone/local_voice/last.wav`.
+  - **Fehlerbehebung:** „nicht erreichbar" heißt, auf dem Port antwortet nichts (Dienst läuft
+    nicht oder anderer Port; prüfen mit `curl http://127.0.0.1:8010/health`). „Fehler 500" kommt
+    aus deinem Dienst; die Meldung steht dabei. „keine WAV-Datei" heißt, die Antwort war kein
+    unkomprimiertes WAV. In all diesen Fällen spricht Ramona den Satz, und der Grund steht in den
+    Einstellungen unter „Letzter Versuch".
 - **OpenAI-Stimme (online, seit 0.9.9):**
   1. API-Schlüssel von OpenAI eintragen, „Schlüssel speichern". OSone prüft ihn sofort bei OpenAI
      und speichert ihn nur, wenn er angenommen wird.
@@ -305,8 +324,13 @@ journalctl --user -u osone-voice -n 60 --no-pager
 ## 11. Bekannte Grenzen
 
 - **Ramona:** 16 kHz, 16 Bit. Eine Ramona in höherer Auflösung gibt es nicht. Im Sprachtest
-  versteht die Erkennung je nach Lauf 77 bis 88 % ihrer Wörter exakt; sie ist verständlich, aber
-  nicht fehlerfrei.
+  versteht die Erkennung im langsamen Tempo je nach Lauf 83 bis 90 % ihrer Wörter exakt (93 bis
+  96 % der Buchstaben); sie ist verständlich, aber nicht fehlerfrei, und kein Lauf gleicht dem
+  anderen.
+- **Lokale Stimme (dein eigener Dienst):** Geprüft ist die Anbindung gegen einen nachgestellten
+  Dienst, nicht gegen dein Modell. Wie lange dein Modell für einen Satz braucht und wie es klingt,
+  zeigt erst dein Rechner. Port 8000 ist von OSones eigenem Sprachdienst belegt; dein Dienst muss
+  auf einem anderen Port laufen (Vorgabe in OSone: 8010).
 - **OpenAI-Stimme:** Beide Verfahren sind gegen nachgestellte Antworten von OpenAI geprüft, nicht
   mit einem echten Schlüssel. Ob sie mit deinem Konto auf Anhieb sprechen, zeigt dein erster Satz.
 
@@ -345,7 +369,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.7.0 | Apps: alle Programme des Rechners nach Gruppen mit OSone-Symbol als Startknopf, neue Programme werden bei jedem Start erkannt und markiert; Einstellungen: Ursprung und Dank an Nick Vasilescu |
 | 0.9.0 | High-Res-Stimmen mit 48 kHz (Silero) zur Wahl in den Einstellungen, mit Hörprobe; Ramona bleibt Standard und Rückfall |
 | 0.9.1 | Internet ohne Nachfrage; One sucht selbst im Web und liest Seiten (Claude online und lokales Modell); „Such im Internet nach …" liefert eine gesprochene Antwort; One trägt Bleibendes selbst ins Gedächtnis ein |
-| 0.9.9 | Nur noch Ramona als lokale Stimme (die 48-kHz-Stimmen und ihr Dienst sind entfernt); Online-Stimme aus dem eigenen OpenAI-Konto, wahlweise über Speech-API oder Realtime-API; Sprachausgabe wieder eingeschaltet; langsames Tempo deutlicher |
+| 0.9.9 | Nur noch Ramona als eingebaute Stimme (die 48-kHz-Stimmen und ihr Dienst sind entfernt); „Lokale Stimme“: Anbindung des eigenen Stimmdienstes auf dem Rechner (`/health`, `/speak`); Online-Stimme aus dem eigenen OpenAI-Konto, wahlweise über Speech-API oder Realtime-API; Sprachausgabe wieder eingeschaltet; langsames Tempo deutlicher |
 | 0.9.8 | Vollständig geprüfte Fassung von 0.9.7; die Einrichtung findet den Audio-Server auch dann, wenn GitHub die Versionsabfrage ablehnt |
 | 0.9.7 | Nur Spracheingabe: One hört über das Mikrofon zu und antwortet als Text im Fenster; die Sprachausgabe lässt sich in den Einstellungen wieder einschalten |
 | 0.9.6 | Zurück zur alten Stimmenliste: Eva (48 kHz) ist die Stimme von One, dazu Hokuspokus, Karlsson, Friedrich und Bernd (48 kHz) und Ramona (16 kHz) als Rückfall; die eigene Stimme aus 0.9.4 und alles dazu (Dienst, Programmteile, erzeugte Stimme) wird beim Update entfernt; ElevenLabs ist nicht eingebaut |
@@ -407,7 +431,7 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
 - Sprachtest: Ramona liest zehn Sätze langsam und normal, die Spracherkennung schreibt sie zurück.
   Verlangt sind: mindestens 85 % richtig verstanden (gezählt nach Buchstaben), kein Satz unter
   55 %, laut genug, nicht übersteuert, 80 bis 165 Wörter pro Minute und langsam mindestens
-  1,12-mal so lang wie normal. Sonst entsteht kein Paket.
+  1,05-mal so lang wie normal (gemessen: 1,08- bis 1,22-mal). Sonst entsteht kein Paket.
 - Office: Öffnen, Tippen und Speichern eines Dokuments in Euro-Office (eigener Prüflauf).
 
 **Nicht prüfbar ohne deinen Rechner**

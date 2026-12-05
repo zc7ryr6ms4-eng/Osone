@@ -287,7 +287,7 @@ try {
     if ((await spoken()) !== true) throw new Error("speech output was not switched on again");
     // 0.9.9: one local voice.
     const rows = voices.locator(".osone-voice-row:not(.osone-voice-pace)");
-    if ((await rows.count()) !== 1) throw new Error(`expected Ramona alone, saw ${await rows.count()} rows`);
+    if ((await rows.count()) !== 2) throw new Error(`expected Ramona and the local voice, saw ${await rows.count()} rows`);
     const row = (await rows.first().textContent()) ?? "";
     if (!row.includes("Ramona") || !row.includes("16 kHz")) throw new Error(`the voice row says: ${row}`);
     const sample = await api("GET", "/osone/local/voice/sample?voice=standard");
@@ -301,7 +301,63 @@ try {
     console.log("   OpenAI said:", await openai.locator("[role=status]").innerText());
     const state = await (await api("GET", "/osone/local/openai")).json();
     if (state.configured) throw new Error("a refused key was stored");
-    if ((await rows.count()) !== 1) throw new Error("an OpenAI voice is offered without a key");
+    if ((await rows.count()) !== 2) throw new Error("an OpenAI voice is offered without a key");
+    await page.locator(".osone-settings").getByRole("button", { name: "Schließen" }).click();
+  });
+  await check("Lokale Stimme: status, switch, sample and speech with a stand-in for the user's own voice service", async () => {
+    // A small server on this computer stands in for the user's service: GET /health, POST /speak -> WAV.
+    const http = await import("node:http");
+    const rate = 22050;
+    const tone = Buffer.alloc(44 + rate * 2);
+    tone.write("RIFF", 0); tone.writeUInt32LE(36 + rate * 2, 4); tone.write("WAVEfmt ", 8); tone.writeUInt32LE(16, 16);
+    tone.writeUInt16LE(1, 20); tone.writeUInt16LE(1, 22); tone.writeUInt32LE(rate, 24); tone.writeUInt32LE(rate * 2, 28);
+    tone.writeUInt16LE(2, 32); tone.writeUInt16LE(16, 34); tone.write("data", 36); tone.writeUInt32LE(rate * 2, 40);
+    for (let i = 0; i < rate; i++) tone.writeInt16LE(Math.round(9000 * Math.sin(i / 12)), 44 + i * 2);
+    const asked = [];
+    const server = http.createServer((req, res) => {
+      if (req.method === "GET" && req.url === "/health") return res.writeHead(200, { "Content-Type": "application/json" }).end('{"status":"ok","model":"stand-in"}');
+      let body = "";
+      req.on("data", (c) => (body += c));
+      req.on("end", () => {
+        asked.push({ url: req.url, ...JSON.parse(body || "{}") });
+        res.writeHead(200, { "Content-Type": "audio/wav", "Content-Length": tone.length }).end(tone);
+      });
+    });
+    await page.getByRole("button", { name: "Einstellungen" }).click();
+    const local = page.locator(".osone-settings .osone-local-voice");
+    await local.getByText("Lokale Stimme", { exact: true }).waitFor({ timeout: 8000 });
+    // Not running yet: the status says so, and the switch cannot be turned on.
+    await local.locator(".osone-local-voice-status", { hasText: /nicht erreichbar/ }).waitFor({ timeout: 8000 });
+    if (await local.getByLabel("Lokale Stimme verwenden").isEnabled()) throw new Error("the switch can be turned on although the service is down");
+    // OSone's own port is refused in plain words.
+    await local.locator("#osone-local-voice-port").fill("8000");
+    await local.getByRole("button", { name: "Port speichern" }).click();
+    await local.getByText(/Port 8000 gehört zu OSones Sprachdienst/).waitFor({ timeout: 8000 });
+    await local.locator("#osone-local-voice-port").fill("8010");
+    await new Promise((resolve) => server.listen(8010, "127.0.0.1", resolve));
+    try {
+      await local.getByRole("button", { name: "Status prüfen" }).click();
+      await local.locator(".osone-local-voice-status", { hasText: /ist bereit/ }).waitFor({ timeout: 8000 });
+      await local.getByLabel("Lokale Stimme verwenden").check();
+      await page.locator(".osone-settings .osone-voices").getByText(/Gespeichert/).first().waitFor({ timeout: 8000 });
+      if ((await (await api("GET", "/osone/local/voice")).json()).chosen.engine !== "local") throw new Error("the local voice was not chosen");
+      const sample = await api("GET", "/osone/local/voice/sample?voice=local");
+      if (!sample.ok || (await sample.arrayBuffer()).byteLength !== tone.length) throw new Error("the sample is not the service's WAV file");
+      const spoken = await api("POST", "/osone/localvoice/v1/audio/speech", { input: "Hallo. Ich bin One.", response_format: "pcm" });
+      const bytes = (await spoken.arrayBuffer()).byteLength;
+      if (!spoken.ok || bytes !== 2 * 2 * (24000 + 6000)) throw new Error(`speech: ${spoken.status}, ${bytes} bytes`);
+      if (asked.length !== 3 || asked[1].text !== "Hallo." || asked[2].text !== "Ich bin One." || asked.some((a) => a.url !== "/speak")) throw new Error(`asked: ${JSON.stringify(asked)}`);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+    // The service stops: Ramona takes over and the settings say why.
+    const fallback = await api("POST", "/osone/localvoice/v1/audio/speech", { input: "Hallo.", response_format: "pcm" });
+    if (!fallback.ok || (await fallback.arrayBuffer()).byteLength < 16000) throw new Error("Ramona did not take over");
+    const state = await (await api("GET", "/osone/local/local-voice")).json();
+    if (state.up || !/nicht erreichbar/.test(state.problem)) throw new Error(JSON.stringify(state));
+    await page.locator(".osone-settings .osone-voices").getByLabel(/Ramona · Standard/).click();
+    await page.waitForTimeout(800);
+    if ((await (await api("GET", "/osone/local/voice")).json()).chosen.engine !== "standard") throw new Error("going back to Ramona failed");
     await page.locator(".osone-settings").getByRole("button", { name: "Schließen" }).click();
   });
   await check("Mikrofon: the symbol shows the signal strength (a test tone is fed into the microphone)", async () => {

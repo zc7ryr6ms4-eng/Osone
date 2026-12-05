@@ -12,11 +12,15 @@ from pathlib import Path
 from typing import Any
 
 SPEECH_URL = os.environ.get("OSONE_SPEECH_URL", "http://127.0.0.1:8000").rstrip("/")
-# How fast Ramona reads; "slow" is the rule since 0.9.2. Measured on 5 December 2026: her length of speech
-# varies by about a tenth from one reading to the next, so a pace has to differ clearly to be heard.
-PACES = {"very_slow": 0.65, "slow": 0.75, "normal": 1.0}
+# How fast Ramona reads; "slow" is the rule since 0.9.2. Measured on 5 December 2026 over eleven sentences,
+# twice each: normal 165 to 177 words a minute, 0.75 about 148 (a good tenth longer), 0.6 about 125. Her length
+# of speech also varies by several percent from one reading to the next. She is understood best between 0.85
+# and 0.75 (93 to 96 % of the letters) and worse below 0.65.
+PACES = {"very_slow": 0.6, "slow": 0.75, "normal": 1.0}
 DEFAULT_PACE = "slow"
-ENGINES = ("standard", "openai")  # Ramona on this computer, or a voice from the user's OpenAI account (online)
+# Ramona on this computer, the user's own speech service on this computer ("Lokale Stimme"), or a voice
+# from the user's OpenAI account (online).
+ENGINES = ("standard", "local", "openai")
 SAMPLE_TEXT = "Hallo, ich bin One. Schön, dass du da bist. Heute wird es regnerisch bei 7 Grad."
 
 

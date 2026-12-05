@@ -380,6 +380,8 @@ def test_voice_choice_is_stored_and_only_known_voices_are_taken(tmp_path, monkey
     # 0.9.9: Ramona is the only voice on this computer; nothing chosen means Ramona, read slowly.
     assert store.get() == {"engine": "standard", "voice": "", "pace": "slow"}
     assert store.set("openai") == {"engine": "openai", "voice": "", "pace": "slow"}
+    assert store.set("local") == {"engine": "local", "voice": "", "pace": "slow"}
+    assert store.set("openai")["engine"] == "openai"
     assert V.VoiceStore(tmp_path).get() == {"engine": "openai", "voice": "", "pace": "slow"}
     assert store.set("standard", "", "normal")["pace"] == "normal"
     assert store.set("openai")["pace"] == "normal"  # the pace stays when only the voice changes
