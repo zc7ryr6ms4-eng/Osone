@@ -70,18 +70,6 @@ def hires_choice() -> str | None:
     return str(chosen["voice"])
 
 
-def eleven_choice() -> bool:
-    """True when the ElevenLabs voice is chosen and a key and a voice are stored for it."""
-    if _voice_choice().get("engine") != "eleven":
-        return False
-    path = Path(os.environ.get("OSONE_STATE_DIR", Path.home() / ".osone")) / "eleven.json"
-    try:
-        stored = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
-    return isinstance(stored, dict) and bool(stored.get("key") and stored.get("voice_id"))
-
-
 @dataclass(frozen=True)
 class LocalSpeech:
     enabled: bool
@@ -121,18 +109,6 @@ class LocalSpeech:
         voice = None if operator else hires_choice()
         if not operator:
             speed = reading_speed()  # rule 2: read slowly enough that every word arrives
-        if not operator and eleven_choice():
-            # Through the orchestrator on this computer: it holds the key, sends the text to ElevenLabs
-            # and lets a local voice speak when ElevenLabs cannot.
-            return {
-                "model": "elevenlabs",
-                "voice": "eleven",
-                "sample_rate": 24000,
-                "speed": 1.0,
-                "base_url": os.environ.get("ORCHESTRATOR_URL", "http://127.0.0.1:8787").rstrip("/") + "/osone/eleven/v1",
-                "api_key": os.environ.get("OSONE_CLIENT_TOKEN", "") or "local",
-                "response_format": "pcm",
-            }
         if voice:
             return {
                 "model": "silero-v3-de",

@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 0.9.6 · 5. Dezember 2026
+Stand: Version 0.9.5 · 5. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch, läuft mit lokaler KI auf deinem Rechner und kann
@@ -23,7 +23,7 @@ liegt im privaten GitHub-Repo `zc7ryr6ms4-eng/Osone`.
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_0.9.6_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_0.9.5_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -237,22 +237,6 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
 
 - **Name der KI** (Vorgabe One).
 - **Ort für das Wetter:** Stadt und Land suchen und auswählen (Vorgabe Bergheim, NRW).
-- **ElevenLabs (online, seit 0.9.6):** One kann mit einer Stimme aus deinem eigenen
-  ElevenLabs-Konto sprechen. So gehst du vor:
-  1. Einstellungen → „ElevenLabs (online)": API-Schlüssel eintragen, „Schlüssel speichern". OSone
-     prüft ihn sofort bei ElevenLabs und speichert ihn nur, wenn er angenommen wird.
-  2. „Stimme aus deinem Konto" wählen (deine eigenen stehen oben) und, wenn du willst, das
-     Sprachmodell von ElevenLabs.
-  3. Oben unter „Stimme von One" die Zeile „… · ElevenLabs (online)" wählen; dort gibt es auch
-     die Hörprobe. Gilt ab dem nächsten Gespräch.
-  Was du wissen musst: Der Text jeder Antwort von One geht dafür an ElevenLabs und zählt dort
-  gegen dein Kontingent (auch jede Hörprobe). Der Schlüssel liegt nur auf deinem Rechner in
-  `~/.osone/eleven.json`, nur für dich lesbar; das Fenster bekommt ihn nie zurück, und er ist
-  nicht Teil des Pakets oder des Repositorys. Kann ElevenLabs nicht sprechen (kein Internet,
-  Kontingent leer, Schlüssel widerrufen), spricht One denselben Satz mit einer lokalen Stimme,
-  und die Einstellungen zeigen den Grund. „Schlüssel entfernen" löscht ihn von deinem Rechner.
-  Das Sprechtempo von OSone wirkt bei dieser Stimme nicht; Tempo und Klang stellst du bei
-  ElevenLabs an der Stimme ein.
 - **Sprechtempo:** sehr langsam, langsam (Regel) oder normal; gilt ab dem nächsten Gespräch.
 - **Was One gelernt hat:** die Regeln, die du ihr beigebracht hast, zum Entfernen und Ergänzen.
 - **Stimme von One:** die Standardstimme Ramona (16 kHz) oder eine High-Res-Stimme mit 48 kHz:
@@ -348,8 +332,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.7.0 | Apps: alle Programme des Rechners nach Gruppen mit OSone-Symbol als Startknopf, neue Programme werden bei jedem Start erkannt und markiert; Einstellungen: Ursprung und Dank an Nick Vasilescu |
 | 0.9.0 | High-Res-Stimmen mit 48 kHz (Silero) zur Wahl in den Einstellungen, mit Hörprobe; Ramona bleibt Standard und Rückfall |
 | 0.9.1 | Internet ohne Nachfrage; One sucht selbst im Web und liest Seiten (Claude online und lokales Modell); „Such im Internet nach …" liefert eine gesprochene Antwort; One trägt Bleibendes selbst ins Gedächtnis ein |
-| 0.9.6 | ElevenLabs als Online-Stimme: Schlüssel und Stimme aus dem eigenen Konto in den Einstellungen, Hörprobe, lokale Stimme als Rückfall |
-| 0.9.5 | (nicht einzeln veröffentlicht, in 0.9.6 enthalten) Zurück zur alten Stimmenliste: Ramona (16 kHz) als Standardstimme und Rückfall, Eva (48 kHz) voreingestellt, dazu Hokuspokus, Karlsson, Friedrich und Bernd; die eigene Stimme aus 0.9.4 und alles dazu (Dienst, Programmteile, erzeugte Stimme) wird beim Update entfernt |
+| 0.9.5 | Zurück zur alten Stimmenliste: Ramona (16 kHz) als Standardstimme und Rückfall, Eva (48 kHz) voreingestellt, dazu Hokuspokus, Karlsson, Friedrich und Bernd; die eigene Stimme aus 0.9.4 und alles dazu (Dienst, Programmteile, erzeugte Stimme) wird beim Update entfernt |
 | 0.9.4 | Eigene Stimme aus einer Aufnahme (in 0.9.5 wieder entfernt) |
 | 0.9.3 | Neue Reiter „Deine Messages“ (startet Whatsie für WhatsApp) und „Meine Musik“ (öffnet Spotify); Piper-Stimme Eva als Standardstimme (in 0.9.5 zurückgenommen) |
 | 0.9.2 | Drei feste Sprechregeln (erst ganze Antwort, langsam vorlesen, ganz zuhören); alles per Stimme: Wetter, jeder Reiter, Programme, Gedächtnis anlegen/ändern/löschen; Bearbeiten im Reiter Gedächtnis; Laufzeile oben; One lernt Regeln und kennt das Programm; Text wird fürs Ohr umgeschrieben; strenger Sprachtest im Bau |
@@ -395,7 +378,7 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
 
 ## 14. Was geprüft ist und was nicht
 
-**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 0.9.6: alles bestanden)
+**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 0.9.5: alles bestanden)
 
 - 177 Einzeltests der Dienste.
 - Echte Installation des Pakets, Start aller Dienste.
@@ -417,11 +400,6 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
   Test. Die festen Sätze aus Abschnitt 3 brauchen Claudes eigenes Zutun nicht.
 - Ein echtes Gespräch über das Mikrofon, das Zuhören bis zum Satzende und der Klang der Stimmen.
 - IONOS-Postfach, dein Kalender, Spotify, dein Bildordner.
-- ElevenLabs mit deinem Schlüssel. Deinen Schlüssel benutze ich nicht. Geprüft ist der ganze
-  Ablauf gegen eine nachgestellte ElevenLabs-Antwort (Schlüssel prüfen und speichern, Stimmen
-  und Modelle listen, sprechen, Hörprobe, Rückfall auf die lokale Stimme) und im echten Fenster,
-  dass der echte Dienst einen erfundenen Schlüssel ablehnt. Ob deine Stimme spricht und wie sie
-  klingt, zeigt dein erster Satz.
 - Der Start von Whatsie und Spotify über die Reiter „Deine Messages“ und „Meine Musik“. Auf dem
   Testrechner sind beide Programme nicht installiert; geprüft ist dort die Meldung dazu und, in
   den Einzeltests, der Startbefehl gegen ein nachgestelltes Programm.
