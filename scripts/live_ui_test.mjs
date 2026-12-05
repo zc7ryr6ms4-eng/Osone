@@ -371,22 +371,20 @@ try {
       if (Math.abs(seconds - 1) > 0.05) throw new Error(`the player holds ${seconds} s of sound, the service made 1 s`);
       if ((await local.locator(".osone-local-voice-player a").getAttribute("download")) !== "lumen2.wav") throw new Error("no download link");
       if (asked[0]?.text !== "Guten Tag! Wie kann ich dir helfen?") throw new Error(`asked: ${JSON.stringify(asked)}`);
-      // A second text replaces the first sound; the first address is given back.
+      // A second text replaces the first sound; the first address is given back. (Whether an address was given
+      // back is recorded here; trying to play it again does not tell, the browser may still hold the sound.)
+      await page.evaluate(() => {
+        window.__osoneFreed = [];
+        const giveBack = URL.revokeObjectURL.bind(URL);
+        URL.revokeObjectURL = (u) => {
+          window.__osoneFreed.push(u);
+          giveBack(u);
+        };
+      });
       await local.locator("#osone-local-voice-text").fill("Noch ein Satz.");
       await local.getByRole("button", { name: "Text sprechen" }).click();
       await page.waitForFunction((old) => document.querySelector(".osone-local-voice-player audio")?.getAttribute("src") !== old, src, { timeout: 15_000 });
-      const freed = await page.evaluate(
-        (u) =>
-          new Promise((resolve) => {
-            const probe = new Audio();
-            probe.addEventListener("error", () => resolve(true), { once: true });
-            probe.addEventListener("loadedmetadata", () => resolve(false), { once: true });
-            setTimeout(() => resolve(false), 5000);
-            probe.src = u;
-            probe.load();
-          }),
-        src,
-      );
+      const freed = await page.evaluate((u) => window.__osoneFreed.includes(u), src);
       if (!freed) throw new Error("the replaced sound was not freed");
       asked.length = 0;
       const sample = await api("GET", "/osone/local/voice/sample?voice=local");
