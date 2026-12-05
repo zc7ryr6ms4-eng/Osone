@@ -257,6 +257,10 @@ class BrainSettings:
     local_url: str = "http://127.0.0.1:11434"
     local_model: str = "qwen3.5:4b"
     local_max_tokens: int = 320
+    # Room for the whole prompt (persona, program guide, memory, conversation, what was looked up). Left to
+    # Ollama's default of 4096 the prompt was cut at the front on long turns: rules got lost and nothing of
+    # the prompt could be reused, so such an answer took minutes.
+    local_ctx: int = 8192
 
     @classmethod
     def from_env(cls) -> BrainSettings:
@@ -270,6 +274,7 @@ class BrainSettings:
             local_url=_env("OSONE_LOCAL_LLM_URL", "http://127.0.0.1:11434").rstrip("/"),
             local_model=_env("OSONE_LOCAL_LLM_MODEL", "qwen3.5:4b"),
             local_max_tokens=int(_env("OSONE_LOCAL_LLM_MAX_TOKENS", "320")),
+            local_ctx=max(2048, int(_env("OSONE_LOCAL_LLM_CTX", "8192"))),
         )
 
     @property
@@ -618,7 +623,7 @@ def local_request(
         "stream": True,
         "think": False,
         "keep_alive": "30m",
-        "options": {"num_predict": settings.local_max_tokens, "temperature": 0.7},
+        "options": {"num_predict": settings.local_max_tokens, "num_ctx": settings.local_ctx, "temperature": 0.7},
     }
 
 

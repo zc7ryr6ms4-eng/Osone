@@ -32,6 +32,8 @@ def test_request_shape_keeps_persona_first_and_note_last():
     assert body["stream"] is True and body["think"] is False
     assert [m["role"] for m in body["messages"]] == ["system", "user", "system"]
     assert body["messages"][0]["content"] == "PERSONA" and body["messages"][-1]["content"] == "NOTE"
+    # 1.0.1: room for the whole prompt, so it is never cut at the front (rules lost, minutes of waiting).
+    assert body["options"]["num_ctx"] == 8192 and body["options"]["num_predict"] == settings().local_max_tokens
 
 
 def test_streams_words_from_the_local_server_only():
