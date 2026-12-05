@@ -185,8 +185,10 @@ def test_one_learns_how_to_speak_and_act():
 def test_rule_1_one_speaks_only_when_the_whole_answer_is_there():
     a, orch, _ = agent()
     a._next_note, a._user_name = None, ""
+    a._next_outside = True  # the note for this answer held text from outside (mail, news, a helper)
     a._memory_text = a._name_text = a._lessons_text = ""
     gave: list[str] = []
+    flags: list[bool] = []
 
     class Brain:
         settings = type("S", (), {"is_local": True})()
@@ -194,7 +196,8 @@ def test_rule_1_one_speaks_only_when_the_whole_answer_is_there():
         def configure(self, **kw):
             pass
 
-        async def stream(self, history, note, memory):
+        async def stream(self, history, note, memory, *, outside=False):
+            flags.append(outside)
             for part in ["Es sind ", "7 °C ", "in Köln. 😊"]:
                 gave.append(part)
                 yield part
@@ -210,6 +213,7 @@ def test_rule_1_one_speaks_only_when_the_whole_answer_is_there():
 
     out = run(collect())
     assert out == [("Es sind sieben Grad in Köln.", 3)]  # one piece, only after all three parts had arrived
+    assert flags == [True] and a._next_outside is False  # the brain is told once; the next answer starts clean
     said = [c[2]["text"] for c in orch.calls if c[1] == "activity"]
     assert said[0].startswith("One denkt nach") and said[-1] == "One spricht"
 
