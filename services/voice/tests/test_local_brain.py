@@ -166,28 +166,3 @@ def test_lookups_end_after_three_rounds():
     brain.lookup = lookup
     assert "".join(run(collect(brain, [{"role": "user", "content": "Such x"}]))) == "Ich habe nichts gefunden."
     assert ["tools" in b for b in bodies] == [True, True, True, False]
-
-
-def test_another_local_model_chosen_in_the_settings_is_used_from_the_next_turn():
-    """1.0.1: e.g. qwen3.5:9b from the person's own Ollama instead of the model the installer set up."""
-    asked: list[tuple[str, str]] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        asked.append((f"{request.url.scheme}://{request.url.host}:{request.url.port}", json.loads(request.content)["model"]))
-        return httpx.Response(200, text=json.dumps({"message": {"role": "assistant", "content": "Hallo."}, "done": True}) + "\n")
-
-    brain = Brain("drama3", BrainSettings(model="unused", effort="low", fallbacks=False, provider="local", local_model="qwen3.5:4b", local_url="http://127.0.0.1:11435"))
-    brain._local_http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-    brain._no_local_tools = True
-
-    async def turn():
-        return "".join([t async for t in brain.stream([{"role": "user", "content": "Hallo"}])])
-
-    assert asyncio.run(turn()) == "Hallo."
-    brain.configure(provider="local", local_model="qwen3.5:9b", local_url="http://127.0.0.1:11434/")
-    assert brain.settings.local_model == "qwen3.5:9b" and brain._no_local_tools is False
-    assert asyncio.run(turn()) == "Hallo."
-    assert asked == [("http://127.0.0.1:11435", "qwen3.5:4b"), ("http://127.0.0.1:11434", "qwen3.5:9b")]
-    # Settings that name no local model leave the one in use alone.
-    brain.configure(provider="local")
-    assert brain.settings.local_model == "qwen3.5:9b" and brain.settings.local_url == "http://127.0.0.1:11434"

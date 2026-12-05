@@ -1,8 +1,8 @@
-import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { ChatSurface, MemoryGraph } from "./components/Insight";
 import { ActivityLine, AppsSurface, BrowserPanel, DayView, Lessons, OfficeView, OnlineIndicator, VoiceQuality, browserAddress } from "./components/LocalApps";
 import { PhotoLibrary } from "./components/PhotoLibrary";
-import { type LocalModel, SettingsPanel } from "./components/SettingsPanel";
+import { SettingsPanel } from "./components/SettingsPanel";
 import { AmbientDock, PendingActionModal, RememberedShimmerBadge, SurfaceBoundary, UndoToastBar } from "./components/Modals";
 import { Boot, Conversation, Naming, Preflight, Setup, Waking, presenceFor } from "./screens/Screens";
 import { StartupSequence } from "./screens/StartupSequence";
@@ -823,12 +823,6 @@ function InfoCorner({ showDate, version, onOpenWeather }: { showDate: boolean; v
 
 export function App({ config }: { config: OsoneConfig }) {
   const live = useOsone(config);
-  const { localApi } = live;
-  // The local models that can be chosen in Einstellungen: what is installed in Ollama on this computer.
-  const loadLocalModels = useCallback(async () => {
-    const r = await localApi("GET", "models");
-    return r && Array.isArray(r.items) ? (r.items as LocalModel[]) : null;
-  }, [localApi]);
   const preview = previewFixtures();
   const { levels, connect, say } = live;
   const state = preview?.state ?? live.state;
@@ -1133,7 +1127,6 @@ export function App({ config }: { config: OsoneConfig }) {
           loadStatus={live.fetchSystemStatus}
           saveName={live.saveAssistantName}
           saveBrain={live.saveBrain}
-          loadLocalModels={loadLocalModels}
           testBrain={live.testBrain}
           onClose={() => setSettingsOpen(false)}
         >

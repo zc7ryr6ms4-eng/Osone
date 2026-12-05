@@ -653,8 +653,3 @@ input::placeholder { color: var(--on-coral-faint); }
   .osone-memory-body[data-backup="true"] > .osone-backup { order: -1; max-height: none; overflow: visible; }
 }
 .osone-backup .osone-pill-ink.primary { background: var(--coral-deep); }
-
-/* Einstellungen: choosing the local model (1.0.1). */
-.osone-settings-local-model { display: grid; gap: 4px; margin: 2px 0 6px 26px; font-size: 13.5px; }
-.osone-settings-local-model select { min-height: 36px; padding: 6px 10px; border-radius: 10px; border: 1px solid rgba(29, 10, 5, 0.3); background: #fff; font: 400 13.5px var(--font-sans); color: var(--ink); max-width: 100%; }
-.osone-settings-local-model small { color: #5e4a3e; font-size: 12px; }
