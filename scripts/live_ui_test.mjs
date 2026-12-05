@@ -357,15 +357,36 @@ try {
       await player.waitFor({ timeout: 15_000 });
       const src = (await player.getAttribute("src")) ?? "";
       if (!src.startsWith("blob:")) throw new Error(`the player has no sound: ${src}`);
-      const size = await page.evaluate(async (u) => (await (await fetch(u)).blob()).size, src);
-      if (size !== tone.length) throw new Error(`the player holds ${size} bytes, the service made ${tone.length}`);
+      // The window may play such an address but not fetch it (its content policy), so the player itself is asked:
+      // the stand-in's WAV file is exactly one second long.
+      const seconds = await player.evaluate(
+        (a) =>
+          new Promise((resolve) => {
+            if (a.readyState >= 1) return resolve(a.duration);
+            a.addEventListener("loadedmetadata", () => resolve(a.duration), { once: true });
+            a.addEventListener("error", () => resolve(-1), { once: true });
+            setTimeout(() => resolve(-2), 8000);
+          }),
+      );
+      if (Math.abs(seconds - 1) > 0.05) throw new Error(`the player holds ${seconds} s of sound, the service made 1 s`);
       if ((await local.locator(".osone-local-voice-player a").getAttribute("download")) !== "lumen2.wav") throw new Error("no download link");
       if (asked[0]?.text !== "Guten Tag! Wie kann ich dir helfen?") throw new Error(`asked: ${JSON.stringify(asked)}`);
       // A second text replaces the first sound; the first address is given back.
       await local.locator("#osone-local-voice-text").fill("Noch ein Satz.");
       await local.getByRole("button", { name: "Text sprechen" }).click();
       await page.waitForFunction((old) => document.querySelector(".osone-local-voice-player audio")?.getAttribute("src") !== old, src, { timeout: 15_000 });
-      const freed = await page.evaluate(async (u) => fetch(u).then(() => false, () => true), src);
+      const freed = await page.evaluate(
+        (u) =>
+          new Promise((resolve) => {
+            const probe = new Audio();
+            probe.addEventListener("error", () => resolve(true), { once: true });
+            probe.addEventListener("loadedmetadata", () => resolve(false), { once: true });
+            setTimeout(() => resolve(false), 5000);
+            probe.src = u;
+            probe.load();
+          }),
+        src,
+      );
       if (!freed) throw new Error("the replaced sound was not freed");
       asked.length = 0;
       const sample = await api("GET", "/osone/local/voice/sample?voice=local");
