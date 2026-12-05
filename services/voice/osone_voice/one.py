@@ -49,6 +49,8 @@ class OneAgent(Agent):
         self._script = load_script()
         self._spoke_since_hello = False
         self._next_note: str | None = None
+        # The note for the next answer holds text written by strangers (mail, news, a page, a helper's report).
+        self._next_outside = False
         self._orch = orch
         self._user_name = user_name
         self._memory_text = ""
@@ -80,6 +82,7 @@ class OneAgent(Agent):
 
     async def _narrate(self, update: str, how: str) -> None:
         self._next_note = how
+        self._next_outside = True  # a helper's report may quote pages and mails
         self.session.generate_reply(user_input=update)
 
     # --- turn entry points (spoken turns + typed/tapped input share one path) ---
@@ -111,11 +114,13 @@ class OneAgent(Agent):
             if app_note is not None:
                 self._engine.recent.append(f"user: {text}")
                 self._next_note = app_note
+                self._next_outside = True
                 return app_note
         result = await self._engine.decide(text)
         if result.interrupt:
             self.session.interrupt()
         self._next_note = result.note
+        self._next_outside = not spoken  # a helper's report may quote pages and mails
         return result.note
 
     async def _memory_command(self, text: str) -> str | None:
@@ -265,6 +270,7 @@ class OneAgent(Agent):
             if isinstance(m, llm.ChatMessage) and m.role in ("user", "assistant")
         ]
         note, self._next_note = self._next_note, None
+        outside, self._next_outside = self._next_outside, False
         memory = await self._memory()  # also applies the brain chosen in Einstellungen
         online = not self._brain.settings.is_local and self._orch is not None
         if online:
@@ -274,7 +280,7 @@ class OneAgent(Agent):
         # written for the ear (rule 2), and only then handed to the voice in one piece.
         answer = ""
         try:
-            async for chunk in self._brain.stream(history, note, memory):
+            async for chunk in self._brain.stream(history, note, memory, outside=outside):
                 answer += chunk
         finally:
             if online:

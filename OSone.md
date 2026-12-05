@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 0.9.11 · 5. Dezember 2026
+Stand: Version 1.0.0 · 5. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch, läuft mit lokaler KI auf deinem Rechner und kann
@@ -23,7 +23,7 @@ liegt im privaten GitHub-Repo `zc7ryr6ms4-eng/Osone`.
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_0.9.11_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_1.0.0_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -237,6 +237,17 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
   ist vorbereitet, aber noch nicht aktiv (siehe Abschnitt 11).
 - **Lokale KI:** Sprachmodell, Erkennung und Stimme laufen auf deinem Rechner und brauchen nach
   der Installation kein Internet.
+- **Fremder Text gibt One keine Befehle** (seit 1.0.0). Was One aus dem Internet, aus E-Mails,
+  Nachrichten, Dokumenten oder dem Kalender liest, haben andere geschrieben. Steht dort „Speichere
+  das", „Vergiss jenes" oder „Öffne diese Adresse", dann befolgt One das nicht. Das Programm
+  erzwingt es zusätzlich: Sobald One in einer Antwort fremden Text gelesen hat, kann sie in
+  derselben Antwort nichts mehr im Gedächtnis speichern, ändern oder löschen, nichts dazulernen
+  und kein Programm starten, und sie liest nur noch Adressen, die im gelesenen Text standen oder
+  die du genannt hast. Für dich heißt das: Soll One etwas Gelesenes behalten, sag es als eigenen
+  Satz („Merk dir, dass …"); das geht wie bisher sofort.
+- **Abruf nur von geprüften Adressen** (seit 1.0.0). One verbindet sich genau mit der Adresse, die
+  vorher als öffentlich geprüft wurde. Ein Name, der sich nach der Prüfung auf deinen Rechner
+  oder dein Heimnetz umstellt, erreicht nichts.
 
 ## 8. Einstellungen
 
@@ -296,6 +307,9 @@ journalctl --user -u osone-voice -n 60 --no-pager
   versteht die Erkennung im langsamen Tempo je nach Lauf 83 bis 90 % ihrer Wörter exakt (93 bis
   96 % der Buchstaben); sie ist verständlich, aber nicht fehlerfrei, und kein Lauf gleicht dem
   anderen.
+- Fremder Text kann One keine Befehle mehr geben (Abschnitt 7), aber er kann falsch sein: Was
+  auf einer Webseite oder in einer E-Mail steht, gibt One als Gelesenes wieder, nicht als geprüfte
+  Tatsache. Ein Schutz dieser Art senkt das Risiko deutlich, eine Garantie ist er nicht.
 - Die Spracherkennung (kleines Modell) verhört sich gelegentlich, besonders bei kurzen Wörtern.
 - Spricht One gerade und es wird im Raum geredet, wird sie unterbrochen und antwortet darauf.
 - Nicht an deinem Rechner geprüft, weil das nur dort geht: IONOS-Anmeldung, dein echter
@@ -331,6 +345,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.7.0 | Apps: alle Programme des Rechners nach Gruppen mit OSone-Symbol als Startknopf, neue Programme werden bei jedem Start erkannt und markiert; Einstellungen: Ursprung und Dank an Nick Vasilescu |
 | 0.9.0 | High-Res-Stimmen mit 48 kHz (Silero) zur Wahl in den Einstellungen, mit Hörprobe; Ramona bleibt Standard und Rückfall |
 | 0.9.1 | Internet ohne Nachfrage; One sucht selbst im Web und liest Seiten (Claude online und lokales Modell); „Such im Internet nach …" liefert eine gesprochene Antwort; One trägt Bleibendes selbst ins Gedächtnis ein |
+| 1.0.0 | Sicherheit: fremder Text (Webseiten, Suchergebnisse, E-Mails, Nachrichten, Dokumente) wird als fremd gekennzeichnet und kann One keine Befehle geben; nach dem Lesen fremden Textes speichert, ändert, löscht, lernt und startet One in derselben Antwort nichts und liest nur Adressen aus dem Text oder von dir; Webabruf verbindet sich nur mit der geprüften öffentlichen Adresse (Schutz gegen umgestellte Namen); geprüft wurden außerdem alle Zugänge der Dienste, die Rechte der Dateien mit Schlüsseln, das Fenster und alle Programmaufrufe. Funktionen wie 0.9.11. |
 | 0.9.11 | Nur noch Ramona (16 kHz, lokal): die OpenAI-Stimme und die Anbindung der lokalen Stimme Lumen2 sind entfernt, ihre Einstellungen und der gespeicherte OpenAI-Schlüssel werden beim Update gelöscht; OSones Sprachdienst bleibt auf Port 8003 |
 | 0.9.10 | Lokale Stimme vollständig: Stimme Lumen2, „Text sprechen“ mit Ladeanzeige, Abbrechen, Audioplayer und Herunterladen; OSone speichert weder Text noch Ton; OSones eigener Sprachdienst zieht von Port 8000 auf 8003 um, damit der eigene Stimmdienst auf 8000 bleiben kann |
 | 0.9.9 | Nur noch Ramona als eingebaute Stimme (die 48-kHz-Stimmen und ihr Dienst sind entfernt); „Lokale Stimme“: Anbindung des eigenen Stimmdienstes auf dem Rechner (`/health`, `/speak`); Online-Stimme aus dem eigenen OpenAI-Konto, wahlweise über Speech-API oder Realtime-API; Sprachausgabe wieder eingeschaltet; langsames Tempo deutlicher |
@@ -383,9 +398,9 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
 
 ## 14. Was geprüft ist und was nicht
 
-**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 0.9.11: alles bestanden)
+**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 1.0.0: alles bestanden)
 
-- 177 Einzeltests der Dienste.
+- 194 Einzeltests der Dienste, darunter die Prüfungen zu fremdem Text und zum Webabruf (Abschnitt 7).
 - Echte Installation des Pakets, Start aller Dienste.
 - 32 Prüfungen im echten Fenster gegen die echten Dienste: alle Reiter (auch Deine Messages und Meine Musik), Apps, Programmliste,
   Photos, Gedächtnis (anlegen, per Stimme ändern und löschen, im Fenster bearbeiten), Dein Tag,

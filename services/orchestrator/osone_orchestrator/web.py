@@ -3,15 +3,19 @@
 Since 0.9.1 nothing here asks first: the user ordered that OSone may always go online.
 What stays: only http(s) to public hosts (never this computer or the local network, also not
 after a redirect), read-only GET requests, no cookies, no credentials, nothing is uploaded.
+The connection goes to the very address that was checked: a name that answers "public" for the
+check and "this computer" a moment later (DNS rebinding) gets nowhere.
 """
 
 from __future__ import annotations
 
 import html
+import http.client
 import ipaddress
 import json
 import re
 import socket
+import ssl
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -36,10 +40,66 @@ def public_url_error(url: str) -> str | None:
         infos = socket.getaddrinfo(parts.hostname, parts.port or (443 if parts.scheme == "https" else 80))
     except OSError:
         return f"Den Rechner {parts.hostname} gibt es nicht."
-    for info in infos:
-        if not ipaddress.ip_address(info[4][0].split("%")[0]).is_global:
-            return "Adressen auf diesem Rechner oder im eigenen Netz sind nicht erlaubt."
+    if not infos or not all(is_public(info[4][0]) for info in infos):
+        return "Adressen auf diesem Rechner oder im eigenen Netz sind nicht erlaubt."
     return None
+
+
+def is_public(ip: str) -> bool:
+    """True for an address in the public internet; an IPv4 address wrapped in IPv6 is judged as IPv4."""
+    try:
+        addr = ipaddress.ip_address(ip.split("%")[0])
+    except ValueError:
+        return False
+    mapped = getattr(addr, "ipv4_mapped", None)
+    return (mapped or addr).is_global
+
+
+def _public_connection(address, timeout=socket._GLOBAL_DEFAULT_TIMEOUT, source_address=None, **_kw):  # noqa: ANN001, ANN003, SLF001
+    """Like socket.create_connection, but it resolves once, refuses unless every address is public, and
+    connects to exactly those addresses."""
+    host, port = address
+    infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    ips = [info[4][0] for info in infos]
+    if not ips or not all(is_public(ip) for ip in ips):
+        raise OSError("Adressen auf diesem Rechner oder im eigenen Netz sind nicht erlaubt.")
+    last: OSError | None = None
+    for ip in ips:
+        try:
+            return socket.create_connection((ip, port), timeout, source_address)
+        except OSError as exc:
+            last = exc
+    raise last or OSError(f"{host} ist nicht erreichbar.")
+
+
+class _PublicHTTP(http.client.HTTPConnection):
+    def __init__(self, *args, **kwargs):  # noqa: ANN002, ANN003
+        super().__init__(*args, **kwargs)
+        self._create_connection = _public_connection
+
+
+class _PublicHTTPS(http.client.HTTPSConnection):
+    def __init__(self, *args, **kwargs):  # noqa: ANN002, ANN003
+        super().__init__(*args, **kwargs)
+        self._create_connection = _public_connection
+
+
+class _PublicHTTPHandler(urllib.request.HTTPHandler):
+    def http_open(self, req):  # noqa: ANN001
+        return self.do_open(_PublicHTTP, req)
+
+
+class _PublicHTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req):  # noqa: ANN001
+        return self.do_open(_PublicHTTPS, req, context=ssl.create_default_context())
+
+
+def _opener() -> urllib.request.OpenerDirector:
+    """Checked redirects always. Without a proxy, connections that go only to the checked public address;
+    behind a proxy the proxy resolves the name, so there the check before the request is what holds."""
+    if urllib.request.getproxies():
+        return urllib.request.build_opener(_CheckedRedirects)
+    return urllib.request.build_opener(_CheckedRedirects, _PublicHTTPHandler, _PublicHTTPSHandler)
 
 
 class _CheckedRedirects(urllib.request.HTTPRedirectHandler):
@@ -72,7 +132,7 @@ def _get(url: str, timeout: float = 15.0) -> tuple[str, str, str]:
     url = ascii_url(url)
     if err := public_url_error(url):
         raise ValueError(err)
-    opener = urllib.request.build_opener(_CheckedRedirects)
+    opener = _opener()
     req = urllib.request.Request(  # noqa: S310 - checked above
         url, headers={"User-Agent": AGENT, "Accept": "text/html,application/json,text/plain,*/*", "Accept-Language": "de,en;q=0.7"}
     )

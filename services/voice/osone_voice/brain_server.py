@@ -4,9 +4,10 @@ Fish Live 3 owns listening, turn-taking, backchannels and the voice; on every re
 calls our `POST /v1/chat/completions` (verified 2026-11-22: greeting + every user turn).
 We answer with the same TurnEngine + Brain the drama3 worker uses.
 
-    uv run uvicorn osone_voice.brain_server:app --host 0.0.0.0 --port 8788
+    uv run uvicorn osone_voice.brain_server:app --host 127.0.0.1 --port 8788
 
-Must be public HTTPS (Fish rejects private hosts). Fish targets: TTFT < 800 ms, 10 s cap,
+It listens on this computer only. Fish needs public HTTPS (it rejects private hosts): put a tunnel
+or reverse proxy with TLS in front, never the open port itself, and set OSONE_BRAIN_TOKEN. Fish targets: TTFT < 800 ms, 10 s cap,
 one retry; three failed generations end the call.
 
 Fish can't be pushed into mid-call, so run results go to the app over
@@ -168,7 +169,9 @@ def health() -> dict[str, Any]:
 
 @app.post("/v1/chat/completions")
 async def chat_completions(request: Request, authorization: str = Header(default="")) -> StreamingResponse:
-    if BRAIN_TOKEN and not secrets.compare_digest(authorization, f"Bearer {BRAIN_TOKEN}"):
+    if not BRAIN_TOKEN:  # fail closed: without a token nobody may talk to the brain
+        raise HTTPException(503, "OSONE_BRAIN_TOKEN is not set")
+    if not secrets.compare_digest(authorization.encode(), f"Bearer {BRAIN_TOKEN}".encode()):
         raise HTTPException(401, "unauthorized")
     body = await request.json()
     session_id = str(body.get("session_id") or "anonymous")
