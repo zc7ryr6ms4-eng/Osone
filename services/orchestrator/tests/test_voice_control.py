@@ -198,3 +198,16 @@ def test_the_running_line_is_told_what_one_does(app_module, client, monkeypatch)
     assert client.post("/osone/local/activity", json={"text": "One  sucht im\nInternet: Wetter"}).json()["ok"]
     assert sent == [{"type": "activity", "text": "One sucht im Internet: Wetter"}]
     assert client.post("/osone/local/activity", json={"text": "x" * 200}).status_code == 422
+
+
+def test_speech_output_is_off_until_switched_on(app_module, client):
+    # 0.9.7: One listens to the microphone and answers as text; speaking aloud is a choice in the settings.
+    assert client.get("/osone/local/voice").json()["speak"] is False
+    assert client.put("/osone/local/voice/output", json={"speak": True}).json() == {"ok": True, "speak": True}
+    assert client.get("/osone/local/voice").json()["speak"] is True
+    assert app_module.voice_quality.OutputStore(app_module.STATE_DIR).speak() is True  # kept on disk
+    assert client.put("/osone/local/voice", json={"engine": "standard"}).json()["speak"] is True  # choosing a voice leaves it
+    assert client.put("/osone/local/voice/output", json={"speak": False}).json()["speak"] is False
+    (app_module.STATE_DIR / "output.json").write_text("kaputt")
+    assert client.get("/osone/local/voice").json()["speak"] is False
+    assert client.put("/osone/local/voice/output", json={"speak": "vielleicht"}).status_code == 422

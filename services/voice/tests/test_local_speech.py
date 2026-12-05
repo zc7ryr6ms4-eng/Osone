@@ -90,3 +90,18 @@ def test_without_a_choice_the_best_understood_voice_speaks_when_its_server_is_up
 
     monkeypatch.setattr(LS.urllib.request, "urlopen", down)
     assert sp.tts_options()["sample_rate"] != 48000  # the standard voice takes over
+
+
+def test_one_speaks_aloud_only_when_it_is_switched_on(tmp_path, monkeypatch):
+    from osone_voice import local_speech as LS
+
+    monkeypatch.setenv("OSONE_STATE_DIR", str(tmp_path))
+    assert LS.speak_aloud() is False  # nothing stored: she answers as text
+    (tmp_path / "output.json").write_text('{"speak": true}')
+    assert LS.speak_aloud() is True
+    (tmp_path / "output.json").write_text('{"speak": false}')
+    assert LS.speak_aloud() is False
+    (tmp_path / "output.json").write_text('{"speak": "ja"}')
+    assert LS.speak_aloud() is False  # only a plain yes counts
+    (tmp_path / "output.json").write_text("kaputt")
+    assert LS.speak_aloud() is False

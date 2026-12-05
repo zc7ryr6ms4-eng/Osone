@@ -117,6 +117,7 @@ def agent() -> tuple[OneAgent, Orch, Engine]:
     orch, engine = Orch(), Engine()
     a._orch, a._engine, a._apps = orch, engine, LocalApps(orch)
     a._spoke_since_hello, a._next_note = False, None
+    a._aloud = True
     return a, orch, engine
 
 
@@ -211,6 +212,13 @@ def test_rule_1_one_speaks_only_when_the_whole_answer_is_there():
     assert out == [("Es sind sieben Grad in Köln.", 3)]  # one piece, only after all three parts had arrived
     said = [c[2]["text"] for c in orch.calls if c[1] == "activity"]
     assert said[0].startswith("One denkt nach") and said[-1] == "One spricht"
+
+    # 0.9.7, speech output off: still one piece after the whole answer, but as she wrote it, for reading.
+    a._aloud = False
+    gave.clear()
+    orch.calls.clear()
+    assert run(collect()) == [("Es sind 7 °C in Köln. 😊", 3)]
+    assert [c[2]["text"] for c in orch.calls if c[1] == "activity"][-1] == "One antwortet"
 
 
 def test_rule_2_one_reads_slowly_unless_told_otherwise(tmp_path, monkeypatch):

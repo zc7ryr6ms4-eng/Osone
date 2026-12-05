@@ -26,6 +26,26 @@ DEFAULT_VOICE = "eva_k"
 SAMPLE_TEXT = "Hallo, ich bin One. Schön, dass du da bist. Heute wird es regnerisch bei 7 Grad."
 
 
+class OutputStore:
+    """Whether One speaks her answers aloud. Off since 0.9.7: she listens to the microphone and answers as
+    text in the window. Kept in its own small file so the voice choice stays as it is."""
+
+    def __init__(self, state_dir: Path) -> None:
+        self.path = state_dir / "output.json"
+
+    def speak(self) -> bool:
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        return bool(isinstance(data, dict) and data.get("speak") is True)
+
+    def set(self, speak: bool) -> bool:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.write_text(json.dumps({"speak": bool(speak)}), encoding="utf-8")
+        return bool(speak)
+
+
 class VoiceStore:
     def __init__(self, state_dir: Path) -> None:
         self.path = state_dir / "voice.json"

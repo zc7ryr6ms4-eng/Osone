@@ -275,6 +275,13 @@ try {
     await page.getByRole("button", { name: "Einstellungen" }).click();
     const voices = page.locator(".osone-settings .osone-voices");
     await voices.getByText("Stimme von One").waitFor({ timeout: 8000 });
+    // 0.9.7: speech output is off until switched on, and the switch is kept.
+    const speak = voices.getByLabel("One spricht ihre Antworten");
+    if (await speak.isChecked()) throw new Error("speech output is on without having been switched on");
+    await speak.click();
+    await until("speech output was not switched on", async () => (await (await api("GET", "/osone/local/voice")).json()).speak === true);
+    await speak.click();
+    await until("speech output was not switched off", async () => (await (await api("GET", "/osone/local/voice")).json()).speak === false);
     const rows = await voices.locator(".osone-voice-row:not(.osone-voice-pace)").count();
     if (rows !== 6) throw new Error(`expected the standard voice and five 48 kHz voices, saw ${rows} rows`);
     if (!(await voices.locator(".osone-voice-row").nth(1).textContent())?.includes("48 kHz")) throw new Error("48 kHz is not shown");

@@ -611,3 +611,6 @@ input::placeholder { color: var(--on-coral-faint); }
 .osone-memory-edit { display: grid; gap: 8px; }
 .osone-memory-edit textarea { width: 100%; resize: vertical; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(29, 10, 5, 0.2); background: rgba(255, 255, 255, 0.7); font: 400 15px/1.4 var(--font-sans); color: var(--ink); }
 .osone-memory-edit small { color: #a3261a; }
+
+/* Settings: speech output on or off */
+.osone-speak-switch { display: flex; gap: 8px; align-items: baseline; font-size: 14px; }

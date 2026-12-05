@@ -62,6 +62,7 @@ brain_store = BrainSettingsStore(STATE_DIR)
 mail_store = local_apps.MailStore(STATE_DIR)
 program_store = local_apps.ProgramStore(STATE_DIR)
 voice_store = voice_quality.VoiceStore(STATE_DIR)
+output_store = voice_quality.OutputStore(STATE_DIR)
 place_store = weather.PlaceStore(STATE_DIR)
 photo_store = local_apps.PhotoStore(STATE_DIR)
 THUMB_DIR = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "osone" / "thumbs"
@@ -231,6 +232,10 @@ class MailLogin(BaseModel):
 
 class MusicAction(BaseModel):
     action: str
+
+
+class SpeakChoice(BaseModel):
+    speak: bool
 
 
 class VoiceChoice(BaseModel):
@@ -878,7 +883,13 @@ async def local_page(url: str) -> dict[str, Any]:
 @app.get("/osone/local/voice", dependencies=authed)
 async def local_voice() -> dict[str, Any]:
     """The voices One can speak with on this computer and which one is chosen."""
-    return await asyncio.to_thread(voice_quality.overview, voice_store)
+    return {**await asyncio.to_thread(voice_quality.overview, voice_store), "speak": output_store.speak()}
+
+
+@app.put("/osone/local/voice/output", dependencies=authed)
+async def local_voice_output(req: SpeakChoice) -> dict[str, Any]:
+    """Speech output on or off. Off: One listens and answers as text in the window. Counts from the next conversation."""
+    return {"ok": True, "speak": output_store.set(req.speak)}
 
 
 @app.put("/osone/local/voice", dependencies=authed)
@@ -887,7 +898,7 @@ async def local_voice_choose(req: VoiceChoice) -> dict[str, Any]:
         voice_store.set(req.engine.strip(), req.voice.strip(), req.pace.strip())
     except ValueError:
         raise HTTPException(400, "Diese Stimme gibt es nicht.") from None
-    return await asyncio.to_thread(voice_quality.overview, voice_store)
+    return {**await asyncio.to_thread(voice_quality.overview, voice_store), "speak": output_store.speak()}
 
 
 @app.get("/osone/local/voice/sample", dependencies=authed)

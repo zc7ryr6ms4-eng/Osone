@@ -38,6 +38,16 @@ def _voice_choice() -> dict[str, Any]:
         return {}
 
 
+def speak_aloud() -> bool:
+    """Whether One speaks her answers aloud (settings). Off unless switched on: she then answers as text only."""
+    path = Path(os.environ.get("OSONE_STATE_DIR", Path.home() / ".osone")) / "output.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return bool(isinstance(data, dict) and data.get("speak") is True)
+
+
 def listen_pause() -> float:
     """Rule 3: how long a silence has to be before One takes the person's turn as finished (seconds).
     People pause to think in the middle of a sentence, so this is long; OSONE_LISTEN_PAUSE changes it."""

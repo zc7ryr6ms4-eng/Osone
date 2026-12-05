@@ -7,8 +7,8 @@ Stimme laufen lokal. Hintergrundarbeit über den Hermes-Agenten (Stufe 3) fehlt 
 
 ## Installieren
 
-1. Auf der GitHub-Seite des Repos unter **Releases** `osone_0.9.6_amd64.deb` herunterladen.
-2. Die Datei doppelklicken und installieren (oder `sudo apt install ./osone_0.9.6_amd64.deb`).
+1. Auf der GitHub-Seite des Repos unter **Releases** `osone_0.9.7_amd64.deb` herunterladen.
+2. Die Datei doppelklicken und installieren (oder `sudo apt install ./osone_0.9.7_amd64.deb`).
 3. **OSone** aus dem Anwendungsmenü starten. Beim ersten Start führt ein Fenster durch die
    Einrichtung: „Einrichten" klicken, warten, „OSone starten".
 
@@ -205,8 +205,8 @@ liegt als `osone-uninstall.sh` beim Release.
 
 ## Versionsnummer
 
-Die Version steht in der Datei `VERSION` (z. B. `0.9.6`) und gilt für alles: das Paket
-(`osone_0.9.6_amd64.deb`, `dpkg -s osone`), das Release (`v0.9.6`) und die Anzeige in der App
+Die Version steht in der Datei `VERSION` (z. B. `0.9.7`) und gilt für alles: das Paket
+(`osone_0.9.7_amd64.deb`, `dpkg -s osone`), das Release (`v0.9.7`) und die Anzeige in der App
 (unten links und im Einrichtungsfenster). Für eine neue Version diese Datei ändern und pushen.
 
 ## Selbst bauen

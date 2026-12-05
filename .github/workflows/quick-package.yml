@@ -1,6 +1,7 @@
 name: Quick package (unchecked)
 
-# Builds the .deb only and puts it on the "downloads-quick" branch, without installing or testing it.
+# Runs the services' unit tests and the typecheck, builds the .deb and puts it on the "downloads-quick"
+# branch. It does not install the package on a test computer and runs none of the checks that need that.
 # For when the user asks for the package before the full build has finished its checks.
 on:
   workflow_dispatch:
@@ -20,8 +21,20 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Install uv
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Orchestrator tests
+        working-directory: services/orchestrator
+        run: uv run pytest -q
+      - name: Voice tests
+        working-directory: services/voice
+        run: uv run pytest -q
       - name: Install dependencies
         run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
       - name: Build .deb
         run: scripts/build-linux.sh deb
       - name: Push it to the downloads-quick branch
