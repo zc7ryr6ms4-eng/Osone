@@ -1,0 +1,39 @@
+name: Ramona pace probe
+
+# Exploratory and read-only: how well the recogniser understands Ramona at each reading pace.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SPEACHES_BASE_URL: http://127.0.0.1:8000
+      MODEL: speaches-ai/piper-de_DE-ramona-low
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Install Speaches as the installer does
+        run: |
+          git clone --depth 1 https://github.com/speaches-ai/speaches.git /tmp/speaches
+          cd /tmp/speaches
+          uv python install
+          uv venv
+          uv sync
+          uv pip install -U ctranslate2
+          nohup .venv/bin/uvicorn --factory --host 127.0.0.1 --port 8000 speaches.main:create_app >/tmp/speaches.log 2>&1 &
+          for _ in $(seq 1 60); do if curl -fsS http://127.0.0.1:8000/health; then break; fi; sleep 2; done
+          uvx speaches-cli model download Systran/faster-whisper-small >/dev/null
+          uvx speaches-cli model download "$MODEL" >/dev/null
+      - name: Measure
+        run: python3 scripts/probe_ramona.py "$MODEL" ramona
+      - name: Server log
+        if: always()
+        run: grep -v DEBUG /tmp/speaches.log | tail -n 15 || true
