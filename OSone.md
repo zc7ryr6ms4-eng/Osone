@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 0.9.10 · 5. Dezember 2026
+Stand: Version 0.9.11 · 5. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch, läuft mit lokaler KI auf deinem Rechner und kann
@@ -13,7 +13,7 @@ liegt im privaten GitHub-Repo `zc7ryr6ms4-eng/Osone`.
 |---|---|
 | Programm | OSone (Paket `osone`, Start über das App-Menü oder `osone`) |
 | KI | One: weiblich, 31, freundlich, humorvoll, genau; kennt sich mit Linux, Ubuntu und GNOME aus |
-| Stimme | Ramona (Piper, `speaches-ai/piper-de_DE-ramona-low`, 16 kHz) auf dem Rechner; wahlweise eine Online-Stimme aus dem eigenen OpenAI-Konto |
+| Stimme | Ramona (Piper, `speaches-ai/piper-de_DE-ramona-low`, 16 kHz), lokal auf dem Rechner; keine andere Stimme, keine Online-Stimme |
 | Spracherkennung | faster-whisper small, lokal |
 | Lokales Sprachmodell | `qwen3.5:4b` über Ollama |
 | Online-KI (wahlweise) | Claude, umschaltbar in den Einstellungen, auch während OSone läuft |
@@ -23,7 +23,7 @@ liegt im privaten GitHub-Repo `zc7ryr6ms4-eng/Osone`.
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_0.9.10_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_0.9.11_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -75,11 +75,16 @@ gilt ab dem nächsten Gespräch (Mikro aus und wieder an).
 3. **Ganz zuhören.** One antwortet erst, wenn du zu Ende gesprochen hast. Eine Sprechpause zählt
    erst nach 1,4 Sekunden Stille als Ende (einstellbar über `OSONE_LISTEN_PAUSE` in der `.env`).
 
-**Stimmen seit 0.9.9.** Auf dem Rechner gibt es nur noch **Ramona** (Piper, 16 kHz). Die fünf
-48-kHz-Stimmen (Eva, Hokuspokus, Karlsson, Friedrich, Bernd) sind auf deinen Wunsch entfernt,
-samt ihrem Dienst und rund 1 GB Programmteilen; das Update räumt sie von deinem Rechner. Dazu
-kommt wahlweise eine **Online-Stimme aus deinem OpenAI-Konto** (siehe Einstellungen). Frühere
-Versuche (Piper-Eva in 0.9.3, „eigene Stimme" in 0.9.4, ElevenLabs) sind nicht mehr enthalten.
+**Stimme seit 0.9.11: nur Ramona.** One spricht ausschließlich mit **Ramona** (Piper, 16 kHz),
+lokal auf deinem Rechner. Es gibt keine andere Stimme und keine Verbindung zu einem Stimmdienst
+im Netz. Alle früheren Versuche sind entfernt, und das Update räumt ihre Reste von deinem
+Rechner: die fünf 48-kHz-Stimmen (bis 0.9.8), die Piper-Eva (0.9.3), die „eigene Stimme" (0.9.4),
+die OpenAI-Stimme (0.9.9 bis 0.9.10, samt gespeichertem Schlüssel) und die Anbindung der
+„Lokalen Stimme" Lumen2 (0.9.9 bis 0.9.10).
+
+Den getrennt installierten Stimmdienst „Lumen Offline Voice" selbst entfernt OSone nicht. Dafür
+gibt es das Skript `lumen-entfernen.sh` (im Repository unter `scripts/`): erst mit `--zeigen`
+ansehen, was es findet, dann ohne Zusatz starten und mit `ja` bestätigen.
 
 ### Alles per Stimme
 
@@ -240,48 +245,7 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
 - **Sprechtempo:** sehr langsam, langsam (Regel) oder normal; gilt ab dem nächsten Gespräch.
 - **Was One gelernt hat:** die Regeln, die du ihr beigebracht hast, zum Entfernen und Ergänzen.
 - **Sprachausgabe:** „One spricht ihre Antworten" an oder aus (aus: Antwort nur als Text).
-- **Stimme von One:** Ramona (16 kHz) mit „Probe hören" und, wenn ein OpenAI-Schlüssel gespeichert
-  ist, die Zeile „… · OpenAI (online)". Die Wahl gilt ab dem nächsten Gespräch.
-- **Lokale Stimme (seit 0.9.9, vollständig seit 0.9.10):** dein eigener Stimmdienst „Lumen
-  Offline Voice" mit der Stimme **Lumen2** auf diesem Rechner. OSone spricht ihn nur über
-  `127.0.0.1` an; Text und Ton verlassen den Rechner nicht und werden von OSone nicht gespeichert.
-  - **Schnittstelle** (nach deiner Beschreibung; den Servercode selbst konnte ich nicht einsehen):
-    `GET http://127.0.0.1:8000/health` und `POST http://127.0.0.1:8000/speak` mit
-    `{"text": "…"}`, Antwort eine WAV-Datei.
-  - **Port:** Dein Dienst bleibt auf Port 8000. OSones eigener Sprachdienst ist dafür in 0.9.10
-    von 8000 auf 8003 umgezogen. Einen anderen Port trägst du in den Einstellungen ein.
-  - **Dienst starten:** im Terminal `lumen-voice`; Zustand prüfen mit `lumen-voice-status` oder
-    `curl http://127.0.0.1:8000/health`.
-  - **Verbindung in OSone testen:** Einstellungen → „Lokale Stimme" → „Status prüfen". Bei
-    laufendem Dienst steht dort „● Die lokale Stimme ist bereit".
-  - **Einen Text sprechen lassen:** dort Stimme „Lumen2", Text eintragen, „Text sprechen". Während
-    der Erzeugung läuft eine Anzeige mit Sekunden; „Abbrechen" beendet die Anfrage. Danach
-    erscheint der Audioplayer mit „Herunterladen". Ein neuer Text ersetzt den alten Ton.
-  - **One damit sprechen lassen:** Schalter „Lokale Stimme verwenden" einschalten (oder oben die
-    Zeile „Lumen2 · Lokale Stimme" wählen). One schickt dann Satz für Satz an deinen Dienst und
-    wartet je Satz bis zu 600 Sekunden.
-  - **Stopp:** Schalter ausschalten (oder Ramona wählen) und `lumen-voice` beenden (Strg+C). OSone
-    startet und stoppt deinen Dienst nicht selbst.
-  - **Fehlermeldungen:** „nicht erreichbar" (auf dem Port antwortet nichts), „meldet einen Fehler
-    bei der Erzeugung" (Fehler aus deinem Dienst; Einzelheiten stehen in dessen Protokoll und in
-    `journalctl --user -u osone-orchestrator`), „keine WAV-Datei geliefert", „Bitte gib einen
-    Text ein", „Abgebrochen". Im Gespräch spricht in diesen Fällen Ramona den Satz.
-- **OpenAI-Stimme (online, seit 0.9.9):**
-  1. API-Schlüssel von OpenAI eintragen, „Schlüssel speichern". OSone prüft ihn sofort bei OpenAI
-     und speichert ihn nur, wenn er angenommen wird.
-  2. Stimme wählen (13 fertige Stimmen; OpenAI empfiehlt marin und cedar) oder die Kennung einer
-     eigenen Stimme aus deinem Konto eintragen.
-  3. Verfahren wählen: **Speech-API** (einfach; OpenAI schaltet deren Modelle am 6. Januar 2027
-     ab) oder **Realtime-API** (der Weg danach). Bei der Realtime-API liest ein Gesprächsmodell
-     den Text vor; es ist angewiesen, wortwörtlich vorzulesen, kann sich aber im Einzelfall
-     Freiheiten nehmen.
-  4. Oben unter „Stimme von One" die OpenAI-Zeile wählen.
-  Was du wissen musst: Der Text jeder Antwort geht an OpenAI und wird dort deinem Konto berechnet
-  (auch jede Hörprobe). Der Schlüssel liegt nur auf deinem Rechner in `~/.osone/openai.json`, nur
-  für dich lesbar; das Fenster bekommt ihn nie zurück, und er ist nicht Teil des Pakets oder des
-  Repositorys. Kann OpenAI nicht sprechen (kein Internet, Guthaben leer, Schlüssel widerrufen),
-  spricht Ramona denselben Satz, und die Einstellungen zeigen den Grund. Das Sprechtempo von
-  OSone gilt nur für Ramona.
+- **Stimme von One:** Ramona (16 kHz) mit „Probe hören". Eine andere Stimme gibt es nicht.
 - **Weitere Bereiche:** „Mein Ubuntu" und „Stimme".
 - **Welche KI antwortet:** „Lokal" (`qwen3.5:4b`) oder „Online mit Claude". Umschalten wirkt ab
   der nächsten Antwort.
@@ -332,13 +296,6 @@ journalctl --user -u osone-voice -n 60 --no-pager
   versteht die Erkennung im langsamen Tempo je nach Lauf 83 bis 90 % ihrer Wörter exakt (93 bis
   96 % der Buchstaben); sie ist verständlich, aber nicht fehlerfrei, und kein Lauf gleicht dem
   anderen.
-- **Lokale Stimme (dein eigener Dienst):** Geprüft ist die Anbindung gegen einen nachgestellten
-  Dienst, nicht gegen dein Modell. Wie lange dein Modell für einen Satz braucht und wie es klingt,
-  zeigt erst dein Rechner. Auf einem Rechner ohne Grafikbeschleunigung kann ein Satz deutlich
-  länger dauern als sein Vorlesen; für flüssige Gespräche ist das dann zu langsam.
-- **OpenAI-Stimme:** Beide Verfahren sind gegen nachgestellte Antworten von OpenAI geprüft, nicht
-  mit einem echten Schlüssel. Ob sie mit deinem Konto auf Anhieb sprechen, zeigt dein erster Satz.
-
 - Die Spracherkennung (kleines Modell) verhört sich gelegentlich, besonders bei kurzen Wörtern.
 - Spricht One gerade und es wird im Raum geredet, wird sie unterbrochen und antwortet darauf.
 - Nicht an deinem Rechner geprüft, weil das nur dort geht: IONOS-Anmeldung, dein echter
@@ -374,6 +331,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.7.0 | Apps: alle Programme des Rechners nach Gruppen mit OSone-Symbol als Startknopf, neue Programme werden bei jedem Start erkannt und markiert; Einstellungen: Ursprung und Dank an Nick Vasilescu |
 | 0.9.0 | High-Res-Stimmen mit 48 kHz (Silero) zur Wahl in den Einstellungen, mit Hörprobe; Ramona bleibt Standard und Rückfall |
 | 0.9.1 | Internet ohne Nachfrage; One sucht selbst im Web und liest Seiten (Claude online und lokales Modell); „Such im Internet nach …" liefert eine gesprochene Antwort; One trägt Bleibendes selbst ins Gedächtnis ein |
+| 0.9.11 | Nur noch Ramona (16 kHz, lokal): die OpenAI-Stimme und die Anbindung der lokalen Stimme Lumen2 sind entfernt, ihre Einstellungen und der gespeicherte OpenAI-Schlüssel werden beim Update gelöscht; OSones Sprachdienst bleibt auf Port 8003 |
 | 0.9.10 | Lokale Stimme vollständig: Stimme Lumen2, „Text sprechen“ mit Ladeanzeige, Abbrechen, Audioplayer und Herunterladen; OSone speichert weder Text noch Ton; OSones eigener Sprachdienst zieht von Port 8000 auf 8003 um, damit der eigene Stimmdienst auf 8000 bleiben kann |
 | 0.9.9 | Nur noch Ramona als eingebaute Stimme (die 48-kHz-Stimmen und ihr Dienst sind entfernt); „Lokale Stimme“: Anbindung des eigenen Stimmdienstes auf dem Rechner (`/health`, `/speak`); Online-Stimme aus dem eigenen OpenAI-Konto, wahlweise über Speech-API oder Realtime-API; Sprachausgabe wieder eingeschaltet; langsames Tempo deutlicher |
 | 0.9.8 | Vollständig geprüfte Fassung von 0.9.7; die Einrichtung findet den Audio-Server auch dann, wenn GitHub die Versionsabfrage ablehnt |
@@ -425,7 +383,7 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
 
 ## 14. Was geprüft ist und was nicht
 
-**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 0.9.10: alles bestanden)
+**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 0.9.11: alles bestanden)
 
 - 177 Einzeltests der Dienste.
 - Echte Installation des Pakets, Start aller Dienste.

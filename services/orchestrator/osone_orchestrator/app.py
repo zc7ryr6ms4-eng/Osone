@@ -20,7 +20,7 @@ import urllib.error
 import urllib.request
 import uuid
 from datetime import datetime
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
@@ -29,7 +29,7 @@ import websockets
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from livekit import api
 from pydantic import BaseModel, Field
 
@@ -37,8 +37,7 @@ from .brain_settings import BrainSettingsStore, public_view, check_claude
 from .bus import StateHub
 from .cards import CanvasPayload, validate_cards
 from .composio_client import ComposioClient
-from . import local_apps, office, openai_voice, voice_quality, weather, web
-from . import local_voice as user_voice  # „Lokale Stimme"; the name local_voice is an endpoint further down
+from . import local_apps, office, voice_quality, weather, web
 from .director import MEMORY_THRESHOLD, JevDirector
 from .pills import match_pill
 from .store import CONNECTOR_POLICIES, DEFAULT_PROFILE, MEMORY_CATEGORIES, OsoneStore
@@ -64,8 +63,6 @@ mail_store = local_apps.MailStore(STATE_DIR)
 program_store = local_apps.ProgramStore(STATE_DIR)
 voice_store = voice_quality.VoiceStore(STATE_DIR)
 output_store = voice_quality.OutputStore(STATE_DIR)
-openai_store = openai_voice.OpenAIStore(STATE_DIR)
-local_voice_store = user_voice.LocalVoiceStore(STATE_DIR)
 place_store = weather.PlaceStore(STATE_DIR)
 photo_store = local_apps.PhotoStore(STATE_DIR)
 THUMB_DIR = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "osone" / "thumbs"
@@ -235,30 +232,6 @@ class MailLogin(BaseModel):
 
 class MusicAction(BaseModel):
     action: str
-
-
-class LocalVoiceSettings(BaseModel):
-    port: int
-
-
-class LocalVoiceText(BaseModel):
-    text: str = Field(max_length=4000)
-
-
-class OpenAISettings(BaseModel):
-    key: str | None = None
-    voice: str | None = None
-    method: str | None = None
-    speech_model: str | None = None
-    realtime_model: str | None = None
-
-
-class SpeechRequest(BaseModel):
-    input: str = Field(max_length=8000)
-    voice: str = ""
-    model: str = ""
-    response_format: str = "pcm"
-    speed: float = 1.0
 
 
 class SpeakChoice(BaseModel):
@@ -910,178 +883,7 @@ async def local_page(url: str) -> dict[str, Any]:
 @app.get("/osone/local/voice", dependencies=authed)
 async def local_voice() -> dict[str, Any]:
     """The voices One can speak with on this computer and which one is chosen."""
-    return {**await asyncio.to_thread(voice_quality.overview, voice_store), "speak": output_store.speak(), "openai": _openai_view(), "local": await asyncio.to_thread(_local_voice_view)}
-
-
-# ------------------------------------------------------------------ „Lokale Stimme": the user's own speech service on this computer
-_local_voice_last = {"problem": ""}  # why the local voice could not speak the last time; shown in the settings
-
-
-def _local_voice_view() -> dict[str, Any]:
-    state = user_voice.health(local_voice_store)
-    return {
-        "name": local_voice_store.name(),
-        "port": local_voice_store.port(),
-        "address": local_voice_store.url(),
-        "up": bool(state["up"]),
-        "status": str(state["message"]),
-        "rate": openai_voice.RATE,
-        "problem": _local_voice_last["problem"],
-    }
-
-
-def _local_voice_pcm(text: str) -> Iterator[bytes]:
-    """The user's local voice, sentence by sentence, at the rate the voice worker plays. While a sentence is
-    being made, a little silence is sent every two seconds so the listener's connection stays open. When the
-    service cannot speak, Ramona speaks what is still to be said."""
-    import concurrent.futures
-
-    parts = user_voice.sentences(text) or [text]
-    pause = b"\x00\x00" * int(openai_voice.RATE * 0.25)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-        for i, part in enumerate(parts):
-            job = pool.submit(user_voice.synthesize, local_voice_store, part)
-            while True:
-                try:
-                    wav = job.result(timeout=2)
-                    break
-                except concurrent.futures.TimeoutError:
-                    yield b"\x00\x00" * int(openai_voice.RATE * 0.1)
-                except user_voice.LocalVoiceError as exc:
-                    wav = None
-                    _local_voice_last["problem"] = str(exc)
-                    log.warning("the local voice could not speak (%s); Ramona speaks instead", exc)
-                    break
-            if wav is None:
-                yield _ramona_pcm(" ".join(parts[i:]))
-                return
-            try:
-                pcm, rate = user_voice.pcm16_mono(wav)
-            except user_voice.LocalVoiceError as exc:
-                _local_voice_last["problem"] = str(exc)
-                yield _ramona_pcm(" ".join(parts[i:]))
-                return
-            _local_voice_last["problem"] = ""
-            yield openai_voice.resample(pcm, rate) + pause
-
-
-@app.get("/osone/local/local-voice", dependencies=authed)
-async def local_local_voice() -> dict[str, Any]:
-    """The state of the user's own speech service (its /health), for the settings."""
-    return {"ok": True, **await asyncio.to_thread(_local_voice_view)}
-
-
-@app.put("/osone/local/local-voice", dependencies=authed)
-async def local_local_voice_set(req: LocalVoiceSettings) -> dict[str, Any]:
-    """Which port on this computer the service listens on. The address itself is always 127.0.0.1."""
-    try:
-        local_voice_store.set_port(req.port)
-    except ValueError as exc:
-        return {"ok": False, "message": str(exc), **await asyncio.to_thread(_local_voice_view)}
-    _local_voice_last["problem"] = ""
-    return {"ok": True, **await asyncio.to_thread(_local_voice_view)}
-
-
-@app.post("/osone/local/local-voice/speak", dependencies=authed)
-async def local_local_voice_speak(req: LocalVoiceText) -> Response:
-    """„Text sprechen" in the settings: the given text as one WAV file from the user's service. The text and
-    the sound are passed through and not stored."""
-    if not req.text.strip():
-        raise HTTPException(400, "Bitte gib einen Text ein.")
-    try:
-        wav = await asyncio.to_thread(user_voice.synthesize, local_voice_store, req.text.strip())
-    except user_voice.LocalVoiceError as exc:
-        raise HTTPException(503, str(exc)) from None
-    return Response(wav, media_type="audio/wav", headers={"Cache-Control": "no-store"})
-
-
-@app.post("/osone/localvoice/v1/audio/speech", dependencies=authed)
-async def local_voice_speech(req: SpeechRequest) -> StreamingResponse:
-    """What One's voice worker calls when „Lokale Stimme" is chosen. Nothing leaves this computer."""
-
-    async def chunks() -> AsyncIterator[bytes]:
-        it = _local_voice_pcm(req.input)
-        while (piece := await asyncio.to_thread(next, it, None)) is not None:
-            if piece:
-                yield piece
-
-    return StreamingResponse(chunks(), media_type="audio/pcm")
-
-
-# ------------------------------------------------------------------ OpenAI: an online voice from the user's own account
-_openai_last = {"problem": ""}  # why OpenAI could not speak the last time; shown in the settings
-
-
-def _openai_view() -> dict[str, Any]:
-    return {**openai_store.public(), "problem": _openai_last["problem"]}
-
-
-def _ramona_pcm(text: str) -> bytes:
-    """The same sentence from Ramona on this computer, at OpenAI's rate: One is never left without a voice."""
-    try:
-        pcm, rate = voice_quality.standard_pcm(text)
-        return openai_voice.resample(pcm, rate)
-    except (OSError, ValueError):
-        return b""
-
-
-def _openai_pcm(text: str) -> Iterator[bytes]:
-    """OpenAI's samples as they arrive; Ramona instead when OpenAI cannot speak."""
-    try:
-        stream = openai_voice.speak(openai_store.read(), text)
-        _openai_last["problem"] = ""
-    except openai_voice.OpenAIVoiceError as exc:
-        _openai_last["problem"] = str(exc)
-        log.warning("OpenAI could not speak (%s); Ramona speaks instead", exc)
-        yield _ramona_pcm(text)
-        return
-    yield from stream
-
-
-@app.get("/osone/local/openai", dependencies=authed)
-async def local_openai() -> dict[str, Any]:
-    return {"ok": True, **_openai_view()}
-
-
-@app.put("/osone/local/openai", dependencies=authed)
-async def local_openai_set(req: OpenAISettings) -> dict[str, Any]:
-    """Store the key, the voice or the way of speaking. A new key is tried against OpenAI before it is kept."""
-    new_key = req.key.strip() if req.key and req.key.strip() else None
-    if new_key:
-        try:
-            async with going_online():
-                await asyncio.to_thread(openai_voice.check, new_key)
-        except openai_voice.OpenAIVoiceError as exc:
-            return {"ok": False, "message": str(exc), **_openai_view()}
-    try:
-        openai_store.write(key=new_key, voice=req.voice, method=req.method, speech_model=req.speech_model, realtime_model=req.realtime_model)
-    except ValueError:
-        raise HTTPException(400, "Diese Angabe passt nicht.") from None
-    _openai_last["problem"] = ""
-    return {"ok": True, **_openai_view()}
-
-
-@app.delete("/osone/local/openai", dependencies=authed)
-async def local_openai_remove() -> dict[str, Any]:
-    openai_store.remove()
-    if voice_store.get()["engine"] == "openai":
-        voice_store.set("standard")
-    _openai_last["problem"] = ""
-    return {"ok": True, **_openai_view()}
-
-
-@app.post("/osone/openai/v1/audio/speech", dependencies=authed)
-async def openai_speech(req: SpeechRequest) -> StreamingResponse:
-    """What One's voice worker calls when the OpenAI voice is chosen. The text goes online to OpenAI."""
-
-    async def chunks() -> AsyncIterator[bytes]:
-        async with going_online():
-            it = _openai_pcm(req.input)
-            while (piece := await asyncio.to_thread(next, it, None)) is not None:
-                if piece:
-                    yield piece
-
-    return StreamingResponse(chunks(), media_type="audio/pcm")
+    return {**await asyncio.to_thread(voice_quality.overview, voice_store), "speak": output_store.speak()}
 
 
 @app.put("/osone/local/voice/output", dependencies=authed)
@@ -1096,26 +898,12 @@ async def local_voice_choose(req: VoiceChoice) -> dict[str, Any]:
         voice_store.set(req.engine.strip(), req.voice.strip(), req.pace.strip())
     except ValueError:
         raise HTTPException(400, "Diese Stimme gibt es nicht.") from None
-    return {**await asyncio.to_thread(voice_quality.overview, voice_store), "speak": output_store.speak(), "openai": _openai_view(), "local": await asyncio.to_thread(_local_voice_view)}
+    return {**await asyncio.to_thread(voice_quality.overview, voice_store), "speak": output_store.speak()}
 
 
 @app.get("/osone/local/voice/sample", dependencies=authed)
 async def local_voice_sample(voice: str = "standard") -> Response:
     speed = voice_quality.PACES[voice_store.get()["pace"]]
-    if voice == "local":
-        try:
-            wav = await asyncio.to_thread(user_voice.synthesize, local_voice_store, voice_quality.SAMPLE_TEXT)
-        except user_voice.LocalVoiceError as exc:
-            raise HTTPException(503, str(exc)) from None
-        return Response(wav, media_type="audio/wav")
-    if voice == "openai":
-        try:
-            async with going_online():
-                stream = await asyncio.to_thread(openai_voice.speak, openai_store.read(), voice_quality.SAMPLE_TEXT)
-                pcm = await asyncio.to_thread(lambda: b"".join(stream))
-        except openai_voice.OpenAIVoiceError as exc:
-            raise HTTPException(503, str(exc)) from None
-        return Response(voice_quality.wav_bytes(pcm, openai_voice.RATE), media_type="audio/wav")
     data = await asyncio.to_thread(voice_quality.sample, voice, speed)
     if data is None:
         raise HTTPException(503, "Diese Stimme ist gerade nicht bereit.")

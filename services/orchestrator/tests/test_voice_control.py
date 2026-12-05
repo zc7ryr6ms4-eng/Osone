@@ -209,6 +209,13 @@ def test_speech_output_is_on_until_switched_off(app_module, client):
     assert client.put("/osone/local/voice", json={"engine": "standard"}).json()["speak"] is False  # choosing a voice leaves it
     assert client.put("/osone/local/voice/output", json={"speak": True}).json()["speak"] is True
     assert client.put("/osone/local/voice/output", json={"speak": "vielleicht"}).status_code == 422
-    # The 48 kHz voices are gone: they cannot be chosen any more.
-    assert client.put("/osone/local/voice", json={"engine": "hires", "voice": "eva_k"}).status_code == 400
-    assert client.get("/osone/local/voice/sample", params={"voice": "eva_k"}).status_code == 503
+    # Ramona alone (0.9.11): no other voice can be chosen, sampled or reached any more.
+    view = client.get("/osone/local/voice").json()
+    assert view["voices"] == [] and "openai" not in view and "local" not in view
+    for gone in ("hires", "openai", "local"):
+        assert client.put("/osone/local/voice", json={"engine": gone, "voice": "eva_k"}).status_code == 400
+        assert client.get("/osone/local/voice/sample", params={"voice": gone}).status_code == 503
+    for path in ("/osone/local/openai", "/osone/local/local-voice"):
+        assert client.get(path).status_code == 404
+    for path in ("/osone/openai/v1/audio/speech", "/osone/localvoice/v1/audio/speech", "/osone/local/local-voice/speak"):
+        assert client.post(path, json={"input": "Hallo.", "text": "Hallo."}).status_code == 404

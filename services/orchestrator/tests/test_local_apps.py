@@ -377,21 +377,20 @@ def test_voice_choice_is_stored_and_only_known_voices_are_taken(tmp_path, monkey
     from osone_orchestrator import voice_quality as V
 
     store = V.VoiceStore(tmp_path)
-    # 0.9.9: Ramona is the only voice on this computer; nothing chosen means Ramona, read slowly.
+    # Ramona is the only voice (0.9.11); nothing chosen means Ramona, read slowly.
     assert store.get() == {"engine": "standard", "voice": "", "pace": "slow"}
-    assert store.set("openai") == {"engine": "openai", "voice": "", "pace": "slow"}
-    assert store.set("local") == {"engine": "local", "voice": "", "pace": "slow"}
-    assert store.set("openai")["engine"] == "openai"
-    assert V.VoiceStore(tmp_path).get() == {"engine": "openai", "voice": "", "pace": "slow"}
-    assert store.set("standard", "", "normal")["pace"] == "normal"
-    assert store.set("openai")["pace"] == "normal"  # the pace stays when only the voice changes
+    assert store.set("standard", "", "normal") == {"engine": "standard", "voice": "", "pace": "normal"}
+    assert V.VoiceStore(tmp_path).get() == {"engine": "standard", "voice": "", "pace": "normal"}
+    assert store.set("standard")["pace"] == "normal"  # the pace stays when it is not named
     assert store.set("standard", "", "rasend")["pace"] == "normal"
-    for gone in ("hires", "own", "eleven", "../x"):
+    assert store.set("standard", "", "slow")["pace"] == "slow"
+    for gone in ("hires", "own", "eleven", "openai", "local", "../x"):
         with pytest.raises(ValueError):
             store.set(gone, "eva_k")
-    # A choice from an older version (a 48 kHz voice) counts as Ramona.
-    (tmp_path / "voice.json").write_text('{"engine": "hires", "voice": "eva_k", "pace": "very_slow"}')
-    assert store.get() == {"engine": "standard", "voice": "", "pace": "very_slow"}
+    # A choice from an older version (a 48 kHz voice, the OpenAI voice, the local voice) counts as Ramona.
+    for old in ("hires", "openai", "local"):
+        (tmp_path / "voice.json").write_text('{"engine": "%s", "voice": "eva_k", "pace": "very_slow"}' % old)
+        assert store.get() == {"engine": "standard", "voice": "", "pace": "very_slow"}
     (tmp_path / "voice.json").write_text("kaputt")
     assert store.get()["engine"] == "standard"  # unreadable counts as not chosen
     monkeypatch.delenv("OSONE_LOCAL_TTS_VOICE", raising=False)
