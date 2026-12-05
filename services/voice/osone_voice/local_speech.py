@@ -91,7 +91,7 @@ class LocalSpeech:
         tts_rate = int(_env("OSONE_LOCAL_TTS_RATE", "16000"))
         return cls(
             enabled=_env("OSONE_SPEECH", "fish").lower() == "local",
-            url=_env("OSONE_SPEECH_URL", "http://127.0.0.1:8000").rstrip("/") + "/v1",
+            url=_env("OSONE_SPEECH_URL", "http://127.0.0.1:8003").rstrip("/") + "/v1",
             stt_model=_env("OSONE_LOCAL_STT_MODEL", "Systran/faster-whisper-small"),
             language=_env("OSONE_SPEECH_LANGUAGE", "de"),
             tts_model=tts_model,

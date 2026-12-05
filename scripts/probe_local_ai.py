@@ -16,7 +16,7 @@ import traceback
 
 sys.path.insert(0, os.getcwd())  # run from services/voice: makes osone_voice importable
 
-BASE = os.environ.get("SPEACHES_BASE_URL", "http://127.0.0.1:8000").rstrip("/") + "/v1"
+BASE = os.environ.get("SPEACHES_BASE_URL", "http://127.0.0.1:8003").rstrip("/") + "/v1"
 TTS_MODEL = os.environ.get("PROBE_TTS_MODEL", "")
 TTS_VOICE = os.environ.get("PROBE_TTS_VOICE", "")
 TTS_RATE = int(os.environ.get("PROBE_TTS_RATE", "16000"))

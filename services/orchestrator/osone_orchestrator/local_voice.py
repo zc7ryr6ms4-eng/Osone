@@ -1,12 +1,13 @@
-"""„Lokale Stimme": a text-to-speech service the user runs on this computer themselves.
+"""„Lokale Stimme": a text-to-speech service the user runs on this computer themselves
+(their „Lumen Offline Voice", voice Lumen2).
 
-Its interface, as the user described it:
-    GET  http://127.0.0.1:<port>/health
-    POST http://127.0.0.1:<port>/speak   {"text": "..."}   ->   WAV audio (audio/wav)
+Its interface, as the user described it (the server's own code was not available to check it against):
+    GET  http://127.0.0.1:8000/health
+    POST http://127.0.0.1:8000/speak   {"text": "..."}   ->   WAV audio (audio/wav)
 
-Nothing leaves this computer: the address is always 127.0.0.1 and only the port can be set. Making
-the sound can take long (a large model without a graphics card), so OSone speaks sentence by sentence
-and waits for each one. The last WAV file that arrived is kept in the user's state folder.
+Nothing leaves this computer: the address is always 127.0.0.1 and only the port can be set. Neither the
+text nor the sound is stored by OSone. Making the sound can take long (a large model without a graphics
+card), so in a conversation OSone speaks sentence by sentence and waits for each one.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from __future__ import annotations
 import array
 import io
 import json
+import logging
 import os
 import re
 import socket
@@ -23,10 +25,14 @@ import wave
 from pathlib import Path
 from typing import Any
 
+log = logging.getLogger("osone.local_voice")
 HOST = "127.0.0.1"  # fixed: this voice is never asked for anywhere else
-DEFAULT_PORT = 8010
-# Ports OSone's own services listen on. Port 8000 is OSone's speech server (recognition and Ramona).
-TAKEN = {8000: "OSones Sprachdienst", 8787: "OSones Kern", 7880: "OSones Audioverbindung", 7881: "OSones Audioverbindung", 11434: "Ollama", 11435: "OSones Sprachmodell"}
+# The one place the service's address is set: this default, OSONE_LOCALVOICE_PORT, or the port in the settings.
+DEFAULT_PORT = int(os.environ.get("OSONE_LOCALVOICE_PORT", "8000") or 8000)
+DEFAULT_NAME = "Lumen2"
+# Ports OSone's own services listen on. OSone's speech server moved from 8000 to 8003 in 0.9.10 to leave
+# port 8000 to this service.
+TAKEN = {8003: "OSones Sprachdienst", 8787: "OSones Kern", 7880: "OSones Audioverbindung", 7881: "OSones Audioverbindung", 11434: "Ollama", 11435: "OSones Sprachmodell"}
 TIMEOUT = float(os.environ.get("OSONE_LOCALVOICE_TIMEOUT", "600") or 600)  # seconds one sentence may take
 MAX_TEXT = 4000
 
@@ -37,15 +43,25 @@ class LocalVoiceError(Exception):
 
 class LocalVoiceStore:
     def __init__(self, state_dir: Path) -> None:
-        self.dir = state_dir / "local_voice"
         self.path = state_dir / "local_voice.json"
+
+    def _read(self) -> dict[str, Any]:
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
 
     def port(self) -> int:
         try:
-            port = int(json.loads(self.path.read_text(encoding="utf-8")).get("port"))
-        except (OSError, ValueError, TypeError, AttributeError):
+            port = int(self._read().get("port"))
+        except (ValueError, TypeError):
             return DEFAULT_PORT
         return port if 1024 <= port <= 65535 and port not in TAKEN else DEFAULT_PORT
+
+    def name(self) -> str:
+        """What the voice is called in the window. The service itself has one voice and takes no name."""
+        return " ".join(str(self._read().get("name") or DEFAULT_NAME).split())[:40] or DEFAULT_NAME
 
     def set_port(self, port: int) -> int:
         if not 1024 <= port <= 65535:
@@ -53,35 +69,29 @@ class LocalVoiceStore:
         if port in TAKEN:
             raise ValueError(f"Port {port} gehört zu {TAKEN[port]}. Bitte starte deinen Stimmdienst auf einem anderen Port, zum Beispiel {DEFAULT_PORT}.")
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps({"port": port}), encoding="utf-8")
+        self.path.write_text(json.dumps({**self._read(), "port": port}), encoding="utf-8")
         return port
 
     def url(self) -> str:
         return f"http://{HOST}:{self.port()}"
 
-    def keep(self, wav: bytes) -> Path:
-        """Store the WAV file that just arrived (the last one only)."""
-        self.dir.mkdir(parents=True, exist_ok=True)
-        target = self.dir / "last.wav"
-        part = self.dir / "last.part"
-        part.write_bytes(wav)
-        part.replace(target)
-        return target
-
 
 def _problem(exc: Exception, url: str, waited: float = TIMEOUT) -> str:
+    """A sentence for the window. What the service itself said goes to the log, not to the window."""
     if isinstance(exc, urllib.error.HTTPError):
-        detail = ""
         try:
-            detail = exc.read(300).decode("utf-8", "replace").strip()
+            detail = exc.read(500).decode("utf-8", "replace").strip()
         except OSError:
-            pass
-        return f"Die lokale Stimme antwortet mit Fehler {exc.code}." + (f" ({detail[:200]})" if detail else "")
+            detail = ""
+        log.warning("the local voice at %s answered %s: %s", url, exc.code, detail)
+        if exc.code in (400, 422):
+            return f"Die lokale Stimme hat den Text nicht angenommen (Fehler {exc.code})."
+        return f"Die lokale Stimme meldet einen Fehler bei der Erzeugung (Fehler {exc.code}). Einzelheiten stehen im Protokoll deines Stimmdienstes."
     if isinstance(exc, (TimeoutError, socket.timeout)) or "timed out" in str(exc).lower():
         if waited < 30:
             return f"Die lokale Stimme unter {url} antwortet nicht."
         return f"Die lokale Stimme hat nach {int(waited)} Sekunden noch keinen Ton geliefert."
-    return f"Die lokale Stimme ist unter {url} nicht erreichbar. Läuft der Dienst?"
+    return f"Die lokale Stimme ist unter {url} nicht erreichbar. Läuft der Dienst (lumen-voice)?"
 
 
 def _open(method: str, url: str, body: dict[str, Any] | None, timeout: float):
@@ -121,6 +131,8 @@ def health(store: LocalVoiceStore, timeout: float = 2.0) -> dict[str, Any]:
 
 def synthesize(store: LocalVoiceStore, text: str) -> bytes:
     """The WAV file for this text from the user's service. Raises LocalVoiceError with a plain sentence."""
+    if not text.strip():
+        raise LocalVoiceError("Bitte gib einen Text ein.")
     url = store.url()
     try:
         with _open("POST", f"{url}/speak", {"text": text[:MAX_TEXT]}, TIMEOUT) as r:
@@ -130,8 +142,8 @@ def synthesize(store: LocalVoiceStore, text: str) -> bytes:
     except OSError as exc:
         raise LocalVoiceError(_problem(exc, url)) from exc
     if not wav.startswith(b"RIFF") or wav[8:12] != b"WAVE":
+        log.warning("the local voice at %s answered with something that is no WAV file: %r", url, wav[:120])
         raise LocalVoiceError("Die lokale Stimme hat keine WAV-Datei geliefert.")
-    store.keep(wav)
     return wav
 
 

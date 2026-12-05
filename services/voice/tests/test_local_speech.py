@@ -18,7 +18,7 @@ def test_local_options(monkeypatch):
     sp = LocalSpeech.from_env()
     assert sp.enabled and sp.vad_turns
     tts = sp.tts_options(speed=0.96)
-    assert tts["base_url"] == "http://127.0.0.1:8000/v1"
+    assert tts["base_url"] == "http://127.0.0.1:8003/v1"
     assert tts["response_format"] == "pcm" and tts["sample_rate"] == 22050
     # One reads at the slow pace of the settings (rule 2), whatever speed the voice profile asks for.
     assert (tts["model"], tts["voice"], tts["speed"]) == ("speaches-ai/piper-de_DE-mls-medium", "mls", 0.75)
@@ -42,7 +42,7 @@ def test_ramona_speaks_unless_the_openai_voice_is_chosen_and_has_a_key(tmp_path,
     sp = LS.LocalSpeech.from_env()
     ramona = sp.tts_options()
     assert (ramona["model"], ramona["voice"], ramona["sample_rate"], ramona["speed"]) == ("speaches-ai/piper-de_DE-ramona-low", "ramona", 16000, 0.75)
-    assert ramona["base_url"] == "http://127.0.0.1:8000/v1"
+    assert ramona["base_url"] == "http://127.0.0.1:8003/v1"
     # A choice left over from an older version (a 48 kHz voice) is Ramona now.
     (tmp_path / "voice.json").write_text(json.dumps({"engine": "hires", "voice": "eva_k", "pace": "normal"}))
     assert (sp.tts_options()["voice"], sp.tts_options()["speed"]) == ("ramona", 1.0)
