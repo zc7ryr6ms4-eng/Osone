@@ -320,7 +320,7 @@ class LocalApps:
                 data = await self._orch.local("GET", "mail/inbox", params={"limit": 12, "show": 1})
                 return mail_note(data, now) if data is not None else UNREACHABLE
             case "news":
-                data = await self._orch.local("GET", "news", params={"limit": 8})
+                data = await self._orch.local("GET", "news", params={"limit": 6})  # six headlines: the local model's prompt has little room
                 return news_note(data) if data is not None else UNREACHABLE
             case "browser":
                 shown = await self._orch.local("POST", "browser", json={"query": intent.arg or "https://duckduckgo.com"})
