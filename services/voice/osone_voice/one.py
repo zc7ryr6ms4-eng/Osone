@@ -14,7 +14,7 @@ from typing import Any
 
 from livekit.agents import Agent, ModelSettings, StopResponse, llm
 
-from .backup_voice import CONFIRM_SECONDS, entries, is_no, is_yes, parse_backup, pick, spoken_when
+from .backup_voice import CONFIRM_SECONDS, entries, is_no, is_yes, parse_backup, pick, spoken_when, stand, through_entries, with_entries
 from .brain import Brain
 from .bus import Bus, Phase
 from .cues import strip_cues_stream
@@ -55,6 +55,7 @@ class OneAgent(Agent):
         self._next_outside = False
         # A restore One has asked about: (backup id, when asked). Only a spoken yes right after carries it out.
         self._restore_pending: tuple[str, float] | None = None
+        self._next_say: str | None = None  # said word for word instead of asking the model
         self._orch = orch
         self._user_name = user_name
         self._memory_text = ""
@@ -141,13 +142,20 @@ class OneAgent(Agent):
                 data = await self._orch.local("POST", f"backup/{pending[0]}/restore")
                 if data is None or not data.get("ok"):
                     why = (data or {}).get("message") or "the memory could not be reached"
+                    reason = (data or {}).get("message") or "Ich erreiche mein Gedächtnis gerade nicht."
+                    self._next_say = f"Das Wiederherstellen hat nicht geklappt. {reason} Dein Gedächtnis ist unverändert."
                     return f"Restoring the backup did not work ({why}). Nothing was changed. Say so honestly." + tell
                 got = data.get("restored") or {}
+                self._next_say = (
+                    f"Erledigt. Mein Gedächtnis ist wieder auf dem Stand {stand(float(got.get('created_at') or 0))}, "
+                    f"mit {with_entries(got.get('memories'))}. Den Stand von eben habe ich vorher gesichert."
+                )
                 return (
                     f"They said yes, so you have just brought your memory back to the state of {spoken_when(float(got.get('created_at') or 0))} "
                     f"({entries(got.get('memories'))}). The state from before was backed up first, so this can be taken back. Confirm it."
                 ) + tell
             if is_no(text):
+                self._next_say = "Gut, dann bleibt mein Gedächtnis, wie es ist."
                 return "They did not confirm, so nothing was restored and your memory is unchanged. Tell them briefly." + tell
         command = parse_backup(text)
         if command is None:
@@ -180,6 +188,10 @@ class OneAgent(Agent):
             return ("There is no backup from yesterday." if which == "yesterday" and backups else "There is no backup yet.") + " Nothing was changed. Tell them." + tell
         self._restore_pending = (str(chosen.get("id")), time.time())
         today = (data.get("today") or {}).get("memories")
+        self._next_say = (
+            f"Soll ich den Stand {stand(float(chosen.get('created_at') or 0))} zurückholen? Das ersetzt mein heutiges "
+            f"Gedächtnis mit {with_entries(today)} durch {through_entries(chosen.get('memories'))}. Sag Ja, dann mache ich es."
+        )
         return (
             f"Nothing has been restored yet. Ask them exactly this and nothing else: 'Soll ich den Stand von {spoken_when(float(chosen.get('created_at') or 0))} "
             f"zurückholen? Das ersetzt dein heutiges Gedächtnis mit {entries(today)} durch {entries(chosen.get('memories'))}.' Only their yes will do it."
@@ -333,17 +345,24 @@ class OneAgent(Agent):
         ]
         note, self._next_note = self._next_note, None
         outside, self._next_outside = self._next_outside, False
+        # A sentence the program says itself, word for word (the question before a restore and its outcome):
+        # what is asked before something is replaced must not depend on how a model phrases it.
+        say, self._next_say = getattr(self, "_next_say", None), None
         memory = await self._memory()  # also applies the brain chosen in Einstellungen
-        online = not self._brain.settings.is_local and self._orch is not None
+        online = say is None and not self._brain.settings.is_local and self._orch is not None
         if online:
             await self._orch.local("POST", "online", json={"active": True})  # the window shows "Internet"
-        await self._doing("One denkt nach" + (" (Claude online)" if online else " (lokales Modell)"))
+        if say is None:
+            await self._doing("One denkt nach" + (" (Claude online)" if online else " (lokales Modell)"))
         # Rule 1: nothing is spoken before the whole answer is there. So the answer is collected first,
         # written for the ear (rule 2), and only then handed to the voice in one piece.
         answer = ""
         try:
-            async for chunk in self._brain.stream(history, note, memory, outside=outside):
-                answer += chunk
+            if say is None:
+                async for chunk in self._brain.stream(history, note, memory, outside=outside):
+                    answer += chunk
+            else:
+                answer = say
         finally:
             if online:
                 await self._orch.local("POST", "online", json={"active": False})

@@ -225,6 +225,34 @@ def test_rule_1_one_speaks_only_when_the_whole_answer_is_there():
     assert [c[2]["text"] for c in orch.calls if c[1] == "activity"][-1] == "One antwortet"
 
 
+def test_a_sentence_of_the_program_is_said_word_for_word_without_the_model():
+    """1.0.1: the question before a restore is said exactly as written; no model phrases it."""
+    a, orch, _ = agent()
+    a._next_note, a._user_name, a._next_outside = "a note the model would get", "", False
+    a._memory_text = a._name_text = a._lessons_text = ""
+    a._next_say = "Soll ich den Stand von gestern zurückholen? Sag Ja, dann mache ich es."
+
+    class Brain:
+        settings = type("S", (), {"is_local": False})()
+
+        def configure(self, **kw):
+            pass
+
+        async def stream(self, history, note, memory, *, outside=False):
+            raise AssertionError("the model must not be asked")
+            yield ""
+
+    a._brain = Brain()
+    ctx = type("Ctx", (), {"items": []})()
+
+    async def collect():
+        return [piece async for piece in a.llm_node(ctx, [], None)]
+
+    assert run(collect()) == ["Soll ich den Stand von gestern zurückholen? Sag Ja, dann mache ich es."]
+    assert a._next_say is None and a._next_note is None
+    assert not [c for c in orch.calls if c[1] == "online"]  # nothing goes online for it
+
+
 def test_rule_2_one_reads_slowly_unless_told_otherwise(tmp_path, monkeypatch):
     import json
 

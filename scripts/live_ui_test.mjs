@@ -409,12 +409,17 @@ try {
     console.log("   One:", (await answer()).slice(0, 140));
     await (await api("POST", "/osone/memories", { category: "places", summary: "Nur bis zum gesprochenen Ja" })).json();
     answer = await tell("Stell die letzte Sicherung wieder her");
-    console.log("   One:", (await answer()).slice(0, 160));
+    const question = await answer();
+    console.log("   One:", question.slice(0, 200));
+    // The question is the program's own sentence, word for word, whatever model is running.
+    if (!/Soll ich den Stand von heute um .{3,40} zurückholen\? Das ersetzt mein heutiges Gedächtnis mit .{3,30} durch .{3,30}\. Sag Ja, dann mache ich es\./.test(question)) throw new Error("One did not ask the fixed question");
     if (!(await memories()).includes("Nur bis zum gesprochenen Ja")) throw new Error("the memory was restored before the yes");
     if ((await overview()).backups.some((b) => b.kind === "before-restore") || (await overview()).backups.length < made) throw new Error("something was restored before the yes");
     answer = await tell("Ja");
     await until("the yes did not restore the backup", async () => !(await memories()).includes("Nur bis zum gesprochenen Ja"), 30_000);
-    await answer();
+    const done = await answer();
+    console.log("   One:", done.slice(0, 200));
+    if (!/Erledigt\. Mein Gedächtnis ist wieder auf dem Stand von heute/.test(done)) throw new Error("One did not confirm the restore in the fixed words");
     if (!(await overview()).backups.some((b) => b.kind === "before-restore")) throw new Error("today's state was not backed up before restoring");
   });
   await check("One learns by voice: a lesson is stored and handed to her from then on", async () => {

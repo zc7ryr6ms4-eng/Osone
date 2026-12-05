@@ -244,7 +244,10 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
     zeigt vorher beide Stände nebeneinander und fragt nach. Der heutige Stand wird davor selbst
     gesichert, du kannst also jederzeit wieder zurück.
   - **Per Stimme** gelten die Sätze aus Abschnitt 3. Wiederhergestellt wird nur nach deinem
-    gesprochenen „Ja" direkt auf Ones Rückfrage. Das Sprachmodell selbst kann weder sichern noch
+    gesprochenen „Ja" direkt auf Ones Rückfrage. Die Rückfrage („Soll ich den Stand von … zurückholen?
+    … Sag Ja, dann mache ich es.") und die Bestätigung danach spricht das Programm selbst, Wort für
+    Wort; sie hängen nicht davon ab, wie ein Sprachmodell formuliert. Jeder andere Satz verwirft die
+    Rückfrage. Das Sprachmodell selbst kann weder sichern noch
     wiederherstellen; ein gelesener Text kann es also auch nicht auslösen.
   - Der Deinstaller lässt die Sicherungen stehen und nennt dir den Ordner.
 - **Wetter:** One kennt den Ort aus den Einstellungen und fragt den Wetterdienst (Open-Meteo)
@@ -422,7 +425,7 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
 
 **Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 1.0.1: alles bestanden)
 
-- 244 Einzeltests der Dienste, darunter die Prüfungen zu fremdem Text, zum Webabruf und zur Sicherung des Gedächtnisses (Abschnitt 7).
+- 245 Einzeltests der Dienste, darunter die Prüfungen zu fremdem Text, zum Webabruf und zur Sicherung des Gedächtnisses (Abschnitt 7).
 - Echte Installation des Pakets, Start aller Dienste.
 - 34 Prüfungen im echten Fenster gegen die echten Dienste: alle Reiter (auch Deine Messages und Meine Musik), Apps, Programmliste,
   Photos, Gedächtnis (anlegen, per Stimme ändern und löschen, im Fenster bearbeiten, sichern und

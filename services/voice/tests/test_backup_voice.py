@@ -61,6 +61,11 @@ def test_times_are_said_the_way_people_say_them():
     assert V.spoken_when(YESTERDAY, NOW) == "gestern um 18:42 Uhr"
     assert V.spoken_when(OLDER, NOW) == "am 3. November um 03:00 Uhr"
     assert V.entries(1) == "1 Eintrag" and V.entries(3) == "3 Einträge" and V.entries(None) == "0 Einträge"
+    assert V.with_entries(1) == "einem Eintrag" and V.with_entries(3) == "3 Einträgen" and V.with_entries(None) == "0 Einträgen"
+    assert V.through_entries(1) == "einen Eintrag" and V.through_entries(2) == "2 Einträge"
+    assert V.stand(TODAY, NOW) == "von heute um 03:00 Uhr" and V.stand(YESTERDAY, NOW) == "von gestern um 18:42 Uhr"
+    assert V.stand(OLDER, NOW) == "vom dritten November um 03:00 Uhr"
+    assert [V.day_word(d) for d in (1, 7, 12, 19, 20, 21, 30, 31)] == ["ersten", "siebten", "zwölften", "neunzehnten", "zwanzigsten", "einundzwanzigsten", "dreißigsten", "einunddreißigsten"]
     backups = [{"id": "a", "created_at": TODAY}, {"id": "b", "created_at": YESTERDAY}]
     assert V.pick(backups, "latest", NOW)["id"] == "a" and V.pick(backups, "yesterday", NOW)["id"] == "b"
     assert V.pick(backups[:1], "yesterday", NOW) is None and V.pick([], "latest", NOW) is None
@@ -69,7 +74,8 @@ def test_times_are_said_the_way_people_say_them():
 class Orch:
     def __init__(self):
         self.calls: list[tuple[str, str]] = []
-        self.backups = [{"id": "gedaechtnis-2026-12-05_030000", "created_at": TODAY, "memories": 2}]
+        this_morning = datetime.now().replace(hour=3, minute=0, second=0, microsecond=0).timestamp()
+        self.backups = [{"id": "gedaechtnis-2026-12-05_030000", "created_at": this_morning, "memories": 2}]
         self.fail = False
 
     async def local(self, method, path, *, json=None, params=None):
@@ -111,8 +117,11 @@ def test_restoring_needs_the_spoken_yes():
     note = asyncio.run(a._backup_command("Stell die letzte Sicherung wieder her"))
     assert "Nothing has been restored yet" in note and "Soll ich den Stand von" in note and "3 Einträge durch 2 Einträge" in note
     assert did(orch) == [("GET", "backup")]  # asked only; nothing was changed
+    # The question is said word for word by the program, not phrased by a model.
+    assert a._next_say == "Soll ich den Stand von heute um 03:00 Uhr zurückholen? Das ersetzt mein heutiges Gedächtnis mit 3 Einträgen durch 2 Einträge. Sag Ja, dann mache ich es."
     note = asyncio.run(a._backup_command("Ja, mach das"))
     assert "brought your memory back" in note and did(orch)[-1] == ("POST", "backup/gedaechtnis-2026-12-05_030000/restore")
+    assert a._next_say.startswith("Erledigt. Mein Gedächtnis ist wieder auf dem Stand von heute um 03:00 Uhr, mit 2 Einträgen.")
     # The yes is used up: a second "Ja" restores nothing.
     assert asyncio.run(a._backup_command("Ja")) is None and len(did(orch)) == 2
 
@@ -121,6 +130,7 @@ def test_no_or_anything_else_restores_nothing():
     a, orch = agent()
     asyncio.run(a._backup_command("Stell die letzte Sicherung wieder her"))
     assert "nothing was restored" in asyncio.run(a._backup_command("Nein, lieber nicht"))
+    assert a._next_say == "Gut, dann bleibt mein Gedächtnis, wie es ist."
     assert asyncio.run(a._backup_command("Ja")) is None  # the question is gone with the no
     asyncio.run(a._backup_command("Hol die Sicherung zurück"))
     assert asyncio.run(a._backup_command("Wie wird das Wetter?")) is None  # another sentence drops the question
@@ -144,4 +154,5 @@ def test_a_yes_without_a_question_and_failures_are_said_honestly():
     orch.fail = True
     note = asyncio.run(a._backup_command("Ja"))
     assert "did not work" in note and "Nothing was changed" in note
+    assert a._next_say == "Das Wiederherstellen hat nicht geklappt. Diese Sicherung gibt es nicht. Dein Gedächtnis ist unverändert."
     assert "did not work" in asyncio.run(a._backup_command("Sichere dein Gedächtnis"))
