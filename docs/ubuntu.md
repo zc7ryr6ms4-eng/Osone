@@ -7,8 +7,8 @@ Stimme laufen lokal. Hintergrundarbeit über den Hermes-Agenten (Stufe 3) fehlt 
 
 ## Installieren
 
-1. Auf der GitHub-Seite des Repos unter **Releases** `osone_0.9.4_amd64.deb` herunterladen.
-2. Die Datei doppelklicken und installieren (oder `sudo apt install ./osone_0.9.4_amd64.deb`).
+1. Auf der GitHub-Seite des Repos unter **Releases** `osone_0.9.5_amd64.deb` herunterladen.
+2. Die Datei doppelklicken und installieren (oder `sudo apt install ./osone_0.9.5_amd64.deb`).
 3. **OSone** aus dem Anwendungsmenü starten. Beim ersten Start führt ein Fenster durch die
    Einrichtung: „Einrichten" klicken, warten, „OSone starten".
 
@@ -35,7 +35,7 @@ dieselbe Einrichtung ohne Fenster.
 |---|---|---|
 | Sprachmodell | vorhandenes Ollama, wenn es läuft, das Modell hat und antwortet; sonst ein eigenes (Port 11435) | `qwen3.5:4b` (etwa 3,5 GB) |
 | Spracherkennung | Speaches mit faster-whisper | `Systran/faster-whisper-small`, Deutsch |
-| Stimme | Speaches mit Piper | Eva (`speaches-ai/piper-de_DE-eva_k-x_low`) |
+| Stimme | Speaches mit Piper | Ramona (`speaches-ai/piper-de_DE-ramona-low`) |
 | Audioverbindung | LiveKit-Server | nur auf diesem Rechner (`127.0.0.1:7880`) |
 
 Der Download ist mehrere GB groß; die erste Einrichtung dauert entsprechend. **Als Update** lädt die
@@ -205,8 +205,8 @@ liegt als `osone-uninstall.sh` beim Release.
 
 ## Versionsnummer
 
-Die Version steht in der Datei `VERSION` (z. B. `0.9.4`) und gilt für alles: das Paket
-(`osone_0.9.4_amd64.deb`, `dpkg -s osone`), das Release (`v0.9.4`) und die Anzeige in der App
+Die Version steht in der Datei `VERSION` (z. B. `0.9.5`) und gilt für alles: das Paket
+(`osone_0.9.5_amd64.deb`, `dpkg -s osone`), das Release (`v0.9.5`) und die Anzeige in der App
 (unten links und im Einrichtungsfenster). Für eine neue Version diese Datei ändern und pushen.
 
 ## Selbst bauen

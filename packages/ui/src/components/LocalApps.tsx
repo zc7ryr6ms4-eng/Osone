@@ -400,18 +400,7 @@ export function AppsSurface({
 
 /* ---- Voice quality: the standard voice or a 48 kHz voice ---- */
 
-interface OwnVoiceView {
-  made: boolean;
-  ready: boolean;
-  name: string;
-  rate: number;
-  busy: string;
-  message: string;
-  default_name?: string;
-}
-
 interface VoiceView {
-  own?: OwnVoiceView;
   available: boolean;
   chosen: { engine: string; voice: string; pace?: string };
   paces?: { id: string; label: string }[];
@@ -421,9 +410,9 @@ interface VoiceView {
 
 const SAMPLE_VOICES: VoiceView = {
   available: true,
-  chosen: { engine: "standard", voice: "", pace: "slow" },
+  chosen: { engine: "hires", voice: "eva_k", pace: "slow" },
   paces: [{ id: "very_slow", label: "sehr langsam" }, { id: "slow", label: "langsam" }, { id: "normal", label: "normal" }],
-  standard: { label: "Eva", rate: 16000 },
+  standard: { label: "Ramona", rate: 16000 },
   voices: ["Eva", "Hokuspokus", "Karlsson", "Friedrich", "Bernd"].map((label, i) => ({
     id: ["eva_k", "hokuspokus", "karlsson", "friedrich", "bernd_ungerer"][i],
     label,
@@ -445,29 +434,12 @@ export function VoiceQuality({ api, load, preview = false }: { api: LocalApi; lo
     });
   }, [api, preview]);
 
-  // While the own voice is being made, ask every few seconds how far it is.
-  const making = Boolean(view?.own?.busy);
-  useEffect(() => {
-    if (preview || !making) return;
-    const timer = window.setInterval(() => {
-      void api("GET", "voice").then((r) => {
-        if (r?.ok) setView(r as unknown as VoiceView);
-      });
-    }, 3000);
-    return () => window.clearInterval(timer);
-  }, [api, preview, making]);
-
   if (!view) return null;
   const kHz = (rate: number) => `${String(rate / 1000).replace(".", ",")} kHz`;
   const rows = [
     { engine: "standard", id: "", label: `${view.standard.label} · Standard`, rate: view.standard.rate, ready: true },
     ...view.voices.map((v) => ({ engine: "hires", id: v.id, label: `${v.label} · High-Res`, rate: v.rate, ready: view.available })),
-    ...(view.own?.made ? [{ engine: "own", id: "", label: `${view.own.name} · Eigene Stimme`, rate: view.own.rate, ready: view.own.ready }] : []),
   ];
-  const takeOwn = (r: Record<string, unknown> | null) => {
-    if (r) setView((v) => (v ? { ...v, own: r as unknown as OwnVoiceView } : v));
-    else setNote("OSone antwortet gerade nicht.");
-  };
   const choose = async (engine: string, voice: string, pace = view.chosen.pace ?? "slow") => {
     if (preview) return;
     const before = view.chosen;
@@ -497,8 +469,8 @@ export function VoiceQuality({ api, load, preview = false }: { api: LocalApi; lo
     <div className="osone-settings-section osone-voices">
       <div className="osone-settings-label">Stimme von One</div>
       {rows.map((row) => {
-        const key = row.engine === "hires" ? row.id : row.engine;
-        const checked = view.chosen.engine === row.engine && (row.engine !== "hires" || view.chosen.voice === row.id);
+        const key = row.engine === "standard" ? "standard" : row.id;
+        const checked = view.chosen.engine === row.engine && (row.engine === "standard" || view.chosen.voice === row.id);
         return (
           <div className="osone-voice-row" key={key}>
             <label>
@@ -523,47 +495,8 @@ export function VoiceQuality({ api, load, preview = false }: { api: LocalApi; lo
           ))}
         </select>
       </div>
-      <div className="osone-settings-note">Das Sprechtempo gilt für die High-Res-Stimmen. Eva · Standard liest in ihrem eigenen Tempo.</div>
       {!view.available && <div className="osone-settings-note">Die High-Res-Stimmen sind auf diesem Rechner nicht eingerichtet oder laufen gerade nicht.</div>}
       {note && <div className="osone-settings-note" role="status">{note}</div>}
-      {view.own && <OwnVoice own={view.own} preview={preview} onMake={(recording, name) => void api("POST", "own-voice", { recording, name }).then(takeOwn)} onRemove={() => void api("DELETE", "own-voice").then(takeOwn)} />}
-    </div>
-  );
-}
-
-/** Settings: One's own voice, made on this computer from a recording the user points to. */
-function OwnVoice({ own, preview, onMake, onRemove }: { own: OwnVoiceView; preview: boolean; onMake: (recording: string, name: string) => void; onRemove: () => void }) {
-  const [name, setName] = useState(own.made ? own.name : (own.default_name ?? "OSone Voice Lumen"));
-  const [recording, setRecording] = useState("");
-  return (
-    <div className="osone-own-voice">
-      <div className="osone-settings-label">Eigene Stimme</div>
-      <div className="osone-settings-note">
-        One kann mit einer Stimme sprechen, die auf diesem Rechner aus einer Aufnahme erzeugt wird. Die Aufnahme und die Stimme bleiben auf diesem Rechner.
-        Einmalig nötig: auf huggingface.co/kyutai/pocket-tts die Bedingungen bestätigen und im Terminal <code>uvx hf auth login</code> ausführen.
-        Verwende nur Aufnahmen einer Stimme, die du verwenden darfst.
-      </div>
-      <div className="osone-own-voice-form">
-        <label>
-          Name
-          <input type="text" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
-        </label>
-        <label>
-          Aufnahme (Pfad zur MP3-, WAV-, FLAC- oder OGG-Datei)
-          <input type="text" value={recording} placeholder="/home/…/Musik/stimme.mp3" onChange={(e) => setRecording(e.target.value)} />
-        </label>
-        <div>
-          <button type="button" disabled={preview || Boolean(own.busy) || !recording.trim()} onClick={() => onMake(recording, name)}>
-            {own.made ? "Stimme neu erzeugen" : "Stimme erzeugen"}
-          </button>
-          {own.made && (
-            <button type="button" disabled={preview || Boolean(own.busy)} onClick={onRemove}>
-              Entfernen
-            </button>
-          )}
-        </div>
-      </div>
-      {(own.busy || own.message) && <div className="osone-settings-note" role="status">{own.busy || own.message}</div>}
     </div>
   );
 }

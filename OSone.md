@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 0.9.4 · 5. Dezember 2026
+Stand: Version 0.9.5 · 5. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch, läuft mit lokaler KI auf deinem Rechner und kann
@@ -13,7 +13,7 @@ liegt im privaten GitHub-Repo `zc7ryr6ms4-eng/Osone`.
 |---|---|
 | Programm | OSone (Paket `osone`, Start über das App-Menü oder `osone`) |
 | KI | One: weiblich, 31, freundlich, humorvoll, genau; kennt sich mit Linux, Ubuntu und GNOME aus |
-| Stimme | Eva von Piper (`speaches-ai/piper-de_DE-eva_k-x_low`, 16 kHz) als Standard; wahlweise High-Res-Stimmen mit 48 kHz (Silero) |
+| Stimme | Ramona (Piper, `speaches-ai/piper-de_DE-ramona-low`, 16 kHz); wahlweise High-Res-Stimmen mit 48 kHz (Silero) |
 | Spracherkennung | faster-whisper small, lokal |
 | Lokales Sprachmodell | `qwen3.5:4b` über Ollama |
 | Online-KI (wahlweise) | Claude, umschaltbar in den Einstellungen, auch während OSone läuft |
@@ -23,7 +23,7 @@ liegt im privaten GitHub-Repo `zc7ryr6ms4-eng/Osone`.
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_0.9.4_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_0.9.5_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -62,22 +62,21 @@ dem lokalen Modell, und stehen zusätzlich in Ones Anweisungen:
 2. **Langsam und klar vorlesen.** Das Sprechtempo ist „langsam" (in den Einstellungen änderbar:
    sehr langsam, langsam, normal). Vor dem Sprechen wird der Text fürs Ohr umgeschrieben: Zahlen,
    Uhrzeiten, Einheiten und Abkürzungen als Wörter, keine Zeichen, Emojis oder Webadressen.
-   Zwischen den Sätzen liegt eine deutliche Pause. **Ausnahme seit 0.9.3:** Die Standardstimme
-   Eva von Piper liest in ihrem eigenen Tempo (im Test 145 Wörter pro Minute); die Tempo-Einstellung
-   verlangsamt sie nicht. Das hast du so entschieden. Bei den 48-kHz-Stimmen gilt das Tempo weiter.
+   Zwischen den Sätzen liegt eine deutliche Pause.
 3. **Ganz zuhören.** One antwortet erst, wenn du zu Ende gesprochen hast. Eine Sprechpause zählt
    erst nach 1,4 Sekunden Stille als Ende (einstellbar über `OSONE_LISTEN_PAUSE` in der `.env`).
 
-**Standardstimme seit 0.9.3: Eva von Piper (16 kHz).** Auf deinen Wunsch ersetzt die Piper-Stimme
-Eva (`eva_k`, Stufe `x_low`, die einzige Stufe, die es von ihr gibt) die bisherige Piper-Stimme
-Ramona und ist die Stimme, mit der One spricht, solange du in den Einstellungen nichts anderes
-gewählt hast. Die 48-kHz-Stimmen (darunter die Silero-Eva, Standard in 0.9.2) bleiben wählbar.
-Hast du schon einmal eine Stimme gewählt, bleibt deine Wahl bestehen; dann stellst du in den
-Einstellungen unter „Stimme von One“ auf „Eva · Standard“ um.
+**Standardstimme seit 0.9.2: Eva (48 kHz).** Im Sprachtest liest jede Stimme zehn Sätze langsam
+vor, die Spracherkennung schreibt sie zurück, und die Wörter werden verglichen. Auf dem
+Testrechner wurden bei Eva 95 % der Wörter exakt verstanden (98,9 % der Buchstaben), bei der
+Standardstimme Ramona je nach Lauf 77 bis 88 % der Wörter. Deshalb spricht One mit Eva, solange du in den
+Einstellungen nichts anderes gewählt hast; Ramona bleibt wählbar und springt ein, wenn der
+Dienst der 48-kHz-Stimmen nicht läuft. Der Test läuft bei jedem Bau; versteht die Erkennung die
+48-kHz-Eva schlechter als 95 % (gezählt nach Buchstaben), gibt es kein Paket.
 
-Im Sprachtest liest jede Stimme zehn Sätze langsam vor, die Spracherkennung schreibt sie zurück,
-und Buchstaben und Wörter werden verglichen. Der Test läuft bei jedem Bau. Die Messwerte stehen
-in Abschnitt 14.
+In 0.9.3 und 0.9.4 war vorübergehend die Piper-Stimme Eva (16 kHz) die Standardstimme, und 0.9.4
+hatte eine „eigene Stimme“ aus einer Aufnahme. Beides ist seit 0.9.5 wieder entfernt; es gilt die
+alte Stimmenliste.
 
 ### Alles per Stimme
 
@@ -235,27 +234,12 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
 
 - **Name der KI** (Vorgabe One).
 - **Ort für das Wetter:** Stadt und Land suchen und auswählen (Vorgabe Bergheim, NRW).
-- **Eigene Stimme (seit 0.9.4):** One kann mit einer Stimme sprechen, die auf deinem Rechner aus
-  einer Aufnahme erzeugt wird (Technik: Pocket TTS von Kyutai, 24 kHz). So gehst du vor:
-  1. Einmalig: auf `huggingface.co/kyutai/pocket-tts` mit einem Konto die Bedingungen bestätigen
-     und im Terminal `uvx hf auth login` ausführen. Ohne diesen Schritt gibt der Hersteller das
-     Nachbilden einer Stimme nicht frei; OSone sagt dir das dann genau so.
-  2. Einstellungen → „Eigene Stimme": Namen eintragen (vorbelegt: „OSone Voice Lumen"), den
-     vollständigen Pfad zur Aufnahme (MP3, WAV, FLAC oder OGG) eintragen, „Stimme erzeugen".
-     Beim ersten Mal werden rund 1 GB Programmteile geladen; das dauert einige Minuten.
-  3. Danach steht die Stimme oben in der Liste („… · Eigene Stimme", mit Hörprobe) und lässt
-     sich wählen. Sie gilt ab dem nächsten Gespräch.
-  Verwendet werden die ersten 30 Sekunden Sprache der Aufnahme. Die Aufnahme wird nur gelesen und
-  bleibt, wo sie liegt; die erzeugte Stimme liegt in `~/.osone/ownvoice` und verlässt deinen
-  Rechner nicht. Sie ist nicht Teil des Pakets oder des Repositorys. „Entfernen" löscht die
-  erzeugte Stimme. Verwende nur Aufnahmen einer Stimme, die du verwenden darfst. Läuft der
-  Dienst der eigenen Stimme nicht, spricht One von selbst mit der Standardstimme.
-- **Sprechtempo:** sehr langsam, langsam (Regel) oder normal; gilt ab dem nächsten Gespräch und nur für die High-Res-Stimmen (nicht für Eva · Standard und nicht für die eigene Stimme).
+- **Sprechtempo:** sehr langsam, langsam (Regel) oder normal; gilt ab dem nächsten Gespräch.
 - **Was One gelernt hat:** die Regeln, die du ihr beigebracht hast, zum Entfernen und Ergänzen.
-- **Stimme von One:** die Standardstimme Eva von Piper (16 kHz) oder eine High-Res-Stimme mit 48 kHz:
+- **Stimme von One:** die Standardstimme Ramona (16 kHz) oder eine High-Res-Stimme mit 48 kHz:
   Eva, Hokuspokus, Karlsson, Friedrich, Bernd. Neben jeder Stimme steht „Probe hören". Die Wahl
   gilt ab dem nächsten Gespräch (Mikro aus und wieder an). Läuft der High-Res-Dienst nicht,
-  spricht One von selbst wieder mit der Standardstimme.
+  spricht One von selbst wieder mit Ramona.
 - **Weitere Bereiche:** „Mein Ubuntu" und „Stimme".
 - **Welche KI antwortet:** „Lokal" (`qwen3.5:4b`) oder „Online mit Claude". Umschalten wirkt ab
   der nächsten Antwort.
@@ -345,8 +329,9 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.7.0 | Apps: alle Programme des Rechners nach Gruppen mit OSone-Symbol als Startknopf, neue Programme werden bei jedem Start erkannt und markiert; Einstellungen: Ursprung und Dank an Nick Vasilescu |
 | 0.9.0 | High-Res-Stimmen mit 48 kHz (Silero) zur Wahl in den Einstellungen, mit Hörprobe; Ramona bleibt Standard und Rückfall |
 | 0.9.1 | Internet ohne Nachfrage; One sucht selbst im Web und liest Seiten (Claude online und lokales Modell); „Such im Internet nach …" liefert eine gesprochene Antwort; One trägt Bleibendes selbst ins Gedächtnis ein |
-| 0.9.4 | Eigene Stimme: in den Einstellungen aus einer Aufnahme auf dem eigenen Rechner erzeugen und wählen (Pocket TTS, 24 kHz, Dienst `osone-ownvoice` auf `127.0.0.1:8002`) |
-| 0.9.3 | Die Piper-Stimme Eva (`eva_k`, x_low, 16 kHz) ersetzt Ramona und ist Standardstimme; die 48-kHz-Stimmen bleiben wählbar; neue Reiter „Deine Messages“ (startet Whatsie für WhatsApp) und „Meine Musik“ (öffnet Spotify) |
+| 0.9.5 | Zurück zur alten Stimmenliste: Ramona (16 kHz) als Standardstimme und Rückfall, Eva (48 kHz) voreingestellt, dazu Hokuspokus, Karlsson, Friedrich und Bernd; die eigene Stimme aus 0.9.4 und alles dazu (Dienst, Programmteile, erzeugte Stimme) wird beim Update entfernt |
+| 0.9.4 | Eigene Stimme aus einer Aufnahme (in 0.9.5 wieder entfernt) |
+| 0.9.3 | Neue Reiter „Deine Messages“ (startet Whatsie für WhatsApp) und „Meine Musik“ (öffnet Spotify); Piper-Stimme Eva als Standardstimme (in 0.9.5 zurückgenommen) |
 | 0.9.2 | Drei feste Sprechregeln (erst ganze Antwort, langsam vorlesen, ganz zuhören); alles per Stimme: Wetter, jeder Reiter, Programme, Gedächtnis anlegen/ändern/löschen; Bearbeiten im Reiter Gedächtnis; Laufzeile oben; One lernt Regeln und kennt das Programm; Text wird fürs Ohr umgeschrieben; strenger Sprachtest im Bau |
 | 0.6.0 | Wetter automatisch neben Tag und Uhrzeit, Ort in den Einstellungen, neue Reihenfolge und Namen der Reiter, „Mein Ubuntu" und „Stimme" in den Einstellungen, Dein Tag von 08:00 bis 24:00 Uhr, Zahnrad bei Einstellungen, Mikrofon-Symbol mit Signalstärke, Linie auf Start immer zwischen den beiden Zeilen, Schwarm in den OSone-Farben |
 | 0.5.1 | Reiter Wetter, Euro-Office in eigenem Fenster, One antwortet wieder auf alles ohne Namen (Namen-Regel, Mute und Computer entfernt), Funktionsprüfung aller Reiter im Bau |
@@ -390,22 +375,19 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
 
 ## 14. Was geprüft ist und was nicht
 
-**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 0.9.4: alles bestanden)
+**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 0.9.5: alles bestanden)
 
-- 184 Einzeltests der Dienste, dazu ein eigener Prüflauf der eigenen Stimme mit der echten Technik.
+- 177 Einzeltests der Dienste.
 - Echte Installation des Pakets, Start aller Dienste.
 - 32 Prüfungen im echten Fenster gegen die echten Dienste: alle Reiter (auch Deine Messages und Meine Musik), Apps, Programmliste,
   Photos, Gedächtnis (anlegen, per Stimme ändern und löschen, im Fenster bearbeiten), Dein Tag,
   Dein Wetter, Office-Status, Einstellungen, Stimmenwahl, Sprechtempo, Mikrofon-Anzeige,
   Chat in Deine Karten, Nachrichten ohne Rückfrage, Websuche und Seite lesen, Wetter per Satz,
   Reiter öffnen und lesen, Laufzeile, Lernen.
-- Sprachtest: Jede Stimme liest zehn Sätze, die Spracherkennung schreibt sie zurück. Die
-  Standardstimme Eva von Piper: 96,7 bis 98,5 % der Buchstaben und 93,7 bis 97,3 % der Wörter
-  richtig verstanden (vier Läufe), 140 bis 148 Wörter pro Minute; die Tempo-Einstellung verlangsamt sie
-  nicht (gemessen 0,96- bis 1,03-fache Dauer). Die 48-kHz-Stimmen, exakt verstandene Wörter: Eva
-  95 %, Hokuspokus und Karlsson knapp 99 %, Friedrich und Bernd knapp 96 %; sie lesen im
-  langsamen Tempo 110 bis 130 Wörter pro Minute. Fällt die Standardstimme unter 85 % oder die
-  48-kHz-Eva unter 95 % (gezählt nach Buchstaben), entsteht kein Paket.
+- Sprachtest: Jede Stimme liest zehn Sätze langsam, die Spracherkennung schreibt sie zurück.
+  Exakt verstandene Wörter: Eva 95 %, Hokuspokus und Karlsson knapp 99 %, Friedrich und Bernd
+  knapp 96 %, Ramona je nach Lauf 77 bis 88 %. Fällt die Standardstimme unter 95 % (gezählt nach
+  Buchstaben), entsteht kein Paket.
 - Office: Öffnen, Tippen und Speichern eines Dokuments in Euro-Office (eigener Prüflauf).
 
 **Nicht prüfbar ohne deinen Rechner**
@@ -415,11 +397,6 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
   Test. Die festen Sätze aus Abschnitt 3 brauchen Claudes eigenes Zutun nicht.
 - Ein echtes Gespräch über das Mikrofon, das Zuhören bis zum Satzende und der Klang der Stimmen.
 - IONOS-Postfach, dein Kalender, Spotify, dein Bildordner.
-- Die eigene Stimme aus deiner Aufnahme. Der Testrechner hat kein Konto beim Hersteller, deshalb
-  entsteht dort keine Stimme aus einer Aufnahme. Geprüft ist: die Programmteile lassen sich
-  laden, der Dienst spricht Deutsch mit 24 kHz (mit einer Stimme aus dem Katalog der Technik),
-  das Einlesen von MP3, WAV und FLAC, das Speichern, die Auswahl, und die Meldung, die du ohne
-  bestätigte Bedingungen bekommst. Wie ähnlich die Stimme deiner Aufnahme klingt, hörst nur du.
 - Der Start von Whatsie und Spotify über die Reiter „Deine Messages“ und „Meine Musik“. Auf dem
   Testrechner sind beide Programme nicht installiert; geprüft ist dort die Meldung dazu und, in
   den Einzeltests, der Startbefehl gegen ein nachgestelltes Programm.

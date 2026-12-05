@@ -19,7 +19,7 @@ LOCAL_AI="${OSONE_LOCAL_AI:-1}"
 LLM_MODEL="${OSONE_LOCAL_LLM_MODEL:-qwen3.5:4b}"
 LLM_FALLBACK="qwen3.5:4b"   # used when the chosen model cannot be loaded
 STT_MODEL="${OSONE_LOCAL_STT_MODEL:-Systran/faster-whisper-small}"
-TTS_MODEL="${OSONE_LOCAL_TTS_MODEL:-speaches-ai/piper-de_DE-eva_k-x_low}"
+TTS_MODEL="${OSONE_LOCAL_TTS_MODEL:-speaches-ai/piper-de_DE-ramona-low}"
 
 say()  { printf '\n\033[1;38;5;209m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33mHinweis:\033[0m %s\n' "$*" >&2; }
@@ -256,6 +256,20 @@ print(new[0] if new else guess if guess in now else (now[0] if now else ""))
     [[ -n "$tts_voice" && -n "$tts_rate" ]] && speech_ok=1
   fi
   [[ "$speech_ok" == 1 ]] || warn "Der Sprachdienst ist nicht bereit. Protokoll: $LOG_DIR/osone-speech.log bzw. journalctl --user -u osone-speech"
+
+  # 0.9.5 took the own voice of 0.9.4 out again: remove its service, its programs (about 1 GB), the voice
+  # that was made and the engine's downloaded files. The recording it was made from is not touched.
+  if [[ -e "$UNIT_DIR/osone-ownvoice.service" || -d "$PREFIX/ownvoice" || -d "$HOME/.osone/ownvoice" ]]; then
+    say "Eigene Stimme aus 0.9.4 entfernen"
+    systemctl --user stop osone-ownvoice.service >/dev/null 2>&1 || true
+    systemctl --user disable osone-ownvoice.service >/dev/null 2>&1 || true
+    rm -f "$UNIT_DIR/osone-ownvoice.service"
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+    rm -rf "$PREFIX/ownvoice" "$PREFIX/services/ownvoice" "$HOME/.osone/ownvoice"
+    rm -rf "${HF_HOME:-$HOME/.cache/huggingface}"/hub/models--kyutai--pocket-tts* 2>/dev/null || true
+  fi
+  # A voice choice the program no longer knows goes back to "nothing chosen".
+  if grep -q '"engine": *"own"' "$HOME/.osone/voice.json" 2>/dev/null; then rm -f "$HOME/.osone/voice.json"; fi
 
   # High-resolution voices (48 kHz): a second, small speech server. One keeps her standard voice
   # until another one is chosen in the settings, and falls back to it whenever this server is down.

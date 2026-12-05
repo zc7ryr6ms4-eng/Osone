@@ -6,7 +6,6 @@ import importlib
 import sqlite3
 import stat
 from datetime import datetime
-from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -378,15 +377,10 @@ def test_voice_choice_is_stored_and_only_known_voices_are_taken(tmp_path, monkey
     from osone_orchestrator import voice_quality as V
 
     store = V.VoiceStore(tmp_path)
-    # Nothing chosen yet: the standard voice (Eva from Piper since 0.9.3), read slowly.
-    assert store.get() == {"engine": "standard", "voice": "", "pace": "slow"}
-    monkeypatch.delenv("OSONE_LOCAL_TTS_VOICE", raising=False)
-    monkeypatch.setattr(V, "hires_available", lambda: True)
-    assert V.overview(store)["chosen"]["engine"] == "standard" and V.overview(store)["standard"]["label"] == "Eva"
-    assert V.standard_label("thorsten_emotional") == "Thorsten Emotional"
-    store.set("hires", "eva_k")
+    # Nothing chosen yet: the best understood voice, read slowly.
+    assert store.get() == {"engine": "hires", "voice": "eva_k", "pace": "slow"}
     monkeypatch.setattr(V, "hires_available", lambda: False)
-    assert V.overview(store)["chosen"] == {"engine": "standard", "voice": "", "pace": "slow"}  # its server is down: the standard voice speaks
+    assert V.overview(store)["chosen"] == {"engine": "standard", "voice": "", "pace": "slow"}  # its server is down: Ramona speaks
     monkeypatch.setattr(V, "hires_available", lambda: True)
     assert V.overview(store)["chosen"]["voice"] == "eva_k"
     assert store.set("standard", "") == {"engine": "standard", "voice": "", "pace": "slow"}
@@ -402,52 +396,10 @@ def test_voice_choice_is_stored_and_only_known_voices_are_taken(tmp_path, monkey
         store.set("anders", "")
     assert store.set("standard", "", "slow") == {"engine": "standard", "voice": "", "pace": "slow"}
     (tmp_path / "voice.json").write_text("kaputt")
-    assert store.get()["engine"] == "standard"  # unreadable counts as not chosen
+    assert store.get()["engine"] == "hires"  # unreadable counts as not chosen
 
     monkeypatch.setattr(V, "hires_available", lambda: False)
     view = V.overview(store)
     assert view["available"] is False and [v["id"] for v in view["voices"]][0] == "eva_k"
     assert all(v["rate"] == 48000 for v in view["voices"])
     assert V.sample("unbekannt") is None
-
-
-def test_own_voice_is_a_choice_and_only_a_real_recording_is_taken(tmp_path, monkeypatch):
-    from osone_orchestrator import own_voice as O
-    from osone_orchestrator import voice_quality as V
-
-    store = V.VoiceStore(tmp_path)
-    assert store.set("own", "") == {"engine": "own", "voice": "", "pace": "slow"}
-    assert V.VoiceStore(tmp_path).get()["engine"] == "own"
-
-    monkeypatch.setattr(O, "health", lambda timeout=1.5: {})
-    voice = O.OwnVoice(tmp_path)
-    assert voice.status() == {"ok": True, "made": False, "ready": False, "name": "OSone Voice Lumen", "rate": 24000, "busy": "", "message": "", "default_name": "OSone Voice Lumen"}
-    assert O.recording_error("") and O.recording_error("stimme.mp3") and O.recording_error(str(tmp_path / "fehlt.mp3"))
-    (tmp_path / "text.txt").write_text("kein ton")
-    assert "MP3" in O.recording_error(str(tmp_path / "text.txt"))
-    (tmp_path / "stimme.MP3").write_bytes(b"ton")
-    assert O.recording_error(str(tmp_path / "stimme.MP3")) == ""
-    refused = voice.setup(str(tmp_path / "text.txt"), "Lumen")
-    assert refused["ok"] is False and "MP3" in refused["message"] and refused["busy"] == ""
-
-    # Making it: the engine's environment, the voice, then its service. Each step may stop it with a plain sentence.
-    steps = []
-    monkeypatch.setattr(voice, "_prepare", lambda: steps.append("prepare") or "")
-    monkeypatch.setattr(voice, "_make", lambda recording, name: steps.append(("make", Path(recording).name, name)) or "")
-    monkeypatch.setattr(voice, "_start", lambda: steps.append("start") or "")
-    voice._run(str(tmp_path / "stimme.MP3"), "Lumen")
-    assert steps == ["prepare", ("make", "stimme.MP3", "Lumen"), "start"] and "bereit" in voice.message and voice.busy == ""
-    monkeypatch.setattr(voice, "_make", lambda recording, name: "Bedingungen bestätigen")
-    steps.clear()
-    voice._run(str(tmp_path / "stimme.MP3"), "Lumen")
-    assert steps == ["prepare"] and voice.message == "Bedingungen bestätigen"
-
-    (tmp_path / "ownvoice").mkdir()
-    (tmp_path / "ownvoice" / "voice.safetensors").write_bytes(b"v")
-    (tmp_path / "ownvoice" / "meta.json").write_text('{"name": "Lumen"}')
-    monkeypatch.setattr(O, "health", lambda timeout=1.5: {"ok": True, "loaded": True, "rate": 24000})
-    assert voice.status()["ready"] and voice.status()["name"] == "Lumen"
-    assert "Environment=OSONE_OWNVOICE_DIR=" in voice._unit_text() and "--host 127.0.0.1 --port 8002" in voice._unit_text()
-    monkeypatch.setattr(O.subprocess, "run", lambda *a, **k: None)
-    voice.remove()
-    assert not (tmp_path / "ownvoice" / "voice.safetensors").exists() and voice.status()["made"] is False
