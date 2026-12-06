@@ -90,7 +90,7 @@ jobs:
               sp = LocalSpeech.from_env()
               voice = sp.tts()
               print("streaming capability:", voice.capabilities)
-              sentences = [t.token for t in tokenize.basic.SentenceTokenizer().tokenize(ANSWER)]
+              sentences = [getattr(t, "token", t) for t in tokenize.basic.SentenceTokenizer().tokenize(ANSWER)]
               print("sentences:", len(sentences), sentences)
               single = []
               for sentence in sentences:
