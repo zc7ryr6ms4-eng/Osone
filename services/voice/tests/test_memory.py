@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 from osone_voice.brain import BrainSettings, local_request
-from osone_voice.memory import format_memories, guess_category, name_note, parse_remember
+from osone_voice.memory import MAX_ITEMS, format_memories, guess_category, name_note, parse_changes, parse_remember
 
 ITEMS = [
     {"category": "people", "summary": "Meine Schwester heißt Jana", "detail": "wohnt in Köln"},
@@ -60,3 +60,27 @@ def test_category_guess():
 def test_a_chosen_name_is_told_to_the_model():
     assert name_note("One") == "" and name_note("  ") == ""
     assert "named you Mira" in name_note("Mira")
+
+
+# --- 1.0.2: older entries are known when they fit; filler is no fact; "… in …" can be cut in several places
+
+
+def test_an_older_entry_reaches_the_model_when_it_fits_what_was_said():
+    items = [{"category": "things_you_love", "summary": f"Notiz {i}"} for i in range(MAX_ITEMS)]
+    items += [{"category": "people", "summary": "Meine Schwester heißt Anna"}, {"category": "things_you_love", "summary": "Ich mag Tomaten"}]
+    assert "Anna" not in format_memories(items) and "Anna" not in format_memories(items, said="Hallo, wie geht es dir?")
+    block = format_memories(items, said="Wie heißt meine Schwester?")
+    assert "Meine Schwester heißt Anna" in block and "Tomaten" not in block and "Notiz 0" in block
+
+
+@pytest.mark.parametrize("said", ["Merk dir das für später", "Merk dir das bitte", "Merk dir das mal gut"])
+def test_filler_is_not_a_fact(said):
+    assert parse_remember(said) is None
+
+
+def test_a_change_with_several_in_is_read_every_way_longest_first():
+    assert parse_changes("Ändere im Gedächtnis Tom in Tim") == [("Tom", "Tim")]
+    ways = parse_changes("Ändere im Gedächtnis Urlaub in Spanien in Urlaub in Italien")
+    assert ("Urlaub in Spanien", "Urlaub in Italien") in ways and ways[-1] == ("Urlaub", "Spanien in Urlaub in Italien")
+    assert [len(old) for old, _new in ways] == sorted((len(old) for old, _new in ways), reverse=True)
+    assert parse_changes("Wie geht es dir?") == []

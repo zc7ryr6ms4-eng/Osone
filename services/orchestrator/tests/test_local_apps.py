@@ -405,3 +405,73 @@ def test_voice_choice_is_stored_and_only_known_voices_are_taken(tmp_path, monkey
     assert out.set(True) is True and out.speak() is True
     (tmp_path / "output.json").write_text("kaputt")
     assert out.speak() is True
+
+
+# --- 1.0.2: moved and cancelled occurrences, "every first Tuesday", what counts as new, program names
+
+SERIES = """BEGIN:VEVENT
+UID:x
+SUMMARY:Standup
+DTSTART;TZID=Europe/Berlin:20261201T090000
+DTEND;TZID=Europe/Berlin:20261201T093000
+RRULE:FREQ=DAILY
+END:VEVENT
+BEGIN:VEVENT
+UID:x
+SUMMARY:Standup
+RECURRENCE-ID;TZID=Europe/Berlin:20261207T090000
+DTSTART;TZID=Europe/Berlin:20261207T140000
+DTEND;TZID=Europe/Berlin:20261207T143000
+END:VEVENT
+BEGIN:VEVENT
+UID:x
+SUMMARY:Standup
+STATUS:CANCELLED
+RECURRENCE-ID;TZID=Europe/Berlin:20261208T090000
+DTSTART;TZID=Europe/Berlin:20261208T090000
+END:VEVENT
+"""
+
+
+def test_a_moved_occurrence_shows_once_and_a_cancelled_one_not_at_all(tmp_path, monkeypatch):
+    monkeypatch.setenv("TZ", "Europe/Berlin")
+    monkeypatch.delenv("XDG_DATA_HOME", raising=False)
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    folder = tmp_path / ".local/share/evolution/calendar/system"
+    folder.mkdir(parents=True)
+    (folder / "calendar.ics").write_text(SERIES)
+    got = L.read_calendar(4, home=tmp_path, now=datetime(2026, 12, 6, 12, tzinfo=TZ))
+    assert [i["start"][5:16] for i in got["items"]] == ["12-06T09:00", "12-07T14:00", "12-09T09:00"]
+
+
+def test_monthly_on_a_weekday_falls_on_that_weekday():
+    def series(rule: str, start: str) -> dict:
+        return L.parse_events(f"BEGIN:VEVENT\nUID:m\nSUMMARY:M\nDTSTART;TZID=Europe/Berlin:{start}\nRRULE:{rule}\nEND:VEVENT\n", TZ)[0]
+
+    lo, hi = datetime(2026, 12, 1, tzinfo=TZ), datetime(2027, 3, 1, tzinfo=TZ)
+    days = lambda ev: [at.strftime("%d.%m.") for at in L.occurrences(ev, lo, hi)]  # noqa: E731
+    assert days(series("FREQ=MONTHLY;BYDAY=1TU", "20261103T190000")) == ["01.12.", "05.01.", "02.02."]
+    assert days(series("FREQ=MONTHLY;BYDAY=-1FR", "20261030T100000")) == ["25.12.", "29.01.", "26.02."]
+    assert days(series("FREQ=MONTHLY;BYDAY=FR;BYSETPOS=-1", "20261030T100000")) == ["25.12.", "29.01.", "26.02."]
+    assert days(series("FREQ=MONTHLY", "20260105T080000")) == ["05.12.", "05.01.", "05.02."]  # same day of the month, as before
+    assert days(series("FREQ=MONTHLY;BYDAY=2MO;COUNT=2", "20261109T080000")) == ["14.12."]
+
+
+def test_an_appointment_that_only_came_into_view_is_not_new():
+    first = [{"title": "A", "start": "2026-12-07T10:00:00+01:00"}]
+    _text, known = L.calendar_notice(first, None, datetime(2026, 12, 6, 9, tzinfo=TZ))
+    later = [*first, {"title": "Zahnarzt", "start": "2026-12-13T10:00:00+01:00"}, {"title": "Neu", "start": "2026-12-09T10:00:00+01:00"}]
+    text, _known = L.calendar_notice(later, known, datetime(2026, 12, 7, 9, tzinfo=TZ), "2026-12-13T00:00:00+01:00")
+    assert text == "Neu im Kalender: Neu (09.12.)"
+    assert "Zahnarzt" in L.calendar_notice(later, known, datetime(2026, 12, 7, 9, tzinfo=TZ))[0]  # without the limit: as before
+
+
+def test_a_program_is_found_by_whole_words_only():
+    progs = [
+        {"id": "firefox", "name": "Firefox Web Browser"}, {"id": "files", "name": "Dateien"}, {"id": "settings", "name": "Einstellungen"},
+        {"id": "calc", "name": "Taschenrechner"}, {"id": "writer", "name": "LibreOffice Writer"}, {"id": "office", "name": "LibreOffice"},
+    ]  # fmt: skip
+    find = lambda said: (L.program_by_name(progs, said) or {}).get("id")  # noqa: E731
+    assert find("firefox") == "firefox" and find("die Einstellungen") == "settings" and find("libreoffice") == "office" and find("writer") == "writer"
+    for said in ("es", "sie", "das", "ein fenster", "den rechner neu", "ein", ""):
+        assert find(said) is None

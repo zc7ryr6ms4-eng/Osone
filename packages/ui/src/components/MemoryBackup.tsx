@@ -113,7 +113,7 @@ export function MemoryBackup({ api, preview = false }: { api: LocalApi; preview?
         </button>
       </div>
       <p className="osone-backup-note">
-        Gesichert werden Einträge, Gelerntes und dein Profil. Mail-Zugang und API-Schlüssel sind nie Teil der Sicherung.
+        Gesichert werden Einträge, Gelerntes und dein Profil; zurückgeholt werden Einträge und Gelerntes, deine Einstellungen bleiben. Mail-Zugang und API-Schlüssel sind nie Teil der Sicherung.
       </p>
 
       <div className="osone-backup-rows">

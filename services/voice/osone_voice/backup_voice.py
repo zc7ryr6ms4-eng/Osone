@@ -33,7 +33,11 @@ _RESTORE = re.compile(
     r"|\b(?:wiederherstellen|stell\w*|hol\w*|spiel\w*)\b[^.?!]{0,60}\b(?:" + _WORD + r"|gedächtnis)\b[^.?!]{0,40}\b(?:wieder\s*her|zurück|ein)\b",
     re.IGNORECASE,
 )
-_YES = re.compile(r"^\W*(?:ja+|jawohl|jep|genau|ok(?:ay)?|mach(?:\s+das)?|bitte|tu\s+das|einverstanden)\b", re.IGNORECASE)
+# A yes is a short sentence that is a yes and nothing else. "Bitte warte kurz", "Mach Musik an" or "Okay, wie
+# spät ist es?" begin like one and mean something else, so every word of the sentence has to belong to a yes.
+_YES_PHRASE = re.compile(r"\b(?:mach|tu)\s+(?:das|es)\b|\bmach(?:'s|s)\b")
+_YES_WORDS = frozenset({"jawohl", "jep", "jo", "genau", "ok", "okay", "einverstanden", "klar", "unbedingt"})
+_YES_FILLERS = frozenset({"bitte", "gerne", "gern", "doch", "dann", "one", "so", "natürlich", "sicher"})
 _NO = re.compile(r"\b(?:nein|nee|nicht|stopp?|abbrechen|lass)\b", re.IGNORECASE)
 
 
@@ -53,8 +57,13 @@ def parse_backup(text: str) -> tuple[str, str] | None:
 
 def is_yes(text: str) -> bool:
     """A clear yes in a short sentence; anything with a no in it is not a yes."""
-    said = (text or "").strip()
-    return bool(_YES.match(said)) and not _NO.search(said) and len(said.split()) <= 6
+    said = (text or "").strip().lower()
+    if not said or _NO.search(said) or len(said.split()) > 6:
+        return False
+    rest, phrases = _YES_PHRASE.subn(" ", said)
+    words = re.findall(r"[a-zäöüß]+", rest)
+    clear = phrases + sum(1 for w in words if w in _YES_WORDS or re.fullmatch(r"ja+", w))
+    return clear > 0 and all(w in _YES_WORDS or w in _YES_FILLERS or re.fullmatch(r"ja+", w) for w in words)
 
 
 def is_no(text: str) -> bool:

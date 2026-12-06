@@ -44,10 +44,11 @@ _RULES: list[tuple[re.Pattern[str], str, str]] = [
     (re.compile(r"\b(öffne|starte|zeig\w*|mach\w*)\b.*\bspotify\b|\bspotify\b.*\b(öffnen|starten|auf)\b"), "music", "open"),
     (re.compile(rf"\b(über)?nächste[srn]?\s+{_TRACK}\b|\b{_TRACK}\s+(weiter|vor)\b|\büberspring\w*\b"), "music", "next"),
     (re.compile(rf"\b(vorherige[srn]?|letzte[srn]?|voriges?)\s+{_TRACK}\b|\b{_TRACK}\s+zurück\b"), "music", "previous"),
-    (re.compile(rf"\b(was|welche[srn]?)\s+({_TRACK}\s+)?(läuft|spielt|höre ich)\b(?!.*\bbei (dir|euch|ihm|ihr|uns)\b)"), "music", "now"),
+    (re.compile(rf"\b(was|welche[srn]?)\s+({_TRACK}\s+)?(läuft|spielt|höre ich)\b(?!.*\b(?:bei (?:dir|euch|ihm|ihr|uns)|kino|fernseh\w*|tv|radio|netflix|theater|programm)\b)"), "music", "now"),
     (
         re.compile(
-            rf"\b{_MUSIC}\b.*\b(pause|pausier\w*|anhalten|stopp?\w*|aus|leise)\b"
+            # "aus" only as the last word ("Musik aus", "mach die Musik aus"), not "ein Lied aus den Achtzigern"
+            rf"\b{_MUSIC}\b.*\b(pause|pausier\w*|anhalten|stopp?\w*)\b|\b{_MUSIC}\b.*\baus(?:machen|schalten)?(?:\s+bitte)?\W*$"
             rf"|\b(pausier\w*|stopp\w*|halt\w*|beende\w*)\b.*\b{_MUSIC}\b"
         ),
         "music",
@@ -76,13 +77,45 @@ _WEATHER = re.compile(
     r"\bwetter\b|\bwie (warm|kalt|heiß) (ist|wird)\b|\b(regnet|schneit|stürmt) es\b|\bwird es (regnen|schneien|warm|kalt)\b"
     r"|\bbrauch\w* ich\b.*\b(regenschirm|schirm|jacke|mütze)\b|\bwie ?viel grad\b|\btemperatur\b.*\b(draußen|heute|morgen|aktuell|jetzt)\b"
 )
+# Sentences that only mention a word are not commands: writing a mail is not reading the inbox, "meine
+# Nachrichten" are messages and not the news, louder and quieter is not play and pause, and an appointment
+# someone talks about is not a question about the calendar.
+_NOT_READING_MAIL = re.compile(r"\b(schreib\w*|schick\w*|send\w*|antwort\w*|beantwort\w*|verfass\w*|weiterleit\w*|leite\w*|lösch\w*)\b")
+_OWN_MESSAGES = re.compile(r"\b(meine[nr]?|deine[nr]?|neue[nr]?)\s+nachrichten\b|\bnachrichten?\s+(von|an|auf|bei|in)\b|\bwhatsapp\b")
+_VOLUME = re.compile(r"\b(lauter|leiser|leise|laut|lautstärke)\b")
+_ASKS = re.compile(r"\b(was|welche\w*|wann|wie viele|hab\w* ich|gibt es|gibt's|zeig\w*|lies|lese|sag\w*|nenn\w*|steh\w*|schau\w*|sieh\w*|prüf\w*|check\w*)\b|\?\s*$")
+_CALENDAR_WORD = re.compile(r"\b(kalender|termine?n?)\b")
+_NOT_TOMORROW = re.compile(r"\bguten morgen\b|\bheute (?:morgen|früh)\b|\bmorgens\b|\bam morgen\b")
+_TIME_WORDS = {"montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonnabend", "sonntag", "wochenende", "morgen", "vormittag",
+               "mittag", "nachmittag", "abend", "heute", "übermorgen", "januar", "februar", "märz", "april", "mai", "juni", "juli", "august",
+               "september", "oktober", "november", "dezember"}  # fmt: skip
+
+
+def asked_day(said: str) -> str:
+    """'tomorrow' | 'dayafter' | '' out of a normalised sentence. "Guten Morgen" and "heute Morgen" are not tomorrow."""
+    said = _NOT_TOMORROW.sub(" ", said)
+    if "übermorgen" in said:
+        return "dayafter"
+    return "tomorrow" if re.search(r"\bmorgen\b", said) else ""
+
+
+def place_name(found: str) -> str:
+    """The town out of what stood after "in": 'Köln am Samstag' -> 'Köln', 'Frankfurt am Main' stays."""
+    words = found.split()
+    if not words or words[0] in _NOT_A_PLACE or words[0].lower() in _TIME_WORDS:
+        return ""
+    if words[-1].lower() in _TIME_WORDS:
+        return words[0]
+    return found
+
+
 _WEATHER_PLACE = re.compile(r"\b(?:in|für|bei)\s+([A-ZÄÖÜ][\wäöüß.-]+(?:\s+(?:am|an der|im|ob der)\s+[A-ZÄÖÜ][\wäöüß-]+|\s+[A-ZÄÖÜ][\wäöüß-]+)?)")
 _NOT_A_PLACE = {"Internet", "Netz", "Web", "Browser", "Deutschland", "Moment", "Zukunft", "Woche", "Nacht", "Reiter", "OSone", "One"}
 
 # The tabs of the window by the names people say. Longer names first.
 _TAB_NAMES: list[tuple[str, str]] = [
     (r"dein(?:en)? tag|meinen tag|tagesansicht|tages(?:plan|übersicht)", "tag"),
-    (r"dein wetter|wetter(?:ansicht|seite|reiter)", "wetter"),
+    (r"dein wetter|wetter(?:ansicht|seite|reiter)?", "wetter"),
     (r"schwarm", "schwarm"),
     (r"(?:deine |meine )?karten|chat(?:verlauf)?", "karten"),
     (r"(?:dein |mein )?gedächtnis", "gedaechtnis"),
@@ -105,11 +138,13 @@ def detect(text: str) -> Intent | None:
     said = norm(text)
     if not said or len(said) > 160:
         return None
+    if re.search(r"\b(reiter|tab)\b", said) and (m := _TAB.search(said)):
+        # "Öffne den Reiter Wetter" asks for the tab, not for a weather report
+        return Intent("tab", next(key for name, key in _TAB_NAMES if re.fullmatch(name, m.group(1))))
     if _WEATHER.search(said) and not _OPEN_SITE.search(said):
         place = _WEATHER_PLACE.search(text)
-        name = place.group(1) if place and place.group(1).split()[0] not in _NOT_A_PLACE else ""
-        day = "tomorrow" if "morgen" in said and "übermorgen" not in said else "dayafter" if "übermorgen" in said else "now"
-        return Intent("weather", f"{day}|{name}")
+        name = place_name(place.group(1)) if place else ""
+        return Intent("weather", f"{asked_day(said) or 'now'}|{name}")
     if m := _OPEN_SITE.search(said):
         return Intent("browser", m.group(1))
     if m := _SEARCH.search(said):
@@ -123,8 +158,16 @@ def detect(text: str) -> Intent | None:
         return Intent("browser", "")
     for pattern, kind, arg in _RULES:
         if pattern.search(said):
+            if kind == "mail" and _NOT_READING_MAIL.search(said):
+                continue
+            if kind == "news" and _OWN_MESSAGES.search(said):
+                continue
+            if kind == "music" and arg in ("play", "pause") and _VOLUME.search(said):
+                continue
             if kind == "calendar":
-                arg = "today" if "heute" in said else "tomorrow" if "morgen" in said and "übermorgen" not in said else "week"
+                if _CALENDAR_WORD.search(said) and not _ASKS.search(said):
+                    continue
+                arg = "today" if re.search(r"\bheute\b", said) else "tomorrow" if asked_day(said) == "tomorrow" else "week"
             return Intent(kind, arg)
     if m := _TAB.search(said):
         return Intent("tab", next(key for name, key in _TAB_NAMES if re.fullmatch(name, m.group(1))))

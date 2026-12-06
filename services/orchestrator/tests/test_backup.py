@@ -51,7 +51,7 @@ def test_restoring_brings_the_old_state_back_and_backs_up_todays_first(home):
     done = backups.restore(old["id"])
     assert sorted(m["summary"] for m in store.list_memories()) == ["Der Rhein bei Nebel", "Mama macht sonntags Zitronenpasta"]
     assert json.loads(backups.lessons_path.read_text())[0]["text"] == "Sprich kürzer"
-    assert store.read_profile()["name"] == "Lux"
+    assert store.read_profile()["name"] == "Jemand"  # the profile is a setting: a restore leaves it alone (1.0.2)
     # Today's state was saved first, so the restore itself can be taken back.
     assert done["before"]["kind"] == "before-restore" and done["before"]["memories"] == 2 and done["before"]["lessons"] == 0
     backups.restore(done["before"]["id"])
@@ -98,7 +98,8 @@ def test_only_the_newest_fourteen_are_kept(home):
 def test_the_daily_backup_is_due_once_a_day_from_three_oclock(home):
     _tmp, _store, backups = home
     at = lambda h, m=0, day=5: datetime(2026, 12, day, h, m).timestamp()  # noqa: E731
-    assert backups.due(at(2, 59)) is False  # before 03:00 nothing is due
+    backups.create("manual", now=at(10, day=4))
+    assert backups.due(at(2, 59)) is False  # before 03:00 yesterday's backup still counts
     assert backups.due(at(3, 0)) is True
     backups.create("auto", now=at(3, 0))
     assert backups.due(at(14)) is False  # made today
@@ -133,3 +134,32 @@ def test_a_folder_that_cannot_be_written_is_reported_in_words(home):
     with pytest.raises(B.BackupError) as err:
         backups.create()
     assert "lässt sich nicht anlegen" in str(err.value)
+
+
+# --- 1.0.2
+
+
+def test_a_computer_that_only_runs_at_night_catches_up_too(home):
+    _tmp, _store, backups = home
+    at = lambda day, h: datetime(2026, 12, day, h).timestamp()  # noqa: E731
+    assert backups.due(at(6, 1)) is True  # 01:00, and there is no backup at all
+    backups.create("auto", now=at(4, 10))
+    assert backups.due(at(5, 1)) is False  # made since yesterday's 03:00
+    assert backups.due(at(6, 1)) is True  # two days old
+
+
+def test_a_restore_that_cannot_be_finished_changes_nothing(home, monkeypatch):
+    _tmp, store, backups = home
+    old = backups.create("manual", now=time.time() - 3600)
+    store.add_memory(category="promises", summary="Erin bis Freitag antworten")
+    real = os.replace
+
+    def full_disk(src, dst):
+        if str(dst).endswith("lessons.json"):
+            raise OSError("no space left")
+        return real(src, dst)
+
+    monkeypatch.setattr(B.os, "replace", full_disk)
+    with pytest.raises(B.BackupError, match="unverändert"):
+        backups.restore(old["id"])
+    assert len(store.list_memories()) == 3 and json.loads(backups.lessons_path.read_text())[0]["text"] == "Sprich kürzer"
