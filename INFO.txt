@@ -1,0 +1,15 @@
+satz1 pocket-juergen: 8.522511431s (mit Laden des Modells)
+satz1 pocket-lumen2: FEHLGESCHLAGEN
+satz2 pocket-juergen: 7.214885107s (mit Laden des Modells)
+satz2 pocket-lumen2: FEHLGESCHLAGEN
+satz3 pocket-juergen: 5.249364189s (mit Laden des Modells)
+satz3 pocket-lumen2: FEHLGESCHLAGEN
+satz1 ramona: ok
+satz2 ramona: ok
+satz3 ramona: ok
+out/satz1-pocket-juergen.wav 24000 Hz 3.1 s
+out/satz1-ramona.wav 16000 Hz 3.1 s
+out/satz2-pocket-juergen.wav 24000 Hz 10.3 s
+out/satz2-ramona.wav 16000 Hz 7.5 s
+out/satz3-pocket-juergen.wav 24000 Hz 5.0 s
+out/satz3-ramona.wav 16000 Hz 4.7 s
