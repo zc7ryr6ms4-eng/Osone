@@ -527,7 +527,7 @@ export function VoiceQuality({
       })}
       {missing && (
         <div className="osone-settings-note">
-          Jürgen ist auf diesem Rechner nicht eingerichtet. Er wird bei der Einrichtung von OSone geladen (rund 1,5 GB).
+          Jürgen ist auf diesem Rechner nicht eingerichtet. Er wird bei der Einrichtung von OSone geladen (rund 1,2 GB).
         </div>
       )}
       <div className="osone-voice-row osone-voice-pace">

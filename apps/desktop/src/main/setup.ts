@@ -79,7 +79,7 @@ const STEPS = [
   ["Einstellungen", "Einstellungen und Zugangstoken"],
   ["Lokales Sprachmodell", "Sprachmodell laden (mehrere GB)"],
   ["Lokale Sprache", "Spracherkennung und Ones Stimme"],
-  ["Zweite Stimme", "Zweite Stimme Jürgen (rund 1,5 GB)"],
+  ["Zweite Stimme", "Zweite Stimme Jürgen (rund 1,2 GB)"],
   ["Audioverbindung", "Audioverbindung"],
   ["OSone-Dienste", "Dienste starten"],
 ];
