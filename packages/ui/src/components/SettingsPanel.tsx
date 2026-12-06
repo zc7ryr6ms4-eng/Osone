@@ -17,6 +17,20 @@ export interface BrainPatch {
   api_key?: string;
 }
 
+export type SettingsTab = "allgemein" | "ki" | "stimme" | "wetter" | "presse" | "gedaechtnis" | "konten" | "ubuntu";
+
+/** The tabs of Einstellungen, in their order: key, name, what is in it. */
+export const SETTINGS_TABS: [SettingsTab, string, string][] = [
+  ["allgemein", "Allgemein", "Name, Zustand der Dienste, Version"],
+  ["ki", "KI", "Lokal oder Claude, Schlüssel, Modell"],
+  ["stimme", "Stimme", "Sprachausgabe, Tempo, Hörprobe"],
+  ["wetter", "Wetter", "Ort"],
+  ["presse", "Presse", "10 Quellen, stündlich neu"],
+  ["gedaechtnis", "Gedächtnis", "Gelerntes, Sicherung"],
+  ["konten", "Konten und Apps", "E-Mail, Bildordner, Programme"],
+  ["ubuntu", "Mein Ubuntu", "Steuerung des Rechners"],
+];
+
 function Row({ label, ok, text }: { label: string; ok: boolean | null; text: string }) {
   return (
     <div className="osone-settings-row">
@@ -39,7 +53,8 @@ export function SettingsPanel({
   saveBrain,
   testBrain,
   onClose,
-  children,
+  tabs,
+  startTab = "allgemein",
 }: {
   version?: string;
   assistantName: string;
@@ -48,9 +63,11 @@ export function SettingsPanel({
   saveBrain: (patch: BrainPatch) => Promise<boolean>;
   testBrain: () => Promise<{ ok: boolean; message: string } | null>;
   onClose: () => void;
-  /** Further sections: the place for the weather, and the way to Mein Ubuntu and Stimme. */
-  children?: ReactNode;
+  /** What the tabs beyond Allgemein and KI hold: voice, weather place, press sources, memory, accounts, Mein Ubuntu. */
+  tabs?: Partial<Record<SettingsTab, ReactNode>>;
+  startTab?: SettingsTab;
 }) {
+  const [tab, setTab] = useState<SettingsTab>(startTab);
   const [status, setStatus] = useState<SystemStatus | null>(null);
   const [failed, setFailed] = useState(false);
   const [name, setName] = useState(assistantName);
@@ -126,6 +143,17 @@ export function SettingsPanel({
         </span>
       </div>
 
+      <div className="osone-settings-tabs" role="tablist" aria-label="Bereiche der Einstellungen">
+        {SETTINGS_TABS.map(([key, label, sub]) => (
+          <button type="button" role="tab" key={key} aria-selected={tab === key} data-active={tab === key} onClick={() => setTab(key)}>
+            <b>{label}</b>
+            <small>{sub}</small>
+          </button>
+        ))}
+      </div>
+
+      <div className="osone-settings-pane" role="tabpanel" data-tab={tab}>
+      {tab === "allgemein" && (
       <form
         className="osone-settings-name"
         onSubmit={(e) => {
@@ -151,8 +179,9 @@ export function SettingsPanel({
         {saved === "ok" && <span>Gespeichert. Gilt ab dem nächsten Satz.</span>}
         {saved === "error" && <span>Konnte nicht gespeichert werden.</span>}
       </form>
+      )}
 
-      {status && (
+      {tab === "ki" && status && (
         <div className="osone-settings-brain">
           <strong>Welche KI antwortet?</strong>
           <label>
@@ -216,8 +245,8 @@ export function SettingsPanel({
         </div>
       )}
 
-      {failed && <div className="osone-settings-note">Der Status ist nicht abrufbar: Der OSone-Dienst antwortet nicht.</div>}
-      {status && (
+      {(tab === "allgemein" || tab === "ki") && failed && <div className="osone-settings-note">Der Status ist nicht abrufbar: Der OSone-Dienst antwortet nicht.</div>}
+      {tab === "allgemein" && status && (
         <>
           <Row
             label="Ollama"
@@ -261,7 +290,9 @@ export function SettingsPanel({
           />
         </>
       )}
-      {children}
+      {tab !== "allgemein" && tab !== "ki" && tabs?.[tab]}
+      {tab === "allgemein" && (
+      <>
       <div className="osone-settings-note">OSone {version ?? ""} · Der Status kommt nur von diesem Rechner und aktualisiert sich von selbst.</div>
       <div className="osone-settings-section osone-settings-credit">
         <span className="osone-settings-label">Ursprung</span>
@@ -269,6 +300,9 @@ export function SettingsPanel({
           Erster Entwickler: <b>Nick Vasilescu</b> · GitHub: nickvasilescu · Ursprungsprojekt os1-her, MIT-Lizenz
         </span>
         <span>Ein Dank an Nick Vasilescu, dass er dieses Projekt zur Weiterentwicklung bereitgestellt hat.</span>
+      </div>
+      </>
+      )}
       </div>
     </div>
   );

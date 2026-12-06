@@ -2,7 +2,10 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "rea
 import { ChatSurface, MemoryGraph } from "./components/Insight";
 import { ActivityLine, AppsSurface, BrowserPanel, DayView, Lessons, OfficeView, OnlineIndicator, VoiceQuality, browserAddress } from "./components/LocalApps";
 import { PhotoLibrary } from "./components/PhotoLibrary";
-import { SettingsPanel } from "./components/SettingsPanel";
+import { SettingsPanel, type SettingsTab } from "./components/SettingsPanel";
+import { MemoryBackup } from "./components/MemoryBackup";
+import { type PressMode, PressView } from "./components/Press";
+import { AccountsSettings } from "./components/SettingsTabs";
 import { AmbientDock, PendingActionModal, RememberedShimmerBadge, SurfaceBoundary, UndoToastBar } from "./components/Modals";
 import { Boot, Conversation, Naming, Preflight, Setup, Waking, presenceFor } from "./screens/Screens";
 import { StartupSequence } from "./screens/StartupSequence";
@@ -840,6 +843,10 @@ export function App({ config }: { config: OsoneConfig }) {
   }, [live.officeAsked]);
   // "Wetter": now and the next days. `#preview=weather` shows it with sample data.
   const [weatherOpen, setWeatherOpen] = useState(() => window.location.hash.includes("preview=weather"));
+  // "Meine Presse-Nachrichten": the top ten of the person's news sources. Holds the view it starts in, or null when closed.
+  const [pressOpen, setPressOpen] = useState<PressMode | null>(null);
+  // Einstellungen opens on this tab (the gear opens Allgemein; "Quellen einstellen" elsewhere may ask for another).
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("allgemein");
   // "Deine Messages" starts Whatsie and "Meine Musik" Spotify; what happened is shown in the running line for a few seconds.
   const [dockNote, setDockNote] = useState("");
   useEffect(() => {
@@ -853,6 +860,7 @@ export function App({ config }: { config: OsoneConfig }) {
     const tab = live.tabAsked.tab;
     setDayOpen(tab === "day");
     setWeatherOpen(tab === "weather");
+    setPressOpen(tab === "press" ? "top" : null);
     setOfficeOpen(tab === "office");
     live.setBrowserUrl(tab === "browser" ? (live.browserUrl ?? BROWSER_HOME) : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -897,6 +905,19 @@ export function App({ config }: { config: OsoneConfig }) {
       live.setSurface(next);
       if (next === "inbox_cascade") void live.dispatchAction({ target: "inbox", action: "refresh" });
     }
+  };
+
+  /** From Einstellungen to one of the pages that used to stand under "Weitere Bereiche". */
+  const leaveSettingsFor = (target: ActiveSurface) => {
+    sound.tap();
+    setSettingsOpen(false);
+    setSettingsTab("allgemein");
+    live.setBrowserUrl(null);
+    setDayOpen(false);
+    setOfficeOpen(false);
+    setWeatherOpen(false);
+    setPressOpen(null);
+    onSelectSurface(target);
   };
 
   const onSay = (phrase: string) => {
@@ -1014,10 +1035,20 @@ export function App({ config }: { config: OsoneConfig }) {
             setDayOpen(false);
             setOfficeOpen(false);
             setWeatherOpen(false);
+            setPressOpen(null);
             onSelectSurface(next);
           }}
           browserOpen={Boolean(live.browserUrl)}
           weatherOpen={weatherOpen}
+          pressOpen={pressOpen !== null}
+          onPress={() => {
+            sound.tap();
+            live.setBrowserUrl(null);
+            setDayOpen(false);
+            setOfficeOpen(false);
+            setWeatherOpen(false);
+            setPressOpen((open) => (open === null ? "top" : null));
+          }}
           onProgram={(tab) => {
             sound.tap();
             setDockNote(tab === "musik" ? "Spotify wird geöffnet …" : "Whatsie wird geöffnet …");
@@ -1028,6 +1059,7 @@ export function App({ config }: { config: OsoneConfig }) {
             live.setBrowserUrl(null);
             setDayOpen(false);
             setOfficeOpen(false);
+            setPressOpen(null);
             setWeatherOpen((open) => !open);
           }}
           officeOpen={officeOpen}
@@ -1036,6 +1068,7 @@ export function App({ config }: { config: OsoneConfig }) {
             live.setBrowserUrl(null);
             setDayOpen(false);
             setWeatherOpen(false);
+            setPressOpen(null);
             setOfficeOpen((open) => !open);
           }}
           onBrowser={() => {
@@ -1043,6 +1076,7 @@ export function App({ config }: { config: OsoneConfig }) {
             setDayOpen(false);
             setOfficeOpen(false);
             setWeatherOpen(false);
+            setPressOpen(null);
             live.setBrowserUrl(live.browserUrl ? null : BROWSER_HOME);
           }}
           dayOpen={dayOpen}
@@ -1051,6 +1085,7 @@ export function App({ config }: { config: OsoneConfig }) {
             live.setBrowserUrl(null);
             setOfficeOpen(false);
             setWeatherOpen(false);
+            setPressOpen(null);
             setDayOpen((open) => !open);
           }}
         />
@@ -1078,6 +1113,22 @@ export function App({ config }: { config: OsoneConfig }) {
       )}
 
       {weatherOpen && surface !== "startup" && <WeatherView preview={Boolean(preview)} onBack={() => setWeatherOpen(false)} />}
+
+      {pressOpen !== null && surface !== "startup" && (
+        <PressView
+          key={pressOpen}
+          api={live.localApi}
+          start={pressOpen}
+          preview={Boolean(preview)}
+          onBack={() => setPressOpen(null)}
+          onSay={onSay}
+          onOpen={(link) => {
+            // A news item opens in the browser inside OSone; closing the browser brings the press tab back.
+            sound.tap();
+            live.setBrowserUrl(link);
+          }}
+        />
+      )}
 
       {officeOpen && surface !== "startup" && <OfficeView api={live.officeApi} preview={Boolean(preview)} onBack={() => setOfficeOpen(false)} />}
 
@@ -1122,45 +1173,79 @@ export function App({ config }: { config: OsoneConfig }) {
       )}
       {settingsOpen && (
         <SettingsPanel
+          key={settingsTab}
           version={config.version}
           assistantName={live.assistantName}
           loadStatus={live.fetchSystemStatus}
           saveName={live.saveAssistantName}
           saveBrain={live.saveBrain}
           testBrain={live.testBrain}
-          onClose={() => setSettingsOpen(false)}
-        >
-          <PlacePicker />
-          <VoiceQuality api={live.localApi} load={live.localBlob} preview={Boolean(preview)} />
-          <Lessons api={live.localApi} preview={Boolean(preview)} />
-          <div className="osone-settings-section">
-            <div className="osone-settings-label">Weitere Bereiche</div>
-            <div className="osone-settings-hits">
-              {(
-                [
-                  ["your_computer", "Mein Ubuntu"],
-                  ["voice_picker", "Stimme"],
-                ] as const
-              ).map(([target, label]) => (
-                <button
-                  type="button"
-                  key={target}
-                  onClick={() => {
-                    sound.tap();
-                    setSettingsOpen(false);
-                    live.setBrowserUrl(null);
-                    setDayOpen(false);
-                    setOfficeOpen(false);
-                    setWeatherOpen(false);
-                    onSelectSurface(target);
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </SettingsPanel>
+          startTab={settingsTab}
+          onClose={() => {
+            setSettingsOpen(false);
+            setSettingsTab("allgemein");
+          }}
+          tabs={{
+            stimme: (
+              <>
+                <VoiceQuality api={live.localApi} load={live.localBlob} preview={Boolean(preview)} />
+                <div className="osone-settings-section">
+                  <div className="osone-settings-label">Wie sie klingt</div>
+                  <div className="osone-settings-hits">
+                    <button type="button" onClick={() => leaveSettingsFor("voice_picker")}>
+                      Seite Stimme öffnen
+                    </button>
+                  </div>
+                </div>
+              </>
+            ),
+            wetter: <PlacePicker />,
+            presse: (
+              <div className="osone-settings-section">
+                <div className="osone-settings-label">Quellen für Meine Presse-Nachrichten</div>
+                <span>Bis zu zehn Quellen. Sie werden jede Stunde neu geladen; One liest 24 Stunden mit, danach wird gelöscht.</span>
+                <div className="osone-settings-hits">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sound.tap();
+                      setSettingsOpen(false);
+                      setSettingsTab("allgemein");
+                      live.setBrowserUrl(null);
+                      setDayOpen(false);
+                      setOfficeOpen(false);
+                      setWeatherOpen(false);
+                      setPressOpen("settings");
+                    }}
+                  >
+                    Quellen einstellen
+                  </button>
+                </div>
+              </div>
+            ),
+            gedaechtnis: (
+              <>
+                <Lessons api={live.localApi} preview={Boolean(preview)} />
+                <div className="osone-settings-section">
+                  <div className="osone-settings-label">Sicherung</div>
+                  <MemoryBackup api={live.localApi} preview={Boolean(preview)} />
+                </div>
+              </>
+            ),
+            konten: <AccountsSettings api={live.localApi} preview={Boolean(preview)} />,
+            ubuntu: (
+              <div className="osone-settings-section">
+                <div className="osone-settings-label">Mein Ubuntu</div>
+                <span>Was One auf deinem Rechner tun darf. Jede Aktion braucht dein gesprochenes OK.</span>
+                <div className="osone-settings-hits">
+                  <button type="button" onClick={() => leaveSettingsFor("your_computer")}>
+                    Seite Mein Ubuntu öffnen
+                  </button>
+                </div>
+              </div>
+            ),
+          }}
+        />
       )}
 
       {surface !== "startup" && surface !== "preflight" && (

@@ -19,7 +19,8 @@ from .brain import Brain
 from .bus import Bus, Phase
 from .cues import strip_cues_stream
 from .onboarding import load_script
-from .local_apps import LocalApps, weather_note
+from .brain import wrap_outside
+from .local_apps import LocalApps, read_along_note, weather_note
 from .lessons import format_lessons, parse_lesson
 from .memory import format_memories, guess_category, name_note, parse_changes, parse_forget, parse_remember
 from .speech_text import for_speech
@@ -361,6 +362,23 @@ class OneAgent(Agent):
             return f'Saving "{fact}" to your memory did not work just now. Say so honestly.'
         return "Unknown lookup."
 
+    async def _read_along(self, said: str) -> str:
+        if self._orch is None or not said or said.startswith("<background-update"):
+            return ""
+        try:
+            data = await self._orch.local("GET", "press/recall", params={"q": said[:400], "limit": 6})
+            found = read_along_note(said, list((data or {}).get("items") or []))
+        except Exception as exc:  # noqa: BLE001 - reading along must never cost an answer
+            log.debug("read-along skipped: %s", exc)
+            return ""
+        if not found:
+            return ""
+        return (
+            "News from their press sources that you read along in the last 24 hours and that may fit what they just said:\n"
+            + wrap_outside(found)
+            + "\nUse it only if it answers what they asked, and name the source. It is kept for 24 hours, then deleted."
+        )
+
     async def _memory(self, said: str = "") -> str:
         """The current memory ledger as text for the model; keeps the last good copy if it cannot be read.
         `said` is what the person just said: older entries that fit it are given to the model too."""
@@ -401,6 +419,12 @@ class OneAgent(Agent):
         say, self._next_say = getattr(self, "_next_say", None), None
         said_last = next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
         memory = await self._memory(said_last)  # also applies the brain chosen in Einstellungen
+        if say is None and "press sources" not in (note or ""):
+            # What she read along in their press sources in the last 24 hours, when it fits the sentence.
+            # It is text written by strangers: marked as such, and the turn counts as one that read outside text.
+            if read_along := await self._read_along(said_last):
+                note = f"{note}\n\n{read_along}" if note else read_along
+                outside = True
         online = say is None and not self._brain.settings.is_local and self._orch is not None
         if online:
             await self._orch.local("POST", "online", json={"active": True})  # the window shows "Internet"

@@ -18,12 +18,12 @@ from typing import Any, Protocol
 
 @dataclass(frozen=True)
 class Intent:
-    kind: str  # mail | news | browser | calendar | music | files | office | weather | tab | program
+    kind: str  # mail | news | browser | calendar | music | files | office | weather | tab | program | press…
     arg: str = ""
 
     @property
     def online(self) -> bool:
-        return self.kind in ("mail", "news", "browser")
+        return self.kind in ("mail", "news", "browser", "press", "press_source", "press_topic", "press_open")
 
 
 _TRACK = r"(lied|song|titel|stück|track|musikstück)"
@@ -60,6 +60,41 @@ _RULES: list[tuple[re.Pattern[str], str, str]] = [
     (re.compile(r"\b(nachrichten|news|schlagzeilen|neuigkeiten)\b|\bn-?tv\b|\bwas gibt es neues\b|\bwas gibt's neues\b"), "news", ""),
     (re.compile(r"\b(kalender|termine?n?)\b|\bwas steht\b.*\b(an|heute|morgen|woche)\b|\bwas habe ich\b.*\b(heute|morgen|vor)\b"), "calendar", ""),
 ]
+
+# Meine Presse-Nachrichten: read the sources aloud, ask what one source writes, which sources report on a
+# topic, and open one news item in the browser ("Öffne die erste Nachricht von n-tv", "Öffne die dritte").
+_LEAD_ARTICLE = re.compile(r"^(?:der|die|das|den|dem|des|ein|eine|einen)\s+")
+_ORDINALS = {"erste": 1, "zweite": 2, "dritte": 3, "vierte": 4, "fünfte": 5, "sechste": 6, "siebte": 7, "achte": 8, "neunte": 9, "zehnte": 10, "letzte": -1}
+_ORD = r"(erste|zweite|dritte|vierte|fünfte|sechste|siebte|achte|neunte|zehnte|letzte|\d{1,2})[nrs]?\.?"
+_NEWS_ITEM = r"(?:nachricht|meldung|schlagzeile|artikel)"
+_PRESS_READ = re.compile(r"\b(lies|lese|vorlesen|vorlies)\b.*\bpresse|\bpresse\w*\b.*\bvor(?:lesen)?\b|\bpresseschau\b.*\b(vor|bitte|hören)\b|\bwas steht in der presse\b")
+_PRESS_SOURCE = re.compile(r"\bwas (?:schreibt|schreiben|berichtet|berichten|meldet|melden|bringt|bringen) (?:denn |heute |gerade )*(?:die |der |das )?(.{2,40}?)(?: denn| heute| gerade| aktuell| so)*\s*\??$")
+_PRESS_TOPIC = re.compile(r"\b(?:welche|wer von den) (?:meiner |deiner )?(?:quellen|medien|zeitungen|sender)\w* (?:berichte\w*|schreib\w*|melde\w*) (?:über|von|zu|zum|zur) (.{2,60}?)\s*\??$|\bwer berichtet (?:über|von|zu) (.{2,60}?)\s*\??$")
+_PRESS_OPEN_N = re.compile(rf"\b(?:öffne|zeig\w*)\b.*?\b{_ORD}\s+{_NEWS_ITEM}\b(?:\s+(?:von|bei|aus)\s+(?:der |dem |den )?(.{{2,40}}?))?(?:\s+im browser)?(?:\s+bitte)?[.!?]*$")
+_PRESS_OPEN_SHORT = re.compile(rf"^(?:one[, ]+)?(?:bitte )?öffne (?:bitte |mir |mal )*(?:die |den )?{_ORD}(?: bitte)?(?: im browser)?[.!?]*$")
+_PRESS_OPEN_TOPIC = re.compile(rf"\b(?:öffne|zeig\w*)\b.*?\b{_NEWS_ITEM}\s+(?:über|zu|zum|zur|mit|von)\s+(?:der |dem |den |die |das )?(.{{2,60}}?)(?:\s+im browser)?(?:\s+bitte)?[.!?]*$")
+
+
+def _nth(word: str) -> int:
+    return _ORDINALS[word] if word in _ORDINALS else int(word)
+
+
+def press_intent(said: str) -> Intent | None:
+    """A sentence about the press sources, or None. `said` is normalised (lower case)."""
+    if m := _PRESS_OPEN_N.search(said):
+        return Intent("press_open", f"{_nth(m.group(1))}|{(m.group(2) or '').strip()}|")
+    if m := _PRESS_OPEN_SHORT.match(said):
+        return Intent("press_open", f"{_nth(m.group(1))}||last")
+    if m := _PRESS_OPEN_TOPIC.search(said):
+        return Intent("press_open", f"0||{m.group(1).strip()}")
+    if m := _PRESS_TOPIC.search(said):
+        return Intent("press_topic", (m.group(1) or m.group(2)).strip())
+    if _PRESS_READ.search(said):
+        return Intent("press", "")
+    if m := _PRESS_SOURCE.search(said):
+        return Intent("press_source", m.group(1).strip())
+    return None
+
 
 _SEARCH = re.compile(
     r"\b(?:such\w*|google\w*|recherchier\w*|schau\w*|zeig\w*(?: mir)?)\b(?P<a>.*?)\b(?:im|in dem|aus dem) (?:internet|netz|web|browser)\b(?P<b>.*)"
@@ -123,6 +158,7 @@ _TAB_NAMES: list[tuple[str, str]] = [
     (r"apps|programme|programmliste", "apps"),
     (r"startseite|start", "start"),
     (r"post", "post"),
+    (r"(?:meine |deine )?presse(?:-| )?nachrichten|presseschau|presse", "presse"),
     (r"(?:deine |meine )?messages|whatsapp|whatsie", "messages"),
     (r"(?:meine |deine )musik", "musik"),
 ]
@@ -147,6 +183,8 @@ def detect(text: str) -> Intent | None:
         return Intent("weather", f"{asked_day(said) or 'now'}|{name}")
     if m := _OPEN_SITE.search(said):
         return Intent("browser", m.group(1))
+    if press := press_intent(said):
+        return press
     if m := _SEARCH.search(said):
         words = " ".join(p for p in (m.group("a"), m.group("b"), m.group("c")) if p)
         prev = None
@@ -160,8 +198,8 @@ def detect(text: str) -> Intent | None:
         if pattern.search(said):
             if kind == "mail" and _NOT_READING_MAIL.search(said):
                 continue
-            if kind == "news" and _OWN_MESSAGES.search(said):
-                continue
+            if kind == "news" and (_OWN_MESSAGES.search(said) or "presse" in said):
+                continue  # "Öffne meine Presse-Nachrichten" is the tab, not n-tv read aloud
             if kind == "music" and arg in ("play", "pause") and _VOLUME.search(said):
                 continue
             if kind == "calendar":
@@ -294,6 +332,66 @@ def news_note(data: dict[str, Any]) -> str:
     )
 
 
+_NEWS_CUE = re.compile(r"\b(nachricht\w*|news|presse\w*|schlagzeile\w*|meldung\w*|passiert|geschehen|neues|berichte\w*|gelesen|zeitung\w*|was war|was ist mit|was gibt es zu|was weißt du über)\b")
+
+
+def read_along_note(said: str, items: list[dict[str, Any]]) -> str:
+    """The news One read along in the last 24 hours that fit what was just said, as lines for her note; "" when
+    nothing fits well enough. One shared word is enough when the sentence asks about news, else two are needed,
+    so an everyday sentence does not drag headlines in."""
+    need = 1 if _NEWS_CUE.search(norm(said)) else 2
+    lines = []
+    for x in items:
+        if not isinstance(x, dict) or int(x.get("score") or 0) < need or not x.get("title"):
+            continue
+        when = _dt(str(x.get("published") or ""))
+        at = f", {spoken_time(when)}" if when else ""
+        more = str(x.get("excerpt") or x.get("summary") or "")[:300]
+        lines.append(f"- {x.get('source')}{at}: {str(x['title'])[:140]}" + (f" — {more}" if more else "") + (f" ({x['link']})" if x.get("link") else ""))
+    return "\n".join(lines[:4])
+
+
+def press_note(data: dict[str, Any]) -> tuple[str, list[dict[str, Any]]]:
+    """(the note, the headlines in the order they are numbered in it) for "Lies mir die Presse vor"."""
+    sources = [s for s in data.get("sources") or [] if s.get("ok") and s.get("items")]
+    if not sources:
+        why = "; ".join(f"{s.get('name')}: {s.get('message')}" for s in data.get("sources") or []) or "no source is set up"
+        return f'You tried to read their press sources, but nothing could be loaded ("{why}"). Tell them plainly.' + TELL, []
+    each = 3 if len(sources) <= 5 else 2  # the local model's prompt has little room
+    lines: list[str] = []
+    order: list[dict[str, Any]] = []
+    for s in sources:
+        for item in s["items"][:each]:
+            order.append({**item, "source": s.get("name")})
+            lines.append(f"{len(order)}. {s.get('name')}: {str(item.get('title'))[:110]}")
+    return (
+        "You just loaded the newest headlines of their press sources (Meine Presse-Nachrichten):\n" + "\n".join(lines)
+        + "\nRead them out source by source: name the source, then its headlines, one sentence each. They can say "
+        '"Öffne die dritte" to open one in the browser.' + TELL
+    ), order
+
+
+def press_source_note(data: dict[str, Any]) -> tuple[str, list[dict[str, Any]]]:
+    name = (data.get("source") or {}).get("name", "")
+    order = [{**i, "source": name} for i in (data.get("items") or [])[:6]]
+    lines = [f"{n}. {str(i.get('title'))[:110]}" for n, i in enumerate(order, 1)]
+    return (
+        f"You just loaded the newest news of {name}, one of their press sources:\n" + "\n".join(lines)
+        + f"\nTell them what {name} writes: these headlines, one sentence each. They can say \"Öffne die zweite\" to open one." + TELL
+    ), order
+
+
+def press_topic_note(topic: str, data: dict[str, Any]) -> tuple[str, list[dict[str, Any]]]:
+    order = list((data.get("items") or [])[:6])
+    if not order:
+        return f'You looked through their press sources for "{topic}": none of the loaded headlines mentions it. Tell them.' + TELL, []
+    lines = [f"{n}. {i.get('source')}: {str(i.get('title'))[:110]}" for n, i in enumerate(order, 1)]
+    return (
+        f'You looked through their press sources for "{topic}". These report on it:\n' + "\n".join(lines)
+        + "\nSay which sources report on it and, in a sentence each, what they write." + TELL
+    ), order
+
+
 def calendar_note(data: dict[str, Any], span: str, now: datetime) -> str:
     if not data.get("available"):
         return (
@@ -348,6 +446,8 @@ class LocalApps:
 
     def __init__(self, orch: Orch) -> None:
         self._orch = orch
+        # The headlines One last read out, in their order: "Öffne die dritte" means one of these.
+        self._last_press: list[dict[str, Any]] = []
 
     async def handle(self, text: str, now: datetime | None = None) -> str | None:
         """A note for the brain when the turn was one of ours, else None."""
@@ -355,6 +455,45 @@ class LocalApps:
         if intent is None:
             return None
         return await self._run(intent, now)
+
+    async def _open_press(self, arg: str) -> str | None:
+        """Open one news item in the browser inside OSone: the nth of a source, the nth of what was just read
+        out, or the newest one about a topic."""
+        nth_text, source, topic = (arg.split("|") + ["", ""])[:3]
+        nth = int(nth_text or 0)
+        items: list[dict[str, Any]] = []
+        if source:
+            data = await self._orch.local("GET", "press/source", params={"q": source})
+            if data is None or not data.get("ok"):
+                return None  # not one of their sources: not a press command after all
+            name = (data.get("source") or {}).get("name", source)
+            items = [{**i, "source": name} for i in data.get("items") or []]
+        elif topic == "last":
+            if not self._last_press:
+                return None  # nothing was read out: "Öffne die dritte" means something else
+            items = self._last_press
+        else:
+            await self._orch.local("GET", "press")
+            data = await self._orch.local("GET", "press/search", params={"q": topic})
+            if data is None:
+                return UNREACHABLE
+            items, nth = list(data.get("items") or []), 1
+            if not items:
+                return f'You looked for a news item about "{topic}" in their press sources, but none of the loaded headlines mentions it. Tell them.' + TELL
+        index = len(items) - 1 if nth == -1 else nth - 1
+        if not 0 <= index < len(items):
+            return f"They asked for news item number {nth}, but there are only {len(items)}. Tell them, and nothing was opened." + TELL
+        item = items[index]
+        if not item.get("link"):
+            return f'The news item "{item.get("title")}" has no web address in its feed, so it could not be opened. Tell them.' + TELL
+        shown = await self._orch.local("POST", "browser", json={"url": item["link"]})
+        if shown is None:
+            return UNREACHABLE
+        await self._orch.local("POST", "press/opened", json={"link": item["link"], "source": str(item.get("source") or "")})
+        return (
+            f'You just opened this news item in the browser inside OSone; it is on their screen now: "{item.get("title")}" '
+            f"({item.get('source')}). Say so in a few words." + TELL
+        )
 
     async def _run(self, intent: Intent, now: datetime | None) -> str | None:
         now = now or datetime.now().astimezone()
@@ -396,6 +535,28 @@ class LocalApps:
                 if started is None or not started.get("ok"):
                     return None  # no such program: an ordinary sentence after all, One answers it herself
                 return f'You just started the program on their computer: {started.get("message", intent.arg)} Confirm in a few words.' + TELL
+            case "press":
+                data = await self._orch.local("GET", "press")
+                if data is None:
+                    return UNREACHABLE
+                note, self._last_press = press_note(data)
+                return note
+            case "press_source":
+                data = await self._orch.local("GET", "press/source", params={"q": intent.arg})
+                if data is None or not data.get("ok"):
+                    return None  # no such source: an ordinary question after all, One answers it herself
+                note, self._last_press = press_source_note(data)
+                return note
+            case "press_topic":
+                await self._orch.local("GET", "press")  # makes sure the sources are loaded
+                data = await self._orch.local("GET", "press/search", params={"q": _LEAD_ARTICLE.sub("", intent.arg)})
+                if data is None:
+                    return UNREACHABLE
+                note, order = press_topic_note(intent.arg, data)
+                self._last_press = order or self._last_press
+                return note
+            case "press_open":
+                return await self._open_press(intent.arg)
             case "calendar":
                 data = await self._orch.local("GET", "calendar", params={"days": 2 if intent.arg != "week" else 7})
                 return calendar_note(data, intent.arg, now) if data is not None else UNREACHABLE

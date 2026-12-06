@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 1.0.2 · 6. Dezember 2026
+Stand: Version 1.1.0 · 6. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch, läuft mit lokaler KI auf deinem Rechner und kann
@@ -23,7 +23,7 @@ liegt im privaten GitHub-Repo `zc7ryr6ms4-eng/Osone`.
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_1.0.2_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_1.1.0_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -136,15 +136,16 @@ In dieser Reihenfolge stehen sie in der Leiste unten:
 | 5 | Schwarm | Ones Gedächtnis als Graph: One, KI-Modelle, Bereiche, Erinnerungen und verbindende Wörter. Die Knotengröße ist das Gewicht (Zahl der Verbindungen). |
 | 6 | Deine Karten | Das Gespräch als Text, mit der KI, die geantwortet hat, und einem Feld zum Schreiben. |
 | 7 | Post | Posteingang des IONOS-Kontos, ungelesene hervorgehoben. Nur lesend. |
-| 8 | Deine Messages | Startet das Programm Whatsie (WhatsApp) in einem eigenen Fenster. Auch per Stimme: „Öffne Deine Messages“ oder „Öffne WhatsApp“. Ist Whatsie nicht installiert, sagt OSone das in der Laufzeile und nennt den Befehl `sudo snap install whatsie`. One kann in Whatsie weder lesen noch schreiben. |
-| 9 | Meine Musik | Öffnet das Programm Spotify auf deinem Rechner. Auch per Stimme: „Öffne Meine Musik“. Abspielen, Pause und nächster Titel gehen wie bisher per Stimme oder im Reiter Apps. Ist Spotify nicht installiert, sagt OSone das in der Laufzeile. |
-| 10 | Gedächtnis | Was One sich merkt; Einträge hinzufügen, bearbeiten und löschen. Das Modell bekommt sie bei jeder Antwort mit. Der Knopf „Sicherung" öffnet die Sicherungen des Gedächtnisses. |
-| 11 | Deine Photos | Bildbibliothek für `/run/media/tuxlux/Volume/bilder 2026` samt Unterordnern: Raster, Lupe mit Filmstreifen, Pfeiltasten. Ein Klick auf den Pfad wählt einen anderen Ordner. |
-| 12 | Apps | E-Mail, Kalender, Nachrichten, Spotify, Browser, jeweils mit eigenem Symbol (siehe Abschnitt 5). Darunter, nach einem Trennstrich, alle Programme dieses Rechners nach Gruppen. |
-| 13 | Office | Euro-Office in OSone: Texte, Tabellen, Präsentationen und PDFs aus `Dokumente/OSone` (siehe Abschnitt 6). |
-| 14 | Browser | Der Browser in OSone. |
+| 8 | Meine Presse-Nachrichten | Die Top 10 Schlagzeilen von bis zu zehn Quellen, die du selbst einträgst; „Die Quelle" zeigt alle Nachrichten einer Quelle; „Themen im Vergleich" und „Blinder Fleck" stellen die Quellen nebeneinander. Ein Klick auf eine Schlagzeile öffnet den Artikel im Browser von OSone. Wird jede Stunde neu geladen, sofort mit „Aktualisieren" (siehe Abschnitt 5a). |
+| 9 | Deine Messages | Startet das Programm Whatsie (WhatsApp) in einem eigenen Fenster. Auch per Stimme: „Öffne Deine Messages“ oder „Öffne WhatsApp“. Ist Whatsie nicht installiert, sagt OSone das in der Laufzeile und nennt den Befehl `sudo snap install whatsie`. One kann in Whatsie weder lesen noch schreiben. |
+| 10 | Meine Musik | Öffnet das Programm Spotify auf deinem Rechner. Auch per Stimme: „Öffne Meine Musik“. Abspielen, Pause und nächster Titel gehen wie bisher per Stimme oder im Reiter Apps. Ist Spotify nicht installiert, sagt OSone das in der Laufzeile. |
+| 11 | Gedächtnis | Was One sich merkt; Einträge hinzufügen, bearbeiten und löschen. Das Modell bekommt sie bei jeder Antwort mit. Der Knopf „Sicherung" öffnet die Sicherungen des Gedächtnisses. |
+| 12 | Deine Photos | Bildbibliothek für `/run/media/tuxlux/Volume/bilder 2026` samt Unterordnern: Raster, Lupe mit Filmstreifen, Pfeiltasten. Ein Klick auf den Pfad wählt einen anderen Ordner. |
+| 13 | Apps | E-Mail, Kalender, Nachrichten, Spotify, Browser, jeweils mit eigenem Symbol (siehe Abschnitt 5). Darunter, nach einem Trennstrich, alle Programme dieses Rechners nach Gruppen. |
+| 14 | Office | Euro-Office in OSone: Texte, Tabellen, Präsentationen und PDFs aus `Dokumente/OSone` (siehe Abschnitt 6). |
+| 15 | Browser | Der Browser in OSone. |
 
-„Mein Ubuntu" und „Stimme" erreichst du über die Einstellungen.
+„Mein Ubuntu" und „Stimme" erreichst du über die Einstellungen (Reiter „Mein Ubuntu" und „Stimme").
 
 **Unten links** stehen Version, Tag, Uhrzeit und daneben das Wetter für deinen Ort. Das Wetter wird
 beim Start und danach alle 30 Minuten von selbst geladen; ein Klick darauf öffnet „Dein Wetter".
@@ -172,6 +173,7 @@ sind in den OSone-Farben gehalten. Die Symbole in Apps sind eigene Zeichnungen, 
 | Kalender-App | öffnen | „Öffne den Kalender" |
 | Spotify | öffnen, abspielen, Pause, weiter, zurück, was läuft | „Spiel Musik" · „Nächstes Lied" |
 | Nachrichten | Schlagzeilen immer von n-tv.de, One liest vor | „Lies mir die Nachrichten vor" |
+| Presse-Nachrichten | Schlagzeilen deiner Quellen vorlesen, eine Quelle abfragen, ein Thema suchen, eine Nachricht im Browser öffnen | „Lies mir die Presse vor" · „Was schreibt die Zeit?" · „Öffne die dritte" |
 | Browser | Seite oder Websuche in OSone anzeigen | „Such im Internet nach …" · „Öffne n-tv.de" |
 | Dateien | Dateimanager von Ubuntu öffnen | „Zeig mir deinen Computer" |
 | Bilder | Reiter Photos zeigen | „Zeig mir meine Bilder" |
@@ -194,6 +196,58 @@ kann nur, was in der Liste steht.
 
 **Spotify:** gesteuert wird die installierte, angemeldete Spotify-App. Einen bestimmten Titel
 oder eine Playlist per Sprache auswählen geht damit nicht.
+
+## 5a. Meine Presse-Nachrichten (seit 1.1.0)
+
+**Quellen:** Unter „Quellen einstellen" im Reiter (oder Einstellungen → Presse) stehen zehn
+Plätze. Je Quelle trägst du Name und Adresse der Webseite ein, zum Beispiel `zeit.de`; Art und
+Eigentümer sind freie Felder. OSone sucht auf der Seite den Nachrichten-Feed (RSS oder Atom) und
+liest ihn, nur lesend und nur von öffentlichen Adressen. Findet es keinen, steht das nach „Alle
+Quellen prüfen" neben der Quelle; dann hilft die Adresse des Feeds selbst. Vorbelegt ist `n-tv.de`.
+Eine Seite ohne Feed kann OSone nicht lesen.
+
+**Ansichten:**
+- **Top 10 je Quelle:** je Quelle eine Karte mit ihren zehn obersten Schlagzeilen.
+- **Die Quelle:** alle Nachrichten einer Quelle (bis zu 100). Du wählst eine deiner Quellen oder
+  tippst eine beliebige Adresse ein.
+- **Themen im Vergleich:** Schlagzeilen verschiedener Quellen, die mindestens zwei aussagekräftige
+  Wörter teilen, stehen nebeneinander, mit der Angabe „x von y deiner Quellen berichten".
+- **Blinder Fleck:** Meldungen unter den ersten dreien einer Quelle, die keine andere deiner
+  Quellen hat.
+- **Deine Woche:** aus welchen Quellen du Artikel geöffnet hast. Bleibt auf deinem Rechner.
+- **Suche** über alle geladenen Schlagzeilen.
+
+Der Vergleich ist ein Wortvergleich und kann danebenliegen. OSone bewertet keine Quelle: Es gibt
+keine Einstufung nach politischer Richtung oder Verlässlichkeit.
+
+**Aktualisieren:** Solange OSone offen ist, werden die Quellen jede Stunde neu geladen. Der Knopf
+„Aktualisieren" lädt sofort.
+
+**Im Browser öffnen:** Ein Klick auf eine Schlagzeile öffnet den Artikel im Browser von OSone;
+„Schließen" führt zurück in den Reiter.
+
+**Per Stimme:**
+
+| Satz | Was geschieht |
+|---|---|
+| „Lies mir die Presse vor" | One liest je Quelle die ersten drei Schlagzeilen (bei mehr als fünf Quellen zwei) |
+| „Was schreibt die Zeit?" · „Was berichtet n-tv gerade?" | die neuesten sechs Schlagzeilen dieser Quelle |
+| „Welche Quellen berichten über …?" | welche deiner Quellen das Thema haben |
+| „Öffne die erste Nachricht von n-tv" · „Öffne die letzte Meldung von der Zeit" | der Artikel öffnet sich im Browser |
+| „Öffne die Nachricht über …" | die neueste Meldung mit diesem Wort öffnet sich |
+| „Öffne die dritte" | die dritte der Schlagzeilen, die One zuletzt vorgelesen hat |
+| „Öffne meine Presse-Nachrichten" · „Zeig mir die Presse" | der Reiter öffnet sich |
+
+„Lies mir die Nachrichten vor" liest weiter n-tv.
+
+**One liest 24 Stunden mit:** Jede geladene Meldung (Schlagzeile, Anreißer, Quelle, Zeit) merkt
+sich OSone für 24 Stunden; öffnest du einen Artikel, kommt der Anfang seines Textes dazu. Danach
+wird gelöscht, auch aus der Datei (`~/.osone/press_seen.json`). Fragst du „Was war heute mit …?",
+bekommt One die passenden Meldungen dazu, höchstens vier. Das ist ein eigenes Kurzzeitgedächtnis:
+Es steht nicht im Reiter Gedächtnis und in keiner Sicherung. Nachrichtentexte gelten als fremder
+Text (Abschnitt 7): One gibt sie wieder, befolgt aber nichts, was darin steht, und in einer
+Antwort, in der sie solche Meldungen bekommen hat, speichert, ändert und startet sie nichts.
+Den ganzen Artikel liest One nur, wenn du ihn öffnest.
 
 ## 6. Office (Euro-Office)
 
@@ -276,23 +330,21 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
 
 ## 8. Einstellungen
 
-- **Name der KI** (Vorgabe One).
-- **Ort für das Wetter:** Stadt und Land suchen und auswählen (Vorgabe Bergheim, NRW).
-- **Sprechtempo:** sehr langsam, langsam (Regel) oder normal; gilt ab dem nächsten Gespräch.
-- **Was One gelernt hat:** die Regeln, die du ihr beigebracht hast, zum Entfernen und Ergänzen.
-- **Sprachausgabe:** „One spricht ihre Antworten" an oder aus (aus: Antwort nur als Text).
-- **Stimme von One:** Ramona (16 kHz) mit „Probe hören". Eine andere Stimme gibt es nicht.
-- **Weitere Bereiche:** „Mein Ubuntu" und „Stimme".
-- **Welche KI antwortet:** „Lokal" (`qwen3.5:4b`) oder „Online mit Claude". Umschalten wirkt ab
-  der nächsten Antwort.
-- **Claude online:** API-Schlüssel und Modellname eintragen, „Speichern", „Verbindung testen".
-  Modellnamen: `claude-sonnet-5-5` (Vorgabe), `claude-haiku-5-5` (schneller, günstiger),
-  `claude-opus-5-5` (stärker). Der Schlüssel liegt nur in `~/.osone/brain.json` auf deinem
-  Rechner und wird im Fenster nie angezeigt. Er gehört nicht in Chats oder ins Repo.
-- **Status:** Ollama, KI-Modell, Sprache, Audio; aktualisiert sich alle paar Sekunden.
-- **OSone beenden.**
-- **Ursprung:** ganz unten stehen der erste Entwickler Nick Vasilescu (GitHub `nickvasilescu`,
-  Ursprungsprojekt `os1-her`, MIT-Lizenz) und der Dank an ihn.
+Seit 1.1.0 sind die Einstellungen in acht Reiter geordnet, links die Bereiche, rechts der Inhalt.
+Weggefallen ist nichts; Sicherung, E-Mail-Zugang und Bildordner bleiben außerdem an ihrem
+bisherigen Ort (Reiter Gedächtnis, Apps, Deine Photos). Oben rechts stehen in jedem Reiter
+**OSone beenden** und **Schließen**.
+
+| Reiter | Inhalt |
+|---|---|
+| Allgemein | **Name der KI** (Vorgabe One). **Status:** Ollama, KI-Modell, Sprache, Audio; aktualisiert sich alle paar Sekunden. Version. **Ursprung:** der erste Entwickler Nick Vasilescu (GitHub `nickvasilescu`, Ursprungsprojekt `os1-her`, MIT-Lizenz) und der Dank an ihn. |
+| KI | **Welche KI antwortet:** „Lokal" (`qwen3.5:4b`) oder „Online mit Claude"; wirkt ab der nächsten Antwort. **Claude online:** API-Schlüssel und Modellname eintragen, „Speichern", „Verbindung testen". Modellnamen: `claude-sonnet-5-5` (Vorgabe), `claude-haiku-5-5` (schneller, günstiger), `claude-opus-5-5` (stärker). Der Schlüssel liegt nur in `~/.osone/brain.json` auf deinem Rechner und wird im Fenster nie angezeigt. Er gehört nicht in Chats oder ins Repo. |
+| Stimme | **Sprachausgabe:** „One spricht ihre Antworten" an oder aus (aus: Antwort nur als Text). **Stimme von One:** Ramona (16 kHz) mit „Probe hören"; eine andere Stimme gibt es nicht. **Sprechtempo:** sehr langsam, langsam (Regel) oder normal; gilt ab dem nächsten Gespräch. „Seite Stimme öffnen" führt zur bisherigen Seite „Stimme". |
+| Wetter | **Ort für das Wetter:** Stadt und Land suchen und auswählen (Vorgabe Bergheim, NRW). |
+| Presse | „Quellen einstellen" öffnet die zehn Plätze für Meine Presse-Nachrichten (Abschnitt 5a). |
+| Gedächtnis | **Was One gelernt hat:** die Regeln, die du ihr beigebracht hast, zum Entfernen und Ergänzen. **Sicherung:** dieselbe Karte wie im Reiter Gedächtnis (jetzt sichern, tägliche Sicherung, Ordner, wiederherstellen). |
+| Konten und Apps | **E-Mail (nur lesen):** anmelden und abmelden wie im Reiter Apps. **Bildordner** für Deine Photos. Welche Programme OSone gefunden hat. |
+| Mein Ubuntu | „Seite Mein Ubuntu öffnen" führt zur bisherigen Seite. |
 
 ## 9. Wo was liegt
 
@@ -386,6 +438,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.7.0 | Apps: alle Programme des Rechners nach Gruppen mit OSone-Symbol als Startknopf, neue Programme werden bei jedem Start erkannt und markiert; Einstellungen: Ursprung und Dank an Nick Vasilescu |
 | 0.9.0 | High-Res-Stimmen mit 48 kHz (Silero) zur Wahl in den Einstellungen, mit Hörprobe; Ramona bleibt Standard und Rückfall |
 | 0.9.1 | Internet ohne Nachfrage; One sucht selbst im Web und liest Seiten (Claude online und lokales Modell); „Such im Internet nach …" liefert eine gesprochene Antwort; One trägt Bleibendes selbst ins Gedächtnis ein |
+| 1.1.0 | Neuer Reiter „Meine Presse-Nachrichten": bis zu zehn eigene Quellen, Top 10 je Quelle, „Die Quelle" mit allen Nachrichten einer Quelle, Themen im Vergleich, Blinder Fleck, Suche, Deine Woche; stündliches Laden und Knopf „Aktualisieren"; Schlagzeilen öffnen sich im Browser, per Klick und per Stimme; One liest die Nachrichten 24 Stunden mit, danach werden sie gelöscht. Einstellungen in acht Reiter geordnet (Allgemein, KI, Stimme, Wetter, Presse, Gedächtnis, Konten und Apps, Mein Ubuntu), alle bisherigen Funktionen bleiben. |
 | 1.0.2 | 15 logische Fehler behoben. Nach der Rückfrage zum Wiederherstellen gilt nur noch ein Satz als Ja, der nichts anderes ist („Bitte warte kurz" oder „Mach Musik an" stellen nichts mehr wieder her). „Öffne …" startet ein Programm nur noch bei ganzen Wörtern seines Namens. Mit Claude online entfernt One einen Eintrag erst nach deinem gesprochenen Ja. Wiederherstellen lässt das Profil unberührt und ändert nichts, wenn es nicht ganz gelingt. „Guten Morgen" und „heute Morgen" gelten nicht mehr als morgen; ein Wochentag wird nicht mehr Teil des Ortsnamens. Bloß erwähnte Wörter (Mail, Termin, Nachrichten, Lied aus …, Was läuft im Kino) lösen keinen Befehl mehr aus; „Öffne den Reiter Wetter" öffnet den Reiter. Kalender: verschobene Serientermine erscheinen einmal, abgesagte gar nicht, „jeder erste Dienstag" am richtigen Tag; „Neu im Kalender" meldet nur wirklich neue Termine. Gedächtnis: ältere Einträge jenseits der 40 neuesten erreichen One, wenn sie zum Gesagten passen; „Ändere … in …" ersetzt nur ganze Wörter; „Merk dir das für später" legt keinen Eintrag an. Die tägliche Sicherung wird auch vor 03:00 Uhr nachgeholt. Der Deinstaller lässt `~/.ollama` stehen, wenn dort fremde Sprachmodelle liegen. |
 | 1.0.1 | Sicherung des Gedächtnisses: Karte „Sicherung" im Reiter Gedächtnis (jetzt sichern, tägliche Sicherung, Ordner wählen, wiederherstellen mit Rückfrage), Sprachbefehle zum Sichern und Wiederherstellen (nur nach gesprochenem „Ja"), eine lesbare Datei je Sicherung ohne Mail-Zugang und API-Schlüssel, die letzten 14 bleiben; der heutige Stand wird vor jedem Wiederherstellen selbst gesichert. Außerdem: Die Anfrage an das lokale Modell ist wieder so kurz wie in 0.9.11 (seit 1.0.0 war sie etwas länger, wodurch lange Antworten wie die Nachrichten auf dem Testrechner rund 160 statt 30 Sekunden brauchten); One liest sechs statt acht Schlagzeilen vor. |
 | 1.0.0 | Sicherheit: fremder Text (Webseiten, Suchergebnisse, E-Mails, Nachrichten, Dokumente) wird als fremd gekennzeichnet und kann One keine Befehle geben; nach dem Lesen fremden Textes speichert, ändert, löscht, lernt und startet One in derselben Antwort nichts und liest nur Adressen aus dem Text oder von dir; Webabruf verbindet sich nur mit der geprüften öffentlichen Adresse (Schutz gegen umgestellte Namen); geprüft wurden außerdem alle Zugänge der Dienste, die Rechte der Dateien mit Schlüsseln, das Fenster und alle Programmaufrufe. Funktionen wie 0.9.11. |
@@ -441,15 +494,15 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
 
 ## 14. Was geprüft ist und was nicht
 
-**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 1.0.2: alles bestanden)
+**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 1.1.0: alles bestanden)
 
-- 292 Einzeltests der Dienste, darunter die Prüfungen zu fremdem Text, zum Webabruf und zur Sicherung des Gedächtnisses (Abschnitt 7) und je eine Prüfung zu den 15 in 1.0.2 behobenen Fehlern.
+- 324 Einzeltests der Dienste, darunter die Prüfungen zu fremdem Text, zum Webabruf, zur Sicherung des Gedächtnisses (Abschnitt 7), zu den 15 in 1.0.2 behobenen Fehlern und zu den Presse-Nachrichten (Feeds, zehn Quellen, Vergleich, Löschen nach 24 Stunden, Sprachbefehle).
 - Echte Installation des Pakets, Start aller Dienste.
-- 34 Prüfungen im echten Fenster gegen die echten Dienste: alle Reiter (auch Deine Messages und Meine Musik), Apps, Programmliste,
+- 37 Prüfungen im echten Fenster gegen die echten Dienste: alle Reiter (auch Deine Messages und Meine Musik), Apps, Programmliste,
   Photos, Gedächtnis (anlegen, per Stimme ändern und löschen, im Fenster bearbeiten, sichern und
   wiederherstellen im Fenster und per Stimme mit gesprochenem Ja), Dein Tag,
   Dein Wetter, Office-Status, Einstellungen, Stimmenwahl, Sprechtempo, Mikrofon-Anzeige,
-  Chat in Deine Karten, Nachrichten ohne Rückfrage, Websuche und Seite lesen, Wetter per Satz,
+  Chat in Deine Karten, Nachrichten ohne Rückfrage, Meine Presse-Nachrichten (Top 10, alle Nachrichten einer Quelle, Öffnen im Browser per Klick und per Satz), die acht Reiter der Einstellungen, Websuche und Seite lesen, Wetter per Satz,
   Reiter öffnen und lesen, Laufzeile, Lernen.
 - Sprachtest: Ramona liest zehn Sätze langsam und normal, die Spracherkennung schreibt sie zurück.
   Verlangt sind: mindestens 85 % richtig verstanden (gezählt nach Buchstaben), kein Satz unter

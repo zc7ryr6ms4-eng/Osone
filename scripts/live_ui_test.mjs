@@ -89,6 +89,11 @@ try {
       fail(`${what}: ${String(e).split("\n")[0].slice(0, 220)}`);
     }
   };
+  // Einstellungen has tabs since 1.1.0: every area is one click away.
+  const settingsTab = async (name) => {
+    await page.locator(".osone-settings-tabs button", { has: page.locator("b", { hasText: new RegExp(`^${name}$`) }) }).click();
+    await page.waitForTimeout(300);
+  };
   const within = (card) => page.locator(".osone-app-card", { has: page.locator("header strong", { hasText: new RegExp(`^${card}$`) }) });
 
   await go("Apps");
@@ -218,8 +223,78 @@ try {
     await page.locator(".osone-settings-row .osone-settings-dot.ok").first().waitFor({ timeout: 10_000 });
     await page.locator(".osone-settings").getByRole("button", { name: "Schließen" }).click();
   });
+  await check("Einstellungen: eight tabs, and what stood there before is in one of them", async () => {
+    await page.getByRole("button", { name: "Einstellungen" }).click();
+    const panel = page.locator(".osone-settings");
+    const names = await panel.locator(".osone-settings-tabs button b").allTextContents();
+    if (names.join("|") !== "Allgemein|KI|Stimme|Wetter|Presse|Gedächtnis|Konten und Apps|Mein Ubuntu") throw new Error(`tabs are ${names.join("|")}`);
+    await panel.getByLabel("Name der KI").waitFor({ timeout: 5000 });
+    await panel.getByText("Ursprung").first().waitFor({ timeout: 5000 });
+    await panel.getByRole("button", { name: "OSone beenden" }).waitFor({ timeout: 5000 });
+    await settingsTab("KI");
+    await panel.getByText("Welche KI antwortet?").waitFor({ timeout: 8000 });
+    await panel.getByLabel("API-Schlüssel").waitFor({ timeout: 5000 });
+    await panel.getByRole("button", { name: "Verbindung testen" }).waitFor({ timeout: 5000 });
+    await settingsTab("Stimme");
+    await panel.getByText("Stimme von One").waitFor({ timeout: 8000 });
+    await panel.locator("#osone-pace").waitFor({ timeout: 5000 });
+    await panel.getByRole("button", { name: "Seite Stimme öffnen" }).waitFor({ timeout: 5000 });
+    await settingsTab("Wetter");
+    await panel.getByText("Ort für das Wetter").waitFor({ timeout: 5000 });
+    await settingsTab("Gedächtnis");
+    await panel.getByText("Was One gelernt hat").waitFor({ timeout: 8000 });
+    await panel.locator(".osone-backup").getByRole("button", { name: "Jetzt sichern" }).waitFor({ timeout: 8000 });
+    await settingsTab("Konten und Apps");
+    await panel.getByText("E-Mail (nur lesen)").waitFor({ timeout: 8000 });
+    await panel.getByLabel("Bildordner").waitFor({ timeout: 5000 });
+    await settingsTab("Mein Ubuntu");
+    await panel.getByRole("button", { name: "Seite Mein Ubuntu öffnen" }).waitFor({ timeout: 5000 });
+    await settingsTab("Presse");
+    await panel.getByRole("button", { name: "Quellen einstellen" }).click();
+    const rows = page.locator(".osone-press-settings .osone-press-row:not(.head)");
+    await rows.first().waitFor({ timeout: 10_000 });
+    if ((await rows.count()) !== 10) throw new Error(`expected ten places for sources, saw ${await rows.count()}`);
+    if ((await rows.first().getByLabel("Adresse der Quelle 1").inputValue()) !== "n-tv.de") throw new Error("the first source is not n-tv.de");
+    if (await page.locator(".osone-settings").count()) throw new Error("Einstellungen did not close");
+    await go("Reden");
+  });
+  await check("Presse: the top ten of a source, all its news, and a headline opens in the browser", async () => {
+    await go("Meine Presse-Nachrichten");
+    const card = page.locator('.osone-press-card[data-source="n-tv.de"]');
+    await card.waitFor({ timeout: 30_000 });
+    let loaded = false;
+    for (let attempt = 1; attempt <= 3 && !loaded; attempt++) {
+      loaded = await card.locator(".osone-press-list li").first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
+      if (!loaded) await page.getByRole("button", { name: "Aktualisieren" }).click();
+    }
+    if (!loaded) {
+      console.log("   NOTE: n-tv.de did not answer from this test machine; the card says:", ((await card.textContent()) ?? "").slice(0, 160));
+      await go("Reden");
+      return;
+    }
+    const top = await card.locator(".osone-press-list li").count();
+    if (top < 1 || top > 10) throw new Error(`expected up to ten headlines, saw ${top}`);
+    const first = ((await card.locator(".osone-press-link").first().textContent()) ?? "").trim();
+    console.log(`   n-tv.de: ${top} headlines, first: ${first.slice(0, 80)}`);
+    // One reads along: the headline is known to the services (for 24 hours).
+    const view = await (await api("GET", "/osone/local/press")).json();
+    if (view.keep_hours !== 24 || view.refresh_minutes !== 60 || view.kept < top) throw new Error(`kept ${view.kept}, keep_hours ${view.keep_hours}, refresh ${view.refresh_minutes}`);
+    // All news of the source.
+    await card.locator(".osone-press-more").click();
+    await page.locator(".osone-press-articles li").first().waitFor({ timeout: 30_000 });
+    const all = await page.locator(".osone-press-articles li").count();
+    if (all < top) throw new Error(`"Die Quelle" shows ${all} news, fewer than the top ${top}`);
+    // A click on a headline opens the article in the browser inside OSone.
+    await page.locator(".osone-press-articles .osone-press-link").first().click();
+    await page.locator(".osone-browser").waitFor({ timeout: 8000 });
+    const address = await page.locator(".osone-browser").getByLabel("Adresse").inputValue();
+    if (!/^https?:\/\//.test(address)) throw new Error(`the browser shows ${address}`);
+    await page.locator(".osone-browser").getByRole("button", { name: "Schließen" }).click();
+    await page.locator(".osone-press").waitFor({ timeout: 5000 }); // the press tab is still there
+    await go("Reden");
+  });
   await check("Tab bar: the order asked for, without Mein Ubuntu and Stimme", async () => {
-    const want = "Reden|Start|Dein Tag|Dein Wetter|Schwarm|Deine Karten|Post|Deine Messages|Meine Musik|Gedächtnis|Deine Photos|Apps|Office|Browser";
+    const want = "Reden|Start|Dein Tag|Dein Wetter|Schwarm|Deine Karten|Post|Meine Presse-Nachrichten|Deine Messages|Meine Musik|Gedächtnis|Deine Photos|Apps|Office|Browser";
     const got = (await page.locator("nav.osone-dock button").allTextContents()).join("|");
     if (got !== want) throw new Error(`order is ${got}`);
   });
@@ -250,6 +325,7 @@ try {
   await check("Einstellungen: place for the weather, Mein Ubuntu and Stimme are there", async () => {
     await page.getByRole("button", { name: "Einstellungen" }).click();
     const panel = page.locator(".osone-settings");
+    await settingsTab("Wetter");
     await panel.getByText("Ort für das Wetter").waitFor({ timeout: 8000 });
     await panel.getByPlaceholder("Stadt").fill("Köln");
     await panel.getByRole("button", { name: "Ort suchen" }).click();
@@ -262,17 +338,20 @@ try {
       if (!(await panel.getByText(/nicht erreichbar|Nichts gefunden/).count())) throw new Error("no result and no message");
       console.log("   NOTE: the place search (Open-Meteo) did not answer from this test machine.");
     }
-    await panel.getByRole("button", { name: "Stimme", exact: true }).click();
+    await settingsTab("Stimme");
+    await panel.getByRole("button", { name: "Seite Stimme öffnen" }).click();
     await page.waitForTimeout(1200);
     if ((await page.locator("main").getAttribute("data-surface")) !== "voice_picker") throw new Error("Stimme did not open");
     await page.getByRole("button", { name: "Einstellungen" }).click();
-    await page.locator(".osone-settings").getByRole("button", { name: "Mein Ubuntu", exact: true }).click();
+    await settingsTab("Mein Ubuntu");
+    await page.locator(".osone-settings").getByRole("button", { name: "Seite Mein Ubuntu öffnen" }).click();
     await page.waitForTimeout(1200);
     if ((await page.locator("main").getAttribute("data-surface")) !== "your_computer") throw new Error("Mein Ubuntu did not open");
     await go("Reden");
   });
   await check("Einstellungen: Ramona is the only voice and speech output can be switched", async () => {
     await page.getByRole("button", { name: "Einstellungen" }).click();
+    await settingsTab("Stimme");
     const voices = page.locator(".osone-settings .osone-voices");
     await voices.getByText("Stimme von One").waitFor({ timeout: 8000 });
     // Speech output is on unless switched off, and the switch is kept.
@@ -444,6 +523,16 @@ try {
     if (!service.ok) return console.log("   NOTE: the weather service did not answer on this test machine");
     if (typeof service.now.temperature !== "number" || service.days.length < 3) throw new Error("the weather has no values");
   });
+  await check("Presse by voice: One opens the first news item of a source in the browser", async () => {
+    const source = await (await api("GET", "/osone/local/press/source?q=n-tv")).json();
+    if (!source.ok || !source.items.length) return console.log("   NOTE: n-tv.de did not answer on this test machine:", source.message);
+    const answer = await tell("Öffne die erste Nachricht von n-tv");
+    await page.locator(".osone-browser").waitFor({ timeout: 30_000 });
+    const address = await page.locator(".osone-browser").getByLabel("Adresse").inputValue();
+    if (new URL(address).hostname !== new URL(source.items[0].link).hostname) throw new Error(`the browser shows ${address}, the first news item is ${source.items[0].link}`);
+    console.log("   One:", (await answer()).slice(0, 160));
+    await page.locator(".osone-browser").getByRole("button", { name: "Schließen" }).click();
+  });
   await check("The running line at the top shows what One does", async () => {
     const line = page.locator(".osone-activity");
     await line.waitFor({ timeout: 5000 });
@@ -534,6 +623,7 @@ try {
   });
   await check("Einstellungen: the reading pace is slow by rule and can be changed; lessons are listed", async () => {
     if (!(await page.locator(".osone-settings").count())) await page.getByRole("button", { name: "Einstellungen" }).click();
+    await settingsTab("Stimme");
     const pace = page.locator("#osone-pace");
     await pace.waitFor({ timeout: 8000 });
     if ((await pace.inputValue()) !== "slow") throw new Error(`pace is ${await pace.inputValue()}`);
@@ -541,6 +631,7 @@ try {
     await until("the pace was not stored", async () => (await (await api("GET", "/osone/local/voice")).json()).chosen.pace === "very_slow");
     await pace.selectOption("slow");
     await until("the pace was not set back", async () => (await (await api("GET", "/osone/local/voice")).json()).chosen.pace === "slow");
+    await settingsTab("Gedächtnis");
     await page.locator(".osone-lessons").getByText(/zwei Sätzen/).waitFor({ timeout: 8000 });
     await page.locator(".osone-settings").getByRole("button", { name: "Schließen" }).click();
   });

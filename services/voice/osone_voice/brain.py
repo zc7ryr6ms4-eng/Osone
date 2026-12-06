@@ -56,14 +56,14 @@ _LOOKUPS: list[tuple[str, str, dict[str, str]]] = [
     ),
     (
         "read_tab",
-        "Read what one tab of the OSone window holds: tag (their calendar), wetter, post (their e-mail inbox), "
+        "Read what one tab of the OSone window holds: tag (their calendar), wetter, post (their e-mail inbox), presse (headlines of their news sources), "
         "gedaechtnis (your memory), photos, apps (the programs on this computer), office (their documents).",
-        {"tab": "One of: tag, wetter, post, gedaechtnis, photos, apps, office."},
+        {"tab": "One of: tag, wetter, post, presse, gedaechtnis, photos, apps, office."},
     ),
     (
         "open_tab",
         "Show one tab of the OSone window on their screen.",
-        {"tab": "One of: reden, start, tag, wetter, schwarm, karten, post, messages, musik, gedaechtnis, photos, apps, office, browser."},
+        {"tab": "One of: reden, start, tag, wetter, schwarm, karten, post, presse, messages, musik, gedaechtnis, photos, apps, office, browser."},
     ),
     (
         "start_program",
