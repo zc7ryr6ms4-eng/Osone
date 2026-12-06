@@ -37,7 +37,7 @@ from .brain_settings import BrainSettingsStore, public_view, check_claude
 from .bus import StateHub
 from .cards import CanvasPayload, validate_cards
 from .composio_client import ComposioClient
-from . import backup, local_apps, office, voice_quality, weather, web
+from . import backup, local_apps, office, press, voice_quality, weather, web
 from .director import MEMORY_THRESHOLD, JevDirector
 from .pills import match_pill
 from .store import CONNECTOR_POLICIES, DEFAULT_PROFILE, MEMORY_CATEGORIES, OsoneStore
@@ -336,6 +336,83 @@ async def local_news(limit: int = 8) -> dict[str, Any]:
         return await asyncio.to_thread(local_apps.fetch_news, limit)
 
 
+# ---- Meine Presse-Nachrichten: up to ten sources, their top ten, and what One read along for 24 hours
+
+press_desk = press.Press(STATE_DIR)
+
+
+class PressSources(BaseModel):
+    sources: list[dict[str, Any]] = Field(max_length=40)
+
+
+class PressOpened(BaseModel):
+    link: str = Field(max_length=600)
+    source: str = Field(default="", max_length=80)
+
+
+@app.get("/osone/local/press", dependencies=authed)
+async def local_press(refresh: bool = False) -> dict[str, Any]:
+    """The top ten of every source, topics several sources report on, and headlines only one has.
+    Loaded anew when an hour has passed, or at once with `refresh=1` (the "Aktualisieren" button). Goes online."""
+    async with going_online():
+        return await asyncio.to_thread(press_desk.refresh, refresh)
+
+
+@app.get("/osone/local/press/sources", dependencies=authed)
+def local_press_sources() -> dict[str, Any]:
+    return {"ok": True, "max": press.MAX_SOURCES, "sources": press_desk.store.sources()}
+
+
+@app.put("/osone/local/press/sources", dependencies=authed)
+async def local_press_sources_save(req: PressSources) -> dict[str, Any]:
+    try:
+        saved = await asyncio.to_thread(press_desk.store.save, req.sources)
+    except press.PressError as exc:  # the window shows the reason
+        return {"ok": False, "message": str(exc), "max": press.MAX_SOURCES, "sources": press_desk.store.sources()}
+    return {"ok": True, "max": press.MAX_SOURCES, "sources": saved}
+
+
+@app.post("/osone/local/press/check", dependencies=authed)
+async def local_press_check() -> dict[str, Any]:
+    """Try every source once: is a news feed found there? Goes online."""
+    async with going_online():
+        return {"ok": True, "results": await asyncio.to_thread(press_desk.check)}
+
+
+@app.get("/osone/local/press/source", dependencies=authed)
+async def local_press_source(q: str, refresh: bool = False) -> dict[str, Any]:
+    """"Die Quelle": all news of one source, one of the person's or any web address. Goes online."""
+    async with going_online():
+        return await asyncio.to_thread(press_desk.one_source, q.strip()[:300], refresh)
+
+
+@app.get("/osone/local/press/search", dependencies=authed)
+async def local_press_search(q: str) -> dict[str, Any]:
+    return await asyncio.to_thread(press_desk.search, q[:200])
+
+
+@app.get("/osone/local/press/recall", dependencies=authed)
+async def local_press_recall(q: str, limit: int = 5) -> dict[str, Any]:
+    """What One read along in the last 24 hours that fits a sentence. Nothing goes online."""
+    return {"ok": True, "keep_hours": press.KEEP_SECONDS // 3600, "items": await asyncio.to_thread(press_desk.seen.recall, q[:400], limit)}
+
+
+@app.post("/osone/local/press/opened", dependencies=authed)
+async def local_press_opened(req: PressOpened) -> dict[str, Any]:
+    """An article was opened in the browser: counted for "Deine Woche", and its beginning is read along."""
+    async with going_online():
+        kept = await asyncio.to_thread(press_desk.opened, req.link, req.source)
+    return {"ok": True, "excerpt_kept": kept}
+
+
+async def press_refresh_now() -> dict[str, Any]:
+    """The hourly loading of the press sources while OSone is open; also deletes what is older than 24 hours."""
+    async with going_online():
+        got = await asyncio.to_thread(press_desk.refresh, False)
+    await hub.broadcast({"type": "press", "loaded_at": got.get("loaded_at")})
+    return {"ok": True}
+
+
 @app.post("/osone/local/spotify", dependencies=authed)
 async def local_spotify() -> dict[str, Any]:
     return await asyncio.to_thread(local_apps.open_spotify)
@@ -432,6 +509,7 @@ async def _start_regular_checks() -> None:
         asyncio.create_task(_every(local_apps.MAIL_CHECK_MINUTES * 60, 60, check_mail_now)),
         asyncio.create_task(_every(local_apps.CALENDAR_CHECK_HOURS * 3600, 20, check_calendar_now)),
         asyncio.create_task(_every(600, 45, daily_backup_now)),
+        asyncio.create_task(_every(press.REFRESH_SECONDS, 90, press_refresh_now)),
     ]
 
 
@@ -750,6 +828,7 @@ TABS: dict[str, tuple[str, str]] = {
     "schwarm": ("surface", "swarm"),
     "karten": ("surface", "made_just_now"),
     "post": ("surface", "inbox_cascade"),
+    "presse": ("extra", "press"),
     "messages": ("program", "whatsie"),
     "musik": ("music", "spotify"),
     "gedaechtnis": ("surface", "memory"),
@@ -760,7 +839,7 @@ TABS: dict[str, tuple[str, str]] = {
 }
 TAB_LABELS = {
     "reden": "Reden", "start": "Start", "tag": "Dein Tag", "wetter": "Dein Wetter", "schwarm": "Schwarm",
-    "karten": "Deine Karten", "post": "Post", "messages": "Deine Messages", "musik": "Meine Musik", "gedaechtnis": "Gedächtnis", "photos": "Deine Photos", "apps": "Apps",
+    "karten": "Deine Karten", "post": "Post", "presse": "Meine Presse-Nachrichten", "messages": "Deine Messages", "musik": "Meine Musik", "gedaechtnis": "Gedächtnis", "photos": "Deine Photos", "apps": "Apps",
     "office": "Office", "browser": "Browser",
 }  # fmt: skip
 _TAB_ALIASES = {
@@ -770,6 +849,8 @@ _TAB_ALIASES = {
     "deine photos": "photos", "fotos": "photos", "bilder": "photos", "deine fotos": "photos", "programme": "apps",
     "dokumente": "office", "euro-office": "office", "internet": "browser", "gespräch": "reden", "home": "start",
     "swarm": "schwarm", "deine messages": "messages", "whatsapp": "messages", "whatsie": "messages", "messenger": "messages",
+    "meine presse-nachrichten": "presse", "presse-nachrichten": "presse", "meine presse nachrichten": "presse", "presse nachrichten": "presse",
+    "pressenachrichten": "presse", "meine pressenachrichten": "presse", "presseschau": "presse", "press": "presse",
     "meine musik": "musik", "deine musik": "musik", "music": "musik", "spotify": "musik",
 }  # fmt: skip
 
@@ -856,6 +937,16 @@ async def tab_text(key: str) -> str:
             return f"Post: {box.get('message', 'the mailbox could not be read')}"
         lines = [f"- {'UNREAD ' if m.get('unread') else ''}{_day_label(m.get('date', ''))} from {m.get('from')}: {m.get('subject')}" for m in box.get("items") or []]
         return f"Post (read-only), unread: {box.get('unread', 0)}. Newest first:\n" + ("\n".join(lines) or "empty")
+    if key == "presse":
+        async with going_online():
+            view = await asyncio.to_thread(press_desk.refresh, False)
+        lines = []
+        for s in view["sources"]:
+            if not s["ok"]:
+                lines.append(f"- {s['name']}: could not be loaded ({s['message']})")
+                continue
+            lines.append(f"- {s['name']}: " + " | ".join(i["title"][:110] for i in s["items"][:4]))
+        return "Meine Presse-Nachrichten, the newest headlines of their sources:\n" + ("\n".join(lines) or "no source is set up yet (Einstellungen in the tab)")
     if key in ("gedaechtnis", "schwarm"):
         items = store.list_memories()
         lines = [f"- [{m.get('category')}] {m.get('summary')}" for m in items[:60]]

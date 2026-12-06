@@ -160,7 +160,7 @@ export function RememberedShimmerBadge({ shimmer }: { shimmer: RememberedShimmer
 
 type DockEntry =
   | { label: string; surface: ActiveSurface }
-  | { label: string; extra: "day" | "weather" | "office" | "browser" }
+  | { label: string; extra: "day" | "weather" | "office" | "browser" | "press" }
   | { label: string; program: "messages" | "musik" };
 
 /** The tab bar, in the order the user asked for. "Mein Ubuntu" and "Stimme" are reached from Einstellungen. */
@@ -172,6 +172,7 @@ const DOCK: DockEntry[] = [
   { label: "Schwarm", surface: "swarm" },
   { label: "Deine Karten", surface: "made_just_now" },
   { label: "Post", surface: "inbox_cascade" },
+  { label: "Meine Presse-Nachrichten", extra: "press" },
   { label: "Deine Messages", program: "messages" },
   { label: "Meine Musik", program: "musik" },
   { label: "Gedächtnis", surface: "memory" },
@@ -193,6 +194,8 @@ export function AmbientDock({
   onOffice,
   weatherOpen = false,
   onWeather,
+  pressOpen = false,
+  onPress,
   onProgram,
 }: {
   active: ActiveSurface;
@@ -205,6 +208,8 @@ export function AmbientDock({
   onOffice?: () => void;
   weatherOpen?: boolean;
   onWeather?: () => void;
+  pressOpen?: boolean;
+  onPress?: () => void;
   onProgram?: (tab: "messages" | "musik") => void;
 }) {
   const extras = {
@@ -212,8 +217,9 @@ export function AmbientDock({
     weather: { open: weatherOpen, toggle: onWeather },
     office: { open: officeOpen, toggle: onOffice },
     browser: { open: browserOpen, toggle: onBrowser },
+    press: { open: pressOpen, toggle: onPress },
   };
-  const anyExtra = dayOpen || weatherOpen || officeOpen || browserOpen;
+  const anyExtra = dayOpen || weatherOpen || officeOpen || browserOpen || pressOpen;
   return (
     <nav className="osone-dock" aria-label="OSone-Oberflächen">
       {DOCK.map((entry) => {

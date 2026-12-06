@@ -265,3 +265,29 @@ def test_memory_backup_by_button_with_restore_and_reasons_in_words(app_module, c
     monkeypatch.setattr(app_module.backup_store, "due", lambda: True)
     assert asyncio.run(app_module.daily_backup_now()) == {"ok": True, "made": True}
     assert client.get("/osone/local/backup").json()["last"]["kind_label"] == "automatisch"
+
+
+# --- 1.1.0: Meine Presse-Nachrichten
+
+
+def test_the_press_tab_its_sources_and_what_one_read_along(app_module, client, monkeypatch, tmp_path):
+    from osone_orchestrator import press as P
+
+    feed = "<rss><channel>" + "".join(f"<item><title>Meldung {n} zur Wahl</title><link>https://quelle.example/{n}</link></item>" for n in range(12)) + "</channel></rss>"
+    monkeypatch.setattr(P.web, "_get", lambda url, timeout=15.0: (url, "application/rss+xml", feed))
+    monkeypatch.setattr(P.web, "read_page", lambda url, limit=6000: {"ok": True, "text": "Artikeltext"})
+    monkeypatch.setattr(app_module, "press_desk", P.Press(tmp_path))
+    saved = client.put("/osone/local/press/sources", json={"sources": [{"name": "Quelle", "url": "quelle.example", "owner": "Jemand"}]}).json()
+    assert saved["ok"] and saved["max"] == 10 and client.get("/osone/local/press/sources").json()["sources"][0]["name"] == "Quelle"
+    assert client.put("/osone/local/press/sources", json={"sources": [{"url": "kein leerzeichen"}]}).json()["ok"] is False
+    view = client.get("/osone/local/press").json()
+    assert view["sources"][0]["total"] == 12 and len(view["sources"][0]["items"]) == 10 and view["refresh_minutes"] == 60 and view["keep_hours"] == 24
+    assert len(client.get("/osone/local/press/source", params={"q": "Quelle"}).json()["items"]) == 12
+    assert client.get("/osone/local/press/search", params={"q": "wahl 3"}).json()["items"][0]["title"] == "Meldung 3 zur Wahl"
+    assert client.get("/osone/local/press/recall", params={"q": "Was gibt es zur Wahl?"}).json()["items"][0]["source"] == "Quelle"
+    assert client.post("/osone/local/press/opened", json={"link": "https://quelle.example/3", "source": "Quelle"}).json() == {"ok": True, "excerpt_kept": True}
+    assert client.post("/osone/local/press/check").json()["results"][0]["ok"] is True
+    # The tab is one of the window's tabs, by every name people say, and One can read it.
+    for spoken in ("Meine Presse-Nachrichten", "presse", "Reiter Presseschau"):
+        assert client.post("/osone/local/tab", json={"tab": spoken}).json() == {"ok": True, "tab": "presse", "label": "Meine Presse-Nachrichten"}, spoken
+    assert "Meldung 0 zur Wahl" in client.get("/osone/local/tab/read", params={"tab": "presse"}).json()["text"]

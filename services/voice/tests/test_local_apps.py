@@ -181,3 +181,98 @@ def test_what_is_meant_decides(said, intent):
 )
 def test_a_mentioned_word_sets_off_nothing(said):
     assert detect(said) is None
+
+
+# --- 1.1.0: Meine Presse-Nachrichten by voice
+
+
+@pytest.mark.parametrize(
+    ("said", "intent"),
+    [
+        ("Lies mir die Presse vor", Intent("press", "")),
+        ("Lies mir die Presse-Nachrichten vor", Intent("press", "")),
+        ("Was schreibt die Zeit heute?", Intent("press_source", "zeit")),
+        ("Was berichtet tagesschau.de gerade?", Intent("press_source", "tagesschau.de")),
+        ("Welche Quellen berichten über den Haushalt?", Intent("press_topic", "den haushalt")),
+        ("Öffne die erste Nachricht von n-tv", Intent("press_open", "1|n-tv|")),
+        ("Öffne die dritte Meldung von der Zeit im Browser", Intent("press_open", "3|zeit|")),
+        ("Öffne die letzte Nachricht von heise", Intent("press_open", "-1|heise|")),
+        ("Öffne die dritte", Intent("press_open", "3||last")),
+        ("Öffne die Nachricht über den Sturm", Intent("press_open", "0||sturm")),
+        ("Zeig mir die Presse", Intent("tab", "presse")),
+        ("Öffne meine Presse-Nachrichten", Intent("tab", "presse")),
+        ("Lies mir die Nachrichten vor", Intent("news", "")),  # n-tv, as before
+    ],
+)
+def test_press_sentences(said, intent):
+    assert detect(said) == intent
+
+
+class PressOrch:
+    """The services as the press commands see them: two sources, their headlines, the browser."""
+
+    ITEMS = {
+        "n-tv.de": [{"title": f"n-tv Meldung {n}", "link": f"https://n-tv.example/{n}"} for n in range(1, 5)],
+        "Die Zeit": [{"title": "Sturm über Norddeutschland", "link": "https://zeit.example/sturm"}, {"title": "Ohne Adresse", "link": ""}],
+    }
+
+    def __init__(self):
+        self.calls: list[tuple[str, str, object]] = []
+
+    async def local(self, method, path, *, json=None, params=None):
+        self.calls.append((method, path, json or params))
+        if path == "press":
+            return {"ok": True, "sources": [{"name": name, "ok": True, "items": items} for name, items in self.ITEMS.items()]}
+        if path == "press/source":
+            name = next((n for n in self.ITEMS if (params or {}).get("q", "").lower() in n.lower()), None)
+            return {"ok": True, "source": {"name": name}, "items": self.ITEMS[name]} if name else {"ok": False, "message": "keine Quelle", "items": []}
+        if path == "press/search":
+            q = (params or {}).get("q", "").lower()
+            return {"ok": True, "items": [{**i, "source": n} for n, items in self.ITEMS.items() for i in items if q in i["title"].lower()]}
+        return {"ok": True}
+
+    def opened(self) -> list[object]:
+        return [c[2] for c in self.calls if c[1] == "browser"]
+
+
+def test_reading_the_press_and_opening_what_was_read():
+    orch = PressOrch()
+    apps = LocalApps(orch)
+    # Nothing was read out yet: "Öffne die dritte" is not a press command.
+    assert asyncio.run(apps.handle("Öffne die dritte")) is None
+    note = asyncio.run(apps.handle("Lies mir die Presse vor"))
+    assert "1. n-tv.de: n-tv Meldung 1" in note and "4. Die Zeit: Sturm über Norddeutschland" in note and "Öffne die dritte" in note
+    note = asyncio.run(apps.handle("Öffne die dritte"))
+    assert "n-tv Meldung 3" in note and orch.opened() == [{"url": "https://n-tv.example/3"}]
+    assert ("POST", "press/opened", {"link": "https://n-tv.example/3", "source": "n-tv.de"}) in orch.calls
+
+
+def test_opening_by_source_by_topic_and_what_cannot_be_opened():
+    orch = PressOrch()
+    apps = LocalApps(orch)
+    assert "n-tv Meldung 1" in asyncio.run(apps.handle("Öffne die erste Nachricht von n-tv"))
+    assert "n-tv Meldung 4" in asyncio.run(apps.handle("Öffne die letzte Nachricht von n-tv"))
+    assert "Sturm über Norddeutschland" in asyncio.run(apps.handle("Öffne die Nachricht über den Sturm"))
+    assert orch.opened() == [{"url": "https://n-tv.example/1"}, {"url": "https://n-tv.example/4"}, {"url": "https://zeit.example/sturm"}]
+    assert "there are only 4" in asyncio.run(apps.handle("Öffne die neunte Nachricht von n-tv"))
+    assert "no web address" in asyncio.run(apps.handle("Öffne die zweite Nachricht von der Zeit"))
+    assert "none of the loaded headlines" in asyncio.run(apps.handle("Öffne die Nachricht über Fußball"))
+    assert len(orch.opened()) == 3  # nothing more was opened
+    # Not one of their sources: an ordinary sentence, One answers it herself.
+    assert asyncio.run(apps.handle("Was schreibt man in eine Bewerbung?")) is None
+    assert "Sturm über Norddeutschland" in asyncio.run(apps.handle("Was schreibt die Zeit?"))
+    assert "Die Zeit: Sturm" in asyncio.run(apps.handle("Welche Quellen berichten über den Sturm?"))
+
+
+def test_read_along_news_reach_one_only_when_they_fit():
+    from osone_voice.local_apps import read_along_note
+
+    items = [
+        {"source": "A", "title": "Haushalt 2027: Bundestag stimmt zu", "summary": "Kurz", "link": "https://a.example/0", "score": 2},
+        {"source": "B", "title": "Sturm über Norddeutschland", "score": 1},
+    ]
+    everyday = read_along_note("Der Haushalt im Bundestag macht mir Sorgen", items)
+    assert "Haushalt 2027" in everyday and "Sturm" not in everyday and "https://a.example/0" in everyday
+    asked = read_along_note("Was gibt es Neues zum Sturm?", items)
+    assert "Sturm über Norddeutschland" in asked  # a question about news: one shared word is enough
+    assert read_along_note("Wie geht es dir?", []) == "" and read_along_note("Hallo", [{"title": "x", "score": 0}]) == ""
