@@ -32,10 +32,20 @@ jobs:
           du -sh /tmp/pocket/hf; ls /tmp/pocket/hf/hub
           test ! -e "$HOME/.cache/huggingface/hub"
           ps -o rss= -p "$(pgrep -f 'osone_pocket:app' | head -n1)" | awk '{print "memory with the model loaded:", int($1 / 1024), "MB"}'
-          # An interrupted sentence does not hold up the next one.
-          curl -s -m 1 -o /dev/null http://127.0.0.1:8004/v1/audio/speech -H "Content-Type: application/json" --data '{"input": "Das ist ein langer Satz, der mitten im Sprechen abgebrochen wird, weil jemand dazwischen redet und One sofort still sein soll.", "voice": "juergen"}' || true
-          /usr/bin/time -f "sentence after a cut: %es" curl -fsS -m 60 -o /tmp/after-cut.pcm http://127.0.0.1:8004/v1/audio/speech -H "Content-Type: application/json" --data '{"input": "Und weiter.", "voice": "juergen"}'
-          test "$(stat -c %s /tmp/after-cut.pcm)" -gt 10000
+          # An interrupted sentence does not hold up the next one: cut off early, in the middle and late, six times.
+          long='{"input": "Das ist ein langer Satz, der mitten im Sprechen abgebrochen wird, weil jemand dazwischen redet und One sofort still sein soll. Und er geht noch weiter, damit wirklich genug zu sprechen bleibt.", "voice": "juergen"}'
+          for cut in 0.2 0.5 1 2 0.3 1.5; do
+            curl -s -m "$cut" -o /dev/null http://127.0.0.1:8004/v1/audio/speech -H "Content-Type: application/json" --data "$long" || true
+            /usr/bin/time -f "sentence after a cut at $cut s: %es" curl -fsS -m 15 -o /tmp/after-cut.pcm http://127.0.0.1:8004/v1/audio/speech -H "Content-Type: application/json" --data '{"input": "Und weiter.", "voice": "juergen"}'
+            test "$(stat -c %s /tmp/after-cut.pcm)" -gt 10000
+          done
+          # A cut-off sentence with nothing after it stops being spoken: the service is idle a moment later.
+          curl -s -m 0.5 -o /dev/null http://127.0.0.1:8004/v1/audio/speech -H "Content-Type: application/json" --data "$long" || true
+          sleep 2
+          pid="$(pgrep -f 'osone_pocket:app' | head -n1)"
+          a="$(awk '{print $14 + $15}' "/proc/$pid/stat")"; sleep 3; b="$(awk '{print $14 + $15}' "/proc/$pid/stat")"
+          echo "processor ticks in three idle seconds: $((b - a))"
+          test "$((b - a))" -lt 60
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8004/v1/audio/speech -H "Content-Type: application/json" --data '{"input": "Hallo", "voice": "eva"}')" = 404
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8004/v1/audio/speech -H "Content-Type: application/json" --data '{"input": "  ", "voice": "juergen"}')" = 400
       - name: Is he understood? (the ten sentences of the strict speech test)

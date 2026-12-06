@@ -188,9 +188,12 @@ jobs:
           done
           test "$heard" = 1
           # A sentence that is cut off (One is interrupted) does not hold up the next one.
-          curl -s -m 1 -o /dev/null http://127.0.0.1:8004/v1/audio/speech -H "Content-Type: application/json" --data '{"input": "Das ist ein langer Satz, der mitten im Sprechen abgebrochen wird, weil jemand dazwischen redet und One sofort still sein soll.", "voice": "juergen"}' || true
-          curl -fsS -m 60 -o /tmp/after-cut.pcm http://127.0.0.1:8004/v1/audio/speech -H "Content-Type: application/json" --data '{"input": "Und weiter.", "voice": "juergen"}'
-          test "$(stat -c %s /tmp/after-cut.pcm)" -gt 10000
+          long='{"input": "Das ist ein langer Satz, der mitten im Sprechen abgebrochen wird, weil jemand dazwischen redet und One sofort still sein soll. Und er geht noch weiter, damit wirklich genug zu sprechen bleibt.", "voice": "juergen"}'
+          for cut in 0.3 1 2; do
+            curl -s -m "$cut" -o /dev/null http://127.0.0.1:8004/v1/audio/speech -H "Content-Type: application/json" --data "$long" || true
+            curl -fsS -m 20 -o /tmp/after-cut.pcm http://127.0.0.1:8004/v1/audio/speech -H "Content-Type: application/json" --data '{"input": "Und weiter.", "voice": "juergen"}'
+            test "$(stat -c %s /tmp/after-cut.pcm)" -gt 10000
+          done
           # Back to Ramona: his model is let go, she speaks again.
           curl -fsS -X PUT -H "$auth" -H "Content-Type: application/json" -d '{"engine": "standard"}' http://127.0.0.1:8787/osone/local/voice | grep '"engine":"standard"'
           curl -fsS http://127.0.0.1:8004/health | grep '"loaded":false'
