@@ -549,6 +549,28 @@ try {
     if (!service.ok) return console.log("   NOTE: the weather service did not answer on this test machine");
     if (typeof service.now.temperature !== "number" || service.days.length < 3) throw new Error("the weather has no values");
   });
+  await check("Rule 3: a question of knowledge is searched on the web first and the answer names where", async () => {
+    const search = await (await api("GET", "/osone/local/search?q=" + encodeURIComponent("Wie hoch ist der Kölner Dom"))).json();
+    console.log(`   web search from this machine: ok=${search.ok} ${search.ok ? `${search.items.length} results via ${search.source}` : search.message}`);
+    const answer = await tell("Wie hoch ist der Kölner Dom?");
+    const said = await answer();
+    console.log("   One:", said.slice(0, 260));
+    if (search.ok && search.items.length) {
+      if (!/Nachgeschlagen bei \S+|Quellen?\b/.test(said)) throw new Error("the answer names no source");
+    } else if (!said.includes("Im Internet konnte ich das gerade nicht prüfen")) throw new Error("the answer does not say that it could not be checked");
+    // Small talk is not sent to a search engine and gets no source.
+    const chat = await (await tell("Danke, das war nett."))();
+    console.log("   One:", chat.slice(0, 140));
+    if (/Nachgeschlagen bei|nicht prüfen/.test(chat)) throw new Error("small talk was checked on the web");
+  });
+  await check("Rule 2: while One speaks the running line offers Stopp, and only then", async () => {
+    const stop = page.locator(".osone-activity-stop");
+    await api("POST", "/osone/local/activity", { text: "One spricht" });
+    await stop.waitFor({ timeout: 8000 });
+    await stop.click({ timeout: 5000 }); // a real click: the line must take the pointer while she speaks
+    await api("POST", "/osone/local/activity", { text: "One hört zu" });
+    await until("Stopp stayed although One no longer speaks", async () => (await stop.count()) === 0, 8000);
+  });
   await check("Presse by voice: One opens the first news item of a source in the browser", async () => {
     const source = await (await api("GET", "/osone/local/press/source?q=n-tv")).json();
     if (!source.ok || !source.items.length) return console.log("   NOTE: n-tv.de did not answer on this test machine:", source.message);
