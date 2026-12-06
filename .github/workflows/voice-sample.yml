@@ -48,6 +48,29 @@ jobs:
           test "$((b - a))" -lt 60
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8004/v1/audio/speech -H "Content-Type: application/json" --data '{"input": "Hallo", "voice": "eva"}')" = 404
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8004/v1/audio/speech -H "Content-Type: application/json" --data '{"input": "  ", "voice": "juergen"}')" = 400
+      - name: One's own speech libraries speak as Jürgen (the voice worker's settings and LiveKit's OpenAI plugin)
+        run: |
+          set -euxo pipefail
+          export PATH="$HOME/.local/bin:$PATH"
+          cd services/voice && uv sync --frozen --no-dev
+          mkdir -p /tmp/state && echo '{"engine": "pocket", "voice": "juergen", "pace": "slow"}' > /tmp/state/voice.json
+          OSONE_STATE_DIR=/tmp/state OSONE_SPEECH=local OSONE_CLIENT_TOKEN=probe .venv/bin/python - <<'PY'
+          import asyncio
+          from livekit import rtc
+          from osone_voice.local_speech import LocalSpeech
+
+          async def main():
+              sp = LocalSpeech.from_env()
+              options = sp.tts_options()
+              print("options:", options)
+              assert (options["voice"], options["sample_rate"]) == ("juergen", 24000)
+              frames = [ev.frame async for ev in sp.tts(speed=0.96).synthesize("Hallo, hörst du mich?")]
+              audio = rtc.combine_audio_frames(frames)
+              print("LIVEKIT speech:", len(frames), "frames,", audio.sample_rate, "Hz,", f"{audio.duration:.2f} s")
+              assert audio.sample_rate == 24000 and 0.8 < audio.duration < 6
+
+          asyncio.run(main())
+          PY
       - name: Is he understood? (the ten sentences of the strict speech test)
         run: |
           set -euxo pipefail
