@@ -12,10 +12,11 @@ again when Ramona is chosen (``POST /rest``).
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import threading
-from collections.abc import Iterator
+from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
@@ -73,20 +74,37 @@ def pcm16(chunk: Any) -> bytes:
     return (np.clip(data.reshape(-1), -1.0, 1.0) * 32767.0).astype("<i2").tobytes()
 
 
-def _stream(text: str, voice: str, stop: threading.Event) -> Iterator[bytes]:
-    try:
-        with _speak:
-            if stop.is_set():
-                return
-            model, state = _model(), _state(voice)
-            for chunk in model.generate_audio_stream(state, text, stop=stop):
+async def _stream(text: str, voice: str, stop: threading.Event) -> AsyncIterator[bytes]:
+    """The sentence as it is being spoken. The speaking happens in a thread of its own that holds the lock;
+    this side only hands the samples on. So a listener who goes away in the middle (One is interrupted) can
+    never keep the lock: seen in the first trial, where the sentence after a cut-off one waited for ever."""
+    loop = asyncio.get_running_loop()
+    queue: asyncio.Queue[bytes | None] = asyncio.Queue()
+
+    def produce() -> None:
+        try:
+            with _speak:
                 if stop.is_set():
                     return
-                yield pcm16(chunk)
+                model, state = _model(), _state(voice)
+                for chunk in model.generate_audio_stream(state, text, stop=stop):
+                    if stop.is_set():
+                        break
+                    loop.call_soon_threadsafe(queue.put_nowait, pcm16(chunk))
+        except Exception as err:  # noqa: BLE001 - kept for /health; the listener gets what was spoken so far
+            _engine["error"] = f"{type(err).__name__}: {err}"[:300]
+        finally:
+            stop.set()
+            if stop in _current:
+                _current.remove(stop)
+            loop.call_soon_threadsafe(queue.put_nowait, None)
+
+    threading.Thread(target=produce, daemon=True).start()
+    try:
+        while (data := await queue.get()) is not None:
+            yield data
     finally:
-        stop.set()  # the listener went away or the sentence is over
-        if stop in _current:
-            _current.remove(stop)
+        stop.set()  # the listener went away or the sentence is over: the speaking stops with the next piece
 
 
 @app.get("/health")
