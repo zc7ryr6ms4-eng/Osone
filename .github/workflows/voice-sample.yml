@@ -71,6 +71,50 @@ jobs:
 
           asyncio.run(main())
           PY
+      - name: A whole answer of several sentences, the way the conversation speaks it (is a sentence cut off?)
+        run: |
+          set -euxo pipefail
+          cd services/voice
+          OSONE_STATE_DIR=/tmp/state OSONE_SPEECH=local OSONE_CLIENT_TOKEN=probe .venv/bin/python - <<'PY'
+          import asyncio, inspect, time
+          from livekit import rtc
+          from livekit.agents import tts as lk_tts, tokenize
+          from livekit.agents.voice import agent_session
+          from osone_voice.local_speech import LocalSpeech
+
+          ANSWER = ("Der Kölner Dom ist rund einhundertsiebenundfünfzig Meter hoch. Er wurde im Jahr achtzehnhundertachtzig fertig, "
+                    "nach mehr als sechshundert Jahren Bauzeit. Heute gehört er zum Welterbe der Unesco. Jedes Jahr kommen "
+                    "mehrere Millionen Besucher. Wenn du magst, erzähle ich dir mehr über seine Geschichte.")
+
+          async def main():
+              sp = LocalSpeech.from_env()
+              voice = sp.tts()
+              print("streaming capability:", voice.capabilities)
+              sentences = [t.token for t in tokenize.basic.SentenceTokenizer().tokenize(ANSWER)]
+              print("sentences:", len(sentences), sentences)
+              single = []
+              for sentence in sentences:
+                  frames = [ev.frame async for ev in voice.synthesize(sentence)]
+                  single.append(rtc.combine_audio_frames(frames).duration)
+              print("EACH ALONE:", [round(d, 2) for d in single], "sum", round(sum(single), 2))
+              adapter = lk_tts.StreamAdapter(tts=voice)
+              for attempt in range(3):
+                  stream = adapter.stream()
+                  stream.push_text(ANSWER)
+                  stream.end_input()
+                  t = time.time()
+                  frames = [ev.frame async for ev in stream]
+                  whole = rtc.combine_audio_frames(frames).duration
+                  print(f"AS ONE ANSWER {attempt + 1}: {whole:.2f} s of speech in {time.time() - t:.1f} s; ratio to the sum {whole / sum(single):.2f}")
+              src = inspect.getsource(lk_tts.stream_adapter)
+              print("STREAM ADAPTER SOURCE >>>"); print(src[-5000:]); print("<<<")
+              import livekit.agents.voice.turn as turn
+              print("TURN SOURCE >>>"); print(inspect.getsource(turn)[:9000]); print("<<<")
+
+          asyncio.run(main())
+          PY
+          grep -c "POST /v1/audio/speech" /tmp/pocket.log || true
+          tail -n 30 /tmp/pocket.log
       - name: Is he understood? (the ten sentences of the strict speech test)
         run: |
           set -euxo pipefail
