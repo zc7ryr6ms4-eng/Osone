@@ -510,7 +510,7 @@ class Press:
 
     def search(self, query: str, limit: int = 30) -> dict[str, Any]:
         """Loaded headlines of all sources with these words (every word has to be in headline or teaser)."""
-        words = [w for w in re.findall(r"[a-zäöüß0-9]+", query.casefold()) if len(w) >= 2]
+        words = [w for w in re.findall(r"[a-zäöüß0-9]+", query.casefold()) if len(w) >= 2 or w.isdigit()]
         if not words:
             return {"ok": False, "message": "Es fehlt der Suchbegriff.", "items": []}
         hits: list[dict[str, Any]] = []
@@ -518,7 +518,9 @@ class Press:
             got = self._cache.get(s["id"])
             for item in (got or {}).get("items", []) if s["active"] else []:
                 text = f"{item['title']} {item.get('summary', '')}".casefold()
-                if all(w in text for w in words):
+                have = set(re.findall(r"[a-zäöüß0-9]+", text))
+                # a number has to stand there as a number ("3" is not in "13"); a word may be part of a longer one
+                if all((w in have) if w.isdigit() else (w in text) for w in words):
                     hits.append({**item, "source": s["name"], "source_id": s["id"]})
         hits.sort(key=lambda i: i.get("published") or "", reverse=True)
         return {"ok": True, "query": query, "items": hits[:limit], "sources": sorted({h["source"] for h in hits})}
