@@ -1050,7 +1050,7 @@ async def local_voice_choose(req: VoiceChoice) -> dict[str, Any]:
         chosen = voice_store.set(req.engine.strip(), req.voice.strip(), req.pace.strip())
     except ValueError:
         raise HTTPException(400, "Diese Stimme gibt es nicht.") from None
-    # Jürgen's model takes about 1.3 GB of memory: loaded while he is the voice, let go while Ramona is.
+    # Jürgen's model takes about 1.15 GB of memory: loaded while he is the voice, let go while Ramona is.
     await asyncio.to_thread(voice_quality.pocket_call, "warm" if chosen["engine"] == "pocket" else "rest", 60 if chosen["engine"] == "pocket" else 5)
     return {**await asyncio.to_thread(voice_quality.overview, voice_store), "speak": output_store.speak()}
 

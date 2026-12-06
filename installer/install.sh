@@ -302,10 +302,10 @@ PY
 
   # 1.2.0: Jürgen, a second voice to choose in the settings. Pocket TTS (Kyutai) speaks him on this computer,
   # from its own small service on port 8004. No recording of a person is involved: the voice comes with the
-  # model. About 1.3 GB of programs and 220 MB of model. The model goes into this service's own folder, not
+  # model. About 1 GB of programs and 220 MB of model. The model goes into this service's own folder, not
   # into the shared one: there its files made the speech server fail to list its voices (0.9.7, see above).
   # If anything here fails, OSone is still set up: One speaks as Ramona and the settings say so.
-  say "Zweite Stimme: Jürgen (Pocket TTS, rund 1,5 GB)"
+  say "Zweite Stimme: Jürgen (Pocket TTS, rund 1,2 GB)"
   POCKET_DIR="$PREFIX/pocket"
   mkdir -p "$POCKET_DIR"
   if (
@@ -323,7 +323,7 @@ PY
         --data '{"input": "Hallo, ich bin One.", "voice": "juergen", "response_format": "pcm"}' \
       && [[ "$(stat -c %s "$LOG_DIR/voice-test-juergen.pcm" 2>/dev/null || echo 0)" -gt 20000 ]]; then
       pocket_ok=1
-      # His model stays in memory (about 1.3 GB) only while he is the chosen voice.
+      # His model stays in memory (about 1.15 GB) only while he is the chosen voice.
       grep -q '"engine": *"pocket"' "$HOME/.osone/voice.json" 2>/dev/null || curl -fsS -m 30 -X POST http://127.0.0.1:8004/rest >/dev/null || true
     fi
   fi

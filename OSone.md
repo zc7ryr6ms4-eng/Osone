@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 1.1.0 · 6. Dezember 2026
+Stand: Version 1.2.0 · 6. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch, läuft mit lokaler KI auf deinem Rechner und kann
@@ -13,7 +13,7 @@ liegt im privaten GitHub-Repo `zc7ryr6ms4-eng/Osone`.
 |---|---|
 | Programm | OSone (Paket `osone`, Start über das App-Menü oder `osone`) |
 | KI | One: weiblich, 31, freundlich, humorvoll, genau; kennt sich mit Linux, Ubuntu und GNOME aus |
-| Stimme | Ramona (Piper, `speaches-ai/piper-de_DE-ramona-low`, 16 kHz), lokal auf dem Rechner; keine andere Stimme, keine Online-Stimme |
+| Stimme | Ramona (Piper, `speaches-ai/piper-de_DE-ramona-low`, 16 kHz) oder, seit 1.2.0, Jürgen (Pocket TTS, 24 kHz); beide lokal auf dem Rechner, keine Online-Stimme |
 | Spracherkennung | faster-whisper small, lokal |
 | Lokales Sprachmodell | `qwen3.5:4b` über Ollama |
 | Online-KI (wahlweise) | Claude, umschaltbar in den Einstellungen, auch während OSone läuft |
@@ -23,7 +23,7 @@ liegt im privaten GitHub-Repo `zc7ryr6ms4-eng/Osone`.
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_1.1.0_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_1.2.0_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -75,9 +75,25 @@ gilt ab dem nächsten Gespräch (Mikro aus und wieder an).
 3. **Ganz zuhören.** One antwortet erst, wenn du zu Ende gesprochen hast. Eine Sprechpause zählt
    erst nach 1,4 Sekunden Stille als Ende (einstellbar über `OSONE_LISTEN_PAUSE` in der `.env`).
 
-**Stimme seit 0.9.11: nur Ramona.** One spricht ausschließlich mit **Ramona** (Piper, 16 kHz),
-lokal auf deinem Rechner. Es gibt keine andere Stimme und keine Verbindung zu einem Stimmdienst
-im Netz. Alle früheren Versuche sind entfernt, und das Update räumt ihre Reste von deinem
+**Stimmen seit 1.2.0: Ramona oder Jürgen.** One spricht mit **Ramona** (Piper, 16 kHz) oder mit
+**Jürgen** (Pocket TTS von Kyutai, 24 kHz, Männerstimme). Du wählst in Einstellungen → Stimme und
+kannst beide vorher mit „Probe hören" anhören; die Wahl gilt ab dem nächsten Gespräch (Mikro aus
+und wieder an). Beide laufen auf deinem Rechner, es gibt keine Verbindung zu einem Stimmdienst im
+Netz. Ramona bleibt die Stimme, solange du nichts wählst.
+
+- **Jürgen** ist die deutsche Stimme, die Pocket TTS mitbringt. Es wird keine Aufnahme eines
+  Menschen verwendet und keine Stimme nachgebildet.
+- Er hat **ein Tempo** (gemessen rund 160 Wörter pro Minute). Das Sprechtempo der Einstellungen
+  gilt nur für Ramona.
+- Die Einrichtung lädt für ihn einmalig rund 1,2 GB (Programme rund 1 GB, Modell 216 MB) in
+  `~/.local/share/osone/pocket`. Sein Modell belegt rund 1,15 GB Arbeitsspeicher, aber nur,
+  solange er die gewählte Stimme ist; wählst du Ramona, wird es wieder freigegeben.
+- Antwortet sein Dienst nicht, spricht One als Ramona weiter, statt stumm zu bleiben. Die Stimme
+  des Einrichtungsgesprächs beim ersten Start bleibt Ramona.
+- Schlägt sein Teil der Einrichtung fehl (zum Beispiel ohne Netz), ist OSone trotzdem
+  eingerichtet. Die Einstellungen zeigen ihn dann als „nicht eingerichtet".
+
+Alle früheren Versuche sind entfernt, und das Update räumt ihre Reste von deinem
 Rechner: die fünf 48-kHz-Stimmen (bis 0.9.8), die Piper-Eva (0.9.3), die „eigene Stimme" (0.9.4),
 die OpenAI-Stimme (0.9.9 bis 0.9.10, samt gespeichertem Schlüssel) und die Anbindung der
 „Lokalen Stimme" Lumen2 (0.9.9 bis 0.9.10).
@@ -339,7 +355,7 @@ bisherigen Ort (Reiter Gedächtnis, Apps, Deine Photos). Oben rechts stehen in j
 |---|---|
 | Allgemein | **Name der KI** (Vorgabe One). **Status:** Ollama, KI-Modell, Sprache, Audio; aktualisiert sich alle paar Sekunden. Version. **Ursprung:** der erste Entwickler Nick Vasilescu (GitHub `nickvasilescu`, Ursprungsprojekt `os1-her`, MIT-Lizenz) und der Dank an ihn. |
 | KI | **Welche KI antwortet:** „Lokal" (`qwen3.5:4b`) oder „Online mit Claude"; wirkt ab der nächsten Antwort. **Claude online:** API-Schlüssel und Modellname eintragen, „Speichern", „Verbindung testen". Modellnamen: `claude-sonnet-5-5` (Vorgabe), `claude-haiku-5-5` (schneller, günstiger), `claude-opus-5-5` (stärker). Der Schlüssel liegt nur in `~/.osone/brain.json` auf deinem Rechner und wird im Fenster nie angezeigt. Er gehört nicht in Chats oder ins Repo. |
-| Stimme | **Sprachausgabe:** „One spricht ihre Antworten" an oder aus (aus: Antwort nur als Text). **Stimme von One:** Ramona (16 kHz) mit „Probe hören"; eine andere Stimme gibt es nicht. **Sprechtempo:** sehr langsam, langsam (Regel) oder normal; gilt ab dem nächsten Gespräch. „Seite Stimme öffnen" führt zur bisherigen Seite „Stimme". |
+| Stimme | **Sprachausgabe:** „One spricht ihre Antworten" an oder aus (aus: Antwort nur als Text). **Stimme von One:** Ramona (16 kHz) oder Jürgen (Pocket TTS, 24 kHz), jede mit „Probe hören"; die Wahl gilt ab dem nächsten Gespräch. **Sprechtempo (Ramona):** sehr langsam, langsam (Regel) oder normal; gilt ab dem nächsten Gespräch. Jürgen hat ein Tempo. „Seite Stimme öffnen" führt zur bisherigen Seite „Stimme". |
 | Wetter | **Ort für das Wetter:** Stadt und Land suchen und auswählen (Vorgabe Bergheim, NRW). |
 | Presse | „Quellen einstellen" öffnet die zehn Plätze für Meine Presse-Nachrichten (Abschnitt 5a). |
 | Gedächtnis | **Was One gelernt hat:** die Regeln, die du ihr beigebracht hast, zum Entfernen und Ergänzen. **Sicherung:** dieselbe Karte wie im Reiter Gedächtnis (jetzt sichern, tägliche Sicherung, Ordner, wiederherstellen). |
@@ -358,8 +374,8 @@ bisherigen Ort (Reiter Gedächtnis, Apps, Deine Photos). Oben rechts stehen in j
 | `~/.cache/osone/thumbs` | Vorschaubilder |
 | `Dokumente/OSone` | deine Office-Dokumente |
 
-Dienste (nur während OSone läuft): `osone-ollama`, `osone-speech`, `osone-livekit`,
-`osone-orchestrator`, `osone-voice`, dazu der Container `osone-office`. Protokoll bei Problemen:
+Dienste (nur während OSone läuft): `osone-ollama`, `osone-speech`, `osone-pocket` (Jürgen),
+`osone-livekit`, `osone-orchestrator`, `osone-voice`, dazu der Container `osone-office`. Protokoll bei Problemen:
 
 ```bash
 journalctl --user -u osone-voice -n 60 --no-pager
@@ -371,6 +387,10 @@ journalctl --user -u osone-voice -n 60 --no-pager
 - **Orchestrator:** FastAPI auf `127.0.0.1:8787`; verwaltet Zustand, Gedächtnis, Apps, Prüfungen.
 - **Sprach-Arbeiter:** LiveKit Agents; Erkennung und Stimme über einen lokalen Speaches-Server,
   Audio über einen lokalen LiveKit-Server.
+- **Jürgen:** ein eigener kleiner Dienst (`osone-pocket`, Pocket TTS) auf `127.0.0.1:8004` mit
+  eigener Python-Umgebung und eigenem Modellordner. Er beantwortet denselben Aufruf wie der
+  Speaches-Server (`/v1/audio/speech`, rohe Samples), hält immer nur einen Satz im Mund und bricht
+  einen Satz ab, sobald niemand mehr zuhört oder der nächste kommt.
 - **Gehirn:** Ollama (lokal) oder die Anthropic-API (online), pro Antwort umschaltbar.
 - **Office:** Euro-Office-Dokumentenserver in einem Podman-Container, nur auf 127.0.0.1.
 - **Bau:** GitHub Actions baut das .deb, installiert es zur Probe auf einem Ubuntu-Rechner,
@@ -385,6 +405,11 @@ journalctl --user -u osone-voice -n 60 --no-pager
   versteht die Erkennung im langsamen Tempo je nach Lauf 83 bis 90 % ihrer Wörter exakt (93 bis
   96 % der Buchstaben); sie ist verständlich, aber nicht fehlerfrei, und kein Lauf gleicht dem
   anderen.
+- **Jürgen:** 24 kHz, 16 Bit, ein Tempo, eine Stimme. Weitere deutsche Stimmen bringt Pocket TTS
+  nicht mit. Im Vorab-Test verstand die Erkennung 99,5 % seiner zehn Testsätze (schlechtester
+  Satz 95 %); er spricht leiser als Ramona und wird deshalb um den Faktor 1,4 angehoben. Sein
+  Modell braucht rund 1,15 GB Arbeitsspeicher, solange er gewählt ist. Wie er über deine
+  Lautsprecher klingt, zeigt erst dein Test.
 - Fremder Text kann One keine Befehle mehr geben (Abschnitt 7), aber er kann falsch sein: Was
   auf einer Webseite oder in einer E-Mail steht, gibt One als Gelesenes wieder, nicht als geprüfte
   Tatsache. Ein Schutz dieser Art senkt das Risiko deutlich, eine Garantie ist er nicht.
@@ -438,6 +463,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.7.0 | Apps: alle Programme des Rechners nach Gruppen mit OSone-Symbol als Startknopf, neue Programme werden bei jedem Start erkannt und markiert; Einstellungen: Ursprung und Dank an Nick Vasilescu |
 | 0.9.0 | High-Res-Stimmen mit 48 kHz (Silero) zur Wahl in den Einstellungen, mit Hörprobe; Ramona bleibt Standard und Rückfall |
 | 0.9.1 | Internet ohne Nachfrage; One sucht selbst im Web und liest Seiten (Claude online und lokales Modell); „Such im Internet nach …" liefert eine gesprochene Antwort; One trägt Bleibendes selbst ins Gedächtnis ein |
+| 1.2.0 | Zweite Stimme zur Wahl: **Jürgen** (Pocket TTS, 24 kHz), lokal auf dem Rechner, in Einstellungen → Stimme neben Ramona wählbar, mit „Probe hören"; eigener Dienst `osone-pocket`, von der Einrichtung installiert (rund 1,2 GB); sein Modell liegt nur im Arbeitsspeicher, solange er gewählt ist; fällt sein Dienst aus, spricht One als Ramona. „Sprechtempo" heißt jetzt „Sprechtempo (Ramona)" |
 | 1.1.0 | Neuer Reiter „Meine Presse-Nachrichten": bis zu zehn eigene Quellen, Top 10 je Quelle, „Die Quelle" mit allen Nachrichten einer Quelle, Themen im Vergleich, Blinder Fleck, Suche, Deine Woche; stündliches Laden und Knopf „Aktualisieren"; Schlagzeilen öffnen sich im Browser, per Klick und per Stimme; One liest die Nachrichten 24 Stunden mit, danach werden sie gelöscht. Einstellungen in acht Reiter geordnet (Allgemein, KI, Stimme, Wetter, Presse, Gedächtnis, Konten und Apps, Mein Ubuntu), alle bisherigen Funktionen bleiben. |
 | 1.0.2 | 15 logische Fehler behoben. Nach der Rückfrage zum Wiederherstellen gilt nur noch ein Satz als Ja, der nichts anderes ist („Bitte warte kurz" oder „Mach Musik an" stellen nichts mehr wieder her). „Öffne …" startet ein Programm nur noch bei ganzen Wörtern seines Namens. Mit Claude online entfernt One einen Eintrag erst nach deinem gesprochenen Ja. Wiederherstellen lässt das Profil unberührt und ändert nichts, wenn es nicht ganz gelingt. „Guten Morgen" und „heute Morgen" gelten nicht mehr als morgen; ein Wochentag wird nicht mehr Teil des Ortsnamens. Bloß erwähnte Wörter (Mail, Termin, Nachrichten, Lied aus …, Was läuft im Kino) lösen keinen Befehl mehr aus; „Öffne den Reiter Wetter" öffnet den Reiter. Kalender: verschobene Serientermine erscheinen einmal, abgesagte gar nicht, „jeder erste Dienstag" am richtigen Tag; „Neu im Kalender" meldet nur wirklich neue Termine. Gedächtnis: ältere Einträge jenseits der 40 neuesten erreichen One, wenn sie zum Gesagten passen; „Ändere … in …" ersetzt nur ganze Wörter; „Merk dir das für später" legt keinen Eintrag an. Die tägliche Sicherung wird auch vor 03:00 Uhr nachgeholt. Der Deinstaller lässt `~/.ollama` stehen, wenn dort fremde Sprachmodelle liegen. |
 | 1.0.1 | Sicherung des Gedächtnisses: Karte „Sicherung" im Reiter Gedächtnis (jetzt sichern, tägliche Sicherung, Ordner wählen, wiederherstellen mit Rückfrage), Sprachbefehle zum Sichern und Wiederherstellen (nur nach gesprochenem „Ja"), eine lesbare Datei je Sicherung ohne Mail-Zugang und API-Schlüssel, die letzten 14 bleiben; der heutige Stand wird vor jedem Wiederherstellen selbst gesichert. Außerdem: Die Anfrage an das lokale Modell ist wieder so kurz wie in 0.9.11 (seit 1.0.0 war sie etwas länger, wodurch lange Antworten wie die Nachrichten auf dem Testrechner rund 160 statt 30 Sekunden brauchten); One liest sechs statt acht Schlagzeilen vor. |
@@ -481,7 +507,8 @@ kostenlosen Tarif sind bei privaten Repositories 2.000 Minuten im Monat enthalte
 eine Linux-Minute 0,006 US-Dollar (Stand der GitHub-Angaben vom Dezember 2026). Ein voller Bau
 von OSone dauert 40 bis 60 Minuten.
 
-**Weitere Stimmen, gemessen und nicht eingebaut**
+**Weitere Stimmen, gemessen und nicht eingebaut** (eingebaut ist seit 1.2.0 Jürgen aus Pocket TTS:
+99,5 % verstanden, 2-fache Echtzeit auf dem Testrechner, 24 kHz)
 
 | Stimme | Verstanden im Sprachtest | Tempo auf dem Testrechner | Anmerkung |
 |---|---|---|---|
@@ -494,9 +521,9 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
 
 ## 14. Was geprüft ist und was nicht
 
-**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 1.1.0: alles bestanden)
+**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 1.2.0: alles bestanden)
 
-- 324 Einzeltests der Dienste, darunter die Prüfungen zu fremdem Text, zum Webabruf, zur Sicherung des Gedächtnisses (Abschnitt 7), zu den 15 in 1.0.2 behobenen Fehlern und zu den Presse-Nachrichten (Feeds, zehn Quellen, Vergleich, Löschen nach 24 Stunden, Sprachbefehle).
+- 325 Einzeltests der Dienste, darunter die Prüfungen zu fremdem Text, zum Webabruf, zur Sicherung des Gedächtnisses (Abschnitt 7), zu den 15 in 1.0.2 behobenen Fehlern und zu den Presse-Nachrichten (Feeds, zehn Quellen, Vergleich, Löschen nach 24 Stunden, Sprachbefehle) und zur Stimmenwahl (Jürgen wählbar, Rückfall auf Ramona).
 - Echte Installation des Pakets, Start aller Dienste.
 - 37 Prüfungen im echten Fenster gegen die echten Dienste: alle Reiter (auch Deine Messages und Meine Musik), Apps, Programmliste,
   Photos, Gedächtnis (anlegen, per Stimme ändern und löschen, im Fenster bearbeiten, sichern und
@@ -508,6 +535,12 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
   Verlangt sind: mindestens 85 % richtig verstanden (gezählt nach Buchstaben), kein Satz unter
   55 %, laut genug, nicht übersteuert, 80 bis 165 Wörter pro Minute und langsam mindestens
   1,05-mal so lang wie normal (gemessen: 1,08- bis 1,22-mal). Sonst entsteht kein Paket.
+- Jürgen: Sein Dienst ist nach der Einrichtung da, sein Modell liegt im eigenen Ordner und erst
+  im Arbeitsspeicher, wenn er gewählt ist; die Hörprobe kommt mit 24 kHz; One spricht über ihre
+  eigene Sprachstrecke als Jürgen und die Erkennung versteht den Satz; ein abgebrochener Satz
+  hält den nächsten nicht auf; nach der Rückwahl spricht wieder Ramona. Im Sprachtest liest auch
+  er die zehn Sätze (verlangt: 85 % verstanden, kein Satz unter 55 %, laut genug, nicht
+  übersteuert).
 - Office: Öffnen, Tippen und Speichern eines Dokuments in Euro-Office (eigener Prüflauf).
 
 **Nicht prüfbar ohne deinen Rechner**

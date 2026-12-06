@@ -4,8 +4,9 @@ A small server on 127.0.0.1 that answers the OpenAI speech call (``POST /v1/audi
 16-bit mono samples, the way the voice worker and the settings already ask Ramona's server. Nothing leaves
 the computer: the model (about 220 MB) is fetched once at set-up into this service's own folder.
 
-Measured on 6 December 2026 with pocket-tts 4.0.1 on four processor cores: model loaded in 4 s, the first
-sound after 0.2 s, ten seconds of speech in under four; about 1.3 GB of memory while the model is loaded.
+Measured on 6 December 2026 with pocket-tts 4.0.1 on the four processor cores of the test machine: model
+loaded in 4 s, the first sound after 0.2 s, speech made twice as fast as it is spoken, 99.5 % of ten test
+sentences understood by the recogniser; about 1.15 GB of memory while the model is loaded.
 That is why the model is only loaded when Jürgen is the chosen voice or is asked to speak, and is let go
 again when Ramona is chosen (``POST /rest``).
 """
@@ -28,6 +29,9 @@ LANGUAGE = os.environ.get("OSONE_POCKET_LANGUAGE", "german")
 VOICES = {"juergen": "Jürgen"}  # the German voice that comes with the model; no recording of a person is used
 RATE = 24000
 MAX_CHARS = 4000
+# He speaks quietly: over the ten test sentences the loudest sample lay between 0.19 and 0.48 of full scale.
+# Raised by this factor (0.27 to 0.67) and never beyond full scale.
+GAIN = float(os.environ.get("OSONE_POCKET_GAIN", "1.4") or 1.4)
 
 app = FastAPI(title="OSone Pocket TTS")
 _load = threading.Lock()   # one load at a time
@@ -71,7 +75,7 @@ def pcm16(chunk: Any) -> bytes:
     import numpy as np
 
     data = chunk.detach().cpu().numpy() if hasattr(chunk, "detach") else np.asarray(chunk)
-    return (np.clip(data.reshape(-1), -1.0, 1.0) * 32767.0).astype("<i2").tobytes()
+    return (np.clip(data.reshape(-1) * GAIN, -1.0, 1.0) * 32767.0).astype("<i2").tobytes()
 
 
 async def _stream(text: str, voice: str, stop: threading.Event) -> AsyncIterator[bytes]:
@@ -151,7 +155,7 @@ def warm() -> dict[str, Any]:
 
 @app.post("/rest")
 def rest() -> dict[str, Any]:
-    """Let the model go (about 1.3 GB of memory) while another voice is chosen."""
+    """Let the model go (about 1.15 GB of memory) while another voice is chosen."""
     for old in list(_current):
         old.set()
     with _speak, _load:
