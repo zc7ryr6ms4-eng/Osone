@@ -163,7 +163,8 @@ type DockEntry =
   | { label: string; extra: "day" | "weather" | "office" | "browser" | "press" }
   | { label: string; program: "messages" | "musik" };
 
-/** The tab bar, in the order the user asked for. "Mein Ubuntu" and "Stimme" are reached from Einstellungen. */
+/** The tab bar, in the order the user asked for. "Mein Ubuntu" and "Stimme" are reached from Einstellungen;
+ * "Gedächtnis" has its own button above the Einstellungen button (1.3.0), and "Deine Photos" follows "Post". */
 const DOCK: DockEntry[] = [
   { label: "Reden", surface: "conversation" },
   { label: "Start", surface: "home" },
@@ -172,11 +173,10 @@ const DOCK: DockEntry[] = [
   { label: "Schwarm", surface: "swarm" },
   { label: "Deine Karten", surface: "made_just_now" },
   { label: "Post", surface: "inbox_cascade" },
+  { label: "Deine Photos", surface: "her_computer" },
   { label: "Meine Presse-Nachrichten", extra: "press" },
   { label: "Deine Messages", program: "messages" },
   { label: "Meine Musik", program: "musik" },
-  { label: "Gedächtnis", surface: "memory" },
-  { label: "Deine Photos", surface: "her_computer" },
   { label: "Apps", surface: "connectors" },
   { label: "Office", extra: "office" },
   { label: "Browser", extra: "browser" },

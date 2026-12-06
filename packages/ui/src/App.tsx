@@ -1133,7 +1133,9 @@ export function App({ config }: { config: OsoneConfig }) {
       {officeOpen && surface !== "startup" && <OfficeView api={live.officeApi} preview={Boolean(preview)} onBack={() => setOfficeOpen(false)} />}
 
       <OnlineIndicator active={live.online || window.location.hash.includes("preview=office")} />
-      {surface !== "startup" && <ActivityLine text={preview ? "One liest den Reiter Dein Tag" : dockNote || live.activity} />}
+      {surface !== "startup" && (
+        <ActivityLine text={preview ? "One liest den Reiter Dein Tag" : dockNote || live.activity} onStop={preview ? undefined : () => void live.stopSpeaking()} />
+      )}
 
       {dayOpen && surface !== "startup" && <DayView api={live.localApi} preview={Boolean(preview)} onBack={() => setDayOpen(false)} />}
 
@@ -1152,6 +1154,16 @@ export function App({ config }: { config: OsoneConfig }) {
         />
       )}
 
+      {surface !== "startup" && (
+        <button
+          type="button"
+          className="osone-memory-button"
+          data-active={surface === "memory" && !settingsOpen && !dayOpen && !officeOpen && !weatherOpen && pressOpen === null && !live.browserUrl}
+          onClick={() => leaveSettingsFor("memory")}
+        >
+          Gedächtnis
+        </button>
+      )}
       {surface !== "startup" && (
         <button
           type="button"

@@ -20,7 +20,9 @@ from .bus import Bus, Phase
 from .cues import strip_cues_stream
 from .onboarding import load_script
 from .brain import wrap_outside
+from .knowledge import knowledge_question
 from .local_apps import LocalApps, read_along_note, weather_note
+from .local_speech import interrupt_now
 from .lessons import format_lessons, parse_lesson
 from .memory import format_memories, guess_category, name_note, parse_changes, parse_forget, parse_remember
 from .speech_text import for_speech
@@ -57,6 +59,7 @@ class OneAgent(Agent):
         # A restore One has asked about: (backup id, when asked). Only a spoken yes right after carries it out.
         self._restore_pending: tuple[str, float] | None = None
         self._next_say: str | None = None  # said word for word instead of asking the model
+        self._next_check: str | None = None  # words to check on the web first: the turn is a question of knowledge
         # An entry the model wants to remove (Claude online): (entry id, its text, when asked). Like a restore,
         # only the person's spoken yes in their next sentence carries it out.
         self._forget_pending: tuple[str, str, float] | None = None
@@ -132,8 +135,11 @@ class OneAgent(Agent):
                 return app_note
         result = await self._engine.decide(text)
         if result.interrupt:
-            self.session.interrupt()
+            interrupt_now(self.session)
         self._next_note = result.note
+        # Rule 3 (1.3.0): a question of knowledge is checked on the web before One answers. Only in plain
+        # conversation, never in the first meeting, and never for what is about the person or their own data.
+        self._next_check = knowledge_question(text) if spoken and result.chat and not self._engine.first_meeting else None
         self._next_outside = not spoken  # a helper's report may quote pages and mails
         return result.note
 
@@ -417,6 +423,7 @@ class OneAgent(Agent):
         # A sentence the program says itself, word for word (the question before a restore and its outcome):
         # what is asked before something is replaced must not depend on how a model phrases it.
         say, self._next_say = getattr(self, "_next_say", None), None
+        check, self._next_check = getattr(self, "_next_check", None), None
         said_last = next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
         memory = await self._memory(said_last)  # also applies the brain chosen in Einstellungen
         if say is None and "press sources" not in (note or ""):
@@ -435,8 +442,10 @@ class OneAgent(Agent):
         answer = ""
         try:
             if say is None:
-                async for chunk in self._brain.stream(history, note, memory, outside=outside):
+                async for chunk in self._brain.stream(history, note, memory, outside=outside, check=check):
                     answer += chunk
+                # Rule 1: whole sentences, also when the model was stopped in the middle; rule 3: the source.
+                answer = self._brain.finish(answer)
             else:
                 answer = say
         finally:

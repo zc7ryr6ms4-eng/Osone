@@ -1039,16 +1039,23 @@ export function OfficeView({ api, onBack, preview = false }: { api: LocalApi; on
 
 /** Top right: the word "Internet" and a small turning white ring while OSone is online. */
 /** The running line at the top centre: what One is doing right now. Long texts run through. */
-export function ActivityLine({ text }: { text: string }) {
+export function ActivityLine({ text, onStop }: { text: string; onStop?: () => void }) {
   const shown = text.trim() || "One hört zu";
+  // 1.3.0: One speaks her whole answer and a sound no longer stops her; this button does.
+  const speaking = Boolean(onStop) && shown.startsWith("One spricht");
   return (
-    <div className="osone-activity" role="status" aria-live="polite" title={shown}>
+    <div className="osone-activity" role="status" aria-live="polite" title={shown} data-speaking={speaking}>
       <i />
       <div className="osone-activity-track">
         <span key={shown} data-long={shown.length > 46}>
           {shown}
         </span>
       </div>
+      {speaking && (
+        <button type="button" className="osone-activity-stop" onClick={onStop} title="One hört auf zu sprechen">
+          Stopp
+        </button>
+      )}
     </div>
   );
 }

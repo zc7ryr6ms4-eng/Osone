@@ -370,6 +370,13 @@ export function useOsone(config: OsoneConfig) {
   );
   connectRef.current = connect;
 
+  /** The "Stopp" button: One stops speaking at once. Not a turn; the voice worker knows the word. */
+  const stopSpeaking = useCallback(async () => {
+    if (room.current?.state === ConnectionState.Connected && engine.current !== "live3") {
+      await room.current.localParticipant.sendText("/stopp", { topic: "lk.chat" }).catch(() => undefined);
+    }
+  }, []);
+
   /** A tapped say-chip is sent as if spoken (and also checked by orchestrator pills). */
   const say = useCallback(
     async (phrase: string) => {
@@ -697,6 +704,7 @@ export function useOsone(config: OsoneConfig) {
     setBrowserUrl,
     connect,
     say,
+    stopSpeaking,
     disconnect,
     dispatchAction,
     setSurface,

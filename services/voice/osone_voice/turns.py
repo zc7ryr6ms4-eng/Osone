@@ -208,6 +208,7 @@ class WorkManager:
 class TurnResult:
     note: str | None  # None = stay quiet
     interrupt: bool = False
+    chat: bool = False  # plain conversation: no chip, no control of running work, no work started
 
 
 class TurnEngine:
@@ -297,7 +298,7 @@ class TurnEngine:
             except Exception as exc:  # noqa: BLE001
                 log.warning("could not start run: %s", exc)
                 note = "Your helpers can't be reached right now. Say so honestly and briefly."
-        return TurnResult(self._with_overlay(note + tone(route.warmth)))
+        return TurnResult(self._with_overlay(note + tone(route.warmth)), chat=route.kind not in ("chip", "control", "work"))
 
     def _with_overlay(self, note: str) -> str:
         return f"{self._overlay}\n\n{note}".strip() if self._overlay else note

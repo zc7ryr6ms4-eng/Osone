@@ -196,7 +196,10 @@ def test_rule_1_one_speaks_only_when_the_whole_answer_is_there():
         def configure(self, **kw):
             pass
 
-        async def stream(self, history, note, memory, *, outside=False):
+        def finish(self, answer):
+            return answer.strip()
+
+        async def stream(self, history, note, memory, *, outside=False, check=None):
             flags.append(outside)
             for part in ["Es sind ", "7 °C ", "in Köln. 😊"]:
                 gave.append(part)
@@ -238,7 +241,10 @@ def test_a_sentence_of_the_program_is_said_word_for_word_without_the_model():
         def configure(self, **kw):
             pass
 
-        async def stream(self, history, note, memory, *, outside=False):
+        def finish(self, answer):
+            return answer.strip()
+
+        async def stream(self, history, note, memory, *, outside=False, check=None):
             raise AssertionError("the model must not be asked")
             yield ""
 
