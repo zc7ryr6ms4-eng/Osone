@@ -1,0 +1,83 @@
+name: Voice samples (Pocket TTS)
+
+# A listening test, started by hand: the same German sentences spoken by Pocket TTS with its German voice,
+# by Pocket TTS with the voice of the reference recording (branch "voice-reference"), and by Ramona (Piper).
+# The files go to the branch "voice-samples". Nothing here is part of OSone or of a release.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  samples:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+    steps:
+      - name: Speak the sentences
+        run: |
+          set -u
+          git clone -q --depth 1 --branch voice-reference "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ref
+          ls -la ref
+          python3 -m venv v && . v/bin/activate
+          pip install -q pocket-tts piper-tts --extra-index-url https://download.pytorch.org/whl/cpu
+          pip list 2>/dev/null | grep -i -E "pocket|torch|piper"
+          pocket-tts generate --help || true
+          mkdir out
+          cat > saetze.txt <<'TXT'
+          Hallo, ich bin One. Schön, dass du da bist.
+          Heute ist Sonntag, der 6. Dezember. Es ist 16:45 Uhr, und in Bergheim sind es 4 Grad.
+          Ich habe drei neue E-Mails gefunden und lese dir gern die Schlagzeilen von n-tv vor.
+          TXT
+          sed -i 's/^ *//' saetze.txt
+          nproc; free -g | head -2
+          n=0
+          while IFS= read -r text; do
+            [ -n "$text" ] || continue
+            n=$((n+1))
+            for pair in "juergen|juergen" "ref/lumen2-vorlage.wav|lumen2"; do
+              voice="${pair%%|*}"; name="${pair##*|}"
+              rm -f tts_output.wav
+              start=$(date +%s.%N)
+              if pocket-tts generate --language german --voice "$voice" --text "$text" > "log-$name-$n.txt" 2>&1 && [ -s tts_output.wav ]; then
+                took=$(echo "$(date +%s.%N) - $start" | bc)
+                mv tts_output.wav "out/satz${n}-pocket-${name}.wav"
+                echo "satz${n} pocket-${name}: ${took}s (mit Laden des Modells)" | tee -a out/INFO.txt
+              else
+                echo "satz${n} pocket-${name}: FEHLGESCHLAGEN" | tee -a out/INFO.txt
+                tail -25 "log-$name-$n.txt"
+              fi
+            done
+          done < saetze.txt
+          # Ramona, as OSone speaks today
+          base=https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/ramona/low
+          if curl -fsSL -o ramona.onnx "$base/de_DE-ramona-low.onnx" && curl -fsSL -o ramona.onnx.json "$base/de_DE-ramona-low.onnx.json"; then
+            n=0
+            while IFS= read -r text; do
+              [ -n "$text" ] || continue
+              n=$((n+1))
+              if echo "$text" | python -m piper -m ramona.onnx -f "out/satz${n}-ramona.wav" > "log-ramona-$n.txt" 2>&1 && [ -s "out/satz${n}-ramona.wav" ]; then
+                echo "satz${n} ramona: ok" | tee -a out/INFO.txt
+              else
+                echo "satz${n} ramona: FEHLGESCHLAGEN" | tee -a out/INFO.txt; tail -15 "log-ramona-$n.txt"
+              fi
+            done < saetze.txt
+          else
+            echo "ramona: Modell nicht ladbar" | tee -a out/INFO.txt
+          fi
+          cp saetze.txt out/SAETZE.txt
+          for f in out/*.wav; do [ -e "$f" ] && python - "$f" <<'PY'
+          import sys, wave
+          w = wave.open(sys.argv[1]); print(sys.argv[1], w.getframerate(), "Hz", round(w.getnframes() / w.getframerate(), 1), "s")
+          PY
+          done | tee -a out/INFO.txt
+          cd out && ls -la
+          git init -q -b voice-samples
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Voice samples: Pocket TTS (juergen, Lumen2) and Ramona"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" voice-samples
