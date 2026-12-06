@@ -19,7 +19,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -382,7 +382,7 @@ async def local_online(req: OnlineReport) -> dict[str, Any]:
 # Regular checks while OSone is open, as the user asked: new mail every 30 minutes (a standing
 # permission to go online to the mail server for exactly this), the calendar at the start and
 # every 4 hours (stored on this computer, nothing goes online).
-_checks: dict[str, Any] = {"mail_last": None, "mail_known": None, "calendar_last": None, "calendar_known": None}
+_checks: dict[str, Any] = {"mail_last": None, "mail_known": None, "calendar_last": None, "calendar_known": None, "calendar_until": None}
 
 
 async def check_mail_now() -> dict[str, Any]:
@@ -405,7 +405,9 @@ async def check_mail_now() -> dict[str, Any]:
 async def check_calendar_now() -> dict[str, Any]:
     data = await asyncio.to_thread(local_apps.read_calendar, 7)
     now = datetime.now().astimezone()
-    text, _checks["calendar_known"] = local_apps.calendar_notice(data["items"], _checks["calendar_known"], now)
+    text, _checks["calendar_known"] = local_apps.calendar_notice(data["items"], _checks["calendar_known"], now, _checks["calendar_until"])
+    # The days this check looked at end here; what lies beyond comes into view later without being new.
+    _checks["calendar_until"] = (now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=7)).isoformat()
     _checks["calendar_last"] = time.time()
     if text:
         await hub.broadcast({"type": "notice", "text": text})
@@ -902,11 +904,8 @@ async def local_tab_read(tab: str) -> dict[str, Any]:
 @app.post("/osone/local/programs/start-by-name", dependencies=authed)
 async def local_program_start_by_name(req: TabRequest) -> dict[str, Any]:
     """Start a listed program by its name, as One hears it."""
-    wanted = req.tab.strip().casefold()
     progs = await asyncio.to_thread(program_store.scan)
-    hit = next((a for a in progs if a["name"].casefold() == wanted), None) or next(
-        (a for a in progs if wanted and (wanted in a["name"].casefold() or a["name"].casefold() in wanted)), None
-    )
+    hit = local_apps.program_by_name(progs, req.tab)
     if hit is None:
         return {"ok": False, "message": f"Ein Programm namens „{req.tab[:40]}“ steht nicht in der Liste."}
     return await asyncio.to_thread(local_apps.start_program, hit["id"])
@@ -1586,8 +1585,9 @@ class MemoryCreateRequest(BaseModel):
 
 
 @app.get("/osone/memories", dependencies=authed)
-def list_memories(category: str | None = None, query: str | None = None) -> dict[str, Any]:
-    return {"categories": list(MEMORY_CATEGORIES), "items": store.list_memories(category=category, query=query)}
+def list_memories(category: str | None = None, query: str | None = None, limit: int = 500) -> dict[str, Any]:
+    items = store.list_memories(category=category, query=query, limit=max(1, min(limit, 2000)))
+    return {"categories": list(MEMORY_CATEGORIES), "items": items}
 
 
 @app.post("/osone/memories", dependencies=authed)
@@ -1621,15 +1621,17 @@ class MemoryRewrite(BaseModel):
 async def rewrite_memory(req: MemoryRewrite) -> dict[str, Any]:
     """Change an entry found by its words (spoken: "Ändere im Gedächtnis … in …").
     A whole entry is replaced when `old` is the whole entry; otherwise only those words inside it."""
-    matches = store.list_memories(query=req.old.strip().rstrip(".!?"), limit=5)
+    part = req.old.strip().rstrip(".!?")
+    # Whole words only: "Tom" means the entry about Tom, not the one about Tomaten, and must not turn it into "Timaten".
+    as_words = re.compile(r"(?<!\w)" + re.escape(part) + r"(?!\w)", re.IGNORECASE)
+    matches = [m for m in store.list_memories(query=part, limit=2000) if as_words.search(m["summary"])][:5]
     if not matches:
         return {"ok": False, "message": f"Im Gedächtnis steht nichts mit „{req.old[:60]}“."}
     if len(matches) > 1:
         return {"ok": False, "message": "Das passt auf mehrere Einträge.", "matches": [m["summary"] for m in matches]}
     mem = matches[0]
     whole = mem["summary"].strip().rstrip(".!").casefold() == req.old.strip().rstrip(".!").casefold()
-    part = req.old.strip().rstrip(".!?")
-    text = req.new.strip() if whole else re.sub(re.escape(part), lambda _m: req.new.strip(), mem["summary"], flags=re.IGNORECASE)
+    text = req.new.strip() if whole else as_words.sub(lambda _m: req.new.strip(), mem["summary"])
     changed = store.update_memory(mem["id"], summary=text)
     await hub.broadcast()
     return {"ok": True, "before": mem["summary"], "memory": changed}

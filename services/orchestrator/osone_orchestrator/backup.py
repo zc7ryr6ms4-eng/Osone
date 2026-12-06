@@ -14,7 +14,7 @@ import os
 import re
 import sqlite3
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -214,14 +214,15 @@ class BackupStore:
         return {**self.settings(), "keep": KEEP, "auto_hour": AUTO_HOUR, "backups": backups, "last": backups[0] if backups else None, "today": self.today()}
 
     def due(self, now: float | None = None) -> bool:
-        """True when the daily backup is switched on and none has been made since today's 03:00."""
+        """True when the daily backup is switched on and none has been made since the last 03:00."""
         if not self.settings()["auto"]:
             return False
         moment = datetime.fromtimestamp(time.time() if now is None else now)
+        due_at = moment.replace(hour=AUTO_HOUR, minute=0, second=0, microsecond=0)
         if moment.hour < AUTO_HOUR:
-            return False
-        since = moment.replace(hour=AUTO_HOUR, minute=0, second=0, microsecond=0).timestamp()
-        return not any(b["created_at"] >= since for b in self.list())
+            # Before 03:00 the last due time is yesterday's: a computer that only runs at night catches up too.
+            due_at -= timedelta(days=1)
+        return not any(b["created_at"] >= due_at.timestamp() for b in self.list())
 
     # ---------------------------------------------------------------- restore
 
@@ -243,18 +244,22 @@ class BackupStore:
                 )
             )
         lessons = [x for x in (data.get("lessons") or []) if isinstance(x, dict) and isinstance(x.get("text"), str)]
-        profile = data.get("profile") if isinstance(data.get("profile"), dict) else None
+        # The profile (name, setup, choice of voice) is a setting, not memory: it is in the backup file to be
+        # read, and a restore leaves today's profile as it is. An old one could name a voice that is gone.
         before = self.create("before-restore", spare=backup_id)
+        part = self.lessons_path.with_name(self.lessons_path.name + ".part")
         conn = sqlite3.connect(self.db_path, timeout=5.0)
         try:
             with conn:  # one transaction: either the whole backup is in, or nothing changed
                 conn.execute("DELETE FROM memories")
                 conn.executemany(f"INSERT INTO memories ({', '.join(_COLUMNS)}) VALUES (?, ?, ?, ?, ?, ?)", rows)
-        except sqlite3.Error as exc:
+                # What she has learned goes in before the entries are final: if it cannot be written, the
+                # entries are taken back too, so "unverändert" is true.
+                part.write_text(json.dumps(lessons, ensure_ascii=False), encoding="utf-8")
+                os.replace(part, self.lessons_path)
+        except (sqlite3.Error, OSError) as exc:
+            part.unlink(missing_ok=True)
             raise BackupError("Das Gedächtnis ließ sich nicht zurückschreiben; es ist unverändert.") from exc
         finally:
             conn.close()
-        self.lessons_path.write_text(json.dumps(lessons, ensure_ascii=False), encoding="utf-8")
-        if profile is not None:
-            self.profile_path.write_text(json.dumps(profile, indent=2), encoding="utf-8")
         return {"restored": self._summary(backup_id, data), "before": before}

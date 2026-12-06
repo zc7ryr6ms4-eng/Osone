@@ -211,8 +211,12 @@ def mail_notice(fresh: list[dict[str, Any]]) -> str:
     return f"Neue E-Mail von {first}" if len(fresh) == 1 else f"{len(fresh)} neue E-Mails, zuletzt von {first}"
 
 
-def calendar_notice(items: list[dict[str, Any]], known: set[str] | None, now: datetime) -> tuple[str, set[str]]:
-    """(what to tell the user, what is known now). At the start: today's appointments; later: only what is new."""
+def calendar_notice(
+    items: list[dict[str, Any]], known: set[str] | None, now: datetime, seen_until: str | None = None
+) -> tuple[str, set[str]]:
+    """(what to tell the user, what is known now). At the start: today's appointments; later: only what is new.
+    `seen_until` is the end (ISO date and time) of the days the previous check looked at: an appointment after
+    it was not added, it only came into view because a day has passed, so it is not announced as new."""
     keys = {f"{i['title']}|{i['start']}" for i in items}
     today = [i for i in items if i["start"][:10] == now.date().isoformat()]
 
@@ -223,7 +227,15 @@ def calendar_notice(items: list[dict[str, Any]], known: set[str] | None, now: da
     if known is None:
         text = "Heute im Kalender: " + ", ".join(say(e) for e in today[:4]) if today else ""
         return text, keys
-    added = [i for i in items if f"{i['title']}|{i['start']}" not in known]
+    def in_view_before(ev: dict[str, Any]) -> bool:
+        if seen_until is None:
+            return True
+        try:
+            return datetime.fromisoformat(ev["start"]) < datetime.fromisoformat(seen_until)
+        except (TypeError, ValueError):
+            return ev["start"] < seen_until
+
+    added = [i for i in items if f"{i['title']}|{i['start']}" not in known and in_view_before(i)]
     text = "Neu im Kalender: " + ", ".join(f"{e['title']} ({e['start'][8:10]}.{e['start'][5:7]}.)" for e in added[:4]) if added else ""
     return text, keys
 
@@ -293,7 +305,9 @@ def parse_events(ics: str, local: ZoneInfo) -> list[dict[str, Any]]:
             depth = max(0, depth - 1)
             continue
         if line == "END:VEVENT":
-            if cur.get("start") and cur.get("status") != "CANCELLED":
+            # A cancelled single occurrence of a series is kept (marked), so its time in the series is known.
+            if cur.get("start") and (cur.get("status") != "CANCELLED" or cur.get("override")):
+                cur["cancelled"] = cur.get("status") == "CANCELLED"
                 events.append(cur)
             cur = None
             continue
@@ -313,6 +327,8 @@ def parse_events(ics: str, local: ZoneInfo) -> list[dict[str, Any]]:
                 cur["uid"] = value.strip()
             case "RECURRENCE-ID":
                 cur["override"] = True
+                if got := _when(value, params, local):
+                    cur["replaces"] = got[0]  # the time this occurrence had in the series
             case "DTSTART":
                 if got := _when(value, params, local):
                     cur["start"], cur["all_day"] = got
@@ -339,6 +355,19 @@ def _add_months(d: datetime, months: int) -> datetime | None:
         return None
 
 
+def _nth_weekday(first: datetime, weekday: int, nth: int) -> datetime | None:
+    """The nth (1..5, or -1 for the last) given weekday of the month of `first` (which is the 1st), same clock time."""
+    if nth > 0:
+        at = first + timedelta(days=(weekday - first.weekday()) % 7 + 7 * (nth - 1))
+        return at if at.month == first.month else None
+    nxt = _add_months(first, 1)
+    if nxt is None:
+        return None
+    last = nxt - timedelta(days=1)
+    at = last - timedelta(days=(last.weekday() - weekday) % 7 + 7 * (-nth - 1))
+    return at if at.month == first.month else None
+
+
 def occurrences(event: dict[str, Any], lo: datetime, hi: datetime) -> list[datetime]:
     """Start times of the event inside [lo, hi). Covers the common repeat rules
     (daily, weekly with weekdays, monthly on the same day, yearly; interval, count, until)."""
@@ -356,6 +385,14 @@ def occurrences(event: dict[str, Any], lo: datetime, hi: datetime) -> list[datet
         if got:
             until = got[0] + (timedelta(days=1) if got[1] else timedelta())
     days = [d[-2:] for d in rule.get("BYDAY", "").split(",") if d[-2:] in _WEEKDAYS] if freq == "WEEKLY" else []
+    # Monthly "every first Tuesday" (BYDAY=1TU) or "last Friday" (BYDAY=-1FR, or BYDAY=FR with BYSETPOS=-1).
+    nth_days: list[tuple[int, int]] = []
+    if freq == "MONTHLY":
+        for d in rule.get("BYDAY", "").split(","):
+            m = re.fullmatch(r"([+-]?\d)?(MO|TU|WE|TH|FR|SA|SU)", d.strip().upper())
+            pos = (m.group(1) if m else "") or rule.get("BYSETPOS", "")
+            if m and re.fullmatch(r"[+-]?[1-5]", pos or ""):
+                nth_days.append((_WEEKDAYS.index(m.group(2)), int(pos)))
     skip = {e.replace(second=0, microsecond=0) for e in event.get("exdates", [])}
     out: list[datetime] = []
     made = 0
@@ -380,6 +417,19 @@ def occurrences(event: dict[str, Any], lo: datetime, hi: datetime) -> list[datet
             alive = True
             for wd in picks:
                 at = week + timedelta(days=wd)
+                if at < start:
+                    continue
+                if not take(at):
+                    alive = False
+                    break
+            if not alive:
+                break
+        elif freq == "MONTHLY" and nth_days:
+            first = _add_months(start.replace(day=1), step * interval)
+            if first is None or first >= hi:
+                break
+            alive = True
+            for at in sorted(a for a in (_nth_weekday(first, wd, nth) for wd, nth in nth_days) if a is not None):
                 if at < start:
                     continue
                 if not take(at):
@@ -434,8 +484,11 @@ def read_calendar(days: int = 7, *, home: Path | None = None, now: datetime | No
             events = parse_events(_read_source(src), local)
         except (OSError, sqlite3.Error):
             continue
-        overridden = {(e.get("uid"), e["start"]) for e in events if e.get("override")}
+        # An occurrence that was moved or cancelled stands in the series at its original time ("replaces").
+        overridden = {(e.get("uid"), e.get("replaces") or e["start"]) for e in events if e.get("override")}
         for ev in events:
+            if ev.get("cancelled"):
+                continue
             for at in occurrences(ev, lo, hi):
                 if ev.get("rrule") and not ev.get("override") and (ev.get("uid"), at) in overridden:
                     continue
@@ -613,6 +666,30 @@ class ProgramStore:
             except OSError:
                 pass
         return [{**a, "new": a["id"] in self.new} for a in items]
+
+
+_NAME_FILLERS = frozenset("bitte mal doch mir den die das der dem ein eine einen programm app anwendung".split())
+
+
+def program_by_name(programs: list[dict[str, Any]], said: str) -> dict[str, Any] | None:
+    """The listed program someone means by a spoken name. The exact name wins; otherwise the said words must be
+    whole words at the start of exactly the name ("firefox" -> "Firefox Web Browser"), or whole words in it.
+    Parts of words never count: "es" is not a program, although many names contain those letters."""
+    words = [w for w in re.findall(r"[\w.+-]+", said.casefold()) if w not in _NAME_FILLERS]
+    wanted = " ".join(words)
+    if len(wanted) < 2:
+        return None
+    names = [(a, " ".join(re.findall(r"[\w.+-]+", str(a.get("name", "")).casefold()))) for a in programs]
+    for test in (
+        lambda name: name == wanted,
+        lambda name: name.startswith(wanted + " "),
+        lambda name: len(wanted) >= 3 and f" {wanted} " in f" {name} ",
+        lambda name: len(name) >= 3 and wanted.startswith(name + " "),  # "firefox im privaten modus"
+    ):
+        hits = [a for a, name in names if name and test(name)]
+        if hits:
+            return min(hits, key=lambda a: len(str(a.get("name", ""))))
+    return None
 
 
 def start_program(desktop_id: str) -> dict[str, Any]:

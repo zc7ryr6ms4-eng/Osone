@@ -148,6 +148,9 @@ def test_one_can_open_and_read_every_tab(app_module, client, monkeypatch):
     monkeypatch.setattr(app_module.program_store, "scan", lambda: [{"id": "firefox", "name": "Firefox", "group": "browser", "new": False}])
     assert client.post("/osone/local/programs/start-by-name", json={"tab": "firefox"}).json()["message"] == "firefox wird geöffnet."
     assert client.post("/osone/local/programs/start-by-name", json={"tab": "Photoshop"}).json()["ok"] is False
+    # 1.0.2: letters inside a name are not a name ("Öffne es" started the first program with "es" in it)
+    monkeypatch.setattr(app_module.program_store, "scan", lambda: [{"id": "files", "name": "Dateien", "group": "system", "new": False}])
+    assert client.post("/osone/local/programs/start-by-name", json={"tab": "es"}).json()["ok"] is False
 
 
 def test_memory_entries_are_added_changed_and_removed(client):
@@ -166,6 +169,12 @@ def test_memory_entries_are_added_changed_and_removed(client):
     client.post("/osone/memories", json={"category": "people", "summary": "Ärztin ist Frau Öztürk"})
     assert client.get("/osone/memories", params={"query": "ärztin"}).json()["items"][0]["summary"] == "Ärztin ist Frau Öztürk"
     client.post("/osone/memories/forget", json={"query": "ärztin", "confirmed": True})
+    # 1.0.2: whole words only. "Tom" is not found in "Tomaten", and changing Tom leaves the Tomaten alone.
+    client.post("/osone/memories", json={"category": "things_you_love", "summary": "Lena mag Tomaten"})
+    assert client.post("/osone/memories/rewrite", json={"old": "Tom", "new": "Tim"}).json()["ok"] is False
+    client.post("/osone/memories", json={"category": "people", "summary": "Tom mag Tomaten"})
+    tom = client.post("/osone/memories/rewrite", json={"old": "Tom", "new": "Tim"}).json()
+    assert tom["ok"] and tom["memory"]["summary"] == "Tim mag Tomaten"
     several = client.post("/osone/memories/rewrite", json={"old": "Katze", "new": "Kater"}).json()
     assert several["ok"] is False and len(several["matches"]) == 2  # never changes a guess
 

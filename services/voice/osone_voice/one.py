@@ -21,7 +21,7 @@ from .cues import strip_cues_stream
 from .onboarding import load_script
 from .local_apps import LocalApps, weather_note
 from .lessons import format_lessons, parse_lesson
-from .memory import format_memories, guess_category, name_note, parse_change, parse_forget, parse_remember
+from .memory import format_memories, guess_category, name_note, parse_changes, parse_forget, parse_remember
 from .speech_text import for_speech
 from .orchestrator_client import OrchestratorClient
 from .turns import TurnEngine, names_herself
@@ -56,6 +56,9 @@ class OneAgent(Agent):
         # A restore One has asked about: (backup id, when asked). Only a spoken yes right after carries it out.
         self._restore_pending: tuple[str, float] | None = None
         self._next_say: str | None = None  # said word for word instead of asking the model
+        # An entry the model wants to remove (Claude online): (entry id, its text, when asked). Like a restore,
+        # only the person's spoken yes in their next sentence carries it out.
+        self._forget_pending: tuple[str, str, float] | None = None
         self._orch = orch
         self._user_name = user_name
         self._memory_text = ""
@@ -109,7 +112,9 @@ class OneAgent(Agent):
         # Memory by voice: back up, restore (only after a spoken yes), remember, correct, forget.
         # Done here, so it works with every model and no text the model reads can set it off.
         if spoken and self._orch is not None:
-            memory_note = await self._backup_command(text)
+            memory_note = await self._forget_answer(text)
+            if memory_note is None:
+                memory_note = await self._backup_command(text)
             if memory_note is None:
                 memory_note = await self._memory_command(text)
             if memory_note is not None:
@@ -130,6 +135,26 @@ class OneAgent(Agent):
         self._next_note = result.note
         self._next_outside = not spoken  # a helper's report may quote pages and mails
         return result.note
+
+    async def _forget_answer(self, text: str) -> str | None:
+        """The person's answer after One asked whether an entry may be removed for good."""
+        assert self._orch is not None
+        tell = " Say it in German, in one or two warm sentences."
+        pending, self._forget_pending = getattr(self, "_forget_pending", None), None
+        if pending is None or time.time() - pending[2] > CONFIRM_SECONDS:
+            return None
+        entry_id, summary, _asked = pending
+        if is_yes(text):
+            await self._doing("One entfernt einen Eintrag aus dem Gedächtnis")
+            if await self._orch.forget_memory(entry_id):
+                self._next_say = f"Erledigt. Den Eintrag „{summary}“ habe ich aus meinem Gedächtnis entfernt."
+                return f'They said yes, so you have just removed this entry from your memory for good: "{summary}". Confirm it.' + tell
+            self._next_say = "Das Entfernen hat nicht geklappt. Der Eintrag steht noch in meinem Gedächtnis."
+            return "Removing the entry did not work; it is still there. Say so honestly." + tell
+        if is_no(text):
+            self._next_say = "Gut, der Eintrag bleibt in meinem Gedächtnis."
+            return "They did not confirm, so the entry stays in your memory. Tell them briefly." + tell
+        return None
 
     async def _backup_command(self, text: str) -> str | None:
         """'Sichere dein Gedächtnis', 'Wann wurde zuletzt gesichert?', 'Stell die letzte Sicherung wieder her' (then: 'Ja')."""
@@ -212,8 +237,15 @@ class OneAgent(Agent):
             if await self._orch.remember(fact, guess_category(fact)):
                 return f'You have just saved this to your memory: "{fact}". Confirm it.' + tell
             return f'You could not save "{fact}" to your memory just now. Say so honestly.' + tell
-        if change := parse_change(text):
+        if changes := parse_changes(text):
             await self._doing("One ändert einen Eintrag im Gedächtnis")
+            change = changes[-1]
+            if len(changes) > 1:
+                # Several ways to cut the sentence at " in ": take the one whose first part stands in the memory.
+                for old, new in changes:
+                    if await self._orch.find_memories(old):
+                        change = (old, new)
+                        break
             return await self._change_memory(*change) + tell
         if words := parse_forget(text):
             await self._doing("One sucht den Eintrag im Gedächtnis")
@@ -243,6 +275,24 @@ class OneAgent(Agent):
         if await self._orch.forget_memory(str(found[0].get("id"))):
             return f'You have just removed this entry from your memory for good, because they asked you to: "{found[0].get("summary")}". Confirm it.'
         return "Removing the entry did not work just now. Say so honestly."
+
+    async def _ask_before_forgetting(self, words: str) -> str:
+        """The model wants an entry gone. Nothing is removed here: the entry is noted, and only the person's
+        spoken yes in their next sentence removes it (see _forget_answer)."""
+        assert self._orch is not None
+        found = await self._orch.find_memories(words) if len(words) >= 3 else []
+        if found is None:
+            return "You could not reach your memory just now. Say so honestly."
+        if not found:
+            return f'There is no entry with "{words}" in your memory, so nothing was removed. Tell them.'
+        if len(found) > 1:
+            return "Several entries in your memory fit: " + "; ".join(f'"{m.get("summary")}"' for m in found[:5]) + ". Nothing was removed. Ask which one they mean."
+        summary = str(found[0].get("summary") or "")
+        self._forget_pending = (str(found[0].get("id")), summary, time.time())
+        return (
+            f'Nothing has been removed yet. Ask them exactly this and nothing else: "Soll ich den Eintrag „{summary}“ für immer '
+            'aus meinem Gedächtnis entfernen?" Only their spoken yes in their next sentence removes it.'
+        )
 
     async def _lookup(self, name: str, args: dict[str, Any]) -> str:
         """One's own lookups: a web search or one page, fetched by the orchestrator (window shows "Internet")."""
@@ -281,7 +331,7 @@ class OneAgent(Agent):
         if name == "change_memory":
             return await self._change_memory(str(args.get("old") or "").strip(), str(args.get("new") or "").strip())
         if name == "forget_memory":
-            return await self._forget_memory(str(args.get("entry") or "").strip())
+            return await self._ask_before_forgetting(str(args.get("entry") or "").strip())
         if name == "learn":
             lesson = " ".join(str(args.get("lesson") or "").split())
             data = await self._orch.local("POST", "lessons", json={"text": lesson}) if len(lesson) >= 4 else None
@@ -311,12 +361,13 @@ class OneAgent(Agent):
             return f'Saving "{fact}" to your memory did not work just now. Say so honestly.'
         return "Unknown lookup."
 
-    async def _memory(self) -> str:
-        """The current memory ledger as text for the model; keeps the last good copy if it cannot be read."""
+    async def _memory(self, said: str = "") -> str:
+        """The current memory ledger as text for the model; keeps the last good copy if it cannot be read.
+        `said` is what the person just said: older entries that fit it are given to the model too."""
         if self._orch is not None:
             items = await self._orch.memories()
             if items is not None:
-                self._memory_text = format_memories(items, self._user_name)
+                self._memory_text = format_memories(items, self._user_name, said)
             name = await self._orch.assistant_name()
             if name is not None:
                 self._name_text = name_note(name)
@@ -348,7 +399,8 @@ class OneAgent(Agent):
         # A sentence the program says itself, word for word (the question before a restore and its outcome):
         # what is asked before something is replaced must not depend on how a model phrases it.
         say, self._next_say = getattr(self, "_next_say", None), None
-        memory = await self._memory()  # also applies the brain chosen in Einstellungen
+        said_last = next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
+        memory = await self._memory(said_last)  # also applies the brain chosen in Einstellungen
         online = say is None and not self._brain.settings.is_local and self._orch is not None
         if online:
             await self._orch.local("POST", "online", json={"active": True})  # the window shows "Internet"

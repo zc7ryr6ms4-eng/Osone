@@ -130,7 +130,8 @@ async def entrypoint(ctx: JobContext) -> None:
         stt=SPEECH.stt() if SPEECH.enabled else fishaudio.STT(),
         # Unused for One (OneAgent.llm_node streams from Brain); kept so the session has an LLM.
         llm=SPEECH.placeholder_llm(brain.settings) if SPEECH.enabled else voice_llm(settings, new_session_id("voice")),
-        tts=make_tts(registry[profile.get("voice_key") or settings.default_voice]),
+        # A voice key that no longer exists (an old profile) must not keep One from joining the conversation.
+        tts=make_tts(registry.get(profile.get("voice_key") or "") or registry[settings.default_voice]),
         turn_handling={"turn_detection": "vad" if SPEECH.vad_turns else inference.TurnDetector()},
     )
 

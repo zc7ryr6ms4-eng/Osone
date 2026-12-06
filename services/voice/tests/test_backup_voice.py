@@ -156,3 +156,57 @@ def test_a_yes_without_a_question_and_failures_are_said_honestly():
     assert "did not work" in note and "Nothing was changed" in note
     assert a._next_say == "Das Wiederherstellen hat nicht geklappt. Diese Sicherung gibt es nicht. Dein Gedächtnis ist unverändert."
     assert "did not work" in asyncio.run(a._backup_command("Sichere dein Gedächtnis"))
+
+
+# --- 1.0.2: a yes is a yes and nothing else; the model's own forgetting asks first
+
+
+@pytest.mark.parametrize("said", ["Bitte warte kurz", "Mach Musik an", "Okay, wie spät ist es?", "Mach das Licht aus", "Ja, aber erst morgen", "Bitte", "Genau das meinte ich", "One"])
+def test_a_sentence_that_only_begins_like_a_yes_is_none(said):
+    assert V.is_yes(said) is False
+
+
+@pytest.mark.parametrize("said", ["Ja, One, mach das bitte", "Jaaa", "Okay, mach's", "Ja klar", "Ja gerne", "Tu das"])
+def test_a_yes_with_polite_words_is_still_a_yes(said):
+    assert V.is_yes(said) is True
+
+
+def test_another_sentence_after_the_question_restores_nothing():
+    a, orch = agent()
+    asyncio.run(a._backup_command("Stell die letzte Sicherung wieder her"))
+    assert asyncio.run(a._backup_command("Bitte warte kurz")) is None
+    assert did(orch) == [("GET", "backup")]
+
+
+class Ledger(Orch):
+    def __init__(self, entries):
+        super().__init__()
+        self.entries = entries
+        self.removed: list[str] = []
+
+    async def find_memories(self, query):
+        return [e for e in self.entries if query.casefold() in e["summary"].casefold()]
+
+    async def forget_memory(self, memory_id):
+        self.removed.append(memory_id)
+        return True
+
+
+def test_the_model_cannot_remove_an_entry_without_the_persons_yes():
+    a = OneAgent.__new__(OneAgent)
+    a._orch = orch = Ledger([{"id": "mem_1", "summary": "Mein Hund heißt Bello"}, {"id": "mem_2", "summary": "Ich mag Tee"}])
+    found = asyncio.run(a._lookup("forget_memory", {"entry": "Bello"}))
+    assert "Nothing has been removed yet" in found and "Soll ich den Eintrag „Mein Hund heißt Bello“" in found and orch.removed == []
+    # Something else said next: the question is gone, nothing is removed.
+    assert asyncio.run(a._forget_answer("Mach Musik an")) is None and orch.removed == []
+    assert asyncio.run(a._forget_answer("Ja")) is None and orch.removed == []
+    asyncio.run(a._lookup("forget_memory", {"entry": "Bello"}))
+    assert "stays in your memory" in asyncio.run(a._forget_answer("Nein")) and orch.removed == []
+    asyncio.run(a._lookup("forget_memory", {"entry": "Bello"}))
+    note = asyncio.run(a._forget_answer("Ja, mach das"))
+    assert "removed this entry" in note and orch.removed == ["mem_1"]
+    assert a._next_say == "Erledigt. Den Eintrag „Mein Hund heißt Bello“ habe ich aus meinem Gedächtnis entfernt."
+    # No entry, or several: nothing to ask about.
+    assert "no entry" in asyncio.run(a._lookup("forget_memory", {"entry": "Elefant"}))
+    orch.entries.append({"id": "mem_3", "summary": "Bello mag Tee"})
+    assert "Several entries" in asyncio.run(a._lookup("forget_memory", {"entry": "Tee"})) and a._forget_pending is None

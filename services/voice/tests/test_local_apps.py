@@ -141,3 +141,43 @@ def test_mail_also_goes_to_the_post_screen():
     apps = LocalApps(Orch())
     note = run(apps.handle("Zeig mir meinen Posteingang", NOW))
     assert seen["mail/inbox"]["show"] == 1 and "Post" in note and "Anna" in note
+
+
+# --- 1.0.2: a word in a sentence is not a command
+
+
+@pytest.mark.parametrize(
+    ("said", "intent"),
+    [
+        ("Guten Morgen, wie wird das Wetter heute?", Intent("weather", "now|")),
+        ("Wie wird das Wetter morgen?", Intent("weather", "tomorrow|")),
+        ("Wie wird das Wetter in Köln am Samstag?", Intent("weather", "now|Köln")),
+        ("Wetter in Frankfurt am Main", Intent("weather", "now|Frankfurt am Main")),
+        ("Guten Morgen, was steht an?", Intent("calendar", "week")),
+        ("Habe ich heute morgen Termine?", Intent("calendar", "today")),
+        ("Was habe ich morgen früh vor?", Intent("calendar", "tomorrow")),
+        ("Öffne den Reiter Wetter", Intent("tab", "wetter")),
+        ("Mach die Musik aus", Intent("music", "pause")),
+        ("Musik aus bitte", Intent("music", "pause")),
+        ("Was läuft gerade?", Intent("music", "now")),
+        ("Habe ich neue Mails?", Intent("mail", "")),
+        ("Lies mir die Nachrichten vor", Intent("news", "")),
+    ],
+)
+def test_what_is_meant_decides(said, intent):
+    assert detect(said) == intent
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "Such ein Lied aus den Achtzigern",
+        "Schreib eine Mail an Tom",
+        "Zeig mir meine Nachrichten",
+        "Ich hatte heute einen blöden Termin",
+        "Mach die Musik lauter",
+        "Was läuft heute im Kino?",
+    ],
+)
+def test_a_mentioned_word_sets_off_nothing(said):
+    assert detect(said) is None

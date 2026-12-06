@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 1.0.1 · 5. Dezember 2026
+Stand: Version 1.0.2 · 6. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch, läuft mit lokaler KI auf deinem Rechner und kann
@@ -23,7 +23,7 @@ liegt im privaten GitHub-Repo `zc7ryr6ms4-eng/Osone`.
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_1.0.1_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_1.0.2_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -99,7 +99,7 @@ Deine Karten):
 | „Starte Firefox", „Öffne GIMP" | Das Programm startet in seinem eigenen Fenster |
 | „Merk dir, dass …", „Kannst du dir merken, dass …", „Trag ins Gedächtnis ein, dass …" | Neuer Eintrag im Gedächtnis |
 | „Ändere im Gedächtnis Bello in Rex" | Der Eintrag wird geändert und gespeichert |
-| „Vergiss, dass …", „Lösche den Eintrag … aus dem Gedächtnis" | Der Eintrag wird entfernt (nur wenn genau einer passt) |
+| „Vergiss, dass …", „Lösche den Eintrag … aus dem Gedächtnis" | Der Eintrag wird entfernt (nur wenn genau einer passt). Will One mit Claude online von sich aus einen Eintrag entfernen, fragt sie erst und entfernt ihn nur nach deinem gesprochenen „Ja" im nächsten Satz (seit 1.0.2) |
 | „Sichere dein Gedächtnis", „Mach eine Sicherung" | Eine Sicherung wird sofort angelegt |
 | „Wann wurde zuletzt gesichert?" | One nennt Zeitpunkt und Zahl der Sicherungen |
 | „Stell die letzte Sicherung wieder her", „Hol die Sicherung von gestern zurück" | One fragt nach; erst dein „Ja" im nächsten Satz holt den Stand zurück |
@@ -236,6 +236,8 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
     der Karte.
   - **Was gesichert wird:** die Einträge, das Gelernte und dein Profil, als eine lesbare Datei
     je Sicherung. **Nie** enthalten sind der Mail-Zugang und der API-Schlüssel.
+    Zurückgeholt werden die Einträge und das Gelernte. Dein Profil (Name, Einrichtung, Stimmwahl)
+    steht zum Nachlesen in der Datei, bleibt beim Wiederherstellen aber, wie es heute ist (seit 1.0.2).
   - **Wohin:** in den Ordner `~/OSone-Sicherung`. Über „Ändern…" wählst du einen anderen Ordner
     in deinem persönlichen Ordner oder auf einem eingehängten Laufwerk (USB-Stick, zweite
     Platte). Gegen einen Schaden der Festplatte hilft nur ein Ordner auf einem anderen Laufwerk.
@@ -339,6 +341,17 @@ journalctl --user -u osone-voice -n 60 --no-pager
   dauert deutlich länger. Ein größerer Rahmen (8192) hat den Testrechner noch langsamer gemacht
   und ist deshalb nicht Vorgabe; das ist auf echter Hardware noch zu klären.
 - Die Spracherkennung (kleines Modell) verhört sich gelegentlich, besonders bei kurzen Wörtern.
+- **Feste Sätze:** Die Sprachbefehle erkennt das Programm an Wörtern, ohne Sprachmodell. Seit 1.0.2
+  lösen bloß erwähnte Wörter nichts mehr aus („Schreib eine Mail an Tom" liest nicht den
+  Posteingang, „ein Lied aus den Achtzigern" pausiert nicht die Musik). Ganz ausschließen lässt
+  sich ein Fehlgriff bei Regeln dieser Art nicht.
+- **Gedächtnis und lokales Modell:** One bekommt mit jeder Frage die 40 neuesten Einträge und
+  dazu bis zu sechs ältere, die zu dem passen, was du gerade gesagt hast. Alle Einträge auf einmal
+  passen nicht in die Anfrage an das lokale Modell. Ein älterer Eintrag, der mit deinem Satz kein
+  Wort teilt, fällt ihr deshalb nicht von selbst ein.
+- **Kalender:** Serientermine täglich, wöchentlich, monatlich (am selben Tag oder „jeder erste
+  Dienstag", „letzter Freitag") und jährlich werden berechnet, verschobene und abgesagte
+  Einzeltermine berücksichtigt. Seltenere Regeln können fehlen.
 - Spricht One gerade und es wird im Raum geredet, wird sie unterbrochen und antwortet darauf.
 - Nicht an deinem Rechner geprüft, weil das nur dort geht: IONOS-Anmeldung, dein echter
   Kalender (Serientermine mit ungewöhnlichen Regeln können fehlen), Spotify-Steuerung,
@@ -373,6 +386,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.7.0 | Apps: alle Programme des Rechners nach Gruppen mit OSone-Symbol als Startknopf, neue Programme werden bei jedem Start erkannt und markiert; Einstellungen: Ursprung und Dank an Nick Vasilescu |
 | 0.9.0 | High-Res-Stimmen mit 48 kHz (Silero) zur Wahl in den Einstellungen, mit Hörprobe; Ramona bleibt Standard und Rückfall |
 | 0.9.1 | Internet ohne Nachfrage; One sucht selbst im Web und liest Seiten (Claude online und lokales Modell); „Such im Internet nach …" liefert eine gesprochene Antwort; One trägt Bleibendes selbst ins Gedächtnis ein |
+| 1.0.2 | 15 logische Fehler behoben. Nach der Rückfrage zum Wiederherstellen gilt nur noch ein Satz als Ja, der nichts anderes ist („Bitte warte kurz" oder „Mach Musik an" stellen nichts mehr wieder her). „Öffne …" startet ein Programm nur noch bei ganzen Wörtern seines Namens. Mit Claude online entfernt One einen Eintrag erst nach deinem gesprochenen Ja. Wiederherstellen lässt das Profil unberührt und ändert nichts, wenn es nicht ganz gelingt. „Guten Morgen" und „heute Morgen" gelten nicht mehr als morgen; ein Wochentag wird nicht mehr Teil des Ortsnamens. Bloß erwähnte Wörter (Mail, Termin, Nachrichten, Lied aus …, Was läuft im Kino) lösen keinen Befehl mehr aus; „Öffne den Reiter Wetter" öffnet den Reiter. Kalender: verschobene Serientermine erscheinen einmal, abgesagte gar nicht, „jeder erste Dienstag" am richtigen Tag; „Neu im Kalender" meldet nur wirklich neue Termine. Gedächtnis: ältere Einträge jenseits der 40 neuesten erreichen One, wenn sie zum Gesagten passen; „Ändere … in …" ersetzt nur ganze Wörter; „Merk dir das für später" legt keinen Eintrag an. Die tägliche Sicherung wird auch vor 03:00 Uhr nachgeholt. Der Deinstaller lässt `~/.ollama` stehen, wenn dort fremde Sprachmodelle liegen. |
 | 1.0.1 | Sicherung des Gedächtnisses: Karte „Sicherung" im Reiter Gedächtnis (jetzt sichern, tägliche Sicherung, Ordner wählen, wiederherstellen mit Rückfrage), Sprachbefehle zum Sichern und Wiederherstellen (nur nach gesprochenem „Ja"), eine lesbare Datei je Sicherung ohne Mail-Zugang und API-Schlüssel, die letzten 14 bleiben; der heutige Stand wird vor jedem Wiederherstellen selbst gesichert. Außerdem: Die Anfrage an das lokale Modell ist wieder so kurz wie in 0.9.11 (seit 1.0.0 war sie etwas länger, wodurch lange Antworten wie die Nachrichten auf dem Testrechner rund 160 statt 30 Sekunden brauchten); One liest sechs statt acht Schlagzeilen vor. |
 | 1.0.0 | Sicherheit: fremder Text (Webseiten, Suchergebnisse, E-Mails, Nachrichten, Dokumente) wird als fremd gekennzeichnet und kann One keine Befehle geben; nach dem Lesen fremden Textes speichert, ändert, löscht, lernt und startet One in derselben Antwort nichts und liest nur Adressen aus dem Text oder von dir; Webabruf verbindet sich nur mit der geprüften öffentlichen Adresse (Schutz gegen umgestellte Namen); geprüft wurden außerdem alle Zugänge der Dienste, die Rechte der Dateien mit Schlüsseln, das Fenster und alle Programmaufrufe. Funktionen wie 0.9.11. |
 | 0.9.11 | Nur noch Ramona (16 kHz, lokal): die OpenAI-Stimme und die Anbindung der lokalen Stimme Lumen2 sind entfernt, ihre Einstellungen und der gespeicherte OpenAI-Schlüssel werden beim Update gelöscht; OSones Sprachdienst bleibt auf Port 8003 |
@@ -427,9 +441,9 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
 
 ## 14. Was geprüft ist und was nicht
 
-**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 1.0.1: alles bestanden)
+**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 1.0.2: alles bestanden)
 
-- 246 Einzeltests der Dienste, darunter die Prüfungen zu fremdem Text, zum Webabruf und zur Sicherung des Gedächtnisses (Abschnitt 7).
+- 292 Einzeltests der Dienste, darunter die Prüfungen zu fremdem Text, zum Webabruf und zur Sicherung des Gedächtnisses (Abschnitt 7) und je eine Prüfung zu den 15 in 1.0.2 behobenen Fehlern.
 - Echte Installation des Pakets, Start aller Dienste.
 - 34 Prüfungen im echten Fenster gegen die echten Dienste: alle Reiter (auch Deine Messages und Meine Musik), Apps, Programmliste,
   Photos, Gedächtnis (anlegen, per Stimme ändern und löschen, im Fenster bearbeiten, sichern und

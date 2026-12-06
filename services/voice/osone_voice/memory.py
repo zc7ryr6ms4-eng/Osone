@@ -19,13 +19,38 @@ CATEGORY_LABELS = {
     "promises": "Versprechen",
 }
 MAX_ITEMS = 40
+MAX_OLDER = 6  # older entries that fit what was just said; few, because the local model's prompt has little room
 MAX_CHARS = 220
+_SMALL_WORDS = frozenset(
+    "aber alle auch auf aus bei bin bist bitte das dass dein deine dem den der des die dies doch du ein eine einen einer es für hat "
+    "habe haben hast ich ihr ihre im in ist ja kann mal man mein meine mich mir mit nach nicht noch nur oder one sein seine sich sie "
+    "sind so und uns von war was wann wer wie wir wird wo zu zum zur über heute morgen gestern immer gerne gern weißt kennst".split()
+)
 
 
-def format_memories(items: list[dict[str, Any]], user_name: str = "") -> str:
-    """The memory ledger as a block for the model. Empty string when nothing is stored."""
+def _words(text: str) -> set[str]:
+    return {w for w in re.findall(r"[a-zäöüß0-9]+", text.casefold()) if len(w) >= 3 and w not in _SMALL_WORDS}
+
+
+def older_that_fit(items: list[dict[str, Any]], said: str) -> list[dict[str, Any]]:
+    """Entries beyond the newest MAX_ITEMS that share a word with what the person just said, best fit first."""
+    wanted = _words(said)
+    if not wanted:
+        return []
+    scored = []
+    for pos, item in enumerate(items[MAX_ITEMS:]):
+        have = _words(f"{item.get('summary') or ''} {item.get('detail') or ''}")
+        hits = sum(1 for w in wanted if w in have or any(len(w) >= 5 and (h.startswith(w) or w.startswith(h)) for h in have if len(h) >= 5))
+        if hits:
+            scored.append((-hits, pos, item))
+    return [item for _hits, _pos, item in sorted(scored, key=lambda s: s[:2])[:MAX_OLDER]]
+
+
+def format_memories(items: list[dict[str, Any]], user_name: str = "", said: str = "") -> str:
+    """The memory ledger as a block for the model. Empty string when nothing is stored.
+    The newest MAX_ITEMS entries are always in it; older ones only when they fit what was just said (`said`)."""
     lines: list[str] = []
-    for item in items[:MAX_ITEMS]:
+    for item in [*items[:MAX_ITEMS], *older_that_fit(items, said)]:
         summary = str(item.get("summary") or "").strip()
         if not summary:
             continue
@@ -59,6 +84,7 @@ _REMEMBER = re.compile(
     r")" + _THAT + r"(.+?)\s*$",
     re.IGNORECASE | re.DOTALL,
 )
+_NO_FACT = frozenset("das es dies dir bitte mal gut genau einfach für später spaeter die zukunft immer jetzt dann schon so auch noch".split())
 _TAIL = re.compile(r"\s*(?:\bmerken|\bein(?:tragen)?|\bauf(?:nehmen)?|\bspeichern|\bnotieren)\s*[.!?]*$", re.IGNORECASE)
 
 
@@ -68,7 +94,9 @@ def parse_remember(text: str) -> str | None:
     if not m:
         return None
     fact = _TAIL.sub("", m.group(1)).strip().rstrip(".!?").strip()
-    return fact if len(fact) >= 3 and fact.lower() not in ("das", "es", "dies", "das bitte", "das mal") else None
+    if not [w for w in re.findall(r"[a-zäöüß0-9]+", fact.lower()) if w not in _NO_FACT]:
+        return None  # "Merk dir das für später": nothing in it that could be kept
+    return fact if len(fact) >= 3 else None
 
 
 _CHANGE = re.compile(
@@ -93,6 +121,23 @@ def parse_change(text: str) -> tuple[str, str] | None:
         return None
     old, new = m.group(1).strip().strip("„“\"'"), m.group(2).strip().rstrip(".!?").strip("„“\"'")
     return (old, new) if len(old) >= 2 and len(new) >= 2 else None
+
+
+def parse_changes(text: str) -> list[tuple[str, str]]:
+    """Every way to read 'Ändere im Gedächtnis A in B', longest A first. 'Urlaub in Spanien in Urlaub in Italien'
+    can be cut at each " in "; the caller takes the first reading whose A really stands in the memory."""
+    first = parse_change(text)
+    if first is None:
+        return []
+    whole = f"{first[0]} in {first[1]}" if re.search(re.escape(first[0]) + r"\s+in\s+" + re.escape(first[1]), text, re.IGNORECASE) else ""
+    out = [first]
+    if whole:
+        cuts = [m for m in re.finditer(r"\s+in\s+", whole)]
+        for cut in cuts[1:]:
+            old, new = whole[: cut.start()].strip(), whole[cut.end() :].strip()
+            if len(old) >= 2 and len(new) >= 2:
+                out.append((old, new))
+    return sorted(out, key=lambda pair: -len(pair[0]))
 
 
 def parse_forget(text: str) -> str | None:

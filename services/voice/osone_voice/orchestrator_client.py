@@ -98,7 +98,7 @@ class OrchestratorClient:
     async def memories(self) -> list[dict[str, Any]] | None:
         """The memory ledger (what the Gedächtnis screen shows). None when it cannot be read."""
         try:
-            r = await self._http.get("/osone/memories")
+            r = await self._http.get("/osone/memories", params={"limit": 2000})  # all of them, not only the newest
             if r.is_success:
                 return list(r.json().get("items") or [])
         except Exception as exc:  # noqa: BLE001

@@ -58,8 +58,12 @@ main() {
     [[ -n "$model" ]] && rm -rf "$hf/models--${model//\//--}"
   done <<< "$models"
   rm -rf "$hf"/models--kyutai--pocket-tts* 2>/dev/null || true   # left by the own voice of 0.9.4
-  if [[ "$ollama_by_osone" == "1" && "$ollama_home_by_osone" == "1" ]]; then
-    rm -rf "$HOME/.ollama"            # the language models OSone downloaded
+  # OSone's own Ollama keeps its models in $prefix/ollama/models (removed below with $prefix); in ~/.ollama it
+  # only left a key. If models lie there now, someone's own Ollama put them there after OSone: they stay.
+  if [[ "$ollama_by_osone" == "1" && "$ollama_home_by_osone" == "1" ]] && [[ -n "$(ls -A "$HOME/.ollama/models" 2>/dev/null)" ]]; then
+    echo "    Hinweis: In ~/.ollama liegen Sprachmodelle, die nicht von OSone stammen; der Ordner bleibt erhalten."
+  elif [[ "$ollama_by_osone" == "1" && "$ollama_home_by_osone" == "1" ]]; then
+    rm -rf "$HOME/.ollama"            # only what OSone's own Ollama left there
   elif [[ "$ollama_by_osone" == "1" ]]; then
     echo "    Hinweis: ~/.ollama gab es schon vor OSone und bleibt deshalb erhalten."
   fi
