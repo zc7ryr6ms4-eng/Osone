@@ -1,83 +1,53 @@
 name: Voice samples (Pocket TTS)
 
-# A listening test, started by hand: the same German sentences spoken by Pocket TTS with its German voice,
-# by Pocket TTS with the voice of the reference recording (branch "voice-reference"), and by Ramona (Piper).
-# The files go to the branch "voice-samples". Nothing here is part of OSone or of a release.
+# Started by hand: looks at the Pocket TTS package as OSone will use it (German voice "juergen") and
+# speaks a test sentence. Nothing here is part of OSone or of a release.
 on:
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
-  samples:
+  probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      GH_TOKEN: ${{ github.token }}
-      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+    timeout-minutes: 20
     steps:
-      - name: Speak the sentences
+      - name: Look at the package and speak
         run: |
-          set -u
-          git clone -q --depth 1 --branch voice-reference "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ref
-          ls -la ref
           python3 -m venv v && . v/bin/activate
-          pip install -q pocket-tts piper-tts --extra-index-url https://download.pytorch.org/whl/cpu
-          pip list 2>/dev/null | grep -i -E "pocket|torch|piper"
-          pocket-tts generate --help || true
-          mkdir out
-          cat > saetze.txt <<'TXT'
-          Hallo, ich bin One. Schön, dass du da bist.
-          Heute ist Sonntag, der 6. Dezember. Es ist 16:45 Uhr, und in Bergheim sind es 4 Grad.
-          Ich habe drei neue E-Mails gefunden und lese dir gern die Schlagzeilen von n-tv vor.
-          TXT
-          sed -i 's/^ *//' saetze.txt
-          nproc; free -g | head -2
-          n=0
-          while IFS= read -r text; do
-            [ -n "$text" ] || continue
-            n=$((n+1))
-            for pair in "juergen|juergen" "ref/lumen2-vorlage.wav|lumen2"; do
-              voice="${pair%%|*}"; name="${pair##*|}"
-              rm -f tts_output.wav
-              start=$(date +%s.%N)
-              if pocket-tts generate --language german --voice "$voice" --text "$text" > "log-$name-$n.txt" 2>&1 && [ -s tts_output.wav ]; then
-                took=$(echo "$(date +%s.%N) - $start" | bc)
-                mv tts_output.wav "out/satz${n}-pocket-${name}.wav"
-                echo "satz${n} pocket-${name}: ${took}s (mit Laden des Modells)" | tee -a out/INFO.txt
-              else
-                echo "satz${n} pocket-${name}: FEHLGESCHLAGEN" | tee -a out/INFO.txt
-                tail -25 "log-$name-$n.txt"
-              fi
-            done
-          done < saetze.txt
-          # Ramona, as OSone speaks today
-          base=https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/ramona/low
-          if curl -fsSL -o ramona.onnx "$base/de_DE-ramona-low.onnx" && curl -fsSL -o ramona.onnx.json "$base/de_DE-ramona-low.onnx.json"; then
-            n=0
-            while IFS= read -r text; do
-              [ -n "$text" ] || continue
-              n=$((n+1))
-              if echo "$text" | python -m piper -m ramona.onnx -f "out/satz${n}-ramona.wav" > "log-ramona-$n.txt" 2>&1 && [ -s "out/satz${n}-ramona.wav" ]; then
-                echo "satz${n} ramona: ok" | tee -a out/INFO.txt
-              else
-                echo "satz${n} ramona: FEHLGESCHLAGEN" | tee -a out/INFO.txt; tail -15 "log-ramona-$n.txt"
-              fi
-            done < saetze.txt
-          else
-            echo "ramona: Modell nicht ladbar" | tee -a out/INFO.txt
-          fi
-          cp saetze.txt out/SAETZE.txt
-          for f in out/*.wav; do [ -e "$f" ] && python - "$f" <<'PY'
-          import sys, wave
-          w = wave.open(sys.argv[1]); print(sys.argv[1], w.getframerate(), "Hz", round(w.getnframes() / w.getframerate(), 1), "s")
+          pip install -q pocket-tts --extra-index-url https://download.pytorch.org/whl/cpu
+          pip list 2>/dev/null | grep -i -E "pocket|torch|numpy|scipy|fastapi|uvicorn|typer"
+          du -sh v
+          COLUMNS=200 pocket-tts serve --help | sed 's/\x1b\[[0-9;]*m//g' || true
+          python - <<'PY'
+          import inspect, time, pathlib
+          import pocket_tts
+          from pocket_tts import TTSModel
+          print("version", getattr(pocket_tts, "__version__", "?"), "exports", [n for n in dir(pocket_tts) if not n.startswith("_")])
+          print("load_model", inspect.signature(TTSModel.load_model))
+          for name in ("get_state_for_audio_prompt", "generate_audio", "generate_audio_stream"):
+              fn = getattr(TTSModel, name, None)
+              print(name, inspect.signature(fn) if fn else "MISSING")
+          src = inspect.getsource(TTSModel.load_model)
+          print(src[:3500])
+          main = pathlib.Path(pocket_tts.__file__).parent / "main.py"
+          text = main.read_text()
+          for i, line in enumerate(text.splitlines()):
+              if "language" in line.lower() or "load_model" in line:
+                  print("main.py", i + 1, line[:170])
           PY
-          done | tee -a out/INFO.txt
-          cd out && ls -la
-          git init -q -b voice-samples
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -q -m "Voice samples: Pocket TTS (juergen, Lumen2) and Ramona"
-          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" voice-samples
+          python - <<'PY'
+          import inspect, time
+          from pocket_tts import TTSModel
+          params = inspect.signature(TTSModel.load_model).parameters
+          t = time.time()
+          model = TTSModel.load_model(language="german") if "language" in params else TTSModel.load_model("german")
+          print("loaded in", round(time.time() - t, 1), "s; sample rate", model.sample_rate)
+          t = time.time(); state = model.get_state_for_audio_prompt("juergen"); print("voice state in", round(time.time() - t, 1), "s")
+          text = "Heute ist Sonntag, der 6. Dezember. Es ist 16:45 Uhr, und in Bergheim sind es 4 Grad."
+          t = time.time(); first = None; n = 0
+          for chunk in model.generate_audio_stream(state, text):
+              first = first or time.time() - t; n += chunk.shape[-1]
+          print("first audio after", round(first, 2), "s; all", round(n / model.sample_rate, 1), "s of audio in", round(time.time() - t, 1), "s; chunk dtype", chunk.dtype, "shape", tuple(chunk.shape), "min/max", float(chunk.min()), float(chunk.max()))
+          import os, resource
+          print("peak memory MB", resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024)
+          PY
+          du -sh ~/.cache/huggingface 2>/dev/null; ls ~/.cache/huggingface/hub 2>/dev/null
