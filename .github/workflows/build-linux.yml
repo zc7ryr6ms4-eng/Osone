@@ -146,13 +146,14 @@ jobs:
           # One speaks, understands herself and answers, using only the installed local services.
           cd "$prefix/services/voice"
           PROBE_SKIP=speech PROBE_FORCE_LOCAL_BRAIN=0 .venv/bin/python "$GITHUB_WORKSPACE/scripts/probe_local_ai.py"
-          # 0.9.9: Ramona is the only voice on this computer; the 48 kHz voices and their service are gone.
+          # Ramona is the standard voice; the 48 kHz voices and their service are gone. Since 1.2.0 Jürgen
+          # (Pocket TTS) can be chosen next to her.
           cd "$GITHUB_WORKSPACE"
           . "$HOME/.config/osone/desktop.env"
           auth="Authorization: Bearer $OSONE_CLIENT_TOKEN"
           test ! -e "$HOME/.config/systemd/user/osone-hires.service"
           test ! -d "$prefix/hires"
-          curl -fsS -H "$auth" http://127.0.0.1:8787/osone/local/voice | tee /dev/stderr | python3 -c 'import json, sys; v = json.load(sys.stdin); assert v["voices"] == [] and v["standard"]["label"] == "Ramona" and v["chosen"]["engine"] == "standard", v'
+          curl -fsS -H "$auth" http://127.0.0.1:8787/osone/local/voice | tee /dev/stderr | python3 -c 'import json, sys; v = json.load(sys.stdin); assert v["voices"] == [{"engine": "pocket", "id": "juergen", "label": "Jürgen", "rate": 24000, "ready": True}] and v["standard"]["label"] == "Ramona" and v["chosen"]["engine"] == "standard", v'
           /usr/bin/time -f "sample standard: %es" curl -fsS -H "$auth" -o /tmp/sample-standard.wav "http://127.0.0.1:8787/osone/local/voice/sample?voice=standard"
           python3 -c 'import wave; w = wave.open("/tmp/sample-standard.wav"); print(w.getframerate(), "Hz", round(w.getnframes() / w.getframerate(), 2), "s"); assert w.getframerate() == 16000'
           test "$(curl -s -o /dev/null -w '%{http_code}' -H "$auth" "http://127.0.0.1:8787/osone/local/voice/sample?voice=eva_k")" = 503
@@ -166,6 +167,34 @@ jobs:
           curl -fsS http://127.0.0.1:8003/health
           cd "$prefix/services/voice"
           .venv/bin/python -c 'from osone_voice.local_speech import LocalSpeech; o = LocalSpeech.from_env().tts_options(); print("voice in use:", o["voice"], o["sample_rate"]); assert (o["voice"], o["sample_rate"]) == ("ramona", 16000)'
+          # 1.2.0: Jürgen. His service was set up, keeps his model in its own folder and holds it in memory
+          # only while he is the chosen voice.
+          grep "Zweite Stimme" /tmp/osone-setup.log
+          test -e "$HOME/.config/systemd/user/osone-pocket.service"
+          du -sh "$prefix/pocket/.venv" "$prefix/pocket/hf"
+          test ! -e "$HOME/.cache/huggingface/hub/models--kyutai--pocket-tts-without-voice-cloning"
+          curl -fsS http://127.0.0.1:8004/health | tee /dev/stderr | grep '"loaded":false'
+          /usr/bin/time -f "sample pocket (model loaded for it): %es" curl -fsS -H "$auth" -o /tmp/sample-pocket.wav "http://127.0.0.1:8787/osone/local/voice/sample?voice=pocket"
+          python3 -c 'import wave; w = wave.open("/tmp/sample-pocket.wav"); s = w.getnframes() / w.getframerate(); print(w.getframerate(), "Hz", round(s, 2), "s"); assert w.getframerate() == 24000 and 3 < s < 20'
+          curl -fsS -X PUT -H "$auth" -H "Content-Type: application/json" -d '{"engine": "pocket", "voice": "juergen"}' http://127.0.0.1:8787/osone/local/voice | grep '"engine":"pocket"'
+          curl -fsS http://127.0.0.1:8004/health | grep '"loaded":true'
+          ps -o rss= -p "$(pgrep -f 'osone_pocket:app' | head -n1)" | awk '{print "memory of his service with the model loaded:", int($1 / 1024), "MB"}' || true
+          .venv/bin/python -c 'from osone_voice.local_speech import LocalSpeech; o = LocalSpeech.from_env().tts_options(); print("voice in use:", o["voice"], o["sample_rate"], o["base_url"]); assert (o["voice"], o["sample_rate"], o["base_url"]) == ("juergen", 24000, "http://127.0.0.1:8004/v1")'
+          # One speaks as Jürgen through her own libraries and the recogniser understands him (up to three readings).
+          heard=0
+          for attempt in 1 2 3; do
+            PROBE_SKIP=speech,brain .venv/bin/python "$GITHUB_WORKSPACE/scripts/probe_local_ai.py" | tee /tmp/probe-voice-juergen.log
+            if grep -i "SESSION speech" /tmp/probe-voice-juergen.log | grep -i -E "h(ö|oe)rst du mich"; then heard=1; break; fi
+          done
+          test "$heard" = 1
+          # A sentence that is cut off (One is interrupted) does not hold up the next one.
+          curl -s -m 1 -o /dev/null http://127.0.0.1:8004/v1/audio/speech -H "Content-Type: application/json" --data '{"input": "Das ist ein langer Satz, der mitten im Sprechen abgebrochen wird, weil jemand dazwischen redet und One sofort still sein soll.", "voice": "juergen"}' || true
+          curl -fsS -m 60 -o /tmp/after-cut.pcm http://127.0.0.1:8004/v1/audio/speech -H "Content-Type: application/json" --data '{"input": "Und weiter.", "voice": "juergen"}'
+          test "$(stat -c %s /tmp/after-cut.pcm)" -gt 10000
+          # Back to Ramona: his model is let go, she speaks again.
+          curl -fsS -X PUT -H "$auth" -H "Content-Type: application/json" -d '{"engine": "standard"}' http://127.0.0.1:8787/osone/local/voice | grep '"engine":"standard"'
+          curl -fsS http://127.0.0.1:8004/health | grep '"loaded":false'
+          .venv/bin/python -c 'from osone_voice.local_speech import LocalSpeech; o = LocalSpeech.from_env().tts_options(); assert (o["voice"], o["sample_rate"]) == ("ramona", 16000)'
           # Ramona's readings differ from one to the next and the recogniser mishears a short greeting now and
           # then (measured: the greeting arrives whole in about three of four readings). Up to three readings.
           heard=0
@@ -177,11 +206,12 @@ jobs:
           # Strict speech test: every voice reads ten sentences slowly, the recogniser writes them back, and
           # the words are compared. Fails when a voice One uses by default is not understood, is clipped,
           # too quiet, or when "slow" is not slower.
-          python3 "$GITHUB_WORKSPACE/scripts/speech_test.py" http://127.0.0.1:8787 "$OSONE_CLIENT_TOKEN" http://127.0.0.1:8003 /tmp/speech-test "$prefix/.env"
+          python3 "$GITHUB_WORKSPACE/scripts/speech_test.py" http://127.0.0.1:8787 "$OSONE_CLIENT_TOKEN" http://127.0.0.1:8003 /tmp/speech-test "$prefix/.env" --need-pocket
+          curl -fsS -X POST http://127.0.0.1:8004/rest
           # The voice worker is running.
           sleep 10
           pgrep -f osone_voice.worker
-          systemctl --user is-active osone-voice osone-speech osone-livekit osone-ollama osone-orchestrator || true
+          systemctl --user is-active osone-voice osone-speech osone-pocket osone-livekit osone-ollama osone-orchestrator || true
           journalctl --user -u osone-voice -n 25 --no-pager 2>/dev/null || tail -n 25 "$prefix/logs/osone-voice.log"
           # A room token for the app comes from the local audio server settings.
           . "$HOME/.config/osone/desktop.env"
@@ -240,7 +270,7 @@ jobs:
       - name: The AI runs only while the app is open
         run: |
           set -x
-          units="osone-ollama osone-speech osone-livekit osone-orchestrator osone-voice"
+          units="osone-ollama osone-speech osone-pocket osone-livekit osone-orchestrator osone-voice"
           systemctl --user stop $units
           sleep 3
           if curl -fsS http://127.0.0.1:8787/health; then echo "still running before the app start"; exit 1; fi

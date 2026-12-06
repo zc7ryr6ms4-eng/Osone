@@ -406,7 +406,7 @@ interface VoiceView {
   chosen: { engine: string; voice: string; pace?: string };
   paces?: { id: string; label: string }[];
   standard: { label: string; rate: number };
-  voices: { id: string; label: string; rate: number }[];
+  voices: { engine?: string; id: string; label: string; rate: number; ready?: boolean }[];
 }
 
 const SAMPLE_VOICES: VoiceView = {
@@ -415,7 +415,7 @@ const SAMPLE_VOICES: VoiceView = {
   chosen: { engine: "standard", voice: "", pace: "slow" },
   paces: [{ id: "very_slow", label: "sehr langsam" }, { id: "slow", label: "langsam" }, { id: "normal", label: "normal" }],
   standard: { label: "Ramona", rate: 16000 },
-  voices: [],
+  voices: [{ engine: "pocket", id: "juergen", label: "Jürgen", rate: 24000, ready: true }],
 };
 
 /** Settings: which voice One speaks with. Each voice can be heard before it is chosen. */
@@ -452,7 +452,12 @@ export function VoiceQuality({
   const kHz = (rate: number) => `${String(rate / 1000).replace(".", ",")} kHz`;
   const rows = [
     { engine: "standard", id: "", label: `${view.standard.label} · Standard`, rate: view.standard.rate, ready: true },
+    // Jürgen (1.2.0): the second voice on this computer, spoken by Pocket TTS.
+    ...(view.voices ?? [])
+      .filter((v) => v.engine === "pocket")
+      .map((v) => ({ engine: "pocket", id: v.id, label: `${v.label} · Pocket TTS`, rate: v.rate, ready: v.ready === true })),
   ];
+  const missing = rows.some((row) => !row.ready);
   const choose = async (engine: string, voice: string, pace = view.chosen.pace ?? "slow") => {
     if (preview) return;
     const before = view.chosen;
@@ -520,8 +525,13 @@ export function VoiceQuality({
           </div>
         );
       })}
+      {missing && (
+        <div className="osone-settings-note">
+          Jürgen ist auf diesem Rechner nicht eingerichtet. Er wird bei der Einrichtung von OSone geladen (rund 1,5 GB).
+        </div>
+      )}
       <div className="osone-voice-row osone-voice-pace">
-        <label htmlFor="osone-pace">Sprechtempo</label>
+        <label htmlFor="osone-pace">Sprechtempo (Ramona)</label>
         <span />
         <select id="osone-pace" value={view.chosen.pace ?? "slow"} onChange={(e) => void choose(view.chosen.engine, view.chosen.voice, e.target.value)}>
           {(view.paces ?? []).map((p) => (

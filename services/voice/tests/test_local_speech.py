@@ -64,3 +64,35 @@ def test_one_speaks_aloud_unless_it_is_switched_off(tmp_path, monkeypatch):
     assert LS.speak_aloud() is True
     (tmp_path / "output.json").write_text("kaputt")
     assert LS.speak_aloud() is True
+
+
+def test_juergen_speaks_when_he_is_chosen_and_his_service_answers(tmp_path, monkeypatch):
+    import json
+
+    from osone_voice import local_speech as LS
+
+    monkeypatch.setenv("OSONE_STATE_DIR", str(tmp_path))
+    for name in ("OSONE_SPEECH_URL", "OSONE_POCKET_URL", "OSONE_LOCAL_TTS_MODEL", "OSONE_LOCAL_TTS_VOICE", "OSONE_LOCAL_TTS_RATE"):
+        monkeypatch.delenv(name, raising=False)
+    sp = LS.LocalSpeech.from_env()
+    asked = []
+    monkeypatch.setattr(LS, "pocket_ready", lambda timeout=1.0: asked.append(1) or True)
+    assert sp.tts_options()["voice"] == "ramona" and asked == []  # nothing chosen: his service is not even asked
+    (tmp_path / "voice.json").write_text(json.dumps({"engine": "pocket", "voice": "juergen", "pace": "very_slow"}))
+    tts = sp.tts_options()
+    assert (tts["model"], tts["voice"], tts["sample_rate"], tts["speed"]) == ("pocket-tts", "juergen", 24000, 1.0)
+    assert tts["base_url"] == "http://127.0.0.1:8004/v1" and tts["response_format"] == "pcm" and tts["api_key"] == "local"
+    assert sp.tts(speed=0.9) is not None
+    # A name his service does not know counts as Jürgen; the operator of the first-run interview stays Ramona.
+    (tmp_path / "voice.json").write_text(json.dumps({"engine": "pocket", "voice": "../x"}))
+    assert sp.tts_options()["voice"] == "juergen"
+    assert sp.tts_options(operator=True)["voice"] == "ramona"
+    # His service does not answer: One speaks as Ramona, at the chosen pace, rather than staying silent.
+    (tmp_path / "voice.json").write_text(json.dumps({"engine": "pocket", "voice": "juergen", "pace": "very_slow"}))
+    monkeypatch.setattr(LS, "pocket_ready", lambda timeout=1.0: False)
+    tts = sp.tts_options()
+    assert (tts["voice"], tts["sample_rate"], tts["speed"], tts["base_url"]) == ("ramona", 16000, 0.6, "http://127.0.0.1:8003/v1")
+    # Not running at all (nothing listens on the port): the real check says no, quickly.
+    monkeypatch.undo()
+    monkeypatch.setenv("OSONE_POCKET_URL", "http://127.0.0.1:9")
+    assert LS.pocket_ready(0.5) is False

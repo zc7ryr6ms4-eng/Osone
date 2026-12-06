@@ -44,7 +44,7 @@ main() {
 
   echo "==> Dienste stoppen und entfernen"
   local unit
-  for unit in osone-voice osone-orchestrator osone-livekit osone-ownvoice osone-hires osone-speech osone-ollama; do
+  for unit in osone-voice osone-orchestrator osone-livekit osone-pocket osone-ownvoice osone-hires osone-speech osone-ollama; do
     systemctl --user stop "$unit.service" >/dev/null 2>&1 || true
     systemctl --user disable "$unit.service" >/dev/null 2>&1 || true
     rm -f "$units/$unit.service"

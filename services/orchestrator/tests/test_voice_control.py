@@ -210,7 +210,7 @@ def test_the_running_line_is_told_what_one_does(app_module, client, monkeypatch)
     assert client.post("/osone/local/activity", json={"text": "x" * 200}).status_code == 422
 
 
-def test_speech_output_is_on_until_switched_off(app_module, client):
+def test_speech_output_is_on_until_switched_off(app_module, client, monkeypatch):
     # 0.9.9: One speaks again unless the user switches it off; off means she answers as text only.
     assert client.get("/osone/local/voice").json()["speak"] is True
     assert client.put("/osone/local/voice/output", json={"speak": False}).json() == {"ok": True, "speak": False}
@@ -219,9 +219,16 @@ def test_speech_output_is_on_until_switched_off(app_module, client):
     assert client.put("/osone/local/voice", json={"engine": "standard"}).json()["speak"] is False  # choosing a voice leaves it
     assert client.put("/osone/local/voice/output", json={"speak": True}).json()["speak"] is True
     assert client.put("/osone/local/voice/output", json={"speak": "vielleicht"}).status_code == 422
-    # Ramona alone (0.9.11): no other voice can be chosen, sampled or reached any more.
+    # Ramona and Jürgen (1.2.0), both on this computer: no other voice can be chosen, sampled or reached.
     view = client.get("/osone/local/voice").json()
-    assert view["voices"] == [] and "openai" not in view and "local" not in view
+    assert [(v["engine"], v["id"], v["rate"]) for v in view["voices"]] == [("pocket", "juergen", 24000)]
+    assert "openai" not in view and "local" not in view
+    called = []
+    monkeypatch.setattr(app_module.voice_quality, "pocket_call", lambda what, timeout=60: called.append(what) or True)
+    assert client.put("/osone/local/voice", json={"engine": "pocket", "voice": "juergen"}).json()["chosen"]["engine"] == "pocket"
+    assert client.put("/osone/local/voice", json={"engine": "pocket", "voice": "eva_k"}).status_code == 400
+    assert client.put("/osone/local/voice", json={"engine": "standard"}).json()["chosen"] == {"engine": "standard", "voice": "", "pace": "slow"}
+    assert called == ["warm", "rest"]  # his model is loaded while he is the voice and let go afterwards
     for gone in ("hires", "openai", "local"):
         assert client.put("/osone/local/voice", json={"engine": gone, "voice": "eva_k"}).status_code == 400
         assert client.get("/osone/local/voice/sample", params={"voice": gone}).status_code == 503

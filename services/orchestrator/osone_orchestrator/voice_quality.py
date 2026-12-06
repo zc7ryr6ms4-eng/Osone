@@ -1,4 +1,5 @@
-"""The voice One speaks with: Ramona (Piper, 16 kHz) on this computer, and how fast she reads."""
+"""The voices One speaks with on this computer: Ramona (Piper, 16 kHz) and, since 1.2.0, Jürgen (Pocket TTS,
+24 kHz), and how fast Ramona reads."""
 
 from __future__ import annotations
 
@@ -18,7 +19,12 @@ SPEECH_URL = os.environ.get("OSONE_SPEECH_URL", "http://127.0.0.1:8003").rstrip(
 # and 0.75 (93 to 96 % of the letters) and worse below 0.65.
 PACES = {"very_slow": 0.6, "slow": 0.75, "normal": 1.0}
 DEFAULT_PACE = "slow"
-ENGINES = ("standard",)  # Ramona on this computer; the only voice since 0.9.11
+POCKET_URL = os.environ.get("OSONE_POCKET_URL", "http://127.0.0.1:8004").rstrip("/")
+# "standard" is Ramona. "pocket" is Jürgen (1.2.0): the German voice that comes with Pocket TTS, spoken by its
+# own small service on this computer. He has one pace; the paces above are Ramona's.
+ENGINES = ("standard", "pocket")
+POCKET_VOICES = {"juergen": "Jürgen"}
+POCKET_RATE = 24000
 SAMPLE_TEXT = "Hallo, ich bin One. Schön, dass du da bist. Heute wird es regnerisch bei 7 Grad."
 
 
@@ -55,19 +61,29 @@ class VoiceStore:
             data = {}
         pace = data.get("pace") if data.get("pace") in PACES else DEFAULT_PACE
         engine = data.get("engine") if data.get("engine") in ENGINES else "standard"
-        return {"engine": str(engine), "voice": "", "pace": str(pace)}
+        voice = ""
+        if engine == "pocket":
+            voice = data.get("voice") if data.get("voice") in POCKET_VOICES else "juergen"
+        return {"engine": str(engine), "voice": str(voice), "pace": str(pace)}
 
     def set(self, engine: str, voice: str = "", pace: str = "") -> dict[str, str]:
         pace = pace if pace in PACES else self.get()["pace"]
         if engine not in ENGINES:
             raise ValueError("unknown voice")
-        choice = {"engine": engine, "voice": "", "pace": pace}
+        if engine == "pocket":
+            voice = voice or "juergen"
+            if voice not in POCKET_VOICES:
+                raise ValueError("unknown voice")
+        else:
+            voice = ""
+        choice = {"engine": engine, "voice": voice, "pace": pace}
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text(json.dumps(choice), encoding="utf-8")
         return choice
 
 
 def overview(store: VoiceStore) -> dict[str, Any]:
+    ready = pocket_health() is not None
     standard = os.environ.get("OSONE_LOCAL_TTS_VOICE", "ramona").replace("_", " ").title()
     rate = int(os.environ.get("OSONE_LOCAL_TTS_RATE", "16000") or 16000)
     return {
@@ -76,8 +92,36 @@ def overview(store: VoiceStore) -> dict[str, Any]:
         "chosen": store.get(),
         "paces": [{"id": "very_slow", "label": "sehr langsam"}, {"id": "slow", "label": "langsam"}, {"id": "normal", "label": "normal"}],
         "standard": {"label": standard, "rate": rate},
-        "voices": [],
+        "voices": [
+            {"engine": "pocket", "id": key, "label": label, "rate": POCKET_RATE, "ready": ready}
+            for key, label in POCKET_VOICES.items()
+        ],
     }
+
+
+def pocket_health(timeout: float = 1.5) -> dict[str, Any] | None:
+    """What Jürgen's service says about itself; None when it is not set up or not running."""
+    try:
+        with urllib.request.urlopen(f"{POCKET_URL}/health", timeout=timeout) as r:  # noqa: S310 - fixed local address
+            data = json.loads(r.read())
+    except (OSError, ValueError, urllib.error.URLError):
+        return None
+    return data if isinstance(data, dict) and data.get("ok") else None
+
+
+def pocket_call(what: str, timeout: float = 60) -> bool:
+    """Ask Jürgen's service to load its model ("warm") or to let it go ("rest")."""
+    try:
+        _post(f"{POCKET_URL}/{what}", {}, timeout)
+    except (OSError, ValueError, urllib.error.URLError):
+        return False
+    return True
+
+
+def pocket_pcm(text: str, voice: str = "juergen", timeout: float = 120) -> tuple[bytes, int]:
+    """The text spoken by Jürgen: raw 16-bit mono samples and their rate."""
+    body = {"input": text, "model": "pocket-tts", "voice": voice, "response_format": "pcm"}
+    return _post(f"{POCKET_URL}/v1/audio/speech", body, timeout), POCKET_RATE
 
 
 def wav_bytes(pcm: bytes, rate: int) -> bytes:
@@ -110,7 +154,13 @@ def _post(url: str, body: dict[str, Any], timeout: float) -> bytes:
 
 
 def sample(voice: str, speed: float = PACES[DEFAULT_PACE]) -> bytes | None:
-    """A short spoken sample of the standard voice as a WAV file; None when it cannot speak right now."""
+    """A short spoken sample of a voice as a WAV file; None when it cannot speak right now."""
+    if voice == "pocket":
+        try:
+            pcm, rate = pocket_pcm(SAMPLE_TEXT, timeout=90)
+        except (OSError, ValueError, urllib.error.URLError):
+            return None
+        return wav_bytes(pcm, rate) if pcm else None
     if voice != "standard":
         return None
     try:
