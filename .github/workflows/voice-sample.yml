@@ -44,6 +44,7 @@ jobs:
           python3 -m venv /tmp/w && /tmp/w/bin/pip install -q faster-whisper
           /tmp/w/bin/python - <<'PY'
           import importlib.util, io, json, re, struct, sys, time, urllib.request, wave
+          import numpy as np
           from pathlib import Path
           root = Path(".")
           spec = importlib.util.spec_from_file_location("speech_text", root / "services/voice/osone_voice/speech_text.py")
@@ -68,7 +69,10 @@ jobs:
               path = f"/tmp/juergen-{i + 1}.wav"
               with wave.open(path, "wb") as w:
                   w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(pcm)
-              heard = " ".join(seg.text.strip() for seg in whisper.transcribe(path, language="de")[0])
+              # 24 kHz to the recogniser's 16 kHz, here in the script (the audio reader of this test set-up fails on files).
+              x = np.asarray(samples, dtype=np.float32) / 32768
+              x16 = np.interp(np.arange(0, len(x), 1.5), np.arange(len(x)), x).astype(np.float32)
+              heard = " ".join(seg.text.strip() for seg in whisper.transcribe(x16, language="de")[0])
               score = ns["accuracy"](sentence, heard)
               scores.append(score); rates.append(len(ns["words"](sentence)) / seconds * 60)
               print(f"{i + 1}: {score:.0%}  {seconds:.1f} s  peak {peak:.2f}  clipped {clipped}\n   said : {said!r}\n   heard: {heard!r}")
