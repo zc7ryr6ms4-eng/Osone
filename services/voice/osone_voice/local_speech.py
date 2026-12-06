@@ -58,6 +58,33 @@ def reading_speed() -> float:
     return PACES.get(str(_voice_choice().get("pace")), PACES["slow"])
 
 
+POCKET_VOICES = ("juergen",)  # the same names as in the orchestrator's voice_quality
+POCKET_RATE = 24000
+
+
+def pocket_url() -> str:
+    return os.environ.get("OSONE_POCKET_URL", "http://127.0.0.1:8004").rstrip("/")
+
+
+def pocket_ready(timeout: float = 1.0) -> bool:
+    """Whether Jürgen's service (Pocket TTS on this computer) answers right now."""
+    try:
+        with urllib.request.urlopen(f"{pocket_url()}/health", timeout=timeout) as r:  # noqa: S310 - fixed local address
+            data = json.loads(r.read())
+    except (OSError, ValueError):
+        return False
+    return isinstance(data, dict) and data.get("ok") is True
+
+
+def pocket_choice() -> str:
+    """The Pocket TTS voice chosen in the settings ("juergen"), or "" when One speaks as Ramona."""
+    chosen = _voice_choice()
+    if chosen.get("engine") != "pocket":
+        return ""
+    voice = str(chosen.get("voice") or "juergen")
+    return voice if voice in POCKET_VOICES else "juergen"
+
+
 @dataclass(frozen=True)
 class LocalSpeech:
     enabled: bool
@@ -96,6 +123,19 @@ class LocalSpeech:
     def tts_options(self, *, operator: bool = False, speed: float = 1.0) -> dict[str, Any]:
         if not operator:
             speed = reading_speed()  # rule 2: read slowly enough that every word arrives
+            voice = pocket_choice()
+            # Jürgen (1.2.0) speaks from his own service on this computer. If it does not answer, One speaks as
+            # Ramona rather than staying silent. He has one pace; the pace of the settings is Ramona's.
+            if voice and pocket_ready():
+                return {
+                    "model": "pocket-tts",
+                    "voice": voice,
+                    "sample_rate": POCKET_RATE,
+                    "speed": 1.0,
+                    "base_url": pocket_url() + "/v1",
+                    "api_key": "local",
+                    "response_format": "pcm",
+                }
         return {
             "model": self.operator_model if operator else self.tts_model,
             "voice": self.operator_voice if operator else self.tts_voice,

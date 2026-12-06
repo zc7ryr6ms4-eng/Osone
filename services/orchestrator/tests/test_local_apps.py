@@ -377,7 +377,8 @@ def test_voice_choice_is_stored_and_only_known_voices_are_taken(tmp_path, monkey
     from osone_orchestrator import voice_quality as V
 
     store = V.VoiceStore(tmp_path)
-    # Ramona is the only voice (0.9.11); nothing chosen means Ramona, read slowly.
+    monkeypatch.setattr(V, "POCKET_URL", "http://127.0.0.1:9")  # nothing listens there: Jürgen is not set up
+    # Nothing chosen means Ramona, read slowly.
     assert store.get() == {"engine": "standard", "voice": "", "pace": "slow"}
     assert store.set("standard", "", "normal") == {"engine": "standard", "voice": "", "pace": "normal"}
     assert V.VoiceStore(tmp_path).get() == {"engine": "standard", "voice": "", "pace": "normal"}
@@ -395,8 +396,37 @@ def test_voice_choice_is_stored_and_only_known_voices_are_taken(tmp_path, monkey
     assert store.get()["engine"] == "standard"  # unreadable counts as not chosen
     monkeypatch.delenv("OSONE_LOCAL_TTS_VOICE", raising=False)
     view = V.overview(store)
-    assert view["voices"] == [] and view["available"] is False and view["standard"] == {"label": "Ramona", "rate": 16000}
+    assert view["available"] is False and view["standard"] == {"label": "Ramona", "rate": 16000}
     assert V.sample("eva_k") is None
+    # Jürgen (1.2.0): listed, but not ready and without a sample while his service does not answer.
+    assert view["voices"] == [{"engine": "pocket", "id": "juergen", "label": "Jürgen", "rate": 24000, "ready": False}]
+    assert V.sample("pocket") is None and V.pocket_call("rest", 1) is False
+    # He can be chosen and is kept; a name his service does not have is refused, a damaged one counts as Jürgen.
+    assert store.set("pocket", "", "slow") == {"engine": "pocket", "voice": "juergen", "pace": "slow"}
+    assert V.VoiceStore(tmp_path).get() == {"engine": "pocket", "voice": "juergen", "pace": "slow"}
+    with pytest.raises(ValueError):
+        store.set("pocket", "eva_k")
+    (tmp_path / "voice.json").write_text('{"engine": "pocket", "voice": "../x", "pace": "normal"}')
+    assert store.get() == {"engine": "pocket", "voice": "juergen", "pace": "normal"}
+    assert store.set("standard") == {"engine": "standard", "voice": "", "pace": "normal"}
+    # His service answers: ready, and the sample is a 24 kHz WAV made from its raw samples.
+    asked = []
+
+    def fake_post(url, body, timeout):
+        asked.append((url, body))
+        return b"\x01\x00" * 2400
+
+    monkeypatch.setattr(V, "pocket_health", lambda timeout=1.5: {"ok": True})
+    monkeypatch.setattr(V, "_post", fake_post)
+    assert V.overview(store)["voices"][0]["ready"] is True
+    wav = V.sample("pocket")
+    import io
+    import wave
+
+    with wave.open(io.BytesIO(wav)) as w:
+        assert (w.getframerate(), w.getnchannels(), w.getsampwidth(), w.getnframes()) == (24000, 1, 2, 2400)
+    assert asked[0][0] == "http://127.0.0.1:9/v1/audio/speech" and asked[0][1]["voice"] == "juergen" and asked[0][1]["response_format"] == "pcm"
+    assert V.pocket_call("warm") is True and asked[-1] == ("http://127.0.0.1:9/warm", {})
 
     # Speech output is on unless it was switched off.
     out = V.OutputStore(tmp_path)

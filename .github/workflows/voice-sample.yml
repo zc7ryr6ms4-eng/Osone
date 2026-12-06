@@ -1,53 +1,83 @@
-name: Voice samples (Pocket TTS)
+name: Voice probe (Pocket TTS)
 
-# Started by hand: looks at the Pocket TTS package as OSone will use it (German voice "juergen") and
-# speaks a test sentence. Nothing here is part of OSone or of a release.
+# Started by hand: sets up Jürgen's service the way the installer does, on its own, and measures it:
+# does it speak, is it understood, does an interrupted sentence hold up the next one. A quick look
+# before the long test run; nothing here is part of a release.
 on:
   workflow_dispatch:
 
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
-      - name: Look at the package and speak
+      - uses: actions/checkout@v4
+      - name: Set up the service as the installer does
         run: |
-          python3 -m venv v && . v/bin/activate
-          pip install -q pocket-tts --extra-index-url https://download.pytorch.org/whl/cpu
-          pip list 2>/dev/null | grep -i -E "pocket|torch|numpy|scipy|fastapi|uvicorn|typer"
-          du -sh v
-          COLUMNS=200 pocket-tts serve --help | sed 's/\x1b\[[0-9;]*m//g' || true
-          python - <<'PY'
-          import inspect, time, pathlib
-          import pocket_tts
-          from pocket_tts import TTSModel
-          print("version", getattr(pocket_tts, "__version__", "?"), "exports", [n for n in dir(pocket_tts) if not n.startswith("_")])
-          print("load_model", inspect.signature(TTSModel.load_model))
-          for name in ("get_state_for_audio_prompt", "generate_audio", "generate_audio_stream"):
-              fn = getattr(TTSModel, name, None)
-              print(name, inspect.signature(fn) if fn else "MISSING")
-          src = inspect.getsource(TTSModel.load_model)
-          print(src[:3500])
-          main = pathlib.Path(pocket_tts.__file__).parent / "main.py"
-          text = main.read_text()
-          for i, line in enumerate(text.splitlines()):
-              if "language" in line.lower() or "load_model" in line:
-                  print("main.py", i + 1, line[:170])
+          set -euxo pipefail
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          export PATH="$HOME/.local/bin:$PATH"
+          mkdir -p /tmp/pocket && cd /tmp/pocket
+          uv venv --python 3.12 .venv
+          /usr/bin/time -f "install: %es" uv pip install --python .venv/bin/python "pocket-tts>=4,<5" "uvicorn>=0.30" "fastapi>=0.110" \
+            --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match
+          uv pip list --python .venv/bin/python | grep -i -E "pocket|torch|numpy|fastapi|uvicorn|starlette|pydantic"
+          du -sh .venv
+          cd "$GITHUB_WORKSPACE/services/pocket"
+          HF_HOME=/tmp/pocket/hf OSONE_STATE_DIR=/tmp/state nohup /tmp/pocket/.venv/bin/uvicorn osone_pocket:app --host 127.0.0.1 --port 8004 > /tmp/pocket.log 2>&1 &
+          for _ in $(seq 1 90); do curl -fsS http://127.0.0.1:8004/health && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8004/health | grep '"loaded":false'
+          /usr/bin/time -f "warm (with download): %es" curl -fsS -m 900 -X POST http://127.0.0.1:8004/warm
+          curl -fsS http://127.0.0.1:8004/health | grep '"loaded":true'
+          du -sh /tmp/pocket/hf; ls /tmp/pocket/hf/hub
+          test ! -e "$HOME/.cache/huggingface/hub"
+          ps -o rss= -p "$(pgrep -f 'osone_pocket:app' | head -n1)" | awk '{print "memory with the model loaded:", int($1 / 1024), "MB"}'
+          # An interrupted sentence does not hold up the next one.
+          curl -s -m 1 -o /dev/null http://127.0.0.1:8004/v1/audio/speech -H "Content-Type: application/json" --data '{"input": "Das ist ein langer Satz, der mitten im Sprechen abgebrochen wird, weil jemand dazwischen redet und One sofort still sein soll.", "voice": "juergen"}' || true
+          /usr/bin/time -f "sentence after a cut: %es" curl -fsS -m 60 -o /tmp/after-cut.pcm http://127.0.0.1:8004/v1/audio/speech -H "Content-Type: application/json" --data '{"input": "Und weiter.", "voice": "juergen"}'
+          test "$(stat -c %s /tmp/after-cut.pcm)" -gt 10000
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8004/v1/audio/speech -H "Content-Type: application/json" --data '{"input": "Hallo", "voice": "eva"}')" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8004/v1/audio/speech -H "Content-Type: application/json" --data '{"input": "  ", "voice": "juergen"}')" = 400
+      - name: Is he understood? (the ten sentences of the strict speech test)
+        run: |
+          set -euxo pipefail
+          python3 -m venv /tmp/w && /tmp/w/bin/pip install -q faster-whisper
+          /tmp/w/bin/python - <<'PY'
+          import importlib.util, io, json, re, struct, sys, time, urllib.request, wave
+          from pathlib import Path
+          root = Path(".")
+          spec = importlib.util.spec_from_file_location("speech_text", root / "services/voice/osone_voice/speech_text.py")
+          speech_text = importlib.util.module_from_spec(spec); spec.loader.exec_module(speech_text)
+          src = (root / "scripts/speech_test.py").read_text()
+          ns = {"re": re, "difflib": __import__("difflib"), "speech_text": speech_text}
+          exec(re.search(r"SENTENCES = \[.*?\n\]\n", src, re.S).group(0), ns)
+          exec(re.search(r"def words\(.*?(?=\ndef measure)", src, re.S).group(0), ns)
+          from faster_whisper import WhisperModel
+          whisper = WhisperModel("Systran/faster-whisper-small", device="cpu", compute_type="int8")
+          scores, rates, made, spoken = [], [], 0.0, 0.0
+          for i, sentence in enumerate(ns["SENTENCES"]):
+              said = speech_text.for_speech(sentence)
+              body = json.dumps({"input": said, "model": "pocket-tts", "voice": "juergen", "response_format": "pcm", "speed": 0.75}).encode()
+              t = time.time()
+              pcm = urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:8004/v1/audio/speech", data=body, headers={"Content-Type": "application/json"}), timeout=300).read()
+              made += time.time() - t
+              samples = struct.unpack(f"<{len(pcm) // 2}h", pcm)
+              seconds = len(samples) / 24000; spoken += seconds
+              peak = max(abs(s) for s in samples) / 32768
+              clipped = sum(1 for s in samples if abs(s) >= 32760)
+              path = f"/tmp/juergen-{i + 1}.wav"
+              with wave.open(path, "wb") as w:
+                  w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(pcm)
+              heard = " ".join(seg.text.strip() for seg in whisper.transcribe(path, language="de")[0])
+              score = ns["accuracy"](sentence, heard)
+              scores.append(score); rates.append(len(ns["words"](sentence)) / seconds * 60)
+              print(f"{i + 1}: {score:.0%}  {seconds:.1f} s  peak {peak:.2f}  clipped {clipped}\n   said : {said!r}\n   heard: {heard!r}")
+          print(f"JUERGEN understood {sum(scores) / len(scores):.1%}, worst {min(scores):.0%}, {sum(rates) / len(rates):.0f} words/min, {spoken:.1f} s of speech made in {made:.1f} s ({spoken / made:.1f}x real time)")
           PY
-          python - <<'PY'
-          import inspect, time
-          from pocket_tts import TTSModel
-          params = inspect.signature(TTSModel.load_model).parameters
-          t = time.time()
-          model = TTSModel.load_model(language="german") if "language" in params else TTSModel.load_model("german")
-          print("loaded in", round(time.time() - t, 1), "s; sample rate", model.sample_rate)
-          t = time.time(); state = model.get_state_for_audio_prompt("juergen"); print("voice state in", round(time.time() - t, 1), "s")
-          text = "Heute ist Sonntag, der 6. Dezember. Es ist 16:45 Uhr, und in Bergheim sind es 4 Grad."
-          t = time.time(); first = None; n = 0
-          for chunk in model.generate_audio_stream(state, text):
-              first = first or time.time() - t; n += chunk.shape[-1]
-          print("first audio after", round(first, 2), "s; all", round(n / model.sample_rate, 1), "s of audio in", round(time.time() - t, 1), "s; chunk dtype", chunk.dtype, "shape", tuple(chunk.shape), "min/max", float(chunk.min()), float(chunk.max()))
-          import os, resource
-          print("peak memory MB", resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024)
-          PY
-          du -sh ~/.cache/huggingface 2>/dev/null; ls ~/.cache/huggingface/hub 2>/dev/null
+          curl -fsS -X POST http://127.0.0.1:8004/rest
+          sleep 2
+          ps -o rss= -p "$(pgrep -f 'osone_pocket:app' | head -n1)" | awk '{print "memory after letting the model go:", int($1 / 1024), "MB"}'
+          tail -n 30 /tmp/pocket.log
+      - name: The service's log, if something failed
+        if: failure()
+        run: tail -n 80 /tmp/pocket.log || true

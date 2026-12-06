@@ -46,6 +46,7 @@ SENTENCES = [
 # enough, not clipped, and clearly slower at the slow pace. Her pace is compared over all ten sentences:
 # a single reading of hers varies by several percent in length, which two sentences cannot tell from a pace.
 SLOW = 0.75
+POCKET = "http://127.0.0.1:8004"
 MIN_ACCURACY, MIN_SENTENCE = 0.85, 0.55
 MIN_SLOWER = 1.05  # measured: 1.08 to 1.22 at this pace
 
@@ -78,12 +79,20 @@ def speak(voice: str, text: str, speed: float) -> bytes:
             w.setframerate(STANDARD["rate"])
             w.writeframes(pcm)
         return buf.getvalue()
-    return call(
-        "http://127.0.0.1:8001/v1/audio/speech",
+    # Jürgen (Pocket TTS, 1.2.0): asked the way the voice worker asks him. He has one pace.
+    pcm = call(
+        f"{POCKET}/v1/audio/speech",
         method="POST",
         headers={"Content-Type": "application/json"},
-        body=json.dumps({"input": said, "voice": voice, "response_format": "wav", "speed": speed}).encode(),
+        body=json.dumps({"input": said, "model": "pocket-tts", "voice": "juergen", "response_format": "pcm", "speed": 1.0}).encode(),
     )
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(24000)
+        w.writeframes(pcm)
+    return buf.getvalue()
 
 
 def hear(wav: bytes) -> str:
@@ -136,8 +145,15 @@ for line in Path(sys.argv[5]).read_text().splitlines() if len(sys.argv) > 5 else
     if key == "OSONE_LOCAL_TTS_VOICE":
         STANDARD["voice"] = value.strip()
 voices = ["standard"]
-if view["voices"]:
-    print("SPEECH TEST FAILED\n  - other voices than the standard one are still offered:", view["voices"])
+# Since 1.2.0 there is one more voice on this computer: Jürgen (Pocket TTS). Any other is a mistake.
+others = [v for v in view["voices"] if (v.get("engine"), v.get("id")) != ("pocket", "juergen")]
+if others:
+    print("SPEECH TEST FAILED\n  - voices are offered that should not be there:", others)
+    sys.exit(1)
+if any(v.get("ready") for v in view["voices"]):
+    voices.append("pocket")
+elif "--need-pocket" in sys.argv:
+    print("SPEECH TEST FAILED\n  - Jürgen is not ready:", view["voices"])
     sys.exit(1)
 print(f"voice under test: {STANDARD['voice']} ({STANDARD['model']}, {STANDARD['rate']} Hz)")
 
@@ -165,7 +181,10 @@ for voice in voices:
             failures.append(f"{voice}: sentence {i + 1} is too quiet (peak {m['peak']:.2f})")
         if i < 2:
             (OUT / f"{voice}-{i + 1}.wav").write_bytes(wav)
-        seconds_normal += measure(speak(voice, sentence, 1.0))["seconds"]
+        if voice == "standard":
+            seconds_normal += measure(speak(voice, sentence, 1.0))["seconds"]
+    if voice != "standard":
+        seconds_normal = seconds_slow  # one pace
     slower = seconds_slow / max(seconds_normal, 0.01)
     mean = sum(scores) / len(scores)
     wpm = sum(rates) / len(rates)
@@ -177,6 +196,8 @@ for voice in voices:
         failures.append(f"{voice}: only {mean:.1%} of what was said was understood (needed {MIN_ACCURACY:.0%})")
     if min(scores) < MIN_SENTENCE:
         failures.append(f"{voice}: one sentence was understood only to {min(scores):.0%}: {worst[1]!r} -> {worst[2]!r}")
+    if voice != "standard":
+        continue  # one pace: nothing to compare, and how fast he reads is printed above
     if slower < MIN_SLOWER:
         failures.append(f"{voice}: the slow pace is not clearly slower than normal ({slower:.2f}x, needed {MIN_SLOWER}x)")
     if not 80 <= wpm <= 165:

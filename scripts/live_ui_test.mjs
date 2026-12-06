@@ -349,7 +349,7 @@ try {
     if ((await page.locator("main").getAttribute("data-surface")) !== "your_computer") throw new Error("Mein Ubuntu did not open");
     await go("Reden");
   });
-  await check("Einstellungen: Ramona is the only voice and speech output can be switched", async () => {
+  await check("Einstellungen: Ramona and Jürgen can be chosen and speech output can be switched", async () => {
     await page.getByRole("button", { name: "Einstellungen" }).click();
     await settingsTab("Stimme");
     const voices = page.locator(".osone-settings .osone-voices");
@@ -364,21 +364,37 @@ try {
     await speak.click();
     await page.waitForTimeout(1200);
     if ((await spoken()) !== true) throw new Error("speech output was not switched on again");
-    // 0.9.9: one local voice.
+    // Two voices on this computer: Ramona (standard) and, since 1.2.0, Jürgen (Pocket TTS).
     const rows = voices.locator(".osone-voice-row:not(.osone-voice-pace)");
-    if ((await rows.count()) !== 1) throw new Error(`expected Ramona alone, saw ${await rows.count()} rows`);
+    if ((await rows.count()) !== 2) throw new Error(`expected Ramona and Jürgen, saw ${await rows.count()} rows`);
     const row = (await rows.first().textContent()) ?? "";
     if (!row.includes("Ramona") || !row.includes("16 kHz")) throw new Error(`the voice row says: ${row}`);
+    const second = (await rows.nth(1).textContent()) ?? "";
+    if (!second.includes("Jürgen") || !second.includes("24 kHz") || !second.includes("Probe hören")) throw new Error(`the second voice row says: ${second}`);
+    // Choosing Jürgen is kept and shown; choosing Ramona again as well.
+    const chosenNow = async () => (await (await api("GET", "/osone/local/voice")).json()).chosen;
+    await rows.nth(1).getByRole("radio").check();
+    // His model is loaded when he is chosen; that takes a few seconds the first time.
+    for (let i = 0; i < 360 && (await chosenNow()).engine !== "pocket"; i++) await page.waitForTimeout(250);
+    let now = await chosenNow();
+    if (now.engine !== "pocket" || now.voice !== "juergen") throw new Error(`Jürgen was not stored: ${JSON.stringify(now)}`);
+    if (!(await rows.nth(1).getByRole("radio").isChecked())) throw new Error("Jürgen is not shown as chosen");
+    const juergen = await api("GET", "/osone/local/voice/sample?voice=pocket");
+    if (!juergen.ok || (await juergen.arrayBuffer()).byteLength < 48000) throw new Error("no sample from Jürgen");
+    await rows.first().getByRole("radio").check();
+    for (let i = 0; i < 40 && (await chosenNow()).engine !== "standard"; i++) await page.waitForTimeout(250);
+    now = await chosenNow();
+    if (now.engine !== "standard") throw new Error(`Ramona was not stored again: ${JSON.stringify(now)}`);
     const sample = await api("GET", "/osone/local/voice/sample?voice=standard");
     if (!sample.ok || (await sample.arrayBuffer()).byteLength < 16000) throw new Error("no sample from Ramona");
-    // 0.9.11: no other voice and no way to one: neither sections nor addresses for the OpenAI voice or a local voice service.
+    // No further voice and no way to one: neither sections nor addresses for the OpenAI voice or a local voice service.
     if (await voices.locator(".osone-openai, .osone-local-voice").count()) throw new Error("a section for another voice is still shown");
     for (const path of ["/osone/local/openai", "/osone/local/local-voice"]) {
       const gone = await api("GET", path);
       if (gone.status !== 404) throw new Error(`${path} still answers (${gone.status})`);
     }
     const view = await (await api("GET", "/osone/local/voice")).json();
-    if (view.voices.length || view.openai || view.local || view.chosen.engine !== "standard") throw new Error(JSON.stringify(view));
+    if (view.voices.length !== 1 || view.voices[0].id !== "juergen" || view.openai || view.local || view.chosen.engine !== "standard") throw new Error(JSON.stringify(view));
     await page.locator(".osone-settings").getByRole("button", { name: "Schließen" }).click();
   });
   await check("Mikrofon: the symbol shows the signal strength (a test tone is fed into the microphone)", async () => {

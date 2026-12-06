@@ -124,7 +124,7 @@ wait_for() {  # wait_for <url> <seconds>
   return 1
 }
 
-speech_ok=0; llm_ok=0; livekit_ok=0; ollama_kind=""; LLM_ERROR=""
+speech_ok=0; llm_ok=0; livekit_ok=0; pocket_ok=0; ollama_kind=""; LLM_ERROR=""
 if [[ "$LOCAL_AI" == "1" ]]; then
   say "Lokales Sprachmodell: $LLM_MODEL über Ollama"
   # Which Ollama? An Ollama that is already installed is reused when it is running, already has
@@ -300,6 +300,40 @@ json.dump({"engine": "standard", "voice": "", "pace": data.get("pace", "slow")},
 PY
   fi
 
+  # 1.2.0: Jürgen, a second voice to choose in the settings. Pocket TTS (Kyutai) speaks him on this computer,
+  # from its own small service on port 8004. No recording of a person is involved: the voice comes with the
+  # model. About 1.3 GB of programs and 220 MB of model. The model goes into this service's own folder, not
+  # into the shared one: there its files made the speech server fail to list its voices (0.9.7, see above).
+  # If anything here fails, OSone is still set up: One speaks as Ramona and the settings say so.
+  say "Zweite Stimme: Jürgen (Pocket TTS, rund 1,5 GB)"
+  POCKET_DIR="$PREFIX/pocket"
+  mkdir -p "$POCKET_DIR"
+  if (
+    cd "$POCKET_DIR" &&
+    { [[ -x .venv/bin/python ]] || uv venv --python 3.12 .venv; } &&
+    uv pip install --python .venv/bin/python "pocket-tts>=4,<5" "uvicorn>=0.30" "fastapi>=0.110" \
+      --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match
+  ) > "$LOG_DIR/pocket-install.log" 2>&1; then
+    SERVICE_ENV=("HF_HOME=$POCKET_DIR/hf" "OSONE_POCKET_LANGUAGE=german")
+    service osone-pocket "OSone second voice (Pocket TTS on 127.0.0.1:8004)" "$PREFIX/services/pocket" \
+      "$POCKET_DIR/.venv/bin/uvicorn" osone_pocket:app --host 127.0.0.1 --port 8004
+    # Loading the voice once fetches the model; a sentence shows that he really speaks.
+    if wait_for http://127.0.0.1:8004/health 90 && curl -fsS -m 900 -X POST http://127.0.0.1:8004/warm >/dev/null \
+      && curl -fsS -m 300 http://127.0.0.1:8004/v1/audio/speech -H "Content-Type: application/json" -o "$LOG_DIR/voice-test-juergen.pcm" \
+        --data '{"input": "Hallo, ich bin One.", "voice": "juergen", "response_format": "pcm"}' \
+      && [[ "$(stat -c %s "$LOG_DIR/voice-test-juergen.pcm" 2>/dev/null || echo 0)" -gt 20000 ]]; then
+      pocket_ok=1
+      # His model stays in memory (about 1.3 GB) only while he is the chosen voice.
+      grep -q '"engine": *"pocket"' "$HOME/.osone/voice.json" 2>/dev/null || curl -fsS -m 30 -X POST http://127.0.0.1:8004/rest >/dev/null || true
+    fi
+  fi
+  if [[ "$pocket_ok" != 1 ]]; then
+    warn "Die zweite Stimme (Jürgen) ist nicht eingerichtet; One spricht als Ramona. Protokoll: $LOG_DIR/pocket-install.log bzw. $LOG_DIR/osone-pocket.log"
+    systemctl --user stop osone-pocket.service >/dev/null 2>&1 || true
+    rm -f "$UNIT_DIR/osone-pocket.service"
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+  fi
+
   say "Audioverbindung: LiveKit-Server"
   LIVEKIT_BIN="$(command -v livekit-server || true)"
   if [[ -z "$LIVEKIT_BIN" ]]; then
@@ -377,6 +411,7 @@ OSone ist installiert. (Version $(cut -d' ' -f1 "$SRC/VERSION" 2>/dev/null || ec
   Orchestrator:       $(state "$started")
   Sprachmodell:       $(state "$llm_ok")  ($LLM_MODEL, ${ollama_kind:-kein Ollama})
   Sprache:            $(state "$speech_ok")  (Stimme: ${tts_voice:-?})
+  Zweite Stimme:      $([[ "$pocket_ok" == 1 ]] && echo "bereit  (Jürgen, in den Einstellungen wählbar)" || echo "nicht eingerichtet  (One spricht als Ramona)")
   Audioverbindung:    $(state "$livekit_ok")
   One hört zu:        $([[ "$voice_on" == 1 ]] && echo "ja, der Voice-Dienst läuft" || echo "nein")
 
