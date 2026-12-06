@@ -257,12 +257,13 @@ class BrainSettings:
     local_url: str = "http://127.0.0.1:11434"
     local_model: str = "qwen3.5:4b"
     local_max_tokens: int = 320
-    # The context size asked of Ollama; 0 leaves it to Ollama's default (4096). The prompt (persona, program
-    # guide, tools, memory, conversation, what was looked up) is close to that default: when it no longer fits,
-    # Ollama cuts it at the front and reads all of it anew, which takes minutes on a small computer. A larger
-    # context (OSONE_LOCAL_LLM_CTX=8192) made the test machine slower still, so it is not the default yet;
-    # until that is understood on real hardware, everything added to the prompt has to be short.
-    local_ctx: int = 0
+    # The context size asked of Ollama (0 leaves it to Ollama's default of 4096). 8192 since 1.3.0, on evidence:
+    # persona, program guide, tools and memory alone measured 3666 tokens on the test machine, so in 4096 there
+    # was room for about 100 tokens of conversation next to a 320-token answer. From the second or third turn
+    # on, Ollama stopped the answer after 1 to 23 tokens ("length", prompt 4085 to 4095 tokens): One broke off
+    # in the middle of a sentence. An earlier trial of 8192 looked slower on the test machine; that was never
+    # understood, and an answer that breaks off is worse. OSONE_LOCAL_LLM_CTX=4096 goes back.
+    local_ctx: int = 8192
 
     @classmethod
     def from_env(cls) -> BrainSettings:
@@ -276,7 +277,7 @@ class BrainSettings:
             local_url=_env("OSONE_LOCAL_LLM_URL", "http://127.0.0.1:11434").rstrip("/"),
             local_model=_env("OSONE_LOCAL_LLM_MODEL", "qwen3.5:4b"),
             local_max_tokens=int(_env("OSONE_LOCAL_LLM_MAX_TOKENS", "320")),
-            local_ctx=max(0, int(_env("OSONE_LOCAL_LLM_CTX", "0") or 0)),
+            local_ctx=max(0, int(_env("OSONE_LOCAL_LLM_CTX", "8192") or 0)),
         )
 
     @property
@@ -296,6 +297,7 @@ class Brain:
         self.settings = settings or BrainSettings.from_env()
         self._local_http: httpx.AsyncClient | None = None
         self.cut_off = False  # the last answer was stopped by a length limit, perhaps mid-sentence
+        self._tokens_per_char = 0.34  # a first guess for German and English text; corrected from Ollama's count
         self._checked: str | None = None  # what the web search of a checked turn brought (see `stream`)
         # A local voice reads every character aloud, so no stage directions then, whichever brain answers.
         plain_voice = self.settings.is_local or _env("OSONE_SPEECH", "fish").lower() == "local"
@@ -337,9 +339,16 @@ class Brain:
         if self._local_http is None:
             # Long: a small computer may need minutes for a long answer, and One waits for the whole of it.
             self._local_http = httpx.AsyncClient(timeout=httpx.Timeout(300.0, connect=3.0))
-        body = local_request(self.settings, self._persona, messages, note, memory)
-        if tools and not self._no_local_tools:
-            body["tools"] = local_tools()
+        offered = local_tools() if tools and not self._no_local_tools else []
+        fixed = len(self._persona) + len(memory or "") + len(note or "") + len(json.dumps(offered))
+        room = (self.settings.local_ctx if self.settings.local_ctx >= 2048 else 4096) - self.settings.local_max_tokens - 64
+        kept = fit_history(messages, fixed, room, self._tokens_per_char)
+        if len(kept) < len(messages):
+            log.info("local brain: %d older turns left out so that question and answer fit", len(messages) - len(kept))
+        body = local_request(self.settings, self._persona, kept, note, memory)
+        if offered:
+            body["tools"] = offered
+        sent_chars = fixed + sum(len(str(m.get("content") or "")) for m in kept)
         started = time.perf_counter()
         first = True
         calls: list[tuple[str, dict[str, Any]]] = []
@@ -397,6 +406,11 @@ class Brain:
                             "local brain stop: %s, prompt %s tokens, answer %s tokens",
                             chunk.get("done_reason"), chunk.get("prompt_eval_count"), chunk.get("eval_count"),
                         )
+                        counted = chunk.get("prompt_eval_count")
+                        if isinstance(counted, int) and counted > 500 and sent_chars > 0:
+                            # How many tokens this model makes of our text, learned from its own count; never
+                            # assumed smaller than a quarter token per character (a cached prompt counts low).
+                            self._tokens_per_char = min(0.6, max(0.25, counted / sent_chars))
                         break
             log.info("local brain done %.0f ms", (time.perf_counter() - started) * 1000)
             if calls:
@@ -446,6 +460,11 @@ class Brain:
         if self.cut_off and answer:
             log.info("brain: the answer hit its length limit; kept whole sentences only")
             answer = whole_sentences(answer)
+            if len(re.findall(r"\w+", answer)) < 4:
+                # Stopped after a few words: nothing worth saying is there. Said honestly, not as a fragment.
+                return BROKEN_OFF
+        if not re.search(r"\w", answer):
+            return ""  # nothing to say: no full stop on its own, no source for nothing
         if self._checked is not None and answer:
             tail = source_sentence(answer, self._checked)
             if tail:
@@ -657,6 +676,25 @@ class Brain:
             ]
             if calls:
                 yield calls
+
+
+BROKEN_OFF = "Meine Antwort ist mir gerade abgebrochen. Frag mich das bitte noch einmal."
+
+
+def fit_history(messages: list[dict[str, Any]], fixed_chars: int, room_tokens: int, tokens_per_char: float) -> list[dict[str, Any]]:
+    """The newest turns that fit into the model's context next to everything fixed (persona, memory, note,
+    tools) and the answer still to come. The oldest go first; the last turn always stays, and what is kept
+    starts with a turn of the person."""
+    kept = list(messages)
+
+    def tokens(items: list[dict[str, Any]]) -> float:
+        return (fixed_chars + sum(len(str(m.get("content") or "")) for m in items)) * tokens_per_char
+
+    while len(kept) > 1 and tokens(kept) > room_tokens:
+        kept.pop(0)
+        while len(kept) > 1 and kept[0].get("role") != "user":
+            kept.pop(0)
+    return kept
 
 
 def local_request(

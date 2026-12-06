@@ -32,9 +32,10 @@ def test_request_shape_keeps_persona_first_and_note_last():
     assert body["stream"] is True and body["think"] is False
     assert [m["role"] for m in body["messages"]] == ["system", "user", "system"]
     assert body["messages"][0]["content"] == "PERSONA" and body["messages"][-1]["content"] == "NOTE"
-    # The context size is left to Ollama unless one is set (OSONE_LOCAL_LLM_CTX); see BrainSettings.local_ctx.
-    assert "num_ctx" not in body["options"] and body["options"]["num_predict"] == settings().local_max_tokens
-    assert local_request(settings(local_ctx=8192), "P", [], None)["options"]["num_ctx"] == 8192
+    # 1.3.0: a context of 8192 is asked for, because 4096 left no room for the answer; see BrainSettings.local_ctx.
+    assert body["options"]["num_ctx"] == 8192 and body["options"]["num_predict"] == settings().local_max_tokens
+    assert "num_ctx" not in local_request(settings(local_ctx=0), "P", [], None)["options"]  # 0: Ollama's own default
+    assert local_request(settings(local_ctx=4096), "P", [], None)["options"]["num_ctx"] == 4096
 
 
 def test_streams_words_from_the_local_server_only():

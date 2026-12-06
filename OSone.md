@@ -79,10 +79,11 @@ gilt ab dem nächsten Gespräch (Mikro aus und wieder an).
 
 Sie sind im Programm verankert, nicht nur dem Modell aufgetragen.
 
-1. **Ganze Sätze.** Wird das Modell mitten im Satz angehalten (das lokale Modell darf höchstens
-   320 Token je Antwort schreiben, und sein Platz für Frage und Antwort zusammen ist begrenzt),
-   spricht One nur die vollständigen Sätze. Der angefangene Rest entfällt. Gibt es noch keinen
-   ganzen Satz, bekommt das Vorhandene seinen Punkt.
+1. **Ganze Sätze.** Die belegte Ursache der abgehackten Antworten war der zu kleine Platz des
+   lokalen Modells (Abschnitt 11); er ist jetzt doppelt so groß. Wird das Modell trotzdem mitten
+   im Satz angehalten (es darf höchstens 320 Token je Antwort schreiben), spricht One nur die
+   vollständigen Sätze, der angefangene Rest entfällt. Sind es dann weniger als vier Wörter, sagt
+   sie stattdessen, dass ihr die Antwort abgebrochen ist.
 2. **Die ganze Antwort, Satz für Satz.** One spricht ihre Antwort zu Ende. Ein Geräusch im Raum
    oder ihre eigene Stimme aus den Lautsprechern hält sie nicht mehr an und unterbricht sie nicht
    mehr; was das Mikrofon hört, während sie spricht, wird verworfen. **Du** hältst sie an mit dem
@@ -442,10 +443,16 @@ journalctl --user -u osone-voice -n 60 --no-pager
 - Fremder Text kann One keine Befehle mehr geben (Abschnitt 7), aber er kann falsch sein: Was
   auf einer Webseite oder in einer E-Mail steht, gibt One als Gelesenes wieder, nicht als geprüfte
   Tatsache. Ein Schutz dieser Art senkt das Risiko deutlich, eine Garantie ist er nicht.
-- Die Anfrage an das lokale Modell liegt nah an der Grenze, die Ollama vorgibt (4096 Token). Wird
-  sie überschritten, etwa in einem sehr langen Gespräch, liest das Modell alles neu und die Antwort
-  dauert deutlich länger. Ein größerer Rahmen (8192) hat den Testrechner noch langsamer gemacht
-  und ist deshalb nicht Vorgabe; das ist auf echter Hardware noch zu klären.
+- **Platz des lokalen Modells (seit 1.3.0: 8192 Token statt 4096).** Gemessen im Prüflauf: Ones
+  feste Vorgaben (Wesen, Programmbeschreibung, Werkzeuge, Gedächtnis) brauchen allein 3666 Token.
+  In 4096 blieb neben einer Antwort kaum Platz für das Gespräch; ab der zweiten oder dritten Frage
+  hielt Ollama die Antwort nach 1 bis 23 Token an. Das war die belegte Ursache der abgehackten
+  Antworten. Jetzt fragt OSone 8192 Token an und lässt ältere Gesprächsteile weg, bevor der Platz
+  überläuft. Bricht eine Antwort trotzdem nach wenigen Wörtern ab, sagt One: „Meine Antwort ist
+  mir gerade abgebrochen. Frag mich das bitte noch einmal."
+  Offen: Ein früherer Versuch mit 8192 wirkte auf dem Testrechner langsamer; warum, ist nicht
+  geklärt. Wird One auf deinem Rechner spürbar langsamer, stellt `OSONE_LOCAL_LLM_CTX=4096` in
+  der `.env` den alten Wert wieder her.
 - Die Spracherkennung (kleines Modell) verhört sich gelegentlich, besonders bei kurzen Wörtern.
 - **Feste Sätze:** Die Sprachbefehle erkennt das Programm an Wörtern, ohne Sprachmodell. Seit 1.0.2
   lösen bloß erwähnte Wörter nichts mehr aus („Schreib eine Mail an Tom" liest nicht den
@@ -492,7 +499,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.7.0 | Apps: alle Programme des Rechners nach Gruppen mit OSone-Symbol als Startknopf, neue Programme werden bei jedem Start erkannt und markiert; Einstellungen: Ursprung und Dank an Nick Vasilescu |
 | 0.9.0 | High-Res-Stimmen mit 48 kHz (Silero) zur Wahl in den Einstellungen, mit Hörprobe; Ramona bleibt Standard und Rückfall |
 | 0.9.1 | Internet ohne Nachfrage; One sucht selbst im Web und liest Seiten (Claude online und lokales Modell); „Such im Internet nach …" liefert eine gesprochene Antwort; One trägt Bleibendes selbst ins Gedächtnis ein |
-| 1.3.0 | Drei Regeln, im Programm verankert: ganze Sätze (eine mitten im Satz angehaltene Antwort endet am letzten vollständigen Satz); die ganze Antwort wird Satz für Satz gesprochen (Geräusche und Ones eigene Stimme unterbrechen sie nicht mehr, dafür Knopf „Stopp" in der Laufzeile); Wissensfragen werden zuerst im Internet geprüft und nennen die Quelle. „Gedächtnis" als eigener Knopf über „Einstellungen" statt in der Leiste; „Deine Photos" direkt hinter „Post" |
+| 1.3.0 | Ursache der abgehackten Antworten behoben: Der Platz des lokalen Modells war mit 4096 Token zu klein (jetzt 8192, ältere Gesprächsteile werden rechtzeitig weggelassen). Drei Regeln, im Programm verankert: ganze Sätze (eine mitten im Satz angehaltene Antwort endet am letzten vollständigen Satz); die ganze Antwort wird Satz für Satz gesprochen (Geräusche und Ones eigene Stimme unterbrechen sie nicht mehr, dafür Knopf „Stopp" in der Laufzeile); Wissensfragen werden zuerst im Internet geprüft und nennen die Quelle. „Gedächtnis" als eigener Knopf über „Einstellungen" statt in der Leiste; „Deine Photos" direkt hinter „Post" |
 | 1.2.0 | Zweite Stimme zur Wahl: **Jürgen** (Pocket TTS, 24 kHz), lokal auf dem Rechner, in Einstellungen → Stimme neben Ramona wählbar, mit „Probe hören"; eigener Dienst `osone-pocket`, von der Einrichtung installiert (rund 1,2 GB); sein Modell liegt nur im Arbeitsspeicher, solange er gewählt ist; fällt sein Dienst aus, spricht One als Ramona. „Sprechtempo" heißt jetzt „Sprechtempo (Ramona)" |
 | 1.1.0 | Neuer Reiter „Meine Presse-Nachrichten": bis zu zehn eigene Quellen, Top 10 je Quelle, „Die Quelle" mit allen Nachrichten einer Quelle, Themen im Vergleich, Blinder Fleck, Suche, Deine Woche; stündliches Laden und Knopf „Aktualisieren"; Schlagzeilen öffnen sich im Browser, per Klick und per Stimme; One liest die Nachrichten 24 Stunden mit, danach werden sie gelöscht. Einstellungen in acht Reiter geordnet (Allgemein, KI, Stimme, Wetter, Presse, Gedächtnis, Konten und Apps, Mein Ubuntu), alle bisherigen Funktionen bleiben. |
 | 1.0.2 | 15 logische Fehler behoben. Nach der Rückfrage zum Wiederherstellen gilt nur noch ein Satz als Ja, der nichts anderes ist („Bitte warte kurz" oder „Mach Musik an" stellen nichts mehr wieder her). „Öffne …" startet ein Programm nur noch bei ganzen Wörtern seines Namens. Mit Claude online entfernt One einen Eintrag erst nach deinem gesprochenen Ja. Wiederherstellen lässt das Profil unberührt und ändert nichts, wenn es nicht ganz gelingt. „Guten Morgen" und „heute Morgen" gelten nicht mehr als morgen; ein Wochentag wird nicht mehr Teil des Ortsnamens. Bloß erwähnte Wörter (Mail, Termin, Nachrichten, Lied aus …, Was läuft im Kino) lösen keinen Befehl mehr aus; „Öffne den Reiter Wetter" öffnet den Reiter. Kalender: verschobene Serientermine erscheinen einmal, abgesagte gar nicht, „jeder erste Dienstag" am richtigen Tag; „Neu im Kalender" meldet nur wirklich neue Termine. Gedächtnis: ältere Einträge jenseits der 40 neuesten erreichen One, wenn sie zum Gesagten passen; „Ändere … in …" ersetzt nur ganze Wörter; „Merk dir das für später" legt keinen Eintrag an. Die tägliche Sicherung wird auch vor 03:00 Uhr nachgeholt. Der Deinstaller lässt `~/.ollama` stehen, wenn dort fremde Sprachmodelle liegen. |
