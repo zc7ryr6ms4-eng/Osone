@@ -248,6 +248,8 @@ jobs:
         run: |
           tail -n 40 "$HOME"/.local/share/osone/logs/*.log || true
           journalctl --user -n 80 --no-pager || true
+          # The voice worker alone (One's turns, her brain, her speech), without the audio server's chatter.
+          journalctl --user -u osone-voice -n 250 --no-pager | cut -c1-600 || true
 
       - name: Guided first start sets the account up again (as after an update)
         env:

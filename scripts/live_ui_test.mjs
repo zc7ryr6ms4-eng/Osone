@@ -553,7 +553,17 @@ try {
     const search = await (await api("GET", "/osone/local/search?q=" + encodeURIComponent("Wie hoch ist der Kölner Dom"))).json();
     console.log(`   web search from this machine: ok=${search.ok} ${search.ok ? `${search.items.length} results via ${search.source}` : search.message}`);
     const answer = await tell("Wie hoch ist der Kölner Dom?");
-    const said = await answer();
+    const said = await answer().catch(async (e) => {
+      // No answer in the window: note what the window shows, for whoever reads the log.
+      const state = await page.evaluate(() => ({
+        surface: document.querySelector("main")?.getAttribute("data-surface"),
+        lines: document.querySelectorAll(".osone-chat-line").length,
+        activity: document.querySelector(".osone-activity")?.textContent,
+        field: Boolean(document.querySelector('input[placeholder^="Nachricht an"]')),
+      }));
+      console.log("   window while waiting:", JSON.stringify(state));
+      throw e;
+    });
     console.log("   One:", said.slice(0, 260));
     if (search.ok && search.items.length) {
       if (!/Nachgeschlagen bei \S+|Quellen?\b/.test(said)) throw new Error("the answer names no source");

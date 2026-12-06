@@ -10,7 +10,7 @@ import json
 import httpx
 import pytest
 from osone_voice import knowledge as K
-from osone_voice.brain import VOICE_RULES, Brain, BrainSettings
+from osone_voice.brain import BROKEN_OFF, VOICE_RULES, Brain, BrainSettings, fit_history
 from osone_voice.local_speech import STOP_WORD, interrupt_now, turn_options
 from osone_voice.speech_text import whole_sentences
 
@@ -69,6 +69,42 @@ def test_rule_1_the_brain_notices_the_length_limit_and_keeps_whole_sentences_onl
     brain = local_brain(whole)
     said = run(_collect(brain))
     assert brain.cut_off is False and brain.finish(said) == "Gern geschehen"
+
+
+def test_rule_1_question_and_answer_fit_into_the_models_context():
+    """The cause found in the test run of 1.3.0: the prompt filled the context, so the answer broke off after
+    a few tokens. A larger context is asked for, older turns are left out before it overflows, and an answer
+    that still breaks off after a few words is not spoken as a fragment."""
+    turns = []
+    for n in range(20):
+        turns += [{"role": "user", "content": f"Frage {n} " + "x" * 300}, {"role": "assistant", "content": f"Antwort {n} " + "y" * 300}]
+    turns.append({"role": "user", "content": "Und jetzt?"})
+    kept = fit_history(turns, fixed_chars=10_000, room_tokens=5000, tokens_per_char=0.34)
+    assert kept[-1] == turns[-1] and kept[0]["role"] == "user" and 1 < len(kept) < len(turns)
+    assert (10_000 + sum(len(m["content"]) for m in kept)) * 0.34 <= 5000
+    assert fit_history(turns, 10_000, 100_000, 0.34) == turns  # room enough: nothing is left out
+    assert fit_history(turns, 50_000, 5000, 0.34) == [turns[-1]]  # never less than the turn to answer
+
+    bodies: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return lines({"message": {"content": "Der Dom"}, "done": True, "done_reason": "length", "prompt_eval_count": 6000, "eval_count": 2})
+
+    brain = local_brain(handler)
+    assert brain.settings.local_ctx == 8192
+    said = run(_collect_turns(brain, turns))
+    assert bodies[0]["options"]["num_ctx"] == 8192
+    assert brain.finish(said) == BROKEN_OFF  # two words and then the limit: said honestly
+    # The model's own count teaches how many tokens our text makes; the next request is cut to fit by it.
+    assert 0.25 <= brain._tokens_per_char <= 0.6 and brain._tokens_per_char != 0.34
+    # Nothing but signs is not spoken at all, and gets neither a full stop nor a source.
+    brain.cut_off, brain._checked = False, FOUND
+    assert brain.finish(" ** ") == "" and brain.finish("") == ""
+
+
+async def _collect_turns(brain, turns):
+    return "".join([t async for t in brain.stream(turns)])
 
 
 async def _collect(brain, said="Erzähl.", **kw):
