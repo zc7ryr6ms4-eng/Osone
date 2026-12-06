@@ -552,26 +552,34 @@ try {
   await check("Rule 3: a question of knowledge is searched on the web first and the answer names where", async () => {
     const search = await (await api("GET", "/osone/local/search?q=" + encodeURIComponent("Wie hoch ist der Kölner Dom"))).json();
     console.log(`   web search from this machine: ok=${search.ok} ${search.ok ? `${search.items.length} results via ${search.source}` : search.message}`);
-    const answer = await tell("Wie hoch ist der Kölner Dom?");
-    const said = await answer().catch(async (e) => {
-      // No answer in the window: note what the window shows, for whoever reads the log.
-      const state = await page.evaluate(() => ({
-        surface: document.querySelector("main")?.getAttribute("data-surface"),
-        lines: document.querySelectorAll(".osone-chat-line").length,
-        activity: document.querySelector(".osone-activity")?.textContent,
-        field: Boolean(document.querySelector('input[placeholder^="Nachricht an"]')),
-      }));
-      console.log("   window while waiting:", JSON.stringify(state));
-      throw e;
-    });
+    // A plain question is conversation: the window may go back to "Reden" while One answers (it did in the
+    // first runs of this check). Her answer is read in "Deine Karten", where the conversation stands as text.
+    const karten = async () => {
+      if (await field.isVisible().catch(() => false)) return;
+      await page.locator("nav.osone-dock button", { hasText: /^Deine Karten$/ }).click();
+      await field.waitFor({ timeout: 15_000 });
+    };
+    const ask = async (sentence) => {
+      await karten();
+      const before = await page.locator(".osone-chat-line.one").count();
+      await field.fill(sentence);
+      await page.keyboard.press("Enter");
+      await until(`no answer to "${sentence}"`, async () => {
+        await karten();
+        return (await page.locator(".osone-chat-line.one").count()) > before;
+      }, 180_000);
+      return (await page.locator(".osone-chat-line.one").last().textContent()) ?? "";
+    };
+    const said = await ask("Wie hoch ist der Kölner Dom?");
     console.log("   One:", said.slice(0, 260));
     if (search.ok && search.items.length) {
       if (!/Nachgeschlagen bei \S+|Quellen?\b/.test(said)) throw new Error("the answer names no source");
     } else if (!said.includes("Im Internet konnte ich das gerade nicht prüfen")) throw new Error("the answer does not say that it could not be checked");
     // Small talk is not sent to a search engine and gets no source.
-    const chat = await (await tell("Danke, das war nett."))();
+    const chat = await ask("Danke, das war nett.");
     console.log("   One:", chat.slice(0, 140));
     if (/Nachgeschlagen bei|nicht prüfen/.test(chat)) throw new Error("small talk was checked on the web");
+    await karten();
   });
   await check("Rule 2: while One speaks the running line offers Stopp, and only then", async () => {
     const stop = page.locator(".osone-activity-stop");
