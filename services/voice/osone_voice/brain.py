@@ -28,6 +28,8 @@ import httpx
 from anthropic import AsyncAnthropic
 
 from .config import REPO_ROOT, _env
+from .knowledge import CHECK_RULE, short_results, source_sentence
+from .speech_text import whole_sentences
 
 log = logging.getLogger("osone.brain")
 
@@ -207,7 +209,7 @@ VOICE_RULES = """
 - Never say goodbye or good night on your own; only when they say good night to you.
 - Three fixed rules for speaking, which the program enforces and you never work against:
   1. You are heard only once your whole answer is finished. So give one complete, rounded answer; never promise
-     to "say more in a moment", and never split an answer into parts.
+     to "say more in a moment", and never split an answer into parts. Finish every sentence you begin.
   2. Your answer is read aloud slowly, word by word. Write for the ear: short, clear sentences, plain words, no
      abbreviations, no symbols, no emoji, numbers and units the way one says them.
   3. You answer only after they have finished speaking. Take in everything they said, to the end, before you
@@ -293,6 +295,8 @@ class Brain:
         self.engine = engine
         self.settings = settings or BrainSettings.from_env()
         self._local_http: httpx.AsyncClient | None = None
+        self.cut_off = False  # the last answer was stopped by a length limit, perhaps mid-sentence
+        self._checked: str | None = None  # what the web search of a checked turn brought (see `stream`)
         # A local voice reads every character aloud, so no stage directions then, whichever brain answers.
         plain_voice = self.settings.is_local or _env("OSONE_SPEECH", "fish").lower() == "local"
         self._persona = persona(engine, local=plain_voice)
@@ -385,6 +389,14 @@ class Brain:
                             first = False
                         yield text
                     if chunk.get("done"):
+                        # "length": the model was stopped by its limit (num_predict) or the context was full.
+                        # Either way the last sentence may be unfinished; `finish` brings the answer to an end.
+                        if chunk.get("done_reason") == "length":
+                            self.cut_off = True
+                        log.info(
+                            "local brain stop: %s, prompt %s tokens, answer %s tokens",
+                            chunk.get("done_reason"), chunk.get("prompt_eval_count"), chunk.get("eval_count"),
+                        )
                         break
             log.info("local brain done %.0f ms", (time.perf_counter() - started) * 1000)
             if calls:
@@ -409,6 +421,45 @@ class Brain:
         memory: str | None = None,
         *,
         outside: bool = False,
+        check: str | None = None,
+    ) -> AsyncIterator[str]:
+        """One's answer to the last turn, in pieces. See `_answer` for history, note, memory and outside.
+
+        check: words to search the web for before the model writes anything, because the turn is a question
+        of knowledge (see knowledge.py). The results reach the model as outside text, so this turn changes
+        nothing afterwards. Call `finish` on the collected answer when the stream has ended."""
+        self.cut_off = False
+        self._checked = None
+        looked: list[tuple[str, str]] = []
+        if check and self.lookup is not None:
+            found = (await self._look_up([("web_search", {"query": check})]))[0][1]
+            self._checked = found
+            looked = [(f"web_search: {check}"[:300], short_results(found))]
+            note = f"{note}\n\n{CHECK_RULE}" if note else CHECK_RULE
+        async for chunk in self._answer(history, note, memory, outside=outside, looked=looked):
+            yield chunk
+
+    def finish(self, answer: str) -> str:
+        """The collected answer as it is spoken: whole sentences only when the model was stopped in the middle
+        (its length limit), and, after a check on the web, with the sentence that says where it was looked up."""
+        answer = answer.strip()
+        if self.cut_off and answer:
+            log.info("brain: the answer hit its length limit; kept whole sentences only")
+            answer = whole_sentences(answer)
+        if self._checked is not None and answer:
+            tail = source_sentence(answer, self._checked)
+            if tail:
+                answer = f"{answer} {tail}"
+        return answer
+
+    async def _answer(
+        self,
+        history: list[dict[str, str]],
+        note: str | None = None,
+        memory: str | None = None,
+        *,
+        outside: bool = False,
+        looked: list[tuple[str, str]] | None = None,
     ) -> AsyncIterator[str]:
         """history: alternating user/assistant turns ending with the user's turn.
         note: per-turn operator instructions (routing, tone, first meeting).
@@ -418,7 +469,7 @@ class Brain:
         messages: list[dict[str, Any]] = _normalize(history)
         if not messages or messages[-1]["role"] != "user":
             messages.append({"role": "user", "content": "(silence)"})
-        looked: list[tuple[str, str]] = []
+        looked = list(looked or [])
         spoken = ""
         said_by_them = str(messages[-1]["content"]) if isinstance(messages[-1]["content"], str) else ""
         if outside and note:
@@ -596,6 +647,8 @@ class Brain:
             getattr(u, "cache_read_input_tokens", None),
             u.output_tokens,
         )
+        if final.stop_reason == "max_tokens":
+            self.cut_off = True
         if final.stop_reason == "tool_use":
             calls = [
                 (str(block.name), dict(block.input or {}))

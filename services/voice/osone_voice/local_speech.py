@@ -58,6 +58,30 @@ def reading_speed() -> float:
     return PACES.get(str(_voice_choice().get("pace")), PACES["slow"])
 
 
+STOP_WORD = "/stopp"  # sent by the window's "Stopp" button: One stops speaking, nothing else happens
+
+
+def turn_options(vad_turns: bool, detector: Any = None) -> dict[str, Any]:
+    """How turns are taken. Rule 2 of 1.3.0: One speaks her whole answer, sentence after sentence. A sound in
+    the room, or her own voice coming back through the microphone, no longer stops or pauses her in the
+    middle; what the microphone hears while she speaks is not kept. The person stops her with the "Stopp"
+    button or by writing to her. OSONE_INTERRUPT=voice brings back stopping by voice."""
+    by_voice = _env("OSONE_INTERRUPT", "button").lower() == "voice"
+    return {
+        "turn_detection": "vad" if vad_turns else detector,
+        "interruption": {"enabled": by_voice, "discard_audio_if_uninterruptible": True},
+    }
+
+
+def interrupt_now(sess: Any) -> Any:
+    """Stop One's speech on the program's or the person's own order (typed text, the "Stopp" button), also
+    while sounds from the microphone cannot stop her."""
+    try:
+        return sess.interrupt(force=True)
+    except TypeError:  # a LiveKit version without `force`
+        return sess.interrupt()
+
+
 POCKET_VOICES = ("juergen",)  # the same names as in the orchestrator's voice_quality
 POCKET_RATE = 24000
 

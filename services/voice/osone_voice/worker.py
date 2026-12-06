@@ -25,7 +25,7 @@ from .brain import Brain
 from .bus import Bus, Phase
 from .config import Settings, Voice, voices
 from .hermes import HermesRuns, new_session_id, voice_llm
-from .local_speech import listen_pause, speak_aloud, LocalSpeech
+from .local_speech import STOP_WORD, LocalSpeech, interrupt_now, listen_pause, speak_aloud, turn_options
 from .jev import Jev
 from .onboarding import Dossier, OperatorAgent
 from .orchestrator_client import OrchestratorClient
@@ -70,12 +70,19 @@ async def on_text_input(sess: AgentSession, ev: room_io.TextInputEvent) -> None:
     """Typed text and tapped say-chips take the same path as a spoken turn
     (LiveKit's default would call generate_reply and skip our turn logic)."""
     agent = sess.current_agent
+    if ev.text.strip() == STOP_WORD:
+        # The "Stopp" button of the window: One stops speaking at once; it is not a turn and gets no answer.
+        await interrupt_now(sess)
+        doing = getattr(agent, "_doing", None)
+        if doing is not None:
+            await doing("One hört zu")
+        return
     handle = getattr(agent, "handle_text", None)
     if handle is None:
-        await sess.interrupt()
+        await interrupt_now(sess)
         sess.generate_reply(user_input=ev.text)
         return
-    await sess.interrupt()
+    await interrupt_now(sess)
     if await handle(ev.text.strip()) is not None:
         sess.generate_reply(user_input=ev.text)
 
@@ -132,7 +139,7 @@ async def entrypoint(ctx: JobContext) -> None:
         llm=SPEECH.placeholder_llm(brain.settings) if SPEECH.enabled else voice_llm(settings, new_session_id("voice")),
         # A voice key that no longer exists (an old profile) must not keep One from joining the conversation.
         tts=make_tts(registry.get(profile.get("voice_key") or "") or registry[settings.default_voice]),
-        turn_handling={"turn_detection": "vad" if SPEECH.vad_turns else inference.TurnDetector()},
+        turn_handling=turn_options(SPEECH.vad_turns, None if SPEECH.vad_turns else inference.TurnDetector()),
     )
 
     def one(voice_key: str, *, first_meeting: bool) -> OneAgent:

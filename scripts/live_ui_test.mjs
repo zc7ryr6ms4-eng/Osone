@@ -59,7 +59,9 @@ try {
   // Every tab opens without an error screen.
   const tabs = await page.locator("nav.osone-dock button").allTextContents();
   console.log("tabs:", tabs.join(" | "));
-  const tabButton = (tab) => page.locator("nav.osone-dock button", { hasText: new RegExp(`^${tab}$`) });
+  // "Gedächtnis" is no longer in the tab bar: since 1.3.0 it has its own button above "Einstellungen".
+  const tabButton = (tab) =>
+    tab === "Gedächtnis" ? page.locator("button.osone-memory-button") : page.locator("nav.osone-dock button", { hasText: new RegExp(`^${tab}$`) });
   const go = async (tab) => {
     // A real click: fails when the tab bar is covered or does not react.
     await tabButton(tab).click({ timeout: 8000 });
@@ -293,10 +295,18 @@ try {
     await page.locator(".osone-press").waitFor({ timeout: 5000 }); // the press tab is still there
     await go("Reden");
   });
-  await check("Tab bar: the order asked for, without Mein Ubuntu and Stimme", async () => {
-    const want = "Reden|Start|Dein Tag|Dein Wetter|Schwarm|Deine Karten|Post|Meine Presse-Nachrichten|Deine Messages|Meine Musik|Gedächtnis|Deine Photos|Apps|Office|Browser";
+  await check("Tab bar: the order asked for (Deine Photos after Post), and Gedächtnis sits above Einstellungen", async () => {
+    const want = "Reden|Start|Dein Tag|Dein Wetter|Schwarm|Deine Karten|Post|Deine Photos|Meine Presse-Nachrichten|Deine Messages|Meine Musik|Apps|Office|Browser";
     const got = (await page.locator("nav.osone-dock button").allTextContents()).join("|");
     if (got !== want) throw new Error(`order is ${got}`);
+    const memory = page.locator("button.osone-memory-button");
+    if (((await memory.textContent()) ?? "").trim() !== "Gedächtnis") throw new Error(`the button says ${await memory.textContent()}`);
+    const [m, e] = [await memory.boundingBox(), await page.locator("button.osone-settings-button").boundingBox()];
+    if (!m || !e) throw new Error("a button is not on the screen");
+    if (m.y + m.height > e.y || Math.abs(m.x + m.width - (e.x + e.width)) > 2) throw new Error(`Gedächtnis ${JSON.stringify(m)} is not directly above Einstellungen ${JSON.stringify(e)}`);
+    await go("Gedächtnis");
+    if ((await page.locator("main").getAttribute("data-surface")) !== "memory") throw new Error("the button did not open the memory");
+    await go("Reden");
   });
   await check("Deine Messages: the tab asks for Whatsie and says plainly when it is not installed", async () => {
     // Whatsie is not on the test computer: the tab has to say so (and how to install it) instead of doing nothing.

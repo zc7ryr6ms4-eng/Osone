@@ -70,6 +70,23 @@ def _year_or_number(m: re.Match[str]) -> str:
     return f" {_spoken(n)} "
 
 
+_SENTENCE_END = r"[.!?…][\"”“»)\]]*"
+
+
+def whole_sentences(text: str) -> str:
+    """An answer that was cut off in the middle of a sentence, brought to an end (rule 1 of 1.3.0: One speaks
+    whole sentences). The unfinished rest goes; if there is no finished sentence at all, what is there gets
+    its full stop. A sentence end counts when a capital letter follows and no number stands before it
+    ("am 3. Mai" is not one)."""
+    text = text.rstrip()
+    if not text or re.search(_SENTENCE_END + r"$", text):
+        return text
+    ends = [m.end() for m in re.finditer(r"(?<!\d)" + _SENTENCE_END + r"(?=\s+[A-ZÄÖÜ„\"“])", text)]
+    if ends:
+        return text[: ends[-1]].rstrip()
+    return text.rstrip(" ,;:–—-") + "."
+
+
 def for_speech(text: str) -> str:
     """The same sentences, written the way a careful reader would say them."""
     text = re.sub(r"```.*?```", " ", text, flags=re.S)
