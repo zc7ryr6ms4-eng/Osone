@@ -175,6 +175,7 @@ def test_memory_entries_are_added_changed_and_removed(client):
     client.post("/osone/memories", json={"category": "people", "summary": "Tom mag Tomaten"})
     tom = client.post("/osone/memories/rewrite", json={"old": "Tom", "new": "Tim"}).json()
     assert tom["ok"] and tom["memory"]["summary"] == "Tim mag Tomaten"
+    assert len(client.post("/osone/memories/forget", json={"query": "Tomaten", "confirmed": True}).json()["deleted"]) == 2
     several = client.post("/osone/memories/rewrite", json={"old": "Katze", "new": "Kater"}).json()
     assert several["ok"] is False and len(several["matches"]) == 2  # never changes a guess
 
