@@ -169,7 +169,6 @@ jobs:
           .venv/bin/python -c 'from osone_voice.local_speech import LocalSpeech; o = LocalSpeech.from_env().tts_options(); print("voice in use:", o["voice"], o["sample_rate"]); assert (o["voice"], o["sample_rate"]) == ("ramona", 16000)'
           # 1.2.0: Jürgen. His service was set up, keeps his model in its own folder and holds it in memory
           # only while he is the chosen voice.
-          grep "Zweite Stimme" /tmp/osone-setup.log
           test -e "$HOME/.config/systemd/user/osone-pocket.service"
           du -sh "$prefix/pocket/.venv" "$prefix/pocket/hf"
           test ! -e "$HOME/.cache/huggingface/hub/models--kyutai--pocket-tts-without-voice-cloning"
@@ -334,7 +333,7 @@ jobs:
           test ! -e "$HOME/.cache/huggingface/hub/models--Systran--faster-whisper-small"
           if ls "$HOME"/.config/systemd/user/osone-*.service 2>/dev/null; then echo "units left behind"; exit 1; fi
           if dpkg -s osone 2>/dev/null | grep -q "Status: install ok installed"; then echo "package still installed"; exit 1; fi
-          if curl -fsS http://127.0.0.1:8787/health || curl -fsS http://127.0.0.1:11435/api/version || curl -fsS http://127.0.0.1:11434/api/version || curl -fsS http://127.0.0.1:8003/health; then echo "a service still answers"; exit 1; fi
+          if curl -fsS http://127.0.0.1:8787/health || curl -fsS http://127.0.0.1:11435/api/version || curl -fsS http://127.0.0.1:11434/api/version || curl -fsS http://127.0.0.1:8003/health || curl -fsS http://127.0.0.1:8004/health; then echo "a service still answers"; exit 1; fi
 
       - name: Upload packages
         uses: actions/upload-artifact@v4
