@@ -555,7 +555,7 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
 
 - 358 Einzeltests der Dienste, darunter die Prüfungen zu fremdem Text, zum Webabruf, zur Sicherung des Gedächtnisses (Abschnitt 7), zu den 15 in 1.0.2 behobenen Fehlern und zu den Presse-Nachrichten (Feeds, zehn Quellen, Vergleich, Löschen nach 24 Stunden, Sprachbefehle) zur Stimmenwahl (Jürgen wählbar, Rückfall auf Ramona) und zu den drei Regeln aus 1.3.0 (ganze Sätze, ganze Antwort, Wissensfragen mit Quelle).
 - Echte Installation des Pakets, Start aller Dienste.
-- 37 Prüfungen im echten Fenster gegen die echten Dienste: alle Reiter (auch Deine Messages und Meine Musik), Apps, Programmliste,
+- 39 Prüfungen im echten Fenster gegen die echten Dienste (neu: Wissensfrage mit Quelle, Knopf „Stopp"): alle Reiter (auch Deine Messages und Meine Musik), Apps, Programmliste,
   Photos, Gedächtnis (anlegen, per Stimme ändern und löschen, im Fenster bearbeiten, sichern und
   wiederherstellen im Fenster und per Stimme mit gesprochenem Ja), Dein Tag,
   Dein Wetter, Office-Status, Einstellungen, Stimmenwahl, Sprechtempo, Mikrofon-Anzeige,
