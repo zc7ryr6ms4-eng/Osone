@@ -37,10 +37,28 @@ if (!browser) {
 // person; after that the tab bar is there.
 let page = null;
 let named = false;
+let prepared = false;
 for (let i = 0; i < 150 && !page; i++) {
   for (const context of browser.contexts()) {
     for (const candidate of context.pages()) {
       if (!candidate.url().includes("renderer/index.html")) continue;
+      if (!prepared) {
+        // Past One's first interview, the way the window test does it: on a fresh installation she would first
+        // ask her five questions aloud. The window reads the profile when it loads, so it is loaded anew.
+        const config = await candidate.evaluate(() => window.osone.getConfig()).catch(() => null);
+        if (!config?.orchestratorUrl) continue;
+        const answer = await fetch(`${config.orchestratorUrl}/osone/profile`, {
+          method: "PATCH",
+          headers: { Authorization: `Bearer ${config.clientToken ?? ""}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ onboarded: true, name: "Test" }),
+        }).catch(() => null);
+        if (!answer?.ok) continue;
+        prepared = true;
+        console.log("   profile set (no first interview); loading the window anew");
+        await candidate.reload().catch(() => undefined);
+        await new Promise((r) => setTimeout(r, 3000));
+        continue;
+      }
       if (await candidate.locator("nav.osone-dock").count().catch(() => 0)) page = candidate;
       else if (!named && (await candidate.getByPlaceholder("Dein Vorname").isVisible().catch(() => false))) {
         await candidate.getByPlaceholder("Dein Vorname").fill("Test");
