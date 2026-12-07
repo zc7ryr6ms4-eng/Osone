@@ -33,19 +33,34 @@ if (!browser) {
   console.log("DESKTOP TEST FAILED\n  - the program did not open its debugging port");
   process.exit(1);
 }
-// The window of OSone itself (not a web view inside it).
+// The window of OSone itself (not a web view inside it). It starts by asking for the first name, as for any
+// person; after that the tab bar is there.
 let page = null;
-for (let i = 0; i < 90 && !page; i++) {
+let named = false;
+for (let i = 0; i < 150 && !page; i++) {
   for (const context of browser.contexts()) {
     for (const candidate of context.pages()) {
+      if (!candidate.url().includes("renderer/index.html")) continue;
       if (await candidate.locator("nav.osone-dock").count().catch(() => 0)) page = candidate;
+      else if (!named && (await candidate.getByPlaceholder("Dein Vorname").isVisible().catch(() => false))) {
+        await candidate.getByPlaceholder("Dein Vorname").fill("Test");
+        await candidate.keyboard.press("Enter");
+        named = true;
+        console.log("   gave the first name; waiting for the tab bar");
+      }
     }
   }
   if (!page) await new Promise((r) => setTimeout(r, 1000));
 }
 if (!page) {
-  const seen = browser.contexts().flatMap((c) => c.pages().map((p) => p.url()));
-  console.log("DESKTOP TEST FAILED\n  - the window with its tab bar did not appear; pages:", JSON.stringify(seen));
+  const seen = [];
+  for (const context of browser.contexts()) {
+    for (const candidate of context.pages()) {
+      const text = await candidate.evaluate(() => `${document.querySelector("main")?.getAttribute("data-surface")} | ${document.body.innerText.slice(0, 300)}`).catch(() => "?");
+      seen.push(`${candidate.url().slice(-40)} :: ${text.replace(/\s+/g, " ")}`);
+    }
+  }
+  console.log("DESKTOP TEST FAILED\n  - the window with its tab bar did not appear; it shows:\n    " + seen.join("\n    "));
   process.exit(1);
 }
 const dock = (label) => page.locator("nav.osone-dock button", { hasText: new RegExp(`^${label}$`) });

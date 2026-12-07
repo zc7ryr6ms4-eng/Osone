@@ -297,7 +297,8 @@ jobs:
           pgrep Xvfb >/dev/null || (Xvfb :99 -screen 0 1440x900x24 >/dev/null 2>&1 &)
           sleep 1
           for phase in first second; do
-            DISPLAY=:99 osone --disable-gpu --remote-debugging-port=9333 >"/tmp/osone-desktop-$phase.log" 2>&1 &
+            # A stand-in microphone: the test machine has none, and the conversation is joined like on a real computer.
+            DISPLAY=:99 osone --disable-gpu --remote-debugging-port=9333 --use-fake-ui-for-media-stream --use-fake-device-for-media-stream >"/tmp/osone-desktop-$phase.log" 2>&1 &
             app=$!
             for _ in $(seq 1 60); do curl -fsS http://127.0.0.1:8787/health >/dev/null && break; sleep 1; done
             if ! node scripts/desktop_test.mjs 9333 "$phase"; then
