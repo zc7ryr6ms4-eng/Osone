@@ -301,6 +301,11 @@ jobs:
             DISPLAY=:99 osone --disable-gpu --remote-debugging-port=9333 --use-fake-ui-for-media-stream --use-fake-device-for-media-stream >"/tmp/osone-desktop-$phase.log" 2>&1 &
             app=$!
             for _ in $(seq 1 60); do curl -fsS http://127.0.0.1:8787/health >/dev/null && break; sleep 1; done
+            # One has to be ready before the conversation is joined: a room opened before the voice worker has
+            # registered gets no One, and the window waits in its start phase (seen in the first trial, where the
+            # test gave the first name within two seconds; a person takes longer).
+            for _ in $(seq 1 90); do curl -fsS http://127.0.0.1:8081/ >/dev/null 2>&1 && break; sleep 1; done
+            sleep 20
             if ! node scripts/desktop_test.mjs 9333 "$phase"; then
               tail -n 40 "/tmp/osone-desktop-$phase.log" || true
               kill -TERM "$app" || true
