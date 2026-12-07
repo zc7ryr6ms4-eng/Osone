@@ -572,8 +572,6 @@ Stand 4. Dezember 2026.
 
 | Vorhaben | Was es wäre | Geschätzter Aufwand |
 |---|---|---|
-| Rust-Hülle | Das Fenster läuft mit Tauri (Rust) statt Electron; Oberfläche und Dienste bleiben. Ein Anfang liegt im Zweig `rust`, der Bau scheitert dort bisher an der Tauri-Bibliothek. Ungeklärt ist, ob Mikrofon und Sprachverbindung im Tauri-Fenster unter Linux gehen. | 1 bis 2 Tage, bei Problemen mit dem Mikrofon 2 bis 4 Tage mehr |
-| Alles in Rust | Auch Steuerdienst und Sprach-Arbeiter neu in Rust. Die Sprachbibliothek, auf der One aufbaut, gibt es so nicht für Rust. | 3 bis 6 Wochen |
 | OSone unter COSMIC | Dasselbe Paket läuft unter GNOME und unter COSMIC. Anzupassen wären: Programme starten, Dateimanager, Kalender-App, Programmliste, Ones Wissen über den Desktop. | etwa 1 Tag |
 | OSone als eigene Sitzung | Am Anmeldebildschirm wählbar, startet im Vollbild ohne Desktop darunter. | 3 bis 5 Tage |
 | OSone als ganze Desktop-Umgebung | Eigenes Rust-Projekt auf COSMIC-Basis. | mehrere Wochen |
