@@ -225,11 +225,11 @@ try {
     await page.locator(".osone-settings-row .osone-settings-dot.ok").first().waitFor({ timeout: 10_000 });
     await page.locator(".osone-settings").getByRole("button", { name: "Schließen" }).click();
   });
-  await check("Einstellungen: eight tabs, and what stood there before is in one of them", async () => {
+  await check("Einstellungen: nine tabs, and what stood there before is in one of them", async () => {
     await page.getByRole("button", { name: "Einstellungen" }).click();
     const panel = page.locator(".osone-settings");
     const names = await panel.locator(".osone-settings-tabs button b").allTextContents();
-    if (names.join("|") !== "Allgemein|KI|Stimme|Wetter|Presse|Gedächtnis|Konten und Apps|Mein Ubuntu") throw new Error(`tabs are ${names.join("|")}`);
+    if (names.join("|") !== "Allgemein|KI|Stimme|Wetter|Presse|Lieferungen|Gedächtnis|Konten und Apps|Mein Ubuntu") throw new Error(`tabs are ${names.join("|")}`);
     await panel.getByLabel("Name der KI").waitFor({ timeout: 5000 });
     await panel.getByText("Ursprung").first().waitFor({ timeout: 5000 });
     await panel.getByRole("button", { name: "OSone beenden" }).waitFor({ timeout: 5000 });
@@ -258,6 +258,56 @@ try {
     if ((await rows.count()) !== 10) throw new Error(`expected ten places for sources, saw ${await rows.count()}`);
     if ((await rows.first().getByLabel("Adresse der Quelle 1").inputValue()) !== "n-tv.de") throw new Error("the first source is not n-tv.de");
     if (await page.locator(".osone-settings").count()) throw new Error("Einstellungen did not close");
+    await go("Reden");
+  });
+  await check("Meine Lieferungen: the tab, its two providers, and the sign-in is reached from Einstellungen", async () => {
+    // This test runs in a plain browser window, where shops do not let their pages be embedded: the real pages
+    // in OSone's own web view are checked against the installed program (scripts/desktop_test.mjs).
+    await go("Meine Lieferungen");
+    const view = page.locator(".osone-deliveries");
+    await view.waitFor({ timeout: 8000 });
+    const tabsShown = (await view.locator(".osone-deliveries-tabs button").allTextContents()).join("|");
+    if (tabsShown !== "Amazon · Meine Bestellungen|DHL · Meine Sendungen") throw new Error(`providers are ${tabsShown}`);
+    await view.getByText("Hier steht die Seite „Meine Bestellungen\" von Amazon").waitFor({ timeout: 5000 });
+    await view.getByRole("tab", { name: /DHL/ }).click();
+    await view.getByText("Hier steht die Seite „Meine Sendungen\" von DHL").waitFor({ timeout: 5000 });
+    await view.getByRole("button", { name: "Anmeldung in den Einstellungen" }).click();
+    const panel = page.locator(".osone-settings");
+    await panel.getByText("Anmeldung für Meine Lieferungen").waitFor({ timeout: 8000 });
+    const cards = panel.locator(".osone-deliveries-card");
+    if ((await cards.count()) !== 2) throw new Error(`expected a card for Amazon and one for DHL, saw ${await cards.count()}`);
+    await panel.getByText(/OSone\s+speichert kein Passwort/).waitFor({ timeout: 5000 });
+    // "Anmelden" leads to the provider's page in the tab.
+    await cards.nth(1).getByRole("button", { name: "Bei DHL anmelden" }).click();
+    await page.locator('.osone-deliveries[data-provider="dhl"]').waitFor({ timeout: 8000 });
+    if (await panel.isVisible().catch(() => false)) throw new Error("the settings stayed open over the tab");
+    // By voice: One opens the tab, and DHL's part of it.
+    await go("Reden");
+    await api("POST", "/osone/local/tab", { tab: "Meine Lieferungen" });
+    await page.locator('.osone-deliveries[data-provider="amazon"]').waitFor({ timeout: 8000 });
+    await api("POST", "/osone/local/tab", { tab: "DHL" });
+    await page.locator('.osone-deliveries[data-provider="dhl"]').waitFor({ timeout: 8000 });
+    await go("Reden");
+    if (await page.locator(".osone-deliveries").count()) throw new Error("the tab stayed open");
+  });
+  await check("Deine Spiele: one tile, and it opens the game in the browser of OSone", async () => {
+    await go("Deine Spiele");
+    const view = page.locator(".osone-games");
+    await view.waitFor({ timeout: 8000 });
+    const tiles = view.locator(".osone-games-tile");
+    if ((await tiles.count()) !== 1) throw new Error(`expected one game, saw ${await tiles.count()}`);
+    const tile = (await tiles.first().textContent()) ?? "";
+    if (!tile.includes("Pac-Man online") || !tile.includes("pacmanonline.org/game-de") || !tile.includes("Spielen")) throw new Error(`the tile says: ${tile}`);
+    await tiles.first().click();
+    const browser = page.locator(".osone-browser");
+    await browser.waitFor({ timeout: 8000 });
+    const address = await browser.getByLabel("Adresse").inputValue();
+    if (address !== "https://pacmanonline.org/game-de") throw new Error(`the browser opened ${address}`);
+    await browser.getByRole("button", { name: "Schließen" }).click();
+    await view.waitFor({ timeout: 5000 }); // back on Deine Spiele
+    await api("POST", "/osone/local/tab", { tab: "Reden" });
+    await api("POST", "/osone/local/tab", { tab: "Deine Spiele" });
+    await view.waitFor({ timeout: 8000 });
     await go("Reden");
   });
   await check("Presse: the top ten of a source, all its news, and a headline opens in the browser", async () => {
@@ -296,7 +346,7 @@ try {
     await go("Reden");
   });
   await check("Tab bar: the order asked for (Deine Photos after Post), and Gedächtnis sits above Einstellungen", async () => {
-    const want = "Reden|Start|Dein Tag|Dein Wetter|Schwarm|Deine Karten|Post|Deine Photos|Meine Presse-Nachrichten|Deine Messages|Meine Musik|Apps|Office|Browser";
+    const want = "Reden|Start|Dein Tag|Dein Wetter|Schwarm|Deine Karten|Post|Deine Photos|Meine Presse-Nachrichten|Meine Lieferungen|Deine Messages|Meine Musik|Deine Spiele|Apps|Office|Browser";
     const got = (await page.locator("nav.osone-dock button").allTextContents()).join("|");
     if (got !== want) throw new Error(`order is ${got}`);
     const memory = page.locator("button.osone-memory-button");

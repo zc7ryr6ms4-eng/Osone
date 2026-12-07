@@ -5,6 +5,7 @@ import { PhotoLibrary } from "./components/PhotoLibrary";
 import { SettingsPanel, type SettingsTab } from "./components/SettingsPanel";
 import { MemoryBackup } from "./components/MemoryBackup";
 import { type PressMode, PressView } from "./components/Press";
+import { DeliveriesSettings, DeliveriesView, GamesView, type Provider } from "./components/Deliveries";
 import { AccountsSettings } from "./components/SettingsTabs";
 import { AmbientDock, PendingActionModal, RememberedShimmerBadge, SurfaceBoundary, UndoToastBar } from "./components/Modals";
 import { Boot, Conversation, Naming, Preflight, Setup, Waking, presenceFor } from "./screens/Screens";
@@ -845,6 +846,13 @@ export function App({ config }: { config: OsoneConfig }) {
   const [weatherOpen, setWeatherOpen] = useState(() => window.location.hash.includes("preview=weather"));
   // "Meine Presse-Nachrichten": the top ten of the person's news sources. Holds the view it starts in, or null when closed.
   const [pressOpen, setPressOpen] = useState<PressMode | null>(null);
+  // "Meine Lieferungen" (1.4.0): the provider whose page is shown, or null when closed. "Deine Spiele": open or not.
+  const [deliveriesOpen, setDeliveriesOpen] = useState<Provider | null>(null);
+  const [gamesOpen, setGamesOpen] = useState(false);
+  const closeNewTabs = () => {
+    setDeliveriesOpen(null);
+    setGamesOpen(false);
+  };
   // Einstellungen opens on this tab (the gear opens Allgemein; "Quellen einstellen" elsewhere may ask for another).
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("allgemein");
   // "Deine Messages" starts Whatsie and "Meine Musik" Spotify; what happened is shown in the running line for a few seconds.
@@ -861,6 +869,8 @@ export function App({ config }: { config: OsoneConfig }) {
     setDayOpen(tab === "day");
     setWeatherOpen(tab === "weather");
     setPressOpen(tab === "press" ? "top" : null);
+    setDeliveriesOpen(tab === "deliveries" ? "amazon" : tab === "deliveries-dhl" ? "dhl" : null);
+    setGamesOpen(tab === "games");
     setOfficeOpen(tab === "office");
     live.setBrowserUrl(tab === "browser" ? (live.browserUrl ?? BROWSER_HOME) : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -917,6 +927,7 @@ export function App({ config }: { config: OsoneConfig }) {
     setOfficeOpen(false);
     setWeatherOpen(false);
     setPressOpen(null);
+    closeNewTabs();
     onSelectSurface(target);
   };
 
@@ -1036,11 +1047,34 @@ export function App({ config }: { config: OsoneConfig }) {
             setOfficeOpen(false);
             setWeatherOpen(false);
             setPressOpen(null);
+            closeNewTabs();
             onSelectSurface(next);
           }}
           browserOpen={Boolean(live.browserUrl)}
           weatherOpen={weatherOpen}
           pressOpen={pressOpen !== null}
+          deliveriesOpen={deliveriesOpen !== null}
+          onDeliveries={() => {
+            sound.tap();
+            live.setBrowserUrl(null);
+            setDayOpen(false);
+            setOfficeOpen(false);
+            setWeatherOpen(false);
+            setPressOpen(null);
+            setGamesOpen(false);
+            setDeliveriesOpen((open) => (open === null ? "amazon" : null));
+          }}
+          gamesOpen={gamesOpen}
+          onGames={() => {
+            sound.tap();
+            live.setBrowserUrl(null);
+            setDayOpen(false);
+            setOfficeOpen(false);
+            setWeatherOpen(false);
+            setPressOpen(null);
+            setDeliveriesOpen(null);
+            setGamesOpen((open) => !open);
+          }}
           onPress={() => {
             sound.tap();
             live.setBrowserUrl(null);
@@ -1048,6 +1082,7 @@ export function App({ config }: { config: OsoneConfig }) {
             setOfficeOpen(false);
             setWeatherOpen(false);
             setPressOpen((open) => (open === null ? "top" : null));
+            closeNewTabs();
           }}
           onProgram={(tab) => {
             sound.tap();
@@ -1060,6 +1095,7 @@ export function App({ config }: { config: OsoneConfig }) {
             setDayOpen(false);
             setOfficeOpen(false);
             setPressOpen(null);
+            closeNewTabs();
             setWeatherOpen((open) => !open);
           }}
           officeOpen={officeOpen}
@@ -1069,6 +1105,7 @@ export function App({ config }: { config: OsoneConfig }) {
             setDayOpen(false);
             setWeatherOpen(false);
             setPressOpen(null);
+            closeNewTabs();
             setOfficeOpen((open) => !open);
           }}
           onBrowser={() => {
@@ -1077,6 +1114,7 @@ export function App({ config }: { config: OsoneConfig }) {
             setOfficeOpen(false);
             setWeatherOpen(false);
             setPressOpen(null);
+            closeNewTabs();
             live.setBrowserUrl(live.browserUrl ? null : BROWSER_HOME);
           }}
           dayOpen={dayOpen}
@@ -1086,6 +1124,7 @@ export function App({ config }: { config: OsoneConfig }) {
             setOfficeOpen(false);
             setWeatherOpen(false);
             setPressOpen(null);
+            closeNewTabs();
             setDayOpen((open) => !open);
           }}
         />
@@ -1130,6 +1169,29 @@ export function App({ config }: { config: OsoneConfig }) {
         />
       )}
 
+      {deliveriesOpen !== null && surface !== "startup" && (
+        <DeliveriesView
+          start={deliveriesOpen}
+          preview={Boolean(preview)}
+          onBack={() => setDeliveriesOpen(null)}
+          onSettings={() => {
+            setSettingsTab("lieferungen");
+            setSettingsOpen(true);
+          }}
+        />
+      )}
+
+      {gamesOpen && surface !== "startup" && (
+        <GamesView
+          onBack={() => setGamesOpen(false)}
+          onOpen={(link) => {
+            // A game opens in the browser inside OSone; closing the browser brings "Deine Spiele" back.
+            sound.tap();
+            live.setBrowserUrl(link);
+          }}
+        />
+      )}
+
       {officeOpen && surface !== "startup" && <OfficeView api={live.officeApi} preview={Boolean(preview)} onBack={() => setOfficeOpen(false)} />}
 
       <OnlineIndicator active={live.online || window.location.hash.includes("preview=office")} />
@@ -1158,7 +1220,7 @@ export function App({ config }: { config: OsoneConfig }) {
         <button
           type="button"
           className="osone-memory-button"
-          data-active={surface === "memory" && !settingsOpen && !dayOpen && !officeOpen && !weatherOpen && pressOpen === null && !live.browserUrl}
+          data-active={surface === "memory" && !settingsOpen && !dayOpen && !officeOpen && !weatherOpen && pressOpen === null && deliveriesOpen === null && !gamesOpen && !live.browserUrl}
           onClick={() => leaveSettingsFor("memory")}
         >
           Gedächtnis
@@ -1212,6 +1274,21 @@ export function App({ config }: { config: OsoneConfig }) {
               </>
             ),
             wetter: <PlacePicker />,
+            lieferungen: (
+              <DeliveriesSettings
+                onOpen={(provider) => {
+                  // The sign-in happens on the provider's own page, in the tab "Meine Lieferungen".
+                  setSettingsOpen(false);
+                  live.setBrowserUrl(null);
+                  setDayOpen(false);
+                  setOfficeOpen(false);
+                  setWeatherOpen(false);
+                  setPressOpen(null);
+                  setGamesOpen(false);
+                  setDeliveriesOpen(provider);
+                }}
+              />
+            ),
             presse: (
               <div className="osone-settings-section">
                 <div className="osone-settings-label">Quellen für Meine Presse-Nachrichten</div>

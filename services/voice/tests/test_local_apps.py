@@ -201,6 +201,12 @@ def test_a_mentioned_word_sets_off_nothing(said):
         ("Öffne die Nachricht über den Sturm", Intent("press_open", "0||sturm")),
         ("Zeig mir die Presse", Intent("tab", "presse")),
         ("Öffne meine Presse-Nachrichten", Intent("tab", "presse")),
+        # 1.4.0: Meine Lieferungen and Deine Spiele
+        ("Öffne meine Lieferungen", Intent("tab", "lieferungen")),
+        ("Zeig mir meine Pakete", Intent("tab", "lieferungen")),
+        ("Zeig mir meine Bestellungen bei Amazon", Intent("tab", "lieferungen")),
+        ("Zeig mir die DHL-Sendungen", Intent("tab", "lieferungen-dhl")),
+        ("Öffne Deine Spiele", Intent("tab", "spiele")),
         ("Lies mir die Nachrichten vor", Intent("news", "")),  # n-tv, as before
     ],
 )

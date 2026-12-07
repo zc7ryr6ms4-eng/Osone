@@ -17,7 +17,7 @@ export interface BrainPatch {
   api_key?: string;
 }
 
-export type SettingsTab = "allgemein" | "ki" | "stimme" | "wetter" | "presse" | "gedaechtnis" | "konten" | "ubuntu";
+export type SettingsTab = "allgemein" | "ki" | "stimme" | "wetter" | "presse" | "lieferungen" | "gedaechtnis" | "konten" | "ubuntu";
 
 /** The tabs of Einstellungen, in their order: key, name, what is in it. */
 export const SETTINGS_TABS: [SettingsTab, string, string][] = [
@@ -26,6 +26,7 @@ export const SETTINGS_TABS: [SettingsTab, string, string][] = [
   ["stimme", "Stimme", "Sprachausgabe, Tempo, Hörprobe"],
   ["wetter", "Wetter", "Ort"],
   ["presse", "Presse", "10 Quellen, stündlich neu"],
+  ["lieferungen", "Lieferungen", "Anmeldung bei Amazon und DHL"],
   ["gedaechtnis", "Gedächtnis", "Gelerntes, Sicherung"],
   ["konten", "Konten und Apps", "E-Mail, Bildordner, Programme"],
   ["ubuntu", "Mein Ubuntu", "Steuerung des Rechners"],

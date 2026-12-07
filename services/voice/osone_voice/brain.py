@@ -65,7 +65,7 @@ _LOOKUPS: list[tuple[str, str, dict[str, str]]] = [
     (
         "open_tab",
         "Show one tab of the OSone window on their screen.",
-        {"tab": "One of: reden, start, tag, wetter, schwarm, karten, post, presse, messages, musik, gedaechtnis, photos, apps, office, browser."},
+        {"tab": "One of: reden, start, tag, wetter, schwarm, karten, post, presse, lieferungen, spiele, messages, musik, gedaechtnis, photos, apps, office, browser."},
     ),
     (
         "start_program",

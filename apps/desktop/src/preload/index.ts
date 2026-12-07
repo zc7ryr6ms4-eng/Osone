@@ -6,6 +6,10 @@ contextBridge.exposeInMainWorld("osone", {
     revokeAll: () => ipcRenderer.invoke("osone:cua:revoke"),
     status: () => ipcRenderer.invoke("osone:cua:status"),
   },
+  deliveries: {
+    stored: () => ipcRenderer.invoke("osone:deliveries:stored") as Promise<Record<string, number>>,
+    forget: (provider: string) => ipcRenderer.invoke("osone:deliveries:forget", provider) as Promise<Record<string, number>>,
+  },
   setup: {
     start: () => ipcRenderer.invoke("osone:setup:start"),
     launch: () => ipcRenderer.invoke("osone:setup:launch"),

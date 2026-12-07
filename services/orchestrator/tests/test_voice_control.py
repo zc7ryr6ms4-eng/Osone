@@ -298,3 +298,13 @@ def test_the_press_tab_its_sources_and_what_one_read_along(app_module, client, m
     for spoken in ("Meine Presse-Nachrichten", "presse", "Reiter Presseschau"):
         assert client.post("/osone/local/tab", json={"tab": spoken}).json() == {"ok": True, "tab": "presse", "label": "Meine Presse-Nachrichten"}, spoken
     assert "Meldung 0 zur Wahl" in client.get("/osone/local/tab/read", params={"tab": "presse"}).json()["text"]
+    # 1.4.0: Meine Lieferungen (Amazon first, or DHL) and Deine Spiele are tabs One can open; the delivery pages she
+    # cannot read, and says so.
+    for spoken, key, label in [
+        ("Meine Lieferungen", "lieferungen", "Meine Lieferungen"), ("pakete", "lieferungen", "Meine Lieferungen"),
+        ("Reiter Bestellungen", "lieferungen", "Meine Lieferungen"), ("DHL", "lieferungen-dhl", "Meine Lieferungen (DHL)"),
+        ("Deine Spiele", "spiele", "Deine Spiele"), ("games", "spiele", "Deine Spiele"),
+    ]:  # fmt: skip
+        assert client.post("/osone/local/tab", json={"tab": spoken}).json() == {"ok": True, "tab": key, "label": label}, spoken
+    assert "cannot read" in client.get("/osone/local/tab/read", params={"tab": "lieferungen"}).json()["text"]
+    assert "pacmanonline.org" in client.get("/osone/local/tab/read", params={"tab": "spiele"}).json()["text"]
