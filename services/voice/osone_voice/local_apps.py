@@ -159,6 +159,11 @@ _TAB_NAMES: list[tuple[str, str]] = [
     (r"startseite|start", "start"),
     (r"post", "post"),
     (r"(?:meine |deine )?presse(?:-| )?nachrichten|presseschau|presse", "presse"),
+    # 1.4.0. "spiele" alone is also a verb ("spiele Musik"), and "Amazon" or "DHL" alone may mean anything:
+    # the tabs are opened by what they hold.
+    (r"(?:meine |deine )?(?:dhl[- ]?(?:sendungen|lieferungen|pakete)|(?:sendungen|lieferungen|pakete) (?:bei|von) dhl)|meine sendungen", "lieferungen-dhl"),
+    (r"(?:meine |deine )?(?:amazon[- ]?)?(?:lieferungen|pakete|bestellungen)(?: (?:bei|von) amazon)?", "lieferungen"),
+    (r"(?:deine|meine) spiele|spiele(?:reiter|seite)", "spiele"),
     (r"(?:deine |meine )?messages|whatsapp|whatsie", "messages"),
     (r"(?:meine |deine )musik", "musik"),
 ]

@@ -829,6 +829,11 @@ TABS: dict[str, tuple[str, str]] = {
     "karten": ("surface", "made_just_now"),
     "post": ("surface", "inbox_cascade"),
     "presse": ("extra", "press"),
+    # 1.4.0. Meine Lieferungen shows the person's own pages at Amazon and DHL; One can open it but cannot read it:
+    # the pages are only displayed, never read out. Deine Spiele is a page of tiles.
+    "lieferungen": ("extra", "deliveries"),
+    "lieferungen-dhl": ("extra", "deliveries-dhl"),
+    "spiele": ("extra", "games"),
     "messages": ("program", "whatsie"),
     "musik": ("music", "spotify"),
     "gedaechtnis": ("surface", "memory"),
@@ -839,7 +844,7 @@ TABS: dict[str, tuple[str, str]] = {
 }
 TAB_LABELS = {
     "reden": "Reden", "start": "Start", "tag": "Dein Tag", "wetter": "Dein Wetter", "schwarm": "Schwarm",
-    "karten": "Deine Karten", "post": "Post", "presse": "Meine Presse-Nachrichten", "messages": "Deine Messages", "musik": "Meine Musik", "gedaechtnis": "Gedächtnis", "photos": "Deine Photos", "apps": "Apps",
+    "karten": "Deine Karten", "post": "Post", "presse": "Meine Presse-Nachrichten", "lieferungen": "Meine Lieferungen", "lieferungen-dhl": "Meine Lieferungen (DHL)", "spiele": "Deine Spiele", "messages": "Deine Messages", "musik": "Meine Musik", "gedaechtnis": "Gedächtnis", "photos": "Deine Photos", "apps": "Apps",
     "office": "Office", "browser": "Browser",
 }  # fmt: skip
 _TAB_ALIASES = {
@@ -852,6 +857,10 @@ _TAB_ALIASES = {
     "meine presse-nachrichten": "presse", "presse-nachrichten": "presse", "meine presse nachrichten": "presse", "presse nachrichten": "presse",
     "pressenachrichten": "presse", "meine pressenachrichten": "presse", "presseschau": "presse", "press": "presse",
     "meine musik": "musik", "deine musik": "musik", "music": "musik", "spotify": "musik",
+    "meine lieferungen": "lieferungen", "deine lieferungen": "lieferungen", "lieferung": "lieferungen", "pakete": "lieferungen",
+    "meine pakete": "lieferungen", "bestellungen": "lieferungen", "meine bestellungen": "lieferungen", "amazon": "lieferungen",
+    "dhl": "lieferungen-dhl", "meine sendungen": "lieferungen-dhl", "sendungen": "lieferungen-dhl",
+    "deine spiele": "spiele", "meine spiele": "spiele", "spiel": "spiele", "games": "spiele",
 }  # fmt: skip
 
 
@@ -980,6 +989,13 @@ async def tab_text(key: str) -> str:
         return "Meine Musik opens the Spotify program on this computer. " + (f"Right now: {playing}." if playing else "Nothing is playing right now.")
     if key == "messages":
         return "Deine Messages opens the program Whatsie (WhatsApp) in its own window. You cannot read or send messages there."
+    if key in ("lieferungen", "lieferungen-dhl"):
+        return (
+            "Meine Lieferungen shows the person's own pages at Amazon (Meine Bestellungen) and DHL (Meine Sendungen). "
+            "You cannot read these pages: OSone only displays them. Say so and offer to open the tab."
+        )
+    if key == "spiele":
+        return "Deine Spiele holds one tile: Pac-Man online (pacmanonline.org), which opens in the browser of OSone."
     return f"{TAB_LABELS[key]} shows nothing you need to read."
 
 

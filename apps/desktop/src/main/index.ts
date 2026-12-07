@@ -87,20 +87,67 @@ function createWindow(): BrowserWindow {
 /** The in-app browser shows web pages in a <webview>. Pages there get no access to OSone or the computer:
  *  no preload, no Node, their own storage, no permissions (camera, microphone, location, ...), web addresses only. */
 const BROWSER_PARTITION = "persist:osone-browser";
+/** "Meine Lieferungen" (1.4.0): the person's own pages at Amazon and DHL, in a store of their own, apart from the
+ *  browser tab. They sign in there themselves; OSone never sees or keeps a password and reads nothing from the pages. */
+const DELIVERY_PARTITION = "persist:osone-lieferungen";
+const GUEST_PARTITIONS = [BROWSER_PARTITION, DELIVERY_PARTITION];
+/** The sites whose stored sign-in "Abmelden" removes, by provider. Fixed here: the window cannot name others. */
+const DELIVERY_SITES: Record<string, string[]> = { amazon: ["amazon.de"], dhl: ["dhl.de", "deutschepost.de"] };
 const isWebAddress = (url: string): boolean => /^https?:\/\//i.test(url);
+const onSite = (domain: string | undefined, site: string): boolean => {
+  const host = (domain ?? "").replace(/^\./, "").toLowerCase();
+  return host === site || host.endsWith(`.${site}`);
+};
+
+/** How many cookies each delivery site has left in OSone's store (0: nothing is stored, nobody is signed in). */
+async function deliveriesStored(): Promise<Record<string, number>> {
+  const store = session.fromPartition(DELIVERY_PARTITION);
+  await store.cookies.flushStore().catch(() => undefined); // what was just stored is on disk before OSone is closed
+  const cookies = await store.cookies.get({});
+  const stored: Record<string, number> = {};
+  for (const [provider, sites] of Object.entries(DELIVERY_SITES)) {
+    stored[provider] = cookies.filter((c) => sites.some((site) => onSite(c.domain, site))).length;
+  }
+  return stored;
+}
+
+/** "Abmelden": everything one delivery site stored in OSone goes, so its next page asks for the sign-in again. */
+async function deliveriesForget(provider: string): Promise<Record<string, number>> {
+  const sites = DELIVERY_SITES[provider];
+  if (!sites) return deliveriesStored();
+  const store = session.fromPartition(DELIVERY_PARTITION);
+  for (const cookie of await store.cookies.get({})) {
+    if (!sites.some((site) => onSite(cookie.domain, site))) continue;
+    const host = (cookie.domain ?? "").replace(/^\./, "");
+    await store.cookies.remove(`http${cookie.secure ? "s" : ""}://${host}${cookie.path ?? "/"}`, cookie.name).catch(() => undefined);
+  }
+  for (const site of sites) {
+    for (const origin of [`https://www.${site}`, `https://${site}`]) {
+      await store.clearStorageData({ origin, storages: ["localstorage", "indexdb", "serviceworkers", "cachestorage"] }).catch(() => undefined);
+    }
+  }
+  await store.cookies.flushStore().catch(() => undefined);
+  return deliveriesStored();
+}
 
 function lockDownBrowserGuests(): void {
-  const guestSession = session.fromPartition(BROWSER_PARTITION);
-  guestSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
-  guestSession.setPermissionCheckHandler(() => false);
-  guestSession.on("will-download", (event) => event.preventDefault());
+  for (const partition of GUEST_PARTITIONS) {
+    const guestSession = session.fromPartition(partition);
+    guestSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+    guestSession.setPermissionCheckHandler(() => false);
+    guestSession.on("will-download", (event) => event.preventDefault());
+  }
+  // The shops' sign-in pages are shown the browser OSone is built on, without the words "Electron" and "OSone":
+  // some sign-in pages turn an unknown program away.
+  const plain = `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${process.versions.chrome} Safari/537.36`;
+  session.fromPartition(DELIVERY_PARTITION).setUserAgent(plain);
   app.on("web-contents-created", (_event, contents) => {
     contents.on("will-attach-webview", (event, webPreferences, params) => {
       delete webPreferences.preload;
       webPreferences.nodeIntegration = false;
       webPreferences.contextIsolation = true;
       webPreferences.sandbox = true;
-      if (params.partition !== BROWSER_PARTITION || !isWebAddress(params.src ?? "")) event.preventDefault();
+      if (!GUEST_PARTITIONS.includes(params.partition ?? "") || !isWebAddress(params.src ?? "")) event.preventDefault();
     });
     if (contents.getType() === "webview") {
       contents.on("will-navigate", (event, url) => {
@@ -172,6 +219,8 @@ app.whenReady().then(async () => {
   }));
   ipcMain.handle("osone:cua:revoke", () => cuaHost.revokeAll());
   ipcMain.handle("osone:cua:status", () => cuaHost.status());
+  ipcMain.handle("osone:deliveries:stored", () => deliveriesStored());
+  ipcMain.handle("osone:deliveries:forget", (_event, provider: unknown) => deliveriesForget(String(provider)));
 
   if (setupNeeded()) {
     // First start after installing or updating the .deb: guide the user through the setup.

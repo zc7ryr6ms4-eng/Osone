@@ -292,6 +292,25 @@ jobs:
           if pgrep -f "ollama serve"; then echo "language model server still running"; exit 1; fi
           tail -n 5 /tmp/osone-run.log || true
 
+      - name: Meine Lieferungen and Deine Spiele in the installed program (its own web view, kept over a restart)
+        run: |
+          pgrep Xvfb >/dev/null || (Xvfb :99 -screen 0 1440x900x24 >/dev/null 2>&1 &)
+          sleep 1
+          for phase in first second; do
+            DISPLAY=:99 osone --disable-gpu --remote-debugging-port=9333 >"/tmp/osone-desktop-$phase.log" 2>&1 &
+            app=$!
+            for _ in $(seq 1 60); do curl -fsS http://127.0.0.1:8787/health >/dev/null && break; sleep 1; done
+            if ! node scripts/desktop_test.mjs 9333 "$phase"; then
+              tail -n 40 "/tmp/osone-desktop-$phase.log" || true
+              kill -TERM "$app" || true
+              exit 1
+            fi
+            kill -TERM "$app"
+            for _ in $(seq 1 30); do kill -0 "$app" 2>/dev/null || break; sleep 1; done
+            for _ in $(seq 1 20); do systemctl --user is-active --quiet osone-orchestrator || break; sleep 1; done
+            sleep 3
+          done
+
       - name: Launch the installed app (headless smoke test)
         run: |
           pgrep Xvfb >/dev/null || (Xvfb :99 -screen 0 1440x900x24 >/dev/null 2>&1 &)

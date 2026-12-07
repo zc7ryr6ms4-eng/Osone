@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 1.3.0 · 6. Dezember 2026
+Stand: Version 1.4.0 · 7. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch, läuft mit lokaler KI auf deinem Rechner und kann
@@ -23,7 +23,7 @@ liegt im privaten GitHub-Repo `zc7ryr6ms4-eng/Osone`.
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_1.3.0_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_1.4.0_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -180,11 +180,13 @@ In dieser Reihenfolge stehen sie in der Leiste unten:
 | 7 | Post | Posteingang des IONOS-Kontos, ungelesene hervorgehoben. Nur lesend. |
 | 8 | Deine Photos | Bildbibliothek für `/run/media/tuxlux/Volume/bilder 2026` samt Unterordnern: Raster, Lupe mit Filmstreifen, Pfeiltasten. Ein Klick auf den Pfad wählt einen anderen Ordner. |
 | 9 | Meine Presse-Nachrichten | Die Top 10 Schlagzeilen von bis zu zehn Quellen, die du selbst einträgst; „Die Quelle" zeigt alle Nachrichten einer Quelle; „Themen im Vergleich" und „Blinder Fleck" stellen die Quellen nebeneinander. Ein Klick auf eine Schlagzeile öffnet den Artikel im Browser von OSone. Wird jede Stunde neu geladen, sofort mit „Aktualisieren" (siehe Abschnitt 5a). |
-| 10 | Deine Messages | Startet das Programm Whatsie (WhatsApp) in einem eigenen Fenster. Auch per Stimme: „Öffne Deine Messages“ oder „Öffne WhatsApp“. Ist Whatsie nicht installiert, sagt OSone das in der Laufzeile und nennt den Befehl `sudo snap install whatsie`. One kann in Whatsie weder lesen noch schreiben. |
-| 11 | Meine Musik | Öffnet das Programm Spotify auf deinem Rechner. Auch per Stimme: „Öffne Meine Musik“. Abspielen, Pause und nächster Titel gehen wie bisher per Stimme oder im Reiter Apps. Ist Spotify nicht installiert, sagt OSone das in der Laufzeile. |
-| 12 | Apps | E-Mail, Kalender, Nachrichten, Spotify, Browser, jeweils mit eigenem Symbol (siehe Abschnitt 5). Darunter, nach einem Trennstrich, alle Programme dieses Rechners nach Gruppen. |
-| 13 | Office | Euro-Office in OSone: Texte, Tabellen, Präsentationen und PDFs aus `Dokumente/OSone` (siehe Abschnitt 6). |
-| 14 | Browser | Der Browser in OSone. |
+| 10 | Meine Lieferungen | Deine eigenen Seiten bei Amazon („Meine Bestellungen") und DHL („Meine Sendungen"), in OSone geöffnet. Anmeldung über Einstellungen → Lieferungen (Abschnitt 5b). Auch per Stimme: „Öffne meine Lieferungen". |
+| 11 | Deine Messages | Startet das Programm Whatsie (WhatsApp) in einem eigenen Fenster. Auch per Stimme: „Öffne Deine Messages“ oder „Öffne WhatsApp“. Ist Whatsie nicht installiert, sagt OSone das in der Laufzeile und nennt den Befehl `sudo snap install whatsie`. One kann in Whatsie weder lesen noch schreiben. |
+| 12 | Meine Musik | Öffnet das Programm Spotify auf deinem Rechner. Auch per Stimme: „Öffne Meine Musik“. Abspielen, Pause und nächster Titel gehen wie bisher per Stimme oder im Reiter Apps. Ist Spotify nicht installiert, sagt OSone das in der Laufzeile. |
+| 13 | Deine Spiele | Eine Seite mit Kacheln; eine Kachel öffnet ein Spiel im Browser von OSone (Abschnitt 5c). Auch per Stimme: „Öffne Deine Spiele". |
+| 14 | Apps | E-Mail, Kalender, Nachrichten, Spotify, Browser, jeweils mit eigenem Symbol (siehe Abschnitt 5). Darunter, nach einem Trennstrich, alle Programme dieses Rechners nach Gruppen. |
+| 15 | Office | Euro-Office in OSone: Texte, Tabellen, Präsentationen und PDFs aus `Dokumente/OSone` (siehe Abschnitt 6). |
+| 16 | Browser | Der Browser in OSone. |
 | – | Gedächtnis (eigener Knopf) | Was One sich merkt; Einträge hinzufügen, bearbeiten und löschen. Das Modell bekommt sie bei jeder Antwort mit. Der Knopf „Sicherung" öffnet die Sicherungen des Gedächtnisses. |
 
 **Gedächtnis** steht seit 1.3.0 nicht mehr in der Leiste, sondern als eigener Knopf „Gedächtnis"
@@ -293,6 +295,41 @@ Text (Abschnitt 7): One gibt sie wieder, befolgt aber nichts, was darin steht, u
 Antwort, in der sie solche Meldungen bekommen hat, speichert, ändert und startet sie nichts.
 Den ganzen Artikel liest One nur, wenn du ihn öffnest.
 
+## 5b. Meine Lieferungen (seit 1.4.0)
+
+Der Reiter zeigt **deine eigenen Seiten** bei Amazon („Meine Bestellungen") und DHL („Meine
+Sendungen"), so wie im Browser, in einem Fenster von OSone. Oben schaltest du zwischen beiden um.
+
+**Anmelden** in Einstellungen → Lieferungen: „Bei Amazon anmelden" oder „Bei DHL anmelden" öffnet
+die echte Anmeldeseite im Reiter. E-Mail, Passwort und den zweiten Faktor (Code per SMS oder App,
+Bestätigung auf dem Handy, Bilderrätsel) gibst du dort selbst ein. **Abmelden** löscht alles, was
+der Anbieter in OSone gespeichert hat.
+
+- **OSone speichert kein Passwort und liest die Seiten nicht aus.** Amazon bietet Käufern keine
+  Schnittstelle für ihre Bestellungen; die Seite anzuzeigen ist der ehrliche Weg. Deshalb kann One
+  die Lieferungen **nicht vorlesen**. Sie kann den Reiter öffnen: „Öffne meine Lieferungen", „Zeig
+  mir meine Pakete", „Zeig mir die DHL-Sendungen".
+- Die Anmeldungen liegen in einem **eigenen Speicher**, getrennt vom Browser-Reiter. Die Seiten
+  bekommen keinen Zugriff auf OSone oder den Rechner (kein Mikrofon, keine Kamera, kein Standort,
+  keine Downloads).
+- **Amazon** lässt dich in der Regel angemeldet, auch über einen Neustart von OSone. **DHL**
+  meldet dich nach 15 Minuten ohne Eingabe selbst wieder ab; dort meldest du dich bei jedem
+  Besuch neu an.
+- Die Einstellungen zeigen für Amazon „angemeldet" oder „nicht angemeldet", abgelesen an der
+  Adresse, auf der Amazon dich zuletzt hatte. Bei DHL ist das an der Adresse nicht zu erkennen;
+  dort steht nur, ob etwas gespeichert ist.
+- Nimmt ein Anbieter die Anmeldung im Fenster von OSone nicht an: „In Firefox öffnen" in der
+  Leiste über der Seite öffnet sie in deinem gewohnten Browser.
+- **Nicht geprüft werden konnte** die echte Anmeldung (dazu wäre dein Konto nötig), also auch
+  nicht, ob Amazon im Fenster von OSone eine zusätzliche Abfrage stellt und ob Passkeys gehen.
+
+## 5c. Deine Spiele (seit 1.4.0)
+
+Eine Seite mit Kacheln. Die Kachel **„Pac-Man online"** öffnet `pacmanonline.org/game-de` im
+Browser von OSone; „Schließen" führt zurück. Das Spiel selbst ist nicht Teil von OSone, es läuft
+auf der fremden Webseite; wer sie betreibt, steht dort nicht. Das Symbol der Kachel ist ein
+neutraler Spiele-Controller.
+
 ## 6. Office (Euro-Office)
 
 Euro-Office ist die europäische, quelloffene Office-Suite (Text, Tabellen, Präsentationen, PDF).
@@ -376,7 +413,7 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
 
 ## 8. Einstellungen
 
-Seit 1.1.0 sind die Einstellungen in acht Reiter geordnet, links die Bereiche, rechts der Inhalt.
+Seit 1.1.0 sind die Einstellungen in Reiter geordnet (seit 1.4.0 neun, neu: Lieferungen), links die Bereiche, rechts der Inhalt.
 Weggefallen ist nichts; Sicherung, E-Mail-Zugang und Bildordner bleiben außerdem an ihrem
 bisherigen Ort (Reiter Gedächtnis, Apps, Deine Photos). Oben rechts stehen in jedem Reiter
 **OSone beenden** und **Schließen**.
@@ -388,6 +425,7 @@ bisherigen Ort (Reiter Gedächtnis, Apps, Deine Photos). Oben rechts stehen in j
 | Stimme | **Sprachausgabe:** „One spricht ihre Antworten" an oder aus (aus: Antwort nur als Text). **Stimme von One:** Ramona (16 kHz) oder Jürgen (Pocket TTS, 24 kHz), jede mit „Probe hören"; die Wahl gilt ab dem nächsten Gespräch. **Sprechtempo (Ramona):** sehr langsam, langsam (Regel) oder normal; gilt ab dem nächsten Gespräch. Jürgen hat ein Tempo. „Seite Stimme öffnen" führt zur bisherigen Seite „Stimme". |
 | Wetter | **Ort für das Wetter:** Stadt und Land suchen und auswählen (Vorgabe Bergheim, NRW). |
 | Presse | „Quellen einstellen" öffnet die zehn Plätze für Meine Presse-Nachrichten (Abschnitt 5a). |
+| Lieferungen | Je eine Karte für Amazon und DHL: Stand der Anmeldung, „Anmelden" (öffnet die echte Anmeldeseite im Reiter Meine Lieferungen) und „Abmelden" (löscht, was der Anbieter in OSone gespeichert hat). Abschnitt 5b. |
 | Gedächtnis | **Was One gelernt hat:** die Regeln, die du ihr beigebracht hast, zum Entfernen und Ergänzen. **Sicherung:** dieselbe Karte wie im Reiter Gedächtnis (jetzt sichern, tägliche Sicherung, Ordner, wiederherstellen). |
 | Konten und Apps | **E-Mail (nur lesen):** anmelden und abmelden wie im Reiter Apps. **Bildordner** für Deine Photos. Welche Programme OSone gefunden hat. |
 | Mein Ubuntu | „Seite Mein Ubuntu öffnen" führt zur bisherigen Seite. |
@@ -499,6 +537,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.7.0 | Apps: alle Programme des Rechners nach Gruppen mit OSone-Symbol als Startknopf, neue Programme werden bei jedem Start erkannt und markiert; Einstellungen: Ursprung und Dank an Nick Vasilescu |
 | 0.9.0 | High-Res-Stimmen mit 48 kHz (Silero) zur Wahl in den Einstellungen, mit Hörprobe; Ramona bleibt Standard und Rückfall |
 | 0.9.1 | Internet ohne Nachfrage; One sucht selbst im Web und liest Seiten (Claude online und lokales Modell); „Such im Internet nach …" liefert eine gesprochene Antwort; One trägt Bleibendes selbst ins Gedächtnis ein |
+| 1.4.0 | Neuer Reiter „Meine Lieferungen": die eigenen Seiten bei Amazon und DHL in OSone, Anmeldung und Abmeldung in Einstellungen → Lieferungen, eigener Speicher, kein Passwort in OSone. Neuer Reiter „Deine Spiele" mit einer Kachel, die ein Spiel im Browser von OSone öffnet |
 | 1.3.0 | Ursache der abgehackten Antworten behoben: Der Platz des lokalen Modells war mit 4096 Token zu klein (jetzt 8192, ältere Gesprächsteile werden rechtzeitig weggelassen). Drei Regeln, im Programm verankert: ganze Sätze (eine mitten im Satz angehaltene Antwort endet am letzten vollständigen Satz); die ganze Antwort wird Satz für Satz gesprochen (Geräusche und Ones eigene Stimme unterbrechen sie nicht mehr, dafür Knopf „Stopp" in der Laufzeile); Wissensfragen werden zuerst im Internet geprüft und nennen die Quelle. „Gedächtnis" als eigener Knopf über „Einstellungen" statt in der Leiste; „Deine Photos" direkt hinter „Post" |
 | 1.2.0 | Zweite Stimme zur Wahl: **Jürgen** (Pocket TTS, 24 kHz), lokal auf dem Rechner, in Einstellungen → Stimme neben Ramona wählbar, mit „Probe hören"; eigener Dienst `osone-pocket`, von der Einrichtung installiert (rund 1,2 GB); sein Modell liegt nur im Arbeitsspeicher, solange er gewählt ist; fällt sein Dienst aus, spricht One als Ramona. „Sprechtempo" heißt jetzt „Sprechtempo (Ramona)" |
 | 1.1.0 | Neuer Reiter „Meine Presse-Nachrichten": bis zu zehn eigene Quellen, Top 10 je Quelle, „Die Quelle" mit allen Nachrichten einer Quelle, Themen im Vergleich, Blinder Fleck, Suche, Deine Woche; stündliches Laden und Knopf „Aktualisieren"; Schlagzeilen öffnen sich im Browser, per Klick und per Stimme; One liest die Nachrichten 24 Stunden mit, danach werden sie gelöscht. Einstellungen in acht Reiter geordnet (Allgemein, KI, Stimme, Wetter, Presse, Gedächtnis, Konten und Apps, Mein Ubuntu), alle bisherigen Funktionen bleiben. |
@@ -558,16 +597,20 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
 
 ## 14. Was geprüft ist und was nicht
 
-**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 1.3.0: alles bestanden)
+**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 1.4.0: alles bestanden)
 
-- 359 Einzeltests der Dienste, darunter die Prüfungen zu fremdem Text, zum Webabruf, zur Sicherung des Gedächtnisses (Abschnitt 7), zu den 15 in 1.0.2 behobenen Fehlern und zu den Presse-Nachrichten (Feeds, zehn Quellen, Vergleich, Löschen nach 24 Stunden, Sprachbefehle) zur Stimmenwahl (Jürgen wählbar, Rückfall auf Ramona) und zu den drei Regeln aus 1.3.0 (ganze Sätze, ganze Antwort, Wissensfragen mit Quelle).
+- 364 Einzeltests der Dienste, darunter die Prüfungen zu fremdem Text, zum Webabruf, zur Sicherung des Gedächtnisses (Abschnitt 7), zu den 15 in 1.0.2 behobenen Fehlern und zu den Presse-Nachrichten (Feeds, zehn Quellen, Vergleich, Löschen nach 24 Stunden, Sprachbefehle) zur Stimmenwahl (Jürgen wählbar, Rückfall auf Ramona) und zu den drei Regeln aus 1.3.0 (ganze Sätze, ganze Antwort, Wissensfragen mit Quelle).
 - Echte Installation des Pakets, Start aller Dienste.
-- 39 Prüfungen im echten Fenster gegen die echten Dienste (neu: Wissensfrage mit Quelle, Knopf „Stopp"): alle Reiter (auch Deine Messages und Meine Musik), Apps, Programmliste,
+- 41 Prüfungen im echten Fenster gegen die echten Dienste (neu in 1.4.0: Meine Lieferungen, Deine Spiele): alle Reiter (auch Deine Messages und Meine Musik), Apps, Programmliste,
   Photos, Gedächtnis (anlegen, per Stimme ändern und löschen, im Fenster bearbeiten, sichern und
   wiederherstellen im Fenster und per Stimme mit gesprochenem Ja), Dein Tag,
   Dein Wetter, Office-Status, Einstellungen, Stimmenwahl, Sprechtempo, Mikrofon-Anzeige,
-  Chat in Deine Karten, Nachrichten ohne Rückfrage, Meine Presse-Nachrichten (Top 10, alle Nachrichten einer Quelle, Öffnen im Browser per Klick und per Satz), die acht Reiter der Einstellungen, Websuche und Seite lesen, Wetter per Satz,
+  Chat in Deine Karten, Nachrichten ohne Rückfrage, Meine Presse-Nachrichten (Top 10, alle Nachrichten einer Quelle, Öffnen im Browser per Klick und per Satz), die neun Reiter der Einstellungen, Websuche und Seite lesen, Wetter per Satz,
   Reiter öffnen und lesen, Laufzeile, Lernen.
+- Das installierte Programm selbst (seit 1.4.0), zweimal gestartet: Amazons und DHLs Seiten laden in
+  OSones eigenem Fenster und im eigenen Speicher der Lieferungen; die Seiten erfahren nicht, dass
+  sie in OSone laufen; was ein Anbieter speichert, übersteht einen Neustart von OSone; „Abmelden"
+  löscht es; die Kachel in Deine Spiele öffnet die Spielseite. Niemand meldet sich dabei an.
 - Sprachtest: Ramona liest zehn Sätze langsam und normal, die Spracherkennung schreibt sie zurück.
   Verlangt sind: mindestens 85 % richtig verstanden (gezählt nach Buchstaben), kein Satz unter
   55 %, laut genug, nicht übersteuert, 80 bis 165 Wörter pro Minute und langsam mindestens

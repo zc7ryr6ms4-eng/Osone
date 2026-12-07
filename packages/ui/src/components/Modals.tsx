@@ -160,7 +160,7 @@ export function RememberedShimmerBadge({ shimmer }: { shimmer: RememberedShimmer
 
 type DockEntry =
   | { label: string; surface: ActiveSurface }
-  | { label: string; extra: "day" | "weather" | "office" | "browser" | "press" }
+  | { label: string; extra: "day" | "weather" | "office" | "browser" | "press" | "deliveries" | "games" }
   | { label: string; program: "messages" | "musik" };
 
 /** The tab bar, in the order the user asked for. "Mein Ubuntu" and "Stimme" are reached from Einstellungen;
@@ -175,8 +175,10 @@ const DOCK: DockEntry[] = [
   { label: "Post", surface: "inbox_cascade" },
   { label: "Deine Photos", surface: "her_computer" },
   { label: "Meine Presse-Nachrichten", extra: "press" },
+  { label: "Meine Lieferungen", extra: "deliveries" },
   { label: "Deine Messages", program: "messages" },
   { label: "Meine Musik", program: "musik" },
+  { label: "Deine Spiele", extra: "games" },
   { label: "Apps", surface: "connectors" },
   { label: "Office", extra: "office" },
   { label: "Browser", extra: "browser" },
@@ -196,6 +198,10 @@ export function AmbientDock({
   onWeather,
   pressOpen = false,
   onPress,
+  deliveriesOpen = false,
+  onDeliveries,
+  gamesOpen = false,
+  onGames,
   onProgram,
 }: {
   active: ActiveSurface;
@@ -210,6 +216,10 @@ export function AmbientDock({
   onWeather?: () => void;
   pressOpen?: boolean;
   onPress?: () => void;
+  deliveriesOpen?: boolean;
+  onDeliveries?: () => void;
+  gamesOpen?: boolean;
+  onGames?: () => void;
   onProgram?: (tab: "messages" | "musik") => void;
 }) {
   const extras = {
@@ -218,8 +228,10 @@ export function AmbientDock({
     office: { open: officeOpen, toggle: onOffice },
     browser: { open: browserOpen, toggle: onBrowser },
     press: { open: pressOpen, toggle: onPress },
+    deliveries: { open: deliveriesOpen, toggle: onDeliveries },
+    games: { open: gamesOpen, toggle: onGames },
   };
-  const anyExtra = dayOpen || weatherOpen || officeOpen || browserOpen || pressOpen;
+  const anyExtra = dayOpen || weatherOpen || officeOpen || browserOpen || pressOpen || deliveriesOpen || gamesOpen;
   return (
     <nav className="osone-dock" aria-label="OSone-Oberflächen">
       {DOCK.map((entry) => {
