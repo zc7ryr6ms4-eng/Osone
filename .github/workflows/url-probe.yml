@@ -1,0 +1,28 @@
+name: Address probe
+
+# Started by hand: asks a few web addresses from a GitHub machine and prints what comes back
+# (status, where it ends after redirects, the page title). The chat session cannot reach the web itself.
+on:
+  workflow_dispatch:
+    inputs:
+      urls:
+        description: "Addresses, separated by spaces"
+        required: true
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask the addresses
+        env:
+          URLS: ${{ inputs.urls }}
+        run: |
+          ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
+          for u in $URLS; do
+            echo "== $u"
+            curl -sS -L -m 25 -A "$ua" -H "Accept-Language: de-DE,de;q=0.9" -o /tmp/page.html -w "PROBE status %{http_code}, ends at %{url_effective}, %{num_redirects} redirects, %{size_download} bytes\n" "$u" || echo "PROBE failed"
+            grep -o -i -m1 "<title[^>]*>[^<]*" /tmp/page.html | head -c 200 | sed 's/^/PROBE title: /' || true
+            echo
+            grep -o -i -E "(login|anmeld|signin)[a-z0-9./_-]{0,60}" /tmp/page.html | sort | uniq -c | sort -rn | head -8 | sed 's/^/PROBE word: /' || true
+          done
