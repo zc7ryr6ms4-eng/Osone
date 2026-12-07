@@ -66,7 +66,9 @@ export function signedInAt(provider: Provider, url: string): boolean | null {
 
 type DesktopBridge = { deliveries?: { stored: () => Promise<Record<string, number>>; forget: (provider: string) => Promise<Record<string, number>> } };
 const bridge = (): DesktopBridge | undefined => (window as unknown as { osone?: DesktopBridge }).osone;
-const isDesktop = (): boolean => typeof bridge() !== "undefined";
+/** The web view and "Abmelden" exist where the desktop program offers the deliveries' own store. A plain browser
+ *  window (and the window test, which runs in one) gets the explaining text instead. */
+const isDesktop = (): boolean => Boolean(bridge()?.deliveries);
 
 type WebviewElement = HTMLElement & { getURL: () => string; goBack: () => void; reload: () => void; loadURL: (url: string) => Promise<void> };
 
