@@ -1,5 +1,23 @@
 > **OSone** is the Ubuntu fork of [nickvasilescu/os1-her](https://github.com/nickvasilescu/os1-her) (MIT). The assistant is called **One**. The text below is the upstream README and still uses the original names. Ubuntu install: [`docs/ubuntu.md`](docs/ubuntu.md).
 
+## Ein Experiment
+
+OSone ist ein persönliches Experiment und kein fertiges Produkt. Ich habe es für mich gebaut, und es ist stark auf meine Bedürfnisse, meinen Rechner und meine Gewohnheiten zugeschnitten: Ubuntu mit GNOME, deutsche Sprache, meine Programme und meine Art zu arbeiten. Manches ist deshalb fest eingestellt, was bei dir anders sein wird, und nicht alles wird auf jedem Rechner laufen.
+
+Ich freue mich über alle, die OSone weiterentwickeln, verbessern oder es besser machen als ich. Besonders freuen würde mich eine Fassung in Rust und eine für den COSMIC-Desktop. Der Code steht unter der MIT-Lizenz: Nimm ihn, bau ihn um und mach etwas Eigenes daraus.
+
+Es gibt keine Gewähr und keinen Support. Benutzung auf eigene Verantwortung.
+
+## An experiment
+
+OSone is a personal experiment, not a finished product. I built it for myself, and it is closely tailored to my needs, my computer and my habits: Ubuntu with GNOME, the German language, my programs and my way of working. Some things are therefore fixed that will be different for you, and not everything will run on every computer.
+
+I am glad about anyone who develops OSone further, improves it or does it better than I did. I would be especially happy about a version in Rust and one for the COSMIC desktop. The code is under the MIT licence: take it, rebuild it and make something of your own.
+
+There is no warranty and no support. Use at your own risk.
+
+---
+
 <div align="center">
   <img src="assets/osone.svg" width="84" height="84" alt="OSone" />
   <h1>OSone</h1>
