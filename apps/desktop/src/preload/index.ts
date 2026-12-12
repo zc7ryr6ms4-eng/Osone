@@ -10,6 +10,11 @@ contextBridge.exposeInMainWorld("osone", {
     stored: () => ipcRenderer.invoke("osone:deliveries:stored") as Promise<Record<string, number>>,
     forget: (provider: string) => ipcRenderer.invoke("osone:deliveries:forget", provider) as Promise<Record<string, number>>,
   },
+  muse: {
+    stored: () => ipcRenderer.invoke("osone:muse:stored") as Promise<number>,
+    forget: () => ipcRenderer.invoke("osone:muse:forget") as Promise<number>,
+    microphone: (allowed: boolean) => ipcRenderer.invoke("osone:muse:microphone", allowed) as Promise<boolean>,
+  },
   setup: {
     start: () => ipcRenderer.invoke("osone:setup:start"),
     launch: () => ipcRenderer.invoke("osone:setup:launch"),

@@ -6,7 +6,7 @@ import { SettingsPanel, type SettingsTab } from "./components/SettingsPanel";
 import { MemoryBackup } from "./components/MemoryBackup";
 import { type PressMode, PressView } from "./components/Press";
 import { DeliveriesSettings, DeliveriesView, GamesView, type Provider } from "./components/Deliveries";
-import { MUSE_OFF, MuseSettings, MuseView, asMuseState, type MuseState } from "./components/Muse";
+import { MUSE_OFF, MuseSettings, MuseView, asMuseState, syncMuseMicrophone, type MuseState } from "./components/Muse";
 import { AccountsSettings } from "./components/SettingsTabs";
 import { AmbientDock, PendingActionModal, RememberedShimmerBadge, SurfaceBoundary, UndoToastBar } from "./components/Modals";
 import { Boot, Conversation, Naming, Preflight, Setup, Waking, presenceFor } from "./screens/Screens";
@@ -850,11 +850,11 @@ export function App({ config }: { config: OsoneConfig }) {
   // "Meine Lieferungen" (1.4.0): the provider whose page is shown, or null when closed. "Deine Spiele": open or not.
   const [deliveriesOpen, setDeliveriesOpen] = useState<Provider | null>(null);
   const [gamesOpen, setGamesOpen] = useState(false);
-  // "Muse" (1.5.0): Meta's assistant. The tab exists only while Muse is switched on in Einstellungen → KI.
-  // `#preview=muse` shows the tab with sample lines.
+  // "Muse" (1.5.1): muse.ai, the own page of Meta's assistant, in a web view. The tab exists only while Muse is
+  // switched on in Einstellungen → KI. `#preview=muse` shows the tab without the services.
   const musePreview = window.location.hash.includes("preview=muse");
   const [museOpen, setMuseOpen] = useState(musePreview);
-  const [muse, setMuse] = useState<MuseState>(musePreview ? { ...MUSE_OFF, package: true, enabled: true } : MUSE_OFF);
+  const [muse, setMuse] = useState<MuseState>(musePreview ? { ...MUSE_OFF, enabled: true } : MUSE_OFF);
   const { localApi: museApi, museChanged } = live;
   useEffect(() => {
     if (window.location.hash.includes("preview=")) return;
@@ -869,7 +869,10 @@ export function App({ config }: { config: OsoneConfig }) {
   }, [museApi, museChanged]);
   useEffect(() => {
     if (!muse.enabled && !musePreview) setMuseOpen(false); // switched off: the tab goes
-  }, [muse.enabled, musePreview]);
+    // The page of Muse may use the microphone only while Muse is on and the person has allowed it.
+    syncMuseMicrophone(muse);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [muse.enabled, muse.mic, musePreview]);
   const closeNewTabs = () => {
     setDeliveriesOpen(null);
     setGamesOpen(false);
@@ -1235,9 +1238,7 @@ export function App({ config }: { config: OsoneConfig }) {
 
       {museOpen && surface !== "startup" && (
         <MuseView
-          api={live.localApi}
           preview={Boolean(preview) || musePreview}
-          changed={live.museChanged}
           onBack={() => setMuseOpen(false)}
           onSettings={() => {
             setSettingsTab("ki");

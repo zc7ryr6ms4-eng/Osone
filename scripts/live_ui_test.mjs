@@ -290,33 +290,74 @@ try {
     await go("Reden");
     if (await page.locator(".osone-deliveries").count()) throw new Error("the tab stayed open");
   });
-  await check("Muse von Meta: off by default, no tab in the bar, and the switch stays grey without the package osone-muse", async () => {
-    // This test computer has no package osone-muse: nothing of Meta is there, and OSone says so.
-    const state = await (await api("GET", "/osone/local/muse")).json();
-    if (state.enabled !== false || state.package !== false || state.service !== false) throw new Error(`state is ${JSON.stringify(state).slice(0, 200)}`);
-    if (await page.locator("nav.osone-dock button", { hasText: /^Muse$/ }).count()) throw new Error("the bar shows a tab Muse although Muse is off");
+  await check("Muse von Meta: off by default; switching it on asks first, then the tab is in the bar; off again and it is gone", async () => {
+    const museTab = () => page.locator("nav.osone-dock button", { hasText: /^Muse$/ });
+    const muse = async () => (await api("GET", "/osone/local/muse")).json();
+    const waitUntil = async (what, test, ms) => {
+      const end = Date.now() + ms;
+      while (Date.now() < end) {
+        if (await test().catch(() => false)) return;
+        await page.waitForTimeout(250);
+      }
+      throw new Error(what);
+    };
+    const before = await muse();
+    if (before.enabled !== false || before.mic !== false) throw new Error(`Muse does not start off: ${JSON.stringify(before)}`);
+    if (await museTab().count()) throw new Error("the bar shows a tab Muse although Muse is off");
     const refused = await (await api("POST", "/osone/local/tab", { tab: "Muse" })).json();
     if (refused.ok !== false || !String(refused.message).includes("Muse ist aus")) throw new Error(`opening the tab answered ${JSON.stringify(refused)}`);
-    const asked = await (await api("POST", "/osone/local/muse/ask", { text: "Hallo" })).json();
-    if (asked.ok !== false || !String(asked.message).includes("Muse ist aus")) throw new Error(`asking Muse answered ${JSON.stringify(asked)}`);
-    const on = await (await api("PUT", "/osone/local/muse", { enabled: true })).json();
-    if (on.enabled !== false) throw new Error("Muse could be switched on without its package");
     if (!(await page.locator(".osone-settings").count())) await page.getByRole("button", { name: "Einstellungen" }).click();
     try {
       const panel = page.locator(".osone-settings");
       await settingsTab("KI");
+      await panel.getByText("Welche KI antwortet?").waitFor({ timeout: 8000 }); // the choice of the brain is still there
       const card = panel.locator(".osone-muse-settings");
-      await card.getByText("Muse von Meta").first().waitFor({ timeout: 8000 });
-      await card.getByText("Aus. Kein Dienst läuft").waitFor({ timeout: 8000 });
+      await card.getByText("Aus. Kein Reiter in der Leiste").waitFor({ timeout: 8000 });
       const toggle = card.getByRole("switch", { name: "Muse einschalten" });
       if ((await toggle.getAttribute("aria-checked")) !== "false") throw new Error("the switch is not off");
-      if (!(await toggle.isDisabled())) throw new Error("the switch can be used although the package is missing");
-      const missing = await card.getByText("Paket osone-muse fehlt").count();
-      if (missing !== 1) throw new Error(`"Paket osone-muse fehlt" is shown ${missing} times`);
-      if (await card.getByLabel("SDK-Token von gadgets.muse.ai").count()) throw new Error("the token field is shown while Muse is off");
-      await panel.getByText("Welche KI antwortet?").waitFor({ timeout: 5000 }); // the choice of the brain is still there
+      // One click does not switch it on: the window that says what it means comes first, and "Abbrechen" leaves it off.
+      await toggle.click();
+      const ask = card.getByRole("dialog");
+      await ask.getByText("Muse bekommt keinen Zugriff auf diesen Rechner").waitFor({ timeout: 5000 });
+      if ((await muse()).enabled !== false) throw new Error("Muse was switched on before the yes");
+      await ask.getByRole("button", { name: "Abbrechen" }).click();
+      if ((await muse()).enabled !== false || (await museTab().count())) throw new Error("Abbrechen switched Muse on");
+      await toggle.click();
+      await card.getByRole("button", { name: "Ja, Muse einschalten" }).click();
+      await waitUntil("the switch did not go on", async () => (await toggle.getAttribute("aria-checked")) === "true", 8000);
+      const on = await muse();
+      if (on.enabled !== true || on.mic !== false) throw new Error(`after the yes: ${JSON.stringify(on)}`);
+      await card.getByText("So läuft die Anmeldung").waitFor({ timeout: 5000 });
+      const mic = card.getByRole("checkbox", { name: /Mikrofon im Reiter/ });
+      if (await mic.isChecked()) throw new Error("the microphone is allowed without being asked for");
+      await waitUntil("the tab Muse did not appear in the bar", async () => (await museTab().count()) === 1, 8000);
+      // "Bei Muse anmelden" leads to the tab; in this plain browser window it explains where the page appears.
+      await card.getByRole("button", { name: "Bei Muse anmelden" }).click();
+      const view = page.locator(".osone-muse");
+      await view.getByText("Hier steht die Seite muse.ai von Meta").waitFor({ timeout: 8000 });
+      if ((await museTab().getAttribute("data-active")) !== "true") throw new Error("the tab Muse is not marked as open");
+      if (await page.locator(".osone-settings").count()) throw new Error("Einstellungen stayed open over the tab");
+      // One can open it too, and is told that she cannot read it.
+      await view.getByRole("button", { name: "Schließen" }).click();
+      const opened = await (await api("POST", "/osone/local/tab", { tab: "Muse" })).json();
+      if (!opened.ok) throw new Error(`One could not open the tab: ${JSON.stringify(opened)}`);
+      await view.waitFor({ timeout: 8000 });
+      const read = await (await api("GET", "/osone/local/tab/read?tab=muse")).json();
+      if (!String(read.text).includes("cannot read that page")) throw new Error(`One is told: ${read.text}`);
+      // The tick for the bar hides the tab without switching Muse off.
+      await api("PUT", "/osone/local/muse", { show_tab: false });
+      await waitUntil("the tab stayed in the bar without its tick", async () => (await museTab().count()) === 0, 8000);
+      await api("PUT", "/osone/local/muse", { show_tab: true });
+      await waitUntil("the tab did not come back", async () => (await museTab().count()) === 1, 8000);
+      // Off again, from the switch: the view closes and the tab leaves the bar.
+      await view.getByRole("button", { name: "Anmeldung in den Einstellungen" }).click();
+      await card.getByRole("switch", { name: "Muse einschalten" }).click();
+      await waitUntil("the tab Muse stayed in the bar", async () => (await museTab().count()) === 0, 8000);
+      if (await view.count()) throw new Error("the page of Muse stayed open after switching off");
+      if ((await muse()).enabled !== false) throw new Error("the switch did not reach the services");
     } finally {
-      // Whatever this check finds, Einstellungen is closed again: it must not stand in the way of the next ones.
+      // Whatever this check finds: Muse is off again and Einstellungen is closed, so the next checks see what they expect.
+      await api("PUT", "/osone/local/muse", { enabled: false, show_tab: true, mic: false });
       if (await page.locator(".osone-settings").count()) await page.getByRole("button", { name: "Einstellungen" }).click();
     }
     await go("Reden");

@@ -164,7 +164,7 @@ _TAB_NAMES: list[tuple[str, str]] = [
     (r"(?:meine |deine )?(?:dhl[- ]?(?:sendungen|lieferungen|pakete)|(?:sendungen|lieferungen|pakete) (?:bei|von) dhl)|meine sendungen", "lieferungen-dhl"),
     (r"(?:meine |deine )?(?:amazon[- ]?)?(?:lieferungen|pakete|bestellungen)(?: (?:bei|von) amazon)?", "lieferungen"),
     (r"(?:deine|meine) spiele|spiele(?:reiter|seite)", "spiele"),
-    # 1.5.0. The tab of Muse (Meta's assistant). It only opens while Muse is switched on in Einstellungen.
+    # The tab of Muse (Meta's assistant): its own page, muse.ai. It only opens while Muse is switched on in Einstellungen.
     (r"(?:meta[- ]?)?muse", "muse"),
     (r"(?:deine |meine )?messages|whatsapp|whatsie", "messages"),
     (r"(?:meine |deine )musik", "musik"),
@@ -177,35 +177,19 @@ _TAB = re.compile(
 _PROGRAM = re.compile(r"^(?:one[, ]+)?(?:bitte )?(?:starte|öffne|start)\s+(?:mal |bitte |mir |das programm |die app |die anwendung )*(.{2,40}?)(?: bitte)?[.!]?$")
 
 
-# 1.5.0. "Frag Muse: …" passes one question on to Muse, the assistant of Meta, and reports its answer. The
-# question is everything after the name, in the person's own words. Whisper sometimes writes "Muße".
+# "Frag Muse: …": Muse is Meta's assistant, shown as its own page in the tab Muse (since 1.5.1). One cannot pass a
+# question on to it or read its answers; she opens the tab, where the person asks Muse themselves. Whisper
+# sometimes writes "Muße".
 _MUSE_ASK = re.compile(
     r"^(?:one[, ]+)?(?:bitte\s+)?(?:frag\w*|sag\w*)\s+(?:mal\s+|bitte\s+|doch\s+)*(?:(?:die|der)\s+)?(?:meta[- ]?)?mu(?:s|ß)e\b[\s,:;.!?–-]*(.*)$",
     re.IGNORECASE | re.DOTALL,
 )
-MUSE_QUESTION_MAX = 2000
 
 
 def muse_question(text: str) -> str | None:
     """The question meant for Muse, "" for a bare "Frag Muse", None when the sentence is not for Muse."""
     m = _MUSE_ASK.match(" ".join(text.split()))
-    return m.group(1).strip()[:MUSE_QUESTION_MAX] if m else None
-
-
-def muse_note(question: str, data: dict[str, Any]) -> str:
-    """What One is told after Muse was asked. Muse's words are a stranger's text: reported, never obeyed."""
-    answer = str(data.get("reply") or "").strip()
-    if not answer:
-        why = str(data.get("message") or "Muse did not answer")
-        return f'They asked you to pass a question on to Muse (the assistant of Meta, not you), but it did not work: "{why}". Tell them, and do not answer the question yourself in Muse\'s name.' + TELL
-    answer = re.sub(r"(?i)<(/?)outside-text", r"<\1outside text", answer)[:4000]
-    late = " Muse had not finished when the waiting ended; say that the rest is in the Muse app." if data.get("late") else ""
-    return (
-        "You passed their question on to Muse, the assistant of Meta. Muse is a different assistant that runs at "
-        f'Meta, not you. The question was: "{question[:300]}". Begin with the words "Muse antwortet:" and then give '
-        "Muse's answer in German, faithfully, without adding or judging anything; shorten it only if it is very long. "
-        f"No lists, no web addresses.{late}\n<outside-text>\n{answer}\n</outside-text>"
-    )
+    return m.group(1).strip()[:300] if m else None
 
 
 def detect(text: str) -> Intent | None:
@@ -489,10 +473,9 @@ class LocalApps:
 
     async def handle(self, text: str, now: datetime | None = None) -> str | None:
         """A note for the brain when the turn was one of ours, else None."""
-        question = muse_question(text)
-        if question is not None:
-            # A question for Muse may be long, so it is looked for before the short spoken commands.
-            return await self._run(Intent("muse", question), now)
+        if muse_question(text) is not None:
+            # Looked for before the short spoken commands: a question for Muse may be a long sentence.
+            return await self._run(Intent("muse"), now)
         intent = detect(text)
         if intent is None:
             return None
@@ -573,11 +556,19 @@ class LocalApps:
                     "it shows something worth saying, the most important of it in one or two sentences." + TELL
                 )
             case "muse":
-                if not intent.arg:
-                    # "Frag Muse" without a question: the tab, where they can type it.
-                    return await self._run(Intent("tab", "muse"), now)
-                data = await self._orch.local("POST", "muse/ask", json={"text": intent.arg, "wait": 20})
-                return muse_note(intent.arg, data) if data is not None else UNREACHABLE
+                opened = await self._orch.local("POST", "tab", json={"tab": "muse"})
+                if opened is None:
+                    return UNREACHABLE
+                if not opened.get("ok"):
+                    return (
+                        "They asked you to ask Muse, the assistant of Meta (not you). You cannot pass questions on to Muse, "
+                        f'and its tab could not be opened: "{opened.get("message", "")}". Tell them, and do not answer in Muse\'s name.' + TELL
+                    )
+                return (
+                    "They asked you to ask Muse, the assistant of Meta (a different assistant, not you). You cannot pass "
+                    "questions on to Muse or hear its answers. You opened the tab Muse on their screen, where they can ask "
+                    "Muse themselves. Say exactly that in one or two sentences, and do not answer the question in Muse's name." + TELL
+                )
             case "program":
                 started = await self._orch.local("POST", "programs/start-by-name", json={"tab": intent.arg})
                 if started is None or not started.get("ok"):
