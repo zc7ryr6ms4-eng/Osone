@@ -80,6 +80,11 @@ main() {
   fi
   rm -rf "$prefix" "$config/osone" "$config/OSone" "$HOME/.osone" "${XDG_CACHE_HOME:-$HOME/.cache}/osone"
 
+  # 1.5.0. Muse von Meta is a package of its own; removing it takes musegadget, its pairing and its account away.
+  if [[ "$keep_app" != 1 ]] && dpkg -s osone-muse >/dev/null 2>&1; then
+    echo "==> Entferne das Paket osone-muse (Muse von Meta)"
+    sudo apt-get purge -y osone-muse || echo "    Das Paket konnte nicht entfernt werden: sudo apt purge osone-muse"
+  fi
   if [[ "$keep_app" != 1 ]] && dpkg -s osone >/dev/null 2>&1; then
     echo "==> Programm entfernen (fragt nach dem Passwort)"
     sudo apt-get remove -y osone || echo "    Das Paket konnte nicht entfernt werden: sudo apt remove osone"

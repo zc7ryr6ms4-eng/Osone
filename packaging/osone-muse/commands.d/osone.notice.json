@@ -1,0 +1,6 @@
+{
+  "description": "Show one short line of text in the OSone window for a few seconds, marked as coming from Muse. Only works while OSone is open.",
+  "exec": ["/usr/lib/osone-muse/osone-muse-command", "notice"],
+  "required": {"text": {"type": "string", "description": "The line to show, at most 200 characters."}},
+  "timeout_ms": 5000
+}

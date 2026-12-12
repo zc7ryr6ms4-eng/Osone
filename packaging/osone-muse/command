@@ -1,0 +1,60 @@
+#!/usr/bin/python3
+"""osone-muse-command: the two things Muse may ask of OSone, as custom commands of musegadget.
+
+Muse runs this as the account "osone-muse" (no shell, parameters as JSON on standard input). It does nothing by
+itself: it leaves a small note in /var/lib/osone-muse/inbox. OSone reads the notes while it is open and Muse is
+switched on, checks them again, and then opens the tab or shows the line. Nothing else can be asked this way.
+"""
+import json
+import os
+import sys
+import time
+
+INBOX = "/var/lib/osone-muse/inbox"
+TABS = ("reden", "start", "tag", "wetter", "schwarm", "karten", "post", "presse", "lieferungen", "spiele", "gedaechtnis", "photos", "apps", "office", "browser", "muse")
+
+
+def fail(reason: str) -> None:
+    print(reason, file=sys.stderr)
+    sys.exit(1)
+
+
+def main() -> None:
+    kind = sys.argv[1] if len(sys.argv) > 1 else ""
+    try:
+        params = json.loads(sys.stdin.read() or "{}")
+    except ValueError:
+        fail("the parameters are not JSON")
+    if not isinstance(params, dict):
+        fail("the parameters must be an object")
+    if kind == "tab":
+        tab = str(params.get("tab", "")).strip().lower()
+        if tab not in TABS:
+            fail("no such tab; one of: " + ", ".join(TABS))
+        note = {"cmd": "tab", "tab": tab}
+    elif kind == "notice":
+        text = " ".join(str(params.get("text", "")).split())
+        if not text:
+            fail("text is empty")
+        note = {"cmd": "notice", "text": text[:200]}
+    else:
+        fail("unknown command")
+    now = time.time()
+    try:
+        for name in os.listdir(INBOX):
+            path = os.path.join(INBOX, name)
+            if now - os.stat(path).st_mtime > 120:
+                os.unlink(path)
+        if len(os.listdir(INBOX)) >= 20:
+            fail("too many requests are waiting; try again in a minute")
+        target = os.path.join(INBOX, f"{time.time_ns():020d}.json")
+        with open(target + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(note, f)
+        os.chmod(target + ".tmp", 0o644)
+        os.rename(target + ".tmp", target)
+    except OSError as exc:
+        fail(f"could not leave the request for OSone: {exc.strerror}")
+    print(json.dumps({"ok": True, "note": "Left for OSone. It is carried out only while OSone is open and Muse is switched on there."}))
+
+
+main()

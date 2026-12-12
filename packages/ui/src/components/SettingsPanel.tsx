@@ -22,7 +22,7 @@ export type SettingsTab = "allgemein" | "ki" | "stimme" | "wetter" | "presse" | 
 /** The tabs of Einstellungen, in their order: key, name, what is in it. */
 export const SETTINGS_TABS: [SettingsTab, string, string][] = [
   ["allgemein", "Allgemein", "Name, Zustand der Dienste, Version"],
-  ["ki", "KI", "Lokal oder Claude, Schlüssel, Modell"],
+  ["ki", "KI", "Lokal oder Claude, Muse von Meta"],
   ["stimme", "Stimme", "Sprachausgabe, Tempo, Hörprobe"],
   ["wetter", "Wetter", "Ort"],
   ["presse", "Presse", "10 Quellen, stündlich neu"],
@@ -64,7 +64,8 @@ export function SettingsPanel({
   saveBrain: (patch: BrainPatch) => Promise<boolean>;
   testBrain: () => Promise<{ ok: boolean; message: string } | null>;
   onClose: () => void;
-  /** What the tabs beyond Allgemein and KI hold: voice, weather place, press sources, memory, accounts, Mein Ubuntu. */
+  /** What the tabs beyond Allgemein and KI hold: voice, weather place, press sources, memory, accounts, Mein Ubuntu.
+   *  `ki` is shown below the choice of the brain: Muse von Meta (1.5.0). */
   tabs?: Partial<Record<SettingsTab, ReactNode>>;
   startTab?: SettingsTab;
 }) {
@@ -291,6 +292,7 @@ export function SettingsPanel({
           />
         </>
       )}
+      {tab === "ki" && tabs?.ki}
       {tab !== "allgemein" && tab !== "ki" && tabs?.[tab]}
       {tab === "allgemein" && (
       <>

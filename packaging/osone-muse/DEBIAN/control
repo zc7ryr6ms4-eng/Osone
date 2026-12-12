@@ -1,0 +1,17 @@
+Package: osone-muse
+Version: @VERSION@
+Section: misc
+Priority: optional
+Architecture: all
+Depends: bash, python3 (>= 3.9), python3-dbus, python3-gi, python3-cryptography, bluez, curl, ca-certificates, pkexec | policykit-1, adduser, passwd, login
+Recommends: osone
+Maintainer: thisismade <online@thisismade.de>
+Homepage: https://getosone.eu
+Description: Muse (Meta) for OSone: the Muse Gadget SDK, kept apart
+ Lets OSone pair this computer with Meta's assistant Muse through Meta's
+ open-source Muse Gadget SDK (Apache-2.0), in the version this package holds
+ (commit @SDK_COMMIT@).
+ .
+ Nothing runs until Muse is switched on in OSone (Einstellungen, KI). Muse's
+ commands then run as the account "osone-muse", which has no sudo and owns
+ none of the person's files. Removing this package removes Muse again.

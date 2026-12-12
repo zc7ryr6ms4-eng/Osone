@@ -362,6 +362,12 @@ jobs:
           if dpkg -s osone 2>/dev/null | grep -q "Status: install ok installed"; then echo "package still installed"; exit 1; fi
           if curl -fsS http://127.0.0.1:8787/health || curl -fsS http://127.0.0.1:11435/api/version || curl -fsS http://127.0.0.1:11434/api/version || curl -fsS http://127.0.0.1:8003/health || curl -fsS http://127.0.0.1:8004/health; then echo "a service still answers"; exit 1; fi
 
+      - name: Build osone-muse (the second package, only for who wants Muse)
+        run: scripts/build-osone-muse.sh
+
+      - name: osone-muse on this test computer (install, set up through the helper, look, remove)
+        run: scripts/muse_probe.sh "$(ls apps/desktop/dist/osone-muse_*_all.deb)"
+
       - name: Upload packages
         uses: actions/upload-artifact@v4
         # The package is published as a release; a full artifact store must not stop the build.
@@ -392,13 +398,14 @@ jobs:
           gh release delete "$tag" --cleanup-tag --yes 2>/dev/null || true
           gh release create "$tag" \
             apps/desktop/dist/osone_*_amd64.deb \
+            apps/desktop/dist/osone-muse_*_all.deb \
             apps/desktop/dist/osone-installer.run \
             apps/desktop/dist/osone-uninstall.sh \
             apps/desktop/dist/OSone-x86_64.AppImage \
             OSone.md \
             --target "$GITHUB_SHA" --latest \
             --title "OSone ${version} für Ubuntu" \
-            --notes "OSone ${version}, gebaut aus ${GITHUB_SHA::7} (Build ${GITHUB_RUN_NUMBER}). Installation: das .deb-Paket herunterladen, per Doppelklick installieren und OSone starten; der erste Start führt durch die Einrichtung. Alternative im Terminal: \`bash osone-installer.run\`. Entfernen: \`bash osone-uninstall.sh\`."
+            --notes "OSone ${version}, gebaut aus ${GITHUB_SHA::7} (Build ${GITHUB_RUN_NUMBER}). Installation: das .deb-Paket herunterladen, per Doppelklick installieren und OSone starten; der erste Start führt durch die Einrichtung. Alternative im Terminal: \`bash osone-installer.run\`. Entfernen: \`bash osone-uninstall.sh\`. Nur wer Muse von Meta nutzen will, installiert zusätzlich osone-muse_${version}_all.deb; ohne dieses Paket ist nichts von Meta auf dem Rechner."
           gh api "repos/${GITHUB_REPOSITORY}/releases" --jq '.[].tag_name' | grep -v -x "$tag" | while read -r old; do
             gh release delete "$old" --cleanup-tag --yes || true
           done

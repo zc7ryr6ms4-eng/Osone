@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# osone-muse-helper: the few things "Muse von Meta" in OSone needs root for. Started by OSone through pkexec
+# (the person types their password), never by Muse. It runs Meta's own installer from the copy of the SDK
+# that this package holds, for the account "osone-muse", which has no sudo and owns nothing of the person's.
+#
+#   setup   read an SDK token from standard input (empty: keep the saved one), install or update musegadget
+#   pair    open Bluetooth pairing for the Muse app (10 minutes)
+#   remove  take musegadget, its pairing and its token off this computer again
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+SDK=/usr/share/osone-muse/sdk
+STATE=/var/lib/musegadget
+ACCOUNT=osone-muse
+CLI=/opt/musegadget/venv/bin/musegadget
+
+[ "$(id -u)" -eq 0 ] || { echo "osone-muse-helper braucht root (pkexec)." >&2; exit 1; }
+# After every step: the state OSone shows, also for when it cannot ask root.
+snapshot() { /usr/lib/osone-muse/osone-muse-status >/dev/null 2>&1 || true; }
+caller=""
+for uid in "${PKEXEC_UID:-}" "${SUDO_UID:-}"; do
+    if [[ "$uid" =~ ^[0-9]+$ ]] && [ "$uid" -ge 1000 ]; then caller="$(id -un "$uid" 2>/dev/null || true)"; break; fi
+done
+
+case "${1:-}" in
+    setup)
+        token=""
+        if [ -t 0 ]; then
+            # Started by hand in a terminal (sudo): ask for the token without showing it.
+            printf 'SDK-Token von gadgets.muse.ai (leer lassen: das gespeicherte behalten): ' >&2
+            IFS= read -r -s token || true
+            echo >&2
+        else
+            IFS= read -r token || true
+        fi
+        if [ -n "$token" ]; then
+            if ! [[ "$token" =~ ^mgst_[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$ ]]; then
+                echo "Das ist kein gültiges SDK-Token. Kopiere es noch einmal von gadgets.muse.ai." >&2
+                exit 2
+            fi
+            install -d -m 0700 "$STATE"
+            (umask 077; printf '%s\n' "$token" > "$STATE/sdk_token.new")
+            chmod 0600 "$STATE/sdk_token.new"
+            mv -f "$STATE/sdk_token.new" "$STATE/sdk_token"
+        elif [ ! -s "$STATE/sdk_token" ]; then
+            echo "Es ist noch kein SDK-Token gespeichert." >&2
+            exit 2
+        fi
+        id "$ACCOUNT" >/dev/null 2>&1 || { echo "Das Konto $ACCOUNT fehlt. Installiere das Paket osone-muse neu." >&2; exit 1; }
+        # The person may reach the service's socket (to ask Muse) and start or stop the service: both go by this group.
+        if [ -n "$caller" ]; then gpasswd -a "$caller" "$ACCOUNT" >/dev/null; fi
+        cd /
+        bash "$SDK/install.sh" --from "$SDK" --run-as "$ACCOUNT" --yes --no-pair
+        # OSone starts the service when it opens and stops it when it closes; it does not run from boot.
+        systemctl disable musegadget.service >/dev/null 2>&1 || true
+        snapshot
+        echo "Muse ist eingerichtet."
+        ;;
+    pair)
+        [ -x "$CLI" ] || { echo "Muse ist noch nicht eingerichtet." >&2; exit 2; }
+        status=0
+        "$CLI" pair --force || status=$?
+        snapshot
+        exit "$status"
+        ;;
+    remove)
+        cd /
+        if [ -x "$CLI" ] || [ -d "$STATE" ]; then bash "$SDK/install.sh" --uninstall --purge || true; fi
+        rm -rf "$STATE"
+        if [ -n "$caller" ]; then gpasswd -d "$caller" "$ACCOUNT" >/dev/null 2>&1 || true; fi
+        find /var/lib/osone-muse/inbox -mindepth 1 -delete 2>/dev/null || true
+        snapshot
+        echo "Muse ist von diesem Rechner entfernt. Entferne das Gerät auch in der Muse-App."
+        ;;
+    *)
+        echo "usage: osone-muse-helper setup|pair|remove" >&2
+        exit 64
+        ;;
+esac

@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# osone-muse-status: what OSone shows about Muse, as one line of JSON. Needs root only to read musegadget's
+# state, which root alone may read; it prints no token and changes nothing of Muse. Started through pkexec
+# without a password for the person at the screen (see the polkit action eu.getosone.muse.status), and by the
+# helper after each step. Run as root it also leaves the line in /var/lib/osone-muse/status.json, which OSone
+# reads when it cannot ask root: nothing secret is in it.
+set -uo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+CLI=/opt/musegadget/venv/bin/musegadget
+STATE=/var/lib/musegadget
+set_up=false; paired=false; token=false; name=""; hint=""; problem=""
+[ -x "$CLI" ] && set_up=true
+[ -s "$STATE/sdk_token" ] && token=true
+if $set_up; then
+    info="$("$CLI" info 2>/dev/null || true)"
+    name="$(sed -n 's/^BLE name:[[:space:]]*//p' <<<"$info" | head -n1 | tr -cd 'A-Za-z0-9_-')"
+    hint="$(sed -n 's/^SDK token:[[:space:]]*//p' <<<"$info" | head -n1 | tr -cd 'A-Za-z0-9_.-' | cut -c1-40)"
+    pairing="$(sed -n 's/^paired:[[:space:]]*//p' <<<"$info" | head -n1)"
+    case "$pairing" in
+        yes) paired=true ;;
+        "yes, with another SDK token"*) problem="other-token" ;;
+        no.*) problem="pair-again" ;;
+    esac
+fi
+line="$(printf '{"set_up":%s,"token":%s,"paired":%s,"ble_name":"%s","token_hint":"%s","problem":"%s"}' "$set_up" "$token" "$paired" "$name" "$hint" "$problem")"
+if [ "$(id -u)" -eq 0 ] && [ -d /var/lib/osone-muse ]; then
+    printf '%s\n' "$line" > /var/lib/osone-muse/status.json.new && chmod 0644 /var/lib/osone-muse/status.json.new &&
+        mv -f /var/lib/osone-muse/status.json.new /var/lib/osone-muse/status.json
+fi
+printf '%s\n' "$line"

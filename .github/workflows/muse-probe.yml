@@ -1,0 +1,18 @@
+name: Muse probe (package osone-muse)
+
+# Started by hand: builds osone-muse_<version>_all.deb, installs it on this test computer, sets Muse up through
+# the helper the way OSone does (Meta's installer, account osone-muse), looks at what is there and removes it
+# again. About 10 minutes; nothing is published. No Muse account is used, so pairing is not tried.
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build osone-muse
+        run: scripts/build-osone-muse.sh
+      - name: Install, set up, look, remove
+        run: scripts/muse_probe.sh "$(ls apps/desktop/dist/osone-muse_*_all.deb)"

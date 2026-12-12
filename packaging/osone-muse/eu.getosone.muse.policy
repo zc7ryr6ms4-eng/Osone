@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>OSone</vendor>
+  <vendor_url>https://getosone.eu</vendor_url>
+  <action id="eu.getosone.muse.manage">
+    <description>Set up, pair or remove Muse (Meta) for OSone</description>
+    <description xml:lang="de">Muse (Meta) für OSone einrichten, koppeln oder entfernen</description>
+    <message>OSone needs your password to set up Muse on this computer</message>
+    <message xml:lang="de">OSone braucht dein Passwort, um Muse auf diesem Rechner einzurichten</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/osone-muse/osone-muse-helper</annotate>
+  </action>
+  <action id="eu.getosone.muse.status">
+    <description>Read whether Muse is set up and paired</description>
+    <description xml:lang="de">Lesen, ob Muse eingerichtet und gekoppelt ist</description>
+    <message>OSone reads the state of Muse</message>
+    <message xml:lang="de">OSone liest den Stand von Muse</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/osone-muse/osone-muse-status</annotate>
+  </action>
+</policyconfig>

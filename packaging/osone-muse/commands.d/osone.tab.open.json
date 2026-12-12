@@ -1,0 +1,6 @@
+{
+  "description": "Show one tab of the OSone window on the person's screen. Only works while OSone is open.",
+  "exec": ["/usr/lib/osone-muse/osone-muse-command", "tab"],
+  "required": {"tab": {"type": "string", "description": "One of: reden, start, tag, wetter, schwarm, karten, post, presse, lieferungen, spiele, gedaechtnis, photos, apps, office, browser, muse."}},
+  "timeout_ms": 5000
+}

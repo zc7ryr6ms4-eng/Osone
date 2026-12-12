@@ -17,9 +17,9 @@ jobs:
       - name: Fetch the newest release and push it to the downloads branch
         run: |
           mkdir out && cd out
-          gh release download --repo "$GITHUB_REPOSITORY" -p 'osone_*_amd64.deb' -p osone-uninstall.sh -p OSone.md
+          gh release download --repo "$GITHUB_REPOSITORY" -p 'osone_*_amd64.deb' -p 'osone-muse_*_all.deb' -p osone-uninstall.sh -p OSone.md
           gh release view --repo "$GITHUB_REPOSITORY" --json tagName,targetCommitish --jq '"\(.tagName) \(.targetCommitish)"' > RELEASE.txt
-          sha256sum osone_*_amd64.deb osone-uninstall.sh OSone.md > SHA256SUMS
+          sha256sum osone_*_amd64.deb osone-muse_*_all.deb osone-uninstall.sh OSone.md > SHA256SUMS
           cat RELEASE.txt SHA256SUMS; ls -la
           git init -q -b downloads
           git config user.name "github-actions[bot]"

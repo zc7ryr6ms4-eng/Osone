@@ -1,0 +1,11 @@
+// OSone starts the musegadget service when it opens and stops it when it closes, without asking for the
+// password each time. Only for that one service, and only for who has set Muse up: the setup, which needs the
+// administrator's password, puts that person into the group "osone-muse".
+polkit.addRule(function (action, subject) {
+    if (action.id == "org.freedesktop.systemd1.manage-units" &&
+        action.lookup("unit") == "musegadget.service" &&
+        ["start", "stop", "restart"].indexOf(action.lookup("verb")) >= 0 &&
+        subject.isInGroup("osone-muse")) {
+        return polkit.Result.YES;
+    }
+});

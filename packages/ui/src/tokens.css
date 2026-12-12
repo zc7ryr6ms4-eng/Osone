@@ -766,3 +766,59 @@ input::placeholder { color: var(--on-coral-faint); }
 .osone-games-tile b { font: 500 20px var(--font-sans); }
 .osone-games-tile small { font-size: 13px; color: var(--ink-dim); }
 .osone-games-play { min-height: 44px; padding: 0 22px; border-radius: 999px; background: var(--coral); color: var(--paper); font: 500 15px var(--font-sans); display: inline-flex; align-items: center; }
+
+/* 1.5.0: Muse von Meta. The card in Einstellungen → KI and the tab "Muse" (typed questions, answers as text) */
+.osone-muse-settings { gap: 10px; padding: 14px 16px; border: 1px solid rgba(56, 40, 30, 0.18); border-radius: 14px; }
+.osone-muse-settings[data-on="true"] { border: 2px solid var(--ink); }
+.osone-settings-pane > .osone-muse-settings { border-top: 1px solid rgba(56, 40, 30, 0.18); padding-top: 14px; }
+.osone-settings-pane > .osone-muse-settings[data-on="true"] { border-top: 2px solid var(--ink); }
+.osone-muse-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.osone-muse-head > div { flex: 1 1 220px; min-width: 0; }
+.osone-muse-head b { display: block; font: 500 18px var(--font-sans); }
+.osone-muse-head small { color: #5e4a3e; font-size: 13px; }
+.osone-muse-sign { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px; background: #f6ebdf; color: var(--ink); }
+.osone-muse-sign.big { width: 56px; height: 56px; }
+.osone-muse-switch { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.osone-settings .osone-muse-switch button { position: relative; width: 56px; height: 30px; min-height: 30px; padding: 0; border-radius: 999px; border: 2px solid var(--ink); background: var(--paper); cursor: pointer; }
+.osone-settings .osone-muse-switch button i { position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); transition: left 0.15s var(--ease-soft); }
+.osone-settings .osone-muse-switch button[aria-checked="true"] { background: var(--ink); }
+.osone-settings .osone-muse-switch button[aria-checked="true"] i { left: 28px; background: var(--paper); }
+.osone-muse-ask { display: grid; gap: 8px; padding: 14px 16px; border-radius: 12px; background: #f6ebdf; }
+.osone-muse-ask b { font: 500 17px var(--font-sans); }
+.osone-muse-ask ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13.5px; }
+.osone-muse-check { display: flex; gap: 10px; align-items: center; min-height: 32px; font-size: 13.5px; }
+.osone-muse-check input { width: 18px; height: 18px; accent-color: var(--ink); flex: none; }
+.osone-settings .osone-settings-hits button.primary { background: var(--coral-deep); color: var(--paper); border-color: transparent; }
+.osone-settings .osone-settings-hits button.danger { background: var(--crimson); color: var(--paper); border-color: transparent; }
+.osone-muse-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.osone-muse-facts div { padding: 9px 12px; border-radius: 10px; background: #f6ebdf; display: grid; gap: 2px; font-size: 13.5px; }
+.osone-muse-facts small { font-size: 11px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; }
+.osone-muse-steps { display: grid; gap: 5px; padding: 12px 14px; border-radius: 12px; background: #f6ebdf; font-size: 13.5px; }
+.osone-muse { position: fixed; inset: 0; z-index: 6; padding: 52px 56px 104px; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 14px; background: var(--coral); overflow: auto; }
+.osone-muse-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; background: var(--paper); color: var(--ink); font: 500 14px var(--font-sans); }
+.osone-muse-pill::before { content: ""; width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--ink); box-sizing: border-box; }
+.osone-muse-pill[data-ok="true"]::before { background: var(--ink); }
+.osone-muse-chat { min-height: 320px; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 12px; padding: 22px 24px; border-radius: 18px; background: var(--paper); color: var(--ink); box-shadow: 0 18px 48px rgba(56, 20, 10, 0.18); }
+.osone-muse-chat-head { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: baseline; }
+.osone-muse-chat-head h3 { margin: 0; font: 300 26px var(--font-sans); }
+.osone-muse-chat-head small, .osone-muse-wait { font-size: 13.5px; color: #5e4a3e; }
+.osone-muse-lines { min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; }
+.osone-muse-line { max-width: 80%; display: grid; gap: 3px; padding: 11px 15px; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.osone-muse-line small { font-size: 11px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; }
+.osone-muse-line em { font-style: normal; font-size: 13.5px; }
+.osone-muse-line[data-who="du"] { align-self: flex-end; border-radius: 16px 16px 4px 16px; background: var(--ink); color: var(--paper); }
+.osone-muse-line[data-who="muse"] { align-self: flex-start; border-radius: 16px 16px 16px 4px; background: #f6ebdf; color: var(--ink); }
+.osone-muse-empty { margin: auto; display: grid; justify-items: center; gap: 10px; padding: 24px; text-align: center; }
+.osone-muse-empty b { font: 500 19px var(--font-sans); }
+.osone-muse-empty span { max-width: 520px; font-size: 14.5px; color: #5e4a3e; }
+.osone-muse-form { display: flex; flex-wrap: wrap; gap: 8px; }
+.osone-muse-form input { flex: 1 1 240px; min-width: 0; min-height: 46px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(56, 40, 30, 0.35); background: #fff; color: var(--ink); font: 400 15px var(--font-sans); }
+.osone-muse-form input::placeholder { color: #5e4a3e; opacity: 1; }
+.osone-muse-form button { min-height: 46px; padding: 0 22px; border-radius: 999px; border: 0; background: var(--coral-deep); color: var(--paper); font: 500 15px var(--font-sans); cursor: pointer; }
+.osone-muse-form button.quiet { background: rgba(56, 40, 30, 0.06); color: var(--ink); border: 1px solid rgba(56, 40, 30, 0.25); }
+.osone-muse-form button:disabled { opacity: 0.45; cursor: default; }
+.osone-muse-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.osone-muse-cards section { display: grid; gap: 6px; align-content: start; padding: 16px 18px; border-radius: 16px; background: var(--paper); color: var(--ink); }
+.osone-muse-cards small { font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; }
+.osone-muse-cards b { font: 500 18px var(--font-sans); }
+.osone-muse-cards span { font-size: 14px; color: #5e4a3e; }
