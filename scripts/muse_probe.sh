@@ -37,6 +37,8 @@ if echo "" | sudo /usr/lib/osone-muse/osone-muse-helper setup >/tmp/muse-refuse.
 if /usr/lib/osone-muse/osone-muse-helper setup </dev/null >/dev/null 2>&1; then bad "the helper ran without root"; else ok "the helper needs root"; fi
 
 echo "== set Muse up (Meta's installer, for the account osone-muse)"
+# Meta's installer wants /opt to belong to root alone, as on Ubuntu Desktop. A GitHub runner's /opt is open.
+if [ "$(stat -c %U:%a /opt)" != "root:755" ]; then note "/opt is $(stat -c %U:%a /opt) on this test computer; set to root:755 as on Ubuntu Desktop"; sudo chown root:root /opt; sudo chmod 755 /opt; fi
 set_up=0
 if echo "$token" | sudo PKEXEC_UID="$(id -u)" /usr/lib/osone-muse/osone-muse-helper setup >/tmp/muse-setup.log 2>&1; then
   ok "the helper set musegadget up"; set_up=1
