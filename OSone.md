@@ -412,8 +412,10 @@ dein Kalender und deine Dateien gehen nicht mit.
 - Bei „Einrichten" lädt Metas Installer zwei Hilfsteile aus dem Internet, mit Prüfsumme: das
   Werkzeug `uv` (von GitHub) und die Bibliothek `websockets` (von PyPI). Der Muse-Code selbst
   kommt aus dem Paket. Eine neuere Fassung des SDK kommt erst mit einer neuen OSone-Version.
-- Metas Installer ändert eine Bluetooth-Einstellung von Ubuntu (BlueZ) und legt die alte Datei
-  als `/etc/bluetooth/main.conf.pre-musegadget` daneben.
+- Metas Installer ändert zwei Bluetooth-Einstellungen von Ubuntu (BlueZ): Er setzt `ExchangeMTU = 256`
+  in `/etc/bluetooth/main.conf` (die alte Datei bleibt als `main.conf.pre-musegadget` daneben) und
+  schaltet das Batterie-Plugin von BlueZ ab. Beim Entfernen kommt das Plugin zurück; die Datei
+  `main.conf` bleibt, wie sie ist.
 
 **Nicht gebaut**
 
@@ -691,11 +693,11 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
 
 ## 14. Was geprüft ist und was nicht
 
-**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 1.4.0: alles bestanden)
+**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 1.5.0: alles bestanden)
 
-- 364 Einzeltests der Dienste, darunter die Prüfungen zu fremdem Text, zum Webabruf, zur Sicherung des Gedächtnisses (Abschnitt 7), zu den 15 in 1.0.2 behobenen Fehlern und zu den Presse-Nachrichten (Feeds, zehn Quellen, Vergleich, Löschen nach 24 Stunden, Sprachbefehle) zur Stimmenwahl (Jürgen wählbar, Rückfall auf Ramona) und zu den drei Regeln aus 1.3.0 (ganze Sätze, ganze Antwort, Wissensfragen mit Quelle).
+- 397 Einzeltests der Dienste (129 Orchestrator, 268 Sprachdienst; neu in 1.5.0: 33 zu Muse), darunter die Prüfungen zu fremdem Text, zum Webabruf, zur Sicherung des Gedächtnisses (Abschnitt 7), zu den 15 in 1.0.2 behobenen Fehlern und zu den Presse-Nachrichten (Feeds, zehn Quellen, Vergleich, Löschen nach 24 Stunden, Sprachbefehle) zur Stimmenwahl (Jürgen wählbar, Rückfall auf Ramona) und zu den drei Regeln aus 1.3.0 (ganze Sätze, ganze Antwort, Wissensfragen mit Quelle).
 - Echte Installation des Pakets, Start aller Dienste.
-- 41 Prüfungen im echten Fenster gegen die echten Dienste (neu in 1.4.0: Meine Lieferungen, Deine Spiele): alle Reiter (auch Deine Messages und Meine Musik), Apps, Programmliste,
+- 42 Prüfungen im echten Fenster gegen die echten Dienste (neu in 1.5.0: Muse ist aus, kein Reiter in der Leiste, der Schalter bleibt ohne das Paket grau; neu in 1.4.0: Meine Lieferungen, Deine Spiele): alle Reiter (auch Deine Messages und Meine Musik), Apps, Programmliste,
   Photos, Gedächtnis (anlegen, per Stimme ändern und löschen, im Fenster bearbeiten, sichern und
   wiederherstellen im Fenster und per Stimme mit gesprochenem Ja), Dein Tag,
   Dein Wetter, Office-Status, Einstellungen, Stimmenwahl, Sprechtempo, Mikrofon-Anzeige,
@@ -705,6 +707,14 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
   OSones eigenem Fenster und im eigenen Speicher der Lieferungen; die Seiten erfahren nicht, dass
   sie in OSone laufen; was ein Anbieter speichert, übersteht einen Neustart von OSone; „Abmelden"
   löscht es; die Kachel in Deine Spiele öffnet die Spielseite. Niemand meldet sich dabei an.
+- **Das Paket `osone-muse` auf dem Testrechner** (seit 1.5.0), ohne Muse-Konto und mit einem Token, das
+  nur die richtige Form hat: Das Paket installiert sich und startet nichts. Das Konto `osone-muse`
+  hat kein sudo und kann den Persönlichen Ordner nicht lesen. Der Helfer weist ein falsches und ein
+  fehlendes Token ab und läuft nicht ohne root. Über den Helfer richtet Metas Installer
+  `musegadget` ein; der Dienst läuft als `osone-muse`, startet nicht mit dem Rechner und kennt
+  OSones zwei Befehle. Das Token liegt nur bei root. Eine Frage erreicht den Dienst, der richtig
+  meldet, dass er nicht mit Muse verbunden ist. Eine Bitte von Muse landet im Eingang, alles andere
+  wird abgewiesen. „Entfernen" und `apt purge` lassen nichts zurück.
 - Sprachtest: Ramona liest zehn Sätze langsam und normal, die Spracherkennung schreibt sie zurück.
   Verlangt sind: mindestens 85 % richtig verstanden (gezählt nach Buchstaben), kein Satz unter
   55 %, laut genug, nicht übersteuert, 80 bis 165 Wörter pro Minute und langsam mindestens
@@ -718,6 +728,15 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
 - Office: Öffnen, Tippen und Speichern eines Dokuments in Euro-Office (eigener Prüflauf).
 
 **Nicht prüfbar ohne deinen Rechner**
+
+- **Muse von Meta mit deinem Konto** (seit 1.5.0): die Kopplung über Bluetooth mit der Muse-App,
+  echte Antworten von Muse, Muses Befehle an OSone über Meta, und wie lange Muse für eine Antwort
+  braucht. Geprüft ist das alles nur gegen einen nachgebauten Dienst und, auf dem Testrechner,
+  bis zur Meldung „nicht verbunden". Ebenfalls offen: ob das **Passwortfenster** erscheint, wenn
+  OSone „Einrichten" oder „Koppeln" startet, und ob OSone den Dienst beim Öffnen ohne Passwort
+  starten darf (dafür gibt es eine Regel für die Gruppe `osone-muse`). Der Testrechner hat keinen
+  Bildschirm mit Anmeldung; dort lief der Helfer über `sudo`. Falls kein Fenster kommt: der Weg
+  über das Terminal in Abschnitt 5d.
 
 - Claude online mit deinem Schlüssel. Geprüft ist nur der Ablauf gegen eine nachgebaute
   Claude-Antwort. Ob Claude von selbst sucht, Reiter liest oder Einträge anlegt, zeigt erst dein
@@ -736,5 +755,8 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
 - Ein Claude-Schlüssel wird nie ins Paket, ins Repository oder in Dateien dieses Projekts
   geschrieben. Er steht nur auf deinem Rechner in `~/.osone/brain.json`. Der Schlüssel, der
   einmal im Chat stand, sollte in der Anthropic-Konsole ersetzt werden.
+- Das SDK-Token für Muse steht nur auf deinem Rechner in `/var/lib/musegadget/sdk_token` (nur
+  root). Ein Token, das am 12. Dezember 2026 im Chat stand, sollte auf `gadgets.muse.ai`
+  widerrufen und durch ein neues ersetzt werden.
 - One liest aus dem Internet nur von öffentlichen Adressen; dein Rechner und dein Heimnetz
   werden auf diesem Weg nie abgerufen. Das Postfach wird nur gelesen.

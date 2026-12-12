@@ -274,7 +274,7 @@ export function MuseSettings({
               autoComplete="off"
               spellCheck={false}
               aria-label="SDK-Token von gadgets.muse.ai"
-              placeholder={state.token ? `Token gespeichert${state.token_hint ? ` (${state.token_hint})` : ""} · neues eintragen` : "SDK-Token von gadgets.muse.ai (mgst_…)"}
+              placeholder={state.token ? `Token gespeichert${state.token_hint ? ` (Kennung ${state.token_hint})` : ""} · neues eintragen` : "SDK-Token von gadgets.muse.ai (mgst_…)"}
               value={token}
               onChange={(e) => setToken(e.target.value)}
             />

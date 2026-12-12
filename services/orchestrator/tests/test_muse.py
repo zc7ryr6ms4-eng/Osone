@@ -212,6 +212,10 @@ def test_a_late_answer_and_an_unreachable_service_are_said_plainly(desk, fake):
     (fake / "down").touch()
     down = desk.ask("Bist du da?")
     assert down["ok"] is False and "nicht erreichbar" in down["message"]
+    # What the real service says while it is not paired (seen on the test computer).
+    (fake / "musegadget").write_text("#!/bin/sh\ncat >/dev/null\necho 'Not delivered: not connected to the Muse' >&2\nexit 1\n")
+    unpaired = desk.ask("Bist du da?")
+    assert unpaired["ok"] is False and "nicht verbunden" in unpaired["message"]
 
 
 def test_only_the_last_questions_are_kept(desk, fake):
