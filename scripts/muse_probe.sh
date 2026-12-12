@@ -38,7 +38,9 @@ if /usr/lib/osone-muse/osone-muse-helper setup </dev/null >/dev/null 2>&1; then 
 
 echo "== set Muse up (Meta's installer, for the account osone-muse)"
 # Meta's installer wants /opt to belong to root alone, as on Ubuntu Desktop. A GitHub runner's /opt is open.
+# It also carries access lists that make everything created below it writable for everyone; Ubuntu Desktop has none.
 if [ "$(stat -c %U:%a /opt)" != "root:755" ]; then note "/opt is $(stat -c %U:%a /opt) on this test computer; set to root:755 as on Ubuntu Desktop"; sudo chown root:root /opt; sudo chmod 755 /opt; fi
+if command -v getfacl >/dev/null && getfacl -p /opt 2>/dev/null | grep -q "^default:"; then note "/opt has default access lists on this test computer; removed, as on Ubuntu Desktop"; sudo setfacl -b -k /opt; fi
 set_up=0
 if echo "$token" | sudo PKEXEC_UID="$(id -u)" /usr/lib/osone-muse/osone-muse-helper setup >/tmp/muse-setup.log 2>&1; then
   ok "the helper set musegadget up"; set_up=1
