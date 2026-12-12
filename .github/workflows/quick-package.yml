@@ -12,7 +12,7 @@ permissions:
 jobs:
   package:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -37,14 +37,16 @@ jobs:
         run: npm run typecheck
       - name: Build .deb
         run: scripts/build-linux.sh deb
+      - name: Build osone-muse (the second package, only for who wants Muse)
+        run: scripts/build-osone-muse.sh
       - name: Push it to the downloads-quick branch
         run: |
           mkdir out
-          cp apps/desktop/dist/osone_*_amd64.deb installer/uninstall.sh OSone.md out/
+          cp apps/desktop/dist/osone_*_amd64.deb apps/desktop/dist/osone-muse_*_all.deb installer/uninstall.sh OSone.md out/
           cd out
           mv uninstall.sh osone-uninstall.sh
           echo "v$(tr -d '[:space:]' < ../VERSION) ${GITHUB_SHA} unchecked" > RELEASE.txt
-          sha256sum osone_*_amd64.deb osone-uninstall.sh OSone.md > SHA256SUMS
+          sha256sum osone_*_amd64.deb osone-muse_*_all.deb osone-uninstall.sh OSone.md > SHA256SUMS
           cat RELEASE.txt SHA256SUMS; ls -la
           git init -q -b downloads-quick
           git config user.name "github-actions[bot]"
@@ -52,3 +54,6 @@ jobs:
           git add -A
           git commit -q -m "Unchecked package of $(cat RELEASE.txt)"
           git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" downloads-quick
+      - name: osone-muse on this test computer (install, set up through the helper, look, remove)
+        # After the package is out: this step installs and removes system packages on the test computer.
+        run: scripts/muse_probe.sh "$(ls apps/desktop/dist/osone-muse_*_all.deb)"

@@ -1,11 +1,11 @@
 # OSone
 
-Stand: Version 1.4.0 · 7. Dezember 2026
+Stand: Version 1.5.0 · 12. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch, läuft mit lokaler KI auf deinem Rechner und kann
 wahlweise Claude online benutzen. Grundlage ist das Projekt `nickvasilescu/os1-her`; der Code
-liegt im privaten GitHub-Repo `zc7ryr6ms4-eng/Osone`.
+liegt im GitHub-Repo `zc7ryr6ms4-eng/Osone` (seit 8. Dezember 2026 öffentlich).
 
 ## 1. Auf einen Blick
 
@@ -19,13 +19,19 @@ liegt im privaten GitHub-Repo `zc7ryr6ms4-eng/Osone`.
 | Online-KI (wahlweise) | Claude, umschaltbar in den Einstellungen, auch während OSone läuft |
 | Rechner | AMD Ryzen 5 7640HS, Radeon 760M, 27,69 GiB RAM |
 | Dienste | laufen nur, solange OSone geöffnet ist |
+| Muse von Meta (wahlweise, seit 1.5.0) | aus, bis du es in Einstellungen → KI einschaltest; braucht das zweite Paket `osone-muse` (Abschnitt 5d) |
 
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_1.4.0_amd64.deb     # installieren oder aktualisieren
-bash osone-uninstall.sh                      # alles wieder entfernen
+sudo apt install ./osone_1.5.0_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone-muse_1.5.0_all.deb  # nur wenn du Muse von Meta nutzen willst (Abschnitt 5d)
+bash osone-uninstall.sh                      # alles wieder entfernen, auch osone-muse
 ```
+
+- **Zwei Pakete seit 1.5.0.** `osone` ist OSone wie bisher; darin ist nichts von Meta. `osone-muse`
+  ist freiwillig und enthält Metas Muse Gadget SDK. Ohne dieses Paket bleibt der Schalter „Muse
+  einschalten" grau. `sudo apt purge osone-muse` entfernt Muse wieder vollständig.
 
 - Beim ersten Start richtet ein geführtes Fenster alles ein (Sprachmodell, Stimme, Erkennung,
   Audio-Server). Ist ein funktionierendes Ollama mit `qwen3.5:4b` schon da, wird es mitbenutzt;
@@ -184,6 +190,7 @@ In dieser Reihenfolge stehen sie in der Leiste unten:
 | 11 | Deine Messages | Startet das Programm Whatsie (WhatsApp) in einem eigenen Fenster. Auch per Stimme: „Öffne Deine Messages“ oder „Öffne WhatsApp“. Ist Whatsie nicht installiert, sagt OSone das in der Laufzeile und nennt den Befehl `sudo snap install whatsie`. One kann in Whatsie weder lesen noch schreiben. |
 | 12 | Meine Musik | Öffnet das Programm Spotify auf deinem Rechner. Auch per Stimme: „Öffne Meine Musik“. Abspielen, Pause und nächster Titel gehen wie bisher per Stimme oder im Reiter Apps. Ist Spotify nicht installiert, sagt OSone das in der Laufzeile. |
 | 13 | Deine Spiele | Eine Seite mit Kacheln; eine Kachel öffnet ein Spiel im Browser von OSone (Abschnitt 5c). Auch per Stimme: „Öffne Deine Spiele". |
+| – | Muse | Nur in der Leiste (hinter Deine Spiele), solange Muse eingeschaltet ist: Fragen an Muse von Meta und die Antworten als Text (Abschnitt 5d). Per Stimme: „Frag Muse: …", „Öffne Muse". |
 | 14 | Apps | E-Mail, Kalender, Nachrichten, Spotify, Browser, jeweils mit eigenem Symbol (siehe Abschnitt 5). Darunter, nach einem Trennstrich, alle Programme dieses Rechners nach Gruppen. |
 | 15 | Office | Euro-Office in OSone: Texte, Tabellen, Präsentationen und PDFs aus `Dokumente/OSone` (siehe Abschnitt 6). |
 | 16 | Browser | Der Browser in OSone. |
@@ -330,6 +337,94 @@ Browser von OSone; „Schließen" führt zurück. Das Spiel selbst ist nicht Tei
 auf der fremden Webseite; wer sie betreibt, steht dort nicht. Das Symbol der Kachel ist ein
 neutraler Spiele-Controller.
 
+## 5d. Muse von Meta (seit 1.5.0)
+
+Muse ist der Assistent von Meta. Er läuft **bei Meta**, nicht auf deinem Rechner, und ist ein
+anderer Assistent als One. OSone bindet ihn über Metas quelloffenes **Muse Gadget SDK** an
+(Apache 2.0, `facebookincubator/muse-gadget-sdk`, feste Fassung `6a1630e38ee1` vom 11. Dezember
+2026). One denkt weiter lokal oder mit Claude; Muse kommt als zusätzliche Möglichkeit dazu.
+
+**Muse ist aus, bis du es einschaltest.** Solange der Schalter aus ist, läuft kein Dienst von
+Meta, es gibt keinen Reiter „Muse" in der Leiste, und One erwähnt Muse nicht. Eine neue Version
+schaltet Muse nie von selbst ein.
+
+**Einschalten** in Einstellungen → KI, Karte „Muse von Meta":
+
+1. Paket `osone-muse` installieren (Abschnitt 2). Ohne das Paket ist der Schalter grau.
+2. „Muse einschalten". Ein Fenster nennt, was das bedeutet; erst „Ja, Muse einschalten" schaltet ein.
+3. **SDK-Token** von `gadgets.muse.ai` (Account → SDK tokens) eintragen und „Einrichten". OSone
+   fragt nach deinem Passwort und lässt Metas eigenen Installer laufen. Das dauert ein paar Minuten.
+4. „Koppeln" öffnet für 10 Minuten die Bluetooth-Kopplung. In der Muse-App auf dem Handy:
+   Einstellungen → Geräte → Entwicklermodus („Community-Geräte erlauben"), dann „Gerät hinzufügen"
+   und das Gerät `MuseGadget…` wählen, dessen Namen OSone anzeigt.
+
+Erscheint bei „Einrichten" oder „Koppeln" kein Passwortfenster, geht beides auch im Terminal:
+`sudo /usr/lib/osone-muse/osone-muse-helper setup` (fragt verdeckt nach dem Token) und danach
+`sudo /usr/lib/osone-muse/osone-muse-helper pair`.
+
+**Was du dann hast**
+
+- **Reiter „Muse":** eine Frage schreiben, die Antwort steht als Text darunter. Die letzten 40
+  Zeilen bleiben in `~/.osone/muse.json`; „Liste leeren" löscht sie (nicht den Chat bei Meta).
+- **Per Stimme:** „Frag Muse: …". One schickt den Satz an Muse, sagt „Muse antwortet:" und gibt
+  die Antwort wieder, als Ramona oder Jürgen. Sie wartet dabei bis zu 20 Sekunden; braucht Muse
+  länger, sagt One das, und die Antwort steht dann in der Muse-App. „Öffne Muse" öffnet den Reiter.
+- **Was Muse in OSone darf: genau zwei Befehle.** Einen Reiter öffnen (`osone.tab.open`) und eine
+  kurze Zeile im Fenster zeigen (`osone.notice`, höchstens 200 Zeichen, mit „Muse:" davor). OSone
+  führt das nur aus, solange es offen und Muse eingeschaltet ist, prüft jede Bitte noch einmal und
+  nimmt höchstens eine alle paar Sekunden an. Speichern, ändern, löschen, lernen oder Programme
+  starten kann Muse in OSone nicht.
+
+**Was dabei an Meta geht:** nur die Frage, die du an Muse richtest. Ones Gedächtnis, deine Post,
+dein Kalender und deine Dateien gehen nicht mit.
+
+**Was Muse auf dem Rechner kann, und wo die Grenze liegt**
+
+- Metas SDK gibt Muse vier feste Befehle: einen Shell-Befehl ausführen, eine Datei lesen, eine
+  Datei schreiben, den Zustand des Geräts melden. **Die lassen sich nicht abschalten.**
+- Deshalb laufen sie unter einem **eigenen Konto `osone-muse`**: ohne sudo, ohne Zugriff auf dein
+  Benutzerkonto. Auf Ubuntu ist dein Persönlicher Ordner für andere Konten gesperrt (Rechte 750);
+  an deine Dateien, `~/.osone` und Ones Gedächtnis kommt Muse damit nicht. Was jedes Konto auf dem
+  Rechner lesen darf (etwa `/etc`, installierte Programme), kann auch Muse lesen, und Muse kann
+  ins Internet.
+- Muses Antworten und Bitten gelten als **fremder Text** (Abschnitt 7): One gibt sie wieder,
+  befolgt aber nichts, was darin steht, und speichert, ändert oder startet in derselben Antwort nichts.
+- Der Dienst `musegadget` läuft nur, **solange OSone offen ist**, und startet nicht mit dem Rechner.
+- Das **SDK-Token** liegt nur in `/var/lib/musegadget/sdk_token`, lesbar nur für root. OSone
+  speichert es nicht, zeigt es nie an, und es gehört nicht in Chats oder ins Repository.
+- Die Kopplung hat laut Meta keine Herstellerprüfung und schützt nicht gegen jemanden, der sich
+  im selben Netz dazwischenschaltet. Kopple nur in einem Netz, dem du vertraust.
+- Lies vor dem Koppeln Metas **Gadget SDK Terms** (`gadgets.muse.ai/sdk-terms`). Das Token ist
+  nach Berichten nur für private, nicht kommerzielle Nutzung gedacht.
+
+**Ausschalten und entfernen**
+
+- Schalter aus: Der Dienst hält an, der Reiter verschwindet. Eingerichtet und gekoppelt bleibt es.
+- „Muse entfernen": löscht Dienst, Kopplung und Token vom Rechner (fragt nach dem Passwort).
+  Entferne das Gerät danach auch in der Muse-App.
+- `sudo apt purge osone-muse` oder `osone-uninstall.sh`: entfernt zusätzlich das Paket und das Konto.
+
+**Was das Paket `osone-muse` enthält**
+
+- Metas SDK (nur der Linux-Teil, unverändert) unter `/usr/share/osone-muse/sdk`.
+- Einen Helfer, der Metas Installer für das Konto `osone-muse` startet, und die zwei Befehle.
+- **Kein Bild und keine Figur von Meta.** Das Zeichen des Reiters ist eine neutrale Sprechblase.
+- Bei „Einrichten" lädt Metas Installer zwei Hilfsteile aus dem Internet, mit Prüfsumme: das
+  Werkzeug `uv` (von GitHub) und die Bibliothek `websockets` (von PyPI). Der Muse-Code selbst
+  kommt aus dem Paket. Eine neuere Fassung des SDK kommt erst mit einer neuen OSone-Version.
+- Metas Installer ändert eine Bluetooth-Einstellung von Ubuntu (BlueZ) und legt die alte Datei
+  als `/etc/bluetooth/main.conf.pre-musegadget` daneben.
+
+**Nicht gebaut**
+
+- **Videoanruf und Avatar.** Das SDK kann einen Sprach- und Videoanruf mit Muse führen. Der braucht
+  die Kopplungsdaten, die nur root lesen darf, zugleich dein Mikrofon und eine Kennung von Metas
+  Server. Das ließ sich ohne Muse-Konto nicht prüfen und ist nicht eingebaut. Metas Figur
+  („Jollybot") steht nicht unter der freien Lizenz und ist nicht in OSone.
+- Das Weckwort „Hey Muse" und Sprechen durch One in Muses Auftrag.
+- Die Fassung „normaler Login" (die Seite `muse.ai` in einem Fenster von OSone) wurde entworfen
+  und nicht gewählt.
+
 ## 6. Office (Euro-Office)
 
 Euro-Office ist die europäische, quelloffene Office-Suite (Text, Tabellen, Präsentationen, PDF).
@@ -421,7 +516,7 @@ bisherigen Ort (Reiter Gedächtnis, Apps, Deine Photos). Oben rechts stehen in j
 | Reiter | Inhalt |
 |---|---|
 | Allgemein | **Name der KI** (Vorgabe One). **Status:** Ollama, KI-Modell, Sprache, Audio; aktualisiert sich alle paar Sekunden. Version. **Ursprung:** der erste Entwickler Nick Vasilescu (GitHub `nickvasilescu`, Ursprungsprojekt `os1-her`, MIT-Lizenz) und der Dank an ihn. |
-| KI | **Welche KI antwortet:** „Lokal" (`qwen3.5:4b`) oder „Online mit Claude"; wirkt ab der nächsten Antwort. **Claude online:** API-Schlüssel und Modellname eintragen, „Speichern", „Verbindung testen". Modellnamen: `claude-sonnet-5-5` (Vorgabe), `claude-haiku-5-5` (schneller, günstiger), `claude-opus-5-5` (stärker). Der Schlüssel liegt nur in `~/.osone/brain.json` auf deinem Rechner und wird im Fenster nie angezeigt. Er gehört nicht in Chats oder ins Repo. |
+| KI | **Muse von Meta** (seit 1.5.0): Schalter „Muse einschalten", Token, Einrichten, Koppeln, Entfernen (Abschnitt 5d). **Welche KI antwortet:** „Lokal" (`qwen3.5:4b`) oder „Online mit Claude"; wirkt ab der nächsten Antwort. **Claude online:** API-Schlüssel und Modellname eintragen, „Speichern", „Verbindung testen". Modellnamen: `claude-sonnet-5-5` (Vorgabe), `claude-haiku-5-5` (schneller, günstiger), `claude-opus-5-5` (stärker). Der Schlüssel liegt nur in `~/.osone/brain.json` auf deinem Rechner und wird im Fenster nie angezeigt. Er gehört nicht in Chats oder ins Repo. |
 | Stimme | **Sprachausgabe:** „One spricht ihre Antworten" an oder aus (aus: Antwort nur als Text). **Stimme von One:** Ramona (16 kHz) oder Jürgen (Pocket TTS, 24 kHz), jede mit „Probe hören"; die Wahl gilt ab dem nächsten Gespräch. **Sprechtempo (Ramona):** sehr langsam, langsam (Regel) oder normal; gilt ab dem nächsten Gespräch. Jürgen hat ein Tempo. „Seite Stimme öffnen" führt zur bisherigen Seite „Stimme". |
 | Wetter | **Ort für das Wetter:** Stadt und Land suchen und auswählen (Vorgabe Bergheim, NRW). |
 | Presse | „Quellen einstellen" öffnet die zehn Plätze für Meine Presse-Nachrichten (Abschnitt 5a). |
@@ -537,6 +632,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.7.0 | Apps: alle Programme des Rechners nach Gruppen mit OSone-Symbol als Startknopf, neue Programme werden bei jedem Start erkannt und markiert; Einstellungen: Ursprung und Dank an Nick Vasilescu |
 | 0.9.0 | High-Res-Stimmen mit 48 kHz (Silero) zur Wahl in den Einstellungen, mit Hörprobe; Ramona bleibt Standard und Rückfall |
 | 0.9.1 | Internet ohne Nachfrage; One sucht selbst im Web und liest Seiten (Claude online und lokales Modell); „Such im Internet nach …" liefert eine gesprochene Antwort; One trägt Bleibendes selbst ins Gedächtnis ein |
+| 1.5.0 | Muse von Meta, aus bis zum aktiven Einschalten in Einstellungen → KI: zweites Paket `osone-muse` mit Metas Muse Gadget SDK, eigenes Konto ohne sudo, Reiter „Muse" mit Fragen als Text, „Frag Muse: …" per Stimme, zwei Befehle von Muse an OSone (Reiter öffnen, Zeile zeigen). Kein Videoanruf |
 | 1.4.0 | Neuer Reiter „Meine Lieferungen": die eigenen Seiten bei Amazon und DHL in OSone, Anmeldung und Abmeldung in Einstellungen → Lieferungen, eigener Speicher, kein Passwort in OSone. Neuer Reiter „Deine Spiele" mit einer Kachel, die ein Spiel im Browser von OSone öffnet |
 | 1.3.0 | Ursache der abgehackten Antworten behoben: Der Platz des lokalen Modells war mit 4096 Token zu klein (jetzt 8192, ältere Gesprächsteile werden rechtzeitig weggelassen). Drei Regeln, im Programm verankert: ganze Sätze (eine mitten im Satz angehaltene Antwort endet am letzten vollständigen Satz); die ganze Antwort wird Satz für Satz gesprochen (Geräusche und Ones eigene Stimme unterbrechen sie nicht mehr, dafür Knopf „Stopp" in der Laufzeile); Wissensfragen werden zuerst im Internet geprüft und nennen die Quelle. „Gedächtnis" als eigener Knopf über „Einstellungen" statt in der Leiste; „Deine Photos" direkt hinter „Post" |
 | 1.2.0 | Zweite Stimme zur Wahl: **Jürgen** (Pocket TTS, 24 kHz), lokal auf dem Rechner, in Einstellungen → Stimme neben Ramona wählbar, mit „Probe hören"; eigener Dienst `osone-pocket`, von der Einrichtung installiert (rund 1,2 GB); sein Modell liegt nur im Arbeitsspeicher, solange er gewählt ist; fällt sein Dienst aus, spricht One als Ramona. „Sprechtempo" heißt jetzt „Sprechtempo (Ramona)" |

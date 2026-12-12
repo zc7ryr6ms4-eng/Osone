@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+    if ! getent passwd osone-muse >/dev/null; then
+        adduser --system --group --home /var/lib/osone-muse --shell /bin/bash --gecos "Muse (Meta) for OSone" osone-muse >/dev/null
+    fi
+    install -d -o osone-muse -g osone-muse -m 0750 /var/lib/osone-muse
+    install -d -o osone-muse -g osone-muse -m 0755 /var/lib/osone-muse/inbox
+    # OSone reads the inbox without belonging to the group in its running session.
+    chmod 0711 /var/lib/osone-muse
+fi
+exit 0

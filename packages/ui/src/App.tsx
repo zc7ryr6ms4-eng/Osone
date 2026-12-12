@@ -6,6 +6,7 @@ import { SettingsPanel, type SettingsTab } from "./components/SettingsPanel";
 import { MemoryBackup } from "./components/MemoryBackup";
 import { type PressMode, PressView } from "./components/Press";
 import { DeliveriesSettings, DeliveriesView, GamesView, type Provider } from "./components/Deliveries";
+import { MUSE_OFF, MuseSettings, MuseView, asMuseState, type MuseState } from "./components/Muse";
 import { AccountsSettings } from "./components/SettingsTabs";
 import { AmbientDock, PendingActionModal, RememberedShimmerBadge, SurfaceBoundary, UndoToastBar } from "./components/Modals";
 import { Boot, Conversation, Naming, Preflight, Setup, Waking, presenceFor } from "./screens/Screens";
@@ -849,9 +850,30 @@ export function App({ config }: { config: OsoneConfig }) {
   // "Meine Lieferungen" (1.4.0): the provider whose page is shown, or null when closed. "Deine Spiele": open or not.
   const [deliveriesOpen, setDeliveriesOpen] = useState<Provider | null>(null);
   const [gamesOpen, setGamesOpen] = useState(false);
+  // "Muse" (1.5.0): Meta's assistant. The tab exists only while Muse is switched on in Einstellungen → KI.
+  // `#preview=muse` shows the tab with sample lines.
+  const musePreview = window.location.hash.includes("preview=muse");
+  const [museOpen, setMuseOpen] = useState(musePreview);
+  const [muse, setMuse] = useState<MuseState>(musePreview ? { ...MUSE_OFF, package: true, enabled: true } : MUSE_OFF);
+  const { localApi: museApi, museChanged } = live;
+  useEffect(() => {
+    if (window.location.hash.includes("preview=")) return;
+    let alive = true;
+    void museApi("GET", "muse").then((raw) => {
+      const next = asMuseState(raw);
+      if (alive && next) setMuse(next);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [museApi, museChanged]);
+  useEffect(() => {
+    if (!muse.enabled && !musePreview) setMuseOpen(false); // switched off: the tab goes
+  }, [muse.enabled, musePreview]);
   const closeNewTabs = () => {
     setDeliveriesOpen(null);
     setGamesOpen(false);
+    setMuseOpen(false);
   };
   // Einstellungen opens on this tab (the gear opens Allgemein; "Quellen einstellen" elsewhere may ask for another).
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("allgemein");
@@ -871,6 +893,7 @@ export function App({ config }: { config: OsoneConfig }) {
     setPressOpen(tab === "press" ? "top" : null);
     setDeliveriesOpen(tab === "deliveries" ? "amazon" : tab === "deliveries-dhl" ? "dhl" : null);
     setGamesOpen(tab === "games");
+    setMuseOpen(tab === "muse");
     setOfficeOpen(tab === "office");
     live.setBrowserUrl(tab === "browser" ? (live.browserUrl ?? BROWSER_HOME) : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1062,6 +1085,7 @@ export function App({ config }: { config: OsoneConfig }) {
             setWeatherOpen(false);
             setPressOpen(null);
             setGamesOpen(false);
+            setMuseOpen(false);
             setDeliveriesOpen((open) => (open === null ? "amazon" : null));
           }}
           gamesOpen={gamesOpen}
@@ -1073,8 +1097,25 @@ export function App({ config }: { config: OsoneConfig }) {
             setWeatherOpen(false);
             setPressOpen(null);
             setDeliveriesOpen(null);
+            setMuseOpen(false);
             setGamesOpen((open) => !open);
           }}
+          museOpen={museOpen}
+          onMuse={
+            muse.enabled && muse.show_tab
+              ? () => {
+                  sound.tap();
+                  live.setBrowserUrl(null);
+                  setDayOpen(false);
+                  setOfficeOpen(false);
+                  setWeatherOpen(false);
+                  setPressOpen(null);
+                  setDeliveriesOpen(null);
+                  setGamesOpen(false);
+                  setMuseOpen((open) => !open);
+                }
+              : undefined
+          }
           onPress={() => {
             sound.tap();
             live.setBrowserUrl(null);
@@ -1192,6 +1233,19 @@ export function App({ config }: { config: OsoneConfig }) {
         />
       )}
 
+      {museOpen && surface !== "startup" && (
+        <MuseView
+          api={live.localApi}
+          preview={Boolean(preview) || musePreview}
+          changed={live.museChanged}
+          onBack={() => setMuseOpen(false)}
+          onSettings={() => {
+            setSettingsTab("ki");
+            setSettingsOpen(true);
+          }}
+        />
+      )}
+
       {officeOpen && surface !== "startup" && <OfficeView api={live.officeApi} preview={Boolean(preview)} onBack={() => setOfficeOpen(false)} />}
 
       <OnlineIndicator active={live.online || window.location.hash.includes("preview=office")} />
@@ -1220,7 +1274,7 @@ export function App({ config }: { config: OsoneConfig }) {
         <button
           type="button"
           className="osone-memory-button"
-          data-active={surface === "memory" && !settingsOpen && !dayOpen && !officeOpen && !weatherOpen && pressOpen === null && deliveriesOpen === null && !gamesOpen && !live.browserUrl}
+          data-active={surface === "memory" && !settingsOpen && !dayOpen && !officeOpen && !weatherOpen && pressOpen === null && deliveriesOpen === null && !gamesOpen && !museOpen && !live.browserUrl}
           onClick={() => leaveSettingsFor("memory")}
         >
           Gedächtnis
@@ -1274,6 +1328,24 @@ export function App({ config }: { config: OsoneConfig }) {
               </>
             ),
             wetter: <PlacePicker />,
+            ki: (
+              <MuseSettings
+                api={live.localApi}
+                preview={Boolean(preview)}
+                onChanged={setMuse}
+                onOpenTab={() => {
+                  setSettingsOpen(false);
+                  live.setBrowserUrl(null);
+                  setDayOpen(false);
+                  setOfficeOpen(false);
+                  setWeatherOpen(false);
+                  setPressOpen(null);
+                  setDeliveriesOpen(null);
+                  setGamesOpen(false);
+                  setMuseOpen(true);
+                }}
+              />
+            ),
             lieferungen: (
               <DeliveriesSettings
                 onOpen={(provider) => {
@@ -1285,6 +1357,7 @@ export function App({ config }: { config: OsoneConfig }) {
                   setWeatherOpen(false);
                   setPressOpen(null);
                   setGamesOpen(false);
+                  setMuseOpen(false);
                   setDeliveriesOpen(provider);
                 }}
               />

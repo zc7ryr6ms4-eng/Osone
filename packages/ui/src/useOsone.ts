@@ -148,6 +148,7 @@ export function useOsone(config: OsoneConfig) {
   const [officeAsked, setOfficeAsked] = useState(0); // counts spoken "open Office" requests
   // One opens a tab herself: which extra view (day, weather, office, browser; "" = none) and a counter.
   const [tabAsked, setTabAsked] = useState<{ tab: string; n: number }>({ tab: "", n: 0 });
+  const [museChanged, setMuseChanged] = useState(0); // counts what the services report about Muse (switch, chat)
   const [activity, setActivity] = useState(""); // what One is doing right now (running line at the top)
   useEffect(() => {
     const onCount = (e: Event) => setWindowOnline((n) => Math.max(0, n + ((e as CustomEvent<number>).detail || 0)));
@@ -218,6 +219,7 @@ export function useOsone(config: OsoneConfig) {
             if (data.type === "snapshot") applySnapshot(data);
             else if (data.type === "online") setServerOnline(Boolean((data as { active?: unknown }).active));
             else if (data.type === "office") setOfficeAsked((n) => n + 1);
+            else if (data.type === "muse") setMuseChanged((n) => n + 1);
             else if (data.type === "tab" && typeof (data as { tab?: unknown }).tab === "string") {
               const tab = (data as { tab: string }).tab;
               setTabAsked((t) => ({ tab, n: t.n + 1 }));
@@ -698,6 +700,7 @@ export function useOsone(config: OsoneConfig) {
     officeApi,
     officeAsked,
     tabAsked,
+    museChanged,
     activity,
     online: serverOnline || windowOnline > 0,
     browserUrl,
