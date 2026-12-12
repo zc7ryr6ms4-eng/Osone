@@ -355,7 +355,9 @@ class Muse:
         if done.returncode == 0:
             return self._ask_failed("Muse hat ohne Text geantwortet.")
         reason = _tail(done.stderr, lines=2, chars=240)
-        if "Could not reach the musegadget service" in reason or "Permission denied" in reason or "No such file" in reason:
+        if "not connected to the Muse" in reason:
+            reason = "Muse ist gerade nicht verbunden. Ist Muse gekoppelt und der Rechner im Internet? Prüfe es in den Einstellungen unter KI."
+        elif "Could not reach the musegadget service" in reason or "Permission denied" in reason or "No such file" in reason:
             reason = "Der Muse-Dienst ist nicht erreichbar. Ist Muse gekoppelt? Prüfe es in den Einstellungen unter KI."
         return self._ask_failed(reason or "Die Frage ist nicht angekommen.")
 

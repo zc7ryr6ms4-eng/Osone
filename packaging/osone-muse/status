@@ -14,7 +14,8 @@ set_up=false; paired=false; token=false; name=""; hint=""; problem=""
 if $set_up; then
     info="$("$CLI" info 2>/dev/null || true)"
     name="$(sed -n 's/^BLE name:[[:space:]]*//p' <<<"$info" | head -n1 | tr -cd 'A-Za-z0-9_-')"
-    hint="$(sed -n 's/^SDK token:[[:space:]]*//p' <<<"$info" | head -n1 | tr -cd 'A-Za-z0-9_.-' | cut -c1-40)"
+    # "48 chars, sha256 fe2c59c7": the short fingerprint is enough to tell two tokens apart, and says nothing of the token.
+    hint="$(sed -n 's/^SDK token:.*sha256[[:space:]]*//p' <<<"$info" | head -n1 | tr -cd 'A-Fa-f0-9' | cut -c1-12)"
     pairing="$(sed -n 's/^paired:[[:space:]]*//p' <<<"$info" | head -n1)"
     case "$pairing" in
         yes) paired=true ;;

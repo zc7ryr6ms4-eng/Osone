@@ -58,7 +58,8 @@ fi
 if [ "$set_up" = 1 ]; then
   check "musegadget is installed" test -x /opt/musegadget/venv/bin/musegadget
   status="$(sudo /usr/lib/osone-muse/osone-muse-status)"; echo "status: $status"
-  echo "$status" | python3 -c 'import json,sys; s=json.load(sys.stdin); assert s["set_up"] and s["token"] and not s["paired"], s' && ok "status: set up, token stored, not paired" || bad "status is not as expected"
+  echo "$status" | python3 -c 'import json,re,sys; s=json.load(sys.stdin); assert s["set_up"] and s["token"] and not s["paired"] and re.fullmatch(r"[0-9a-f]{8,12}", s["token_hint"]) and s["ble_name"].startswith("MuseGadget"), s' && ok "status: set up, token stored, not paired, device name and a short fingerprint" || bad "status is not as expected"
+  [ "$(cat /var/lib/osone-muse/status.json 2>/dev/null)" = "$status" ] && ok "the state is also left where OSone can read it without root" || bad "the state was not left for OSone"
   check "the token file is readable by root only" bash -c '[ "$(sudo stat -c %a:%U /var/lib/musegadget/sdk_token)" = "600:root" ]'
   if grep -rqs "$token" "/home/$me/.osone" /etc/musegadget /usr/share/osone-muse /tmp/muse-setup.log 2>/dev/null; then bad "the token was written somewhere else too"; else ok "the token is nowhere but in root's state folder"; fi
   [ "$(systemctl is-enabled musegadget.service 2>/dev/null)" = disabled ] && ok "the service does not start with the computer" || bad "the service is enabled at boot: $(systemctl is-enabled musegadget.service 2>&1)"
@@ -71,7 +72,7 @@ if [ "$set_up" = 1 ]; then
   sudo journalctl -u musegadget --no-pager 2>/dev/null | grep -q "osone.notice" && ok "the service found OSone's two commands" || note "the journal does not name OSone's commands (it may list them only once paired)"
   echo "-- a question without pairing"
   sg osone-muse -c "/usr/local/bin/musegadget send-user-msg --session-id 11111111-2222-3333-4444-555555555555 --wait 5 -" <<<"Hallo" >/tmp/muse-ask.out 2>/tmp/muse-ask.err; echo "exit $?"; cat /tmp/muse-ask.out /tmp/muse-ask.err | head -5
-  grep -qi "permission denied" /tmp/muse-ask.err && bad "the person cannot reach the service's socket through sg" || ok "the socket is reachable for the person through sg (or the service is not up): no permission error"
+  grep -q "not connected to the Muse" /tmp/muse-ask.err && ok "the person reaches the service through sg; it answers that it is not connected to Muse" || bad "the service did not answer the person as expected"
   echo "-- what the account osone-muse can reach"
   if sudo -u osone-muse test -r "/home/$me/.osone" 2>/dev/null || sudo -u osone-muse ls "/home/$me" >/dev/null 2>&1; then note "on this test computer /home/$me is open to other accounts ($(stat -c %a "/home/$me")); on Ubuntu Desktop it is 750"; else ok "osone-muse cannot read the person's home folder"; fi
   echo '{"tab":"wetter"}' | sudo -u osone-muse /usr/lib/osone-muse/osone-muse-command tab && ls /var/lib/osone-muse/inbox | grep -q . && ok "a request of Muse lands in the inbox" || bad "the command could not leave a request"
