@@ -350,7 +350,8 @@ export function MuseSettings({
         </>
       )}
 
-      {(step || note || state.message) && (
+      {/* Without the package the line above already says so; the same sentence from the services is not shown twice. */}
+      {(step || note || (state.package && state.message)) && (
         <div className="osone-settings-note" role="status">
           {step || note || state.message}
         </div>
