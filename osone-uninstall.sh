@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Removes OSone completely: the services, the local AI (language model, speech server, voices,
+# audio server), all settings and data, and the app package itself. Things that were already on
+# the computer before OSone (an own Ollama, uv, other models) are left alone.
+#   bash /opt/OSone/resources/setup/uninstall.sh          asks before removing
+#   bash /opt/OSone/resources/setup/uninstall.sh --yes    no question
+#   ... --keep-app                                         leaves the app package installed
+set -uo pipefail
+
+main() {
+  local yes=0 keep_app=0 arg
+  for arg in "$@"; do
+    case "$arg" in
+      --yes|-y) yes=1 ;;
+      --keep-app) keep_app=1 ;;
+      *) echo "Unbekannte Option: $arg" >&2; return 2 ;;
+    esac
+  done
+  [[ "$(id -u)" -ne 0 ]] || { echo "Bitte als normaler Benutzer starten, nicht mit sudo." >&2; return 1; }
+
+  local prefix="${OSONE_HOME:-$HOME/.local/share/osone}"
+  local config="${XDG_CONFIG_HOME:-$HOME/.config}"
+  local units="$config/systemd/user"
+  local manifest="$prefix/.installed"
+  local hf="${HF_HOME:-$HOME/.cache/huggingface}/hub"
+
+  echo "OSone wird vollständig entfernt:"
+  echo "  - Dienste, Sprachmodell, Sprachdienst, Stimmen und Audio-Server in $prefix"
+  echo "  - Einstellungen und gespeicherte Daten (auch Ones Gedächtnis)"
+  [[ "$keep_app" == 1 ]] || echo "  - das Programm OSone (Paket 'osone', fragt nach dem Passwort)"
+  if [[ "$yes" != 1 ]]; then
+    read -r -p "Wirklich alles entfernen? [j/N] " answer
+    [[ "$answer" =~ ^[jJyY] ]] || { echo "Abgebrochen. Es wurde nichts entfernt."; return 0; }
+  fi
+
+  # What the setup noted down about its own additions.
+  local uv_by_osone=0 ollama_by_osone=0 ollama_home_by_osone=0 models=""
+  if [[ -f "$manifest" ]]; then
+    uv_by_osone="$(sed -n 's/^UV_BY_OSONE=//p' "$manifest" | tail -n1)"
+    ollama_by_osone="$(sed -n 's/^OLLAMA_BY_OSONE=//p' "$manifest" | tail -n1)"
+    ollama_home_by_osone="$(sed -n 's/^OLLAMA_HOME_BY_OSONE=//p' "$manifest" | tail -n1)"
+    models="$(sed -n 's/^HF_MODEL=//p' "$manifest" | sort -u)"
+  fi
+
+  echo "==> Dienste stoppen und entfernen"
+  local unit
+  for unit in osone-voice osone-orchestrator osone-livekit osone-pocket osone-ownvoice osone-hires osone-speech osone-ollama; do
+    systemctl --user stop "$unit.service" >/dev/null 2>&1 || true
+    systemctl --user disable "$unit.service" >/dev/null 2>&1 || true
+    rm -f "$units/$unit.service"
+  done
+  systemctl --user daemon-reload >/dev/null 2>&1 || true
+  pkill -f "$prefix/" >/dev/null 2>&1 || true
+
+  echo "==> Lokale KI entfernen"
+  local model
+  while IFS= read -r model; do
+    [[ -n "$model" ]] && rm -rf "$hf/models--${model//\//--}"
+  done <<< "$models"
+  rm -rf "$hf"/models--kyutai--pocket-tts* 2>/dev/null || true   # left by the own voice of 0.9.4
+  # OSone's own Ollama keeps its models in $prefix/ollama/models (removed below with $prefix); in ~/.ollama it
+  # only left a key. If models lie there now, someone's own Ollama put them there after OSone: they stay.
+  if [[ "$ollama_by_osone" == "1" && "$ollama_home_by_osone" == "1" ]] && [[ -n "$(ls -A "$HOME/.ollama/models" 2>/dev/null)" ]]; then
+    echo "    Hinweis: In ~/.ollama liegen Sprachmodelle, die nicht von OSone stammen; der Ordner bleibt erhalten."
+  elif [[ "$ollama_by_osone" == "1" && "$ollama_home_by_osone" == "1" ]]; then
+    rm -rf "$HOME/.ollama"            # only what OSone's own Ollama left there
+  elif [[ "$ollama_by_osone" == "1" ]]; then
+    echo "    Hinweis: ~/.ollama gab es schon vor OSone und bleibt deshalb erhalten."
+  fi
+  if [[ "$uv_by_osone" == "1" ]]; then
+    rm -f "$HOME/.local/bin/uv" "$HOME/.local/bin/uvx"
+    rm -rf "$HOME/.cache/uv" "$HOME/.local/share/uv"
+  fi
+
+  echo "==> Einstellungen und Daten entfernen"
+  # Euro-Office: the container and its image (about 3 GB). Your documents in Dokumente/OSone stay.
+  if command -v podman >/dev/null 2>&1; then
+    podman rm -f osone-office >/dev/null 2>&1 || true
+    podman rmi ghcr.io/euro-office/documentserver:latest >/dev/null 2>&1 || true
+  fi
+  rm -rf "$prefix" "$config/osone" "$config/OSone" "$HOME/.osone" "${XDG_CACHE_HOME:-$HOME/.cache}/osone"
+
+  # 1.5.0. Muse von Meta is a package of its own; removing it takes musegadget, its pairing and its account away.
+  if [[ "$keep_app" != 1 ]] && dpkg -s osone-muse >/dev/null 2>&1; then
+    echo "==> Entferne das Paket osone-muse (Muse von Meta)"
+    sudo apt-get purge -y osone-muse || echo "    Das Paket konnte nicht entfernt werden: sudo apt purge osone-muse"
+  fi
+  if [[ "$keep_app" != 1 ]] && dpkg -s osone >/dev/null 2>&1; then
+    echo "==> Programm entfernen (fragt nach dem Passwort)"
+    sudo apt-get remove -y osone || echo "    Das Paket konnte nicht entfernt werden: sudo apt remove osone"
+  fi
+
+  echo
+  echo "OSone ist entfernt."
+  # Backups of the memory are the person's own files and stay; they are only pointed out.
+  if compgen -G "$HOME/OSone-Sicherung/gedaechtnis-*.json" >/dev/null; then
+    echo "Die Sicherungen des Gedächtnisses bleiben erhalten: $HOME/OSone-Sicherung"
+  fi
+}
+
+# The whole script is read before it runs, because removing the package deletes this file.
+main "$@"
+exit $?
