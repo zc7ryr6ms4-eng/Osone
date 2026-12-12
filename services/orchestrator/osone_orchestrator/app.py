@@ -870,7 +870,7 @@ TABS: dict[str, tuple[str, str]] = {
 }
 TAB_LABELS = {
     "reden": "Reden", "start": "Start", "tag": "Dein Tag", "wetter": "Dein Wetter", "schwarm": "Schwarm",
-    "karten": "Deine Karten", "post": "Post", "presse": "Meine Presse-Nachrichten", "lieferungen": "Meine Lieferungen", "lieferungen-dhl": "Meine Lieferungen (DHL)", "spiele": "Deine Spiele", "muse": "Muse", "messages": "Deine Messages", "musik": "Meine Musik", "gedaechtnis": "Gedächtnis", "photos": "Deine Photos", "apps": "Apps",
+    "karten": "Deine Karten", "post": "Post", "presse": "Meine Presse-Nachrichten", "lieferungen": "Meine Lieferungen", "lieferungen-dhl": "Meine Lieferungen (DHL)", "spiele": "Deine Spiele", "muse": "Dein Muse", "messages": "Deine Messages", "musik": "Meine Musik", "gedaechtnis": "Gedächtnis", "photos": "Deine Photos", "apps": "Apps",
     "office": "Office", "browser": "Browser",
 }  # fmt: skip
 _TAB_ALIASES = {
@@ -887,7 +887,7 @@ _TAB_ALIASES = {
     "meine pakete": "lieferungen", "bestellungen": "lieferungen", "meine bestellungen": "lieferungen", "amazon": "lieferungen",
     "dhl": "lieferungen-dhl", "meine sendungen": "lieferungen-dhl", "sendungen": "lieferungen-dhl",
     "deine spiele": "spiele", "meine spiele": "spiele", "spiel": "spiele", "games": "spiele",
-    "meta muse": "muse", "muse von meta": "muse",
+    "dein muse": "muse", "deine muse": "muse", "mein muse": "muse", "meine muse": "muse", "meta muse": "muse", "muse von meta": "muse",
 }  # fmt: skip
 
 
@@ -1034,7 +1034,7 @@ async def tab_text(key: str) -> str:
         if not muse_store.read()["enabled"]:
             return "Muse (Meta's assistant) is switched off in OSone. It is switched on in Einstellungen, KI. Say so."
         return (
-            "The tab Muse shows muse.ai, the own page of Muse, Meta's assistant: a different assistant that runs at "
+            "The tab Dein Muse shows muse.ai, the own page of Muse, Meta's assistant: a different assistant that runs at "
             "Meta, not you. You cannot read that page, pass questions on to Muse or hear its answers: OSone only "
             "displays the page. Say so and offer to open the tab."
         )

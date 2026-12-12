@@ -110,12 +110,12 @@ const museUrl = () => page.evaluate(() => document.querySelector(".osone-muse we
 
 if (phase === "first") {
   await check("Muse: off at first; switched on, Meta's page loads in OSone's web view, in a store of its own, without the microphone", async () => {
-    if (await dock("Muse").count()) throw new Error("the bar shows Muse although it was never switched on");
+    if (await dock("Dein Muse").count()) throw new Error("the bar shows Muse although it was never switched on");
     if ((await page.evaluate(() => window.osone.muse.stored())) !== 0) throw new Error("something is stored for Muse on a fresh installation");
     try {
       await services("PUT", "/osone/local/muse", { enabled: true });
-      await until("the tab Muse did not appear", async () => (await dock("Muse").count()) === 1, 15_000);
-      await dock("Muse").click();
+      await until("the tab Muse did not appear", async () => (await dock("Dein Muse").count()) === 1, 15_000);
+      await dock("Dein Muse").click();
       const view = page.locator(".osone-muse webview");
       await view.waitFor({ timeout: 10_000 });
       if ((await view.getAttribute("partition")) !== "persist:osone-muse") throw new Error("the web view uses another store");
@@ -147,7 +147,7 @@ if (phase === "first") {
     } finally {
       await services("PUT", "/osone/local/muse", { enabled: false });
     }
-    await until("the tab Muse stayed after switching off", async () => (await dock("Muse").count()) === 0, 15_000);
+    await until("the tab Muse stayed after switching off", async () => (await dock("Dein Muse").count()) === 0, 15_000);
     if (await page.locator(".osone-muse").count()) throw new Error("the page of Muse stayed open after switching off");
   });
   await check("Meine Lieferungen: Amazon's own page loads in OSone's web view, in the deliveries' own store", async () => {

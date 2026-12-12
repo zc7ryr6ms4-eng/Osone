@@ -291,7 +291,7 @@ try {
     if (await page.locator(".osone-deliveries").count()) throw new Error("the tab stayed open");
   });
   await check("Muse von Meta: off by default; switching it on asks first, then the tab is in the bar; off again and it is gone", async () => {
-    const museTab = () => page.locator("nav.osone-dock button", { hasText: /^Muse$/ });
+    const museTab = () => page.locator("nav.osone-dock button", { hasText: /^Dein Muse$/ });
     const muse = async () => (await api("GET", "/osone/local/muse")).json();
     const waitUntil = async (what, test, ms) => {
       const end = Date.now() + ms;
@@ -303,7 +303,7 @@ try {
     };
     const before = await muse();
     if (before.enabled !== false || before.mic !== false) throw new Error(`Muse does not start off: ${JSON.stringify(before)}`);
-    if (await museTab().count()) throw new Error("the bar shows a tab Muse although Muse is off");
+    if (await museTab().count()) throw new Error("the bar shows the tab Dein Muse although Muse is off");
     const refused = await (await api("POST", "/osone/local/tab", { tab: "Muse" })).json();
     if (refused.ok !== false || !String(refused.message).includes("Muse ist aus")) throw new Error(`opening the tab answered ${JSON.stringify(refused)}`);
     if (!(await page.locator(".osone-settings").count())) await page.getByRole("button", { name: "Einstellungen" }).click();
@@ -335,11 +335,13 @@ try {
       await card.getByRole("button", { name: "Bei Muse anmelden" }).click();
       const view = page.locator(".osone-muse");
       await view.getByText("Hier steht die Seite muse.ai von Meta").waitFor({ timeout: 8000 });
+      if (((await view.locator("h2").textContent()) ?? "").trim() !== "Dein Muse") throw new Error("the tab is not headed Dein Muse");
       if ((await museTab().getAttribute("data-active")) !== "true") throw new Error("the tab Muse is not marked as open");
       if (await page.locator(".osone-settings").count()) throw new Error("Einstellungen stayed open over the tab");
       // One can open it too, and is told that she cannot read it.
       await view.getByRole("button", { name: "Schließen" }).click();
       const opened = await (await api("POST", "/osone/local/tab", { tab: "Muse" })).json();
+      if (opened.label !== "Dein Muse") throw new Error(`One calls the tab ${opened.label}`);
       if (!opened.ok) throw new Error(`One could not open the tab: ${JSON.stringify(opened)}`);
       await view.waitFor({ timeout: 8000 });
       const read = await (await api("GET", "/osone/local/tab/read?tab=muse")).json();
