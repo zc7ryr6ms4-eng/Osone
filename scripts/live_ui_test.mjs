@@ -302,18 +302,23 @@ try {
     const on = await (await api("PUT", "/osone/local/muse", { enabled: true })).json();
     if (on.enabled !== false) throw new Error("Muse could be switched on without its package");
     if (!(await page.locator(".osone-settings").count())) await page.getByRole("button", { name: "Einstellungen" }).click();
-    const panel = page.locator(".osone-settings");
-    await settingsTab("KI");
-    const card = panel.locator(".osone-muse-settings");
-    await card.getByText("Muse von Meta").first().waitFor({ timeout: 8000 });
-    await card.getByText("Aus. Kein Dienst läuft").waitFor({ timeout: 8000 });
-    const toggle = card.getByRole("switch", { name: "Muse einschalten" });
-    if ((await toggle.getAttribute("aria-checked")) !== "false") throw new Error("the switch is not off");
-    if (!(await toggle.isDisabled())) throw new Error("the switch can be used although the package is missing");
-    await card.getByText("Paket osone-muse fehlt").waitFor({ timeout: 5000 });
-    if (await card.getByLabel("SDK-Token von gadgets.muse.ai").count()) throw new Error("the token field is shown while Muse is off");
-    await panel.getByText("Welche KI antwortet?").waitFor({ timeout: 5000 }); // the choice of the brain is still there
-    if (await page.locator(".osone-settings").count()) await page.getByRole("button", { name: "Einstellungen" }).click();
+    try {
+      const panel = page.locator(".osone-settings");
+      await settingsTab("KI");
+      const card = panel.locator(".osone-muse-settings");
+      await card.getByText("Muse von Meta").first().waitFor({ timeout: 8000 });
+      await card.getByText("Aus. Kein Dienst läuft").waitFor({ timeout: 8000 });
+      const toggle = card.getByRole("switch", { name: "Muse einschalten" });
+      if ((await toggle.getAttribute("aria-checked")) !== "false") throw new Error("the switch is not off");
+      if (!(await toggle.isDisabled())) throw new Error("the switch can be used although the package is missing");
+      const missing = await card.getByText("Paket osone-muse fehlt").count();
+      if (missing !== 1) throw new Error(`"Paket osone-muse fehlt" is shown ${missing} times`);
+      if (await card.getByLabel("SDK-Token von gadgets.muse.ai").count()) throw new Error("the token field is shown while Muse is off");
+      await panel.getByText("Welche KI antwortet?").waitFor({ timeout: 5000 }); // the choice of the brain is still there
+    } finally {
+      // Whatever this check finds, Einstellungen is closed again: it must not stand in the way of the next ones.
+      if (await page.locator(".osone-settings").count()) await page.getByRole("button", { name: "Einstellungen" }).click();
+    }
     await go("Reden");
   });
   await check("Deine Spiele: one tile, and it opens the game in the browser of OSone", async () => {
