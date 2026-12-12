@@ -1,4 +1,4 @@
-// Meine Lieferungen and Deine Spiele in the INSTALLED program (1.4.0).
+// Meine Lieferungen and Deine Spiele (1.4.0) and Muse (1.5.1) in the INSTALLED program.
 //
 // The window test (live_ui_test.mjs) runs in a plain browser, where shops do not let their pages be embedded.
 // This one talks to the real OSone program, started with --remote-debugging-port, and looks at what its own
@@ -94,7 +94,62 @@ const until = async (what, test, ms = 45_000) => {
   throw new Error(what);
 };
 
+// Muse (1.5.1): muse.ai in a web view with a store of its own. Switched on and off through the services, the way
+// the switch in Einstellungen does it; nobody signs in.
+const services = async (method, path, body) => {
+  const config = await page.evaluate(() => window.osone.getConfig());
+  const answer = await fetch(`${config.orchestratorUrl}${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${config.clientToken ?? ""}`, "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return answer.json();
+};
+const museGuest = (code) => page.evaluate((js) => document.querySelector(".osone-muse webview").executeJavaScript(js), code);
+const museUrl = () => page.evaluate(() => document.querySelector(".osone-muse webview")?.getURL() ?? "");
+
 if (phase === "first") {
+  await check("Muse: off at first; switched on, Meta's page loads in OSone's web view, in a store of its own, without the microphone", async () => {
+    if (await dock("Muse").count()) throw new Error("the bar shows Muse although it was never switched on");
+    if ((await page.evaluate(() => window.osone.muse.stored())) !== 0) throw new Error("something is stored for Muse on a fresh installation");
+    try {
+      await services("PUT", "/osone/local/muse", { enabled: true });
+      await until("the tab Muse did not appear", async () => (await dock("Muse").count()) === 1, 15_000);
+      await dock("Muse").click();
+      const view = page.locator(".osone-muse webview");
+      await view.waitFor({ timeout: 10_000 });
+      if ((await view.getAttribute("partition")) !== "persist:osone-muse") throw new Error("the web view uses another store");
+      await until("no page of Meta loaded", async () => /^https:\/\//.test(await museUrl()));
+      await page.waitForTimeout(6000);
+      const url = await museUrl();
+      const seen = await museGuest(`(async () => ({
+        title: document.title,
+        words: (document.body ? document.body.innerText : "").split(/\\s+/).join(" ").slice(0, 200),
+        login: /log ?in|sign ?in|anmelden|continue with/i.test(document.documentElement.innerHTML),
+        agent: navigator.userAgent,
+        microphone: await navigator.permissions.query({ name: "microphone" }).then((p) => p.state).catch(() => "unknown"),
+      }))()`);
+      console.log(`   Muse: ${url.slice(0, 110)}\n   title "${seen.title}", a sign-in on the page: ${seen.login}`);
+      console.log(`   the page says: ${seen.words}`);
+      console.log(`   the page is told: ${seen.agent}\n   microphone for the page: ${seen.microphone}`);
+      if (/Electron|OSone/i.test(seen.agent)) throw new Error("the page is told that it runs in Electron or OSone");
+      if (seen.microphone === "granted") throw new Error("the page has the microphone although it was not allowed");
+      const host = new URL(url).hostname;
+      if (!/(^|\.)(muse\.ai|meta\.ai|meta\.com|facebook\.com|instagram\.com)$/.test(host)) console.log(`   NOTE: the page ended at ${host}, not at one of Meta's addresses known here`);
+      // A stand-in for a sign-in: the page stores something lasting. "Abmelden" removes it.
+      await museGuest(`document.cookie = "osone_probe=bleibt; max-age=86400; path=/; secure"`);
+      await until("nothing was stored for Muse", async () => (await page.evaluate(() => window.osone.muse.stored())) > 0, 15_000);
+      const shops = await stored();
+      if ((shops.amazon ?? 0) + (shops.dhl ?? 0) !== 0) throw new Error("what Muse stored shows up among the deliveries");
+      const left = await page.evaluate(() => window.osone.muse.forget());
+      if (left !== 0) throw new Error(`after Abmelden ${left} cookies are left`);
+      console.log("   stored for Muse, then removed by Abmelden");
+    } finally {
+      await services("PUT", "/osone/local/muse", { enabled: false });
+    }
+    await until("the tab Muse stayed after switching off", async () => (await dock("Muse").count()) === 0, 15_000);
+    if (await page.locator(".osone-muse").count()) throw new Error("the page of Muse stayed open after switching off");
+  });
   await check("Meine Lieferungen: Amazon's own page loads in OSone's web view, in the deliveries' own store", async () => {
     await dock("Meine Lieferungen").click();
     const view = page.locator('.osone-deliveries[data-provider="amazon"] webview');

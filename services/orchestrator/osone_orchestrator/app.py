@@ -59,7 +59,7 @@ VNC_UPSTREAM_WS = os.environ.get("OSONE_VNC_UPSTREAM_WS", "ws://127.0.0.1:6080/w
 
 store = OsoneStore(STATE_DIR)
 brain_store = BrainSettingsStore(STATE_DIR)
-muse_desk = muse.Muse(muse.MuseStore(STATE_DIR))
+muse_store = muse.MuseStore(STATE_DIR)
 mail_store = local_apps.MailStore(STATE_DIR)
 program_store = local_apps.ProgramStore(STATE_DIR)
 voice_store = voice_quality.VoiceStore(STATE_DIR)
@@ -820,131 +820,27 @@ def local_lesson_remove(lesson_id: str) -> dict[str, Any]:
     return {"ok": lesson_store.remove(lesson_id), "items": lesson_store.list()}
 
 
-# ------------------------------------------------------------------ Muse von Meta (1.5.0)
-# Off until the person switches it on. See muse.py for what belongs to it and what Muse may ask of OSone.
+# ------------------------------------------------------------------ Muse von Meta (since 1.5.1: the page muse.ai)
+# Off until the person switches it on. The tab shows Meta's own page in a web view; see muse.py.
 
 
 class MuseSwitch(BaseModel):
     enabled: bool | None = None
     show_tab: bool | None = None
-
-
-class MuseToken(BaseModel):
-    token: str = Field(default="", max_length=80)
-
-
-class MuseQuestion(BaseModel):
-    text: str = Field(min_length=1, max_length=muse.MAX_QUESTION)
-    wait: int = Field(default=45, ge=5, le=120)
-
-
-def _muse_view(fresh: bool = False) -> dict[str, Any]:
-    return {**muse_desk.status(fresh), "chat": muse_desk.store.read()["chat"]}
-
-
-async def _muse_changed() -> None:
-    """The window shows or hides the tab "Muse" when the switch moves."""
-    state = muse_desk.status()
-    await hub.broadcast({"type": "muse", "enabled": state["enabled"], "show_tab": state["show_tab"]})
+    mic: bool | None = None
 
 
 @app.get("/osone/local/muse", dependencies=authed)
-async def local_muse(fresh: bool = False) -> dict[str, Any]:
-    return await asyncio.to_thread(_muse_view, fresh)
+def local_muse() -> dict[str, Any]:
+    return muse_store.read()
 
 
 @app.put("/osone/local/muse", dependencies=authed)
 async def local_muse_switch(req: MuseSwitch) -> dict[str, Any]:
-    """The switch "Muse einschalten" and "Reiter in der Leiste zeigen". Nothing of Muse runs while it is off."""
-    result: dict[str, Any] = {"ok": True}
-    if req.show_tab is not None:
-        muse_desk.store.patch(show_tab=req.show_tab)
-    if req.enabled is not None:
-        result = await asyncio.to_thread(muse_desk.switch, req.enabled)
-    await _muse_changed()
-    return {"ok": bool(result.get("ok")), **await asyncio.to_thread(_muse_view)}
-
-
-async def _muse_step(job: Any, *args: Any) -> None:
-    """Setting up, pairing and removing take minutes: they run beside the request; the window asks for the state."""
-    try:
-        await asyncio.to_thread(job, *args)
-    except Exception as exc:  # noqa: BLE001 - the state then says what happened
-        log.warning("muse step failed: %s", exc)
-    await _muse_changed()
-
-
-@app.post("/osone/local/muse/setup", dependencies=authed)
-async def local_muse_setup(req: MuseToken) -> dict[str, Any]:
-    """Installs musegadget for the account osone-muse (Meta's installer, with the person's password)."""
-    token = req.token.strip()
-    if token and not muse.TOKEN.fullmatch(token):
-        return {"ok": False, "started": False, "message": "Das ist kein gültiges SDK-Token. Kopiere es noch einmal von gadgets.muse.ai."}
-    if not muse_desk.package_installed():
-        return {"ok": False, "started": False, "message": "Das Paket osone-muse fehlt. Installiere es, wenn du Muse nutzen willst."}
-    app.state.muse_step = asyncio.create_task(_muse_step(muse_desk.setup, token))
-    return {"ok": True, "started": True}
-
-
-@app.post("/osone/local/muse/pair", dependencies=authed)
-async def local_muse_pair() -> dict[str, Any]:
-    """Opens Bluetooth pairing for the Muse app (ten minutes)."""
-    if not muse_desk.package_installed():
-        return {"ok": False, "started": False, "message": "Das Paket osone-muse fehlt."}
-    app.state.muse_step = asyncio.create_task(_muse_step(muse_desk.pair))
-    return {"ok": True, "started": True}
-
-
-@app.delete("/osone/local/muse", dependencies=authed)
-async def local_muse_remove() -> dict[str, Any]:
-    """Takes musegadget, the pairing and the token off this computer; the package osone-muse stays installed."""
-    app.state.muse_step = asyncio.create_task(_muse_step(muse_desk.remove))
-    return {"ok": True, "started": True}
-
-
-@app.post("/osone/local/muse/ask", dependencies=authed)
-async def local_muse_ask(req: MuseQuestion) -> dict[str, Any]:
-    """One question to Muse. Only this text goes to Meta; the answer comes back as text written by a stranger."""
-    async with going_online():
-        result = await asyncio.to_thread(muse_desk.ask, req.text, req.wait)
-    await hub.broadcast({"type": "muse", "chat": True})
-    return result
-
-
-@app.delete("/osone/local/muse/chat", dependencies=authed)
-async def local_muse_chat_clear() -> dict[str, Any]:
-    """Empties the list shown in the tab. The chat at Meta is not touched."""
-    await asyncio.to_thread(muse_desk.store.clear_chat)
-    return {"ok": True}
-
-
-async def muse_inbox_now() -> dict[str, Any]:
-    """What Muse asked of OSone since the last look: open a tab or show one line. Checked here once more."""
-    asked = await asyncio.to_thread(muse_desk.take_inbox, set(TABS))
-    for item in asked:
-        if item["cmd"] == "tab":
-            opened = await local_tab_open(TabRequest(tab=item["tab"]))
-            if opened.get("ok"):
-                await hub.broadcast({"type": "notice", "text": f"Muse hat den Reiter „{opened.get('label')}“ geöffnet."})
-        else:
-            await hub.broadcast({"type": "notice", "text": f"Muse: {item['text']}"[:200]})
-    return {"ok": True, "done": len(asked)}
-
-
-@app.on_event("startup")
-async def _start_muse() -> None:
-    """Muse's service runs only while OSone is open, and only if Muse is switched on."""
-    if os.environ.get("OSONE_REGULAR_CHECKS", "1") != "1":
-        return
-    if muse_desk.store.read()["enabled"] and muse_desk.package_installed():
-        await asyncio.to_thread(muse_desk.start_service)
-    app.state.muse_inbox = asyncio.create_task(_every(2, 5, muse_inbox_now))
-
-
-@app.on_event("shutdown")
-async def _stop_muse() -> None:
-    if muse_desk.store.read()["enabled"] and muse_desk.package_installed():
-        await asyncio.to_thread(muse_desk.stop_service)
+    """The switch "Muse einschalten", "Reiter in der Leiste zeigen" and the microphone for the page."""
+    state = muse_store.patch(enabled=req.enabled, show_tab=req.show_tab, mic=req.mic)
+    await hub.broadcast({"type": "muse", "enabled": state["enabled"], "show_tab": state["show_tab"], "mic": state["mic"]})
+    return {"ok": True, **state}
 
 
 # Every tab of the window, by the names One may use for it. Value: ("surface", id) or ("extra", id).
@@ -962,7 +858,7 @@ TABS: dict[str, tuple[str, str]] = {
     "lieferungen": ("extra", "deliveries"),
     "lieferungen-dhl": ("extra", "deliveries-dhl"),
     "spiele": ("extra", "games"),
-    # 1.5.0. Muse von Meta: only there while Muse is switched on in Einstellungen → KI.
+    # Muse von Meta (1.5.1: the page muse.ai in a web view): only there while it is switched on in Einstellungen → KI.
     "muse": ("extra", "muse"),
     "messages": ("program", "whatsie"),
     "musik": ("music", "spotify"),
@@ -1001,7 +897,7 @@ MESSAGES_MISSING = "Whatsie ist auf diesem Rechner nicht installiert. Einrichten
 
 def _tab_names() -> list[str]:
     """The tabs One may name to the person. Muse is left out while it is switched off."""
-    muse_on = muse_desk.store.read()["enabled"]
+    muse_on = muse_store.read()["enabled"]
     return [label for key, label in TAB_LABELS.items() if key != "muse" or muse_on]
 
 
@@ -1022,7 +918,7 @@ async def local_tab_open(req: TabRequest) -> dict[str, Any]:
     if key is None:
         return {"ok": False, "message": f"Den Reiter „{req.tab[:40]}“ gibt es nicht.", "tabs": _tab_names()}
     kind, target = TABS[key]
-    if key == "muse" and not muse_desk.status()["enabled"]:
+    if key == "muse" and not muse_store.read()["enabled"]:
         return {"ok": False, "tab": key, "label": TAB_LABELS[key], "message": MUSE_OFF}
     if kind == "program":
         # "Deine Messages" is a program of its own (Whatsie); the window stays where it is.
@@ -1135,11 +1031,12 @@ async def tab_text(key: str) -> str:
             "You cannot read these pages: OSone only displays them. Say so and offer to open the tab."
         )
     if key == "muse":
-        if not muse_desk.status()["enabled"]:
+        if not muse_store.read()["enabled"]:
             return "Muse (Meta's assistant) is switched off in OSone. It is switched on in Einstellungen, KI. Say so."
         return (
-            "The tab Muse shows the questions the person sent to Muse, Meta's assistant, and its answers. Muse is a "
-            'different assistant that runs at Meta, not you. They ask it by saying "Frag Muse:" and the question.'
+            "The tab Muse shows muse.ai, the own page of Muse, Meta's assistant: a different assistant that runs at "
+            "Meta, not you. You cannot read that page, pass questions on to Muse or hear its answers: OSone only "
+            "displays the page. Say so and offer to open the tab."
         )
     if key == "spiele":
         return "Deine Spiele holds one tile: Pac-Man online (pacmanonline.org), which opens in the browser of OSone."
