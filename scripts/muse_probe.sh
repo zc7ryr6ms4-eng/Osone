@@ -46,6 +46,13 @@ else
   bad "the helper could not set musegadget up (see the log below)"
 fi
 sed -e 's/\x1b\[[0-9;]*[A-Za-z]//g' /tmp/muse-setup.log | tail -40
+if [ "$set_up" != 1 ]; then
+  echo "-- for finding out why (umask $(umask), sudo umask $(sudo sh -c umask))"
+  sudo ls -ldn / /opt /opt/musegadget /opt/musegadget/venv /opt/musegadget/venv/bin /opt/musegadget/venv/lib 2>&1 | sed 's/^/  /'
+  sudo getfacl -p /opt /opt/musegadget /opt/musegadget/venv/bin 2>&1 | sed 's/^/  /' | head -40
+  sudo find /opt/musegadget ! -type l \( ! -uid 0 -o -perm /022 \) 2>/dev/null | head -12 | sed 's/^/  unsafe: /'
+  sudo ls -ln /opt/musegadget/venv/bin 2>&1 | head -12 | sed 's/^/  /'
+fi
 if [ "$set_up" = 1 ]; then
   check "musegadget is installed" test -x /opt/musegadget/venv/bin/musegadget
   status="$(sudo /usr/lib/osone-muse/osone-muse-status)"; echo "status: $status"
