@@ -71,7 +71,7 @@ def test_the_window_sees_muse_off_and_cannot_open_its_tab(client):
     opened = http.post("/osone/local/tab", json={"tab": "muse"}).json()
     assert opened["ok"] is False and "Muse ist aus" in opened["message"]
     unknown = http.post("/osone/local/tab", json={"tab": "Keller"}).json()
-    assert "Muse" not in unknown["tabs"]  # One is not told of a tab that is switched off
+    assert "Dein Muse" not in unknown["tabs"]  # One is not told of a tab that is switched off
 
 
 def test_muse_needs_the_client_token_like_everything_else(client):
@@ -95,9 +95,10 @@ def test_switching_on_opens_the_tab_to_the_window_and_switching_off_closes_it(cl
     assert on["ok"] is True and on["enabled"] is True and on["mic"] is False
     assert {"type": "muse", "enabled": True, "show_tab": True, "mic": False} in sent
     opened = http.post("/osone/local/tab", json={"tab": "Muse"}).json()
-    assert opened["ok"] is True and opened["label"] == "Muse"
+    assert opened["ok"] is True and opened["label"] == "Dein Muse"
+    assert http.post("/osone/local/tab", json={"tab": "Dein Muse"}).json()["tab"] == "muse"
     assert {"type": "tab", "tab": "muse"} in sent
-    assert "Muse" in http.post("/osone/local/tab", json={"tab": "Keller"}).json()["tabs"]
+    assert "Dein Muse" in http.post("/osone/local/tab", json={"tab": "Keller"}).json()["tabs"]
     assert http.put("/osone/local/muse", json={"mic": True}).json()["mic"] is True
     off = http.put("/osone/local/muse", json={"enabled": False}).json()
     assert off["enabled"] is False

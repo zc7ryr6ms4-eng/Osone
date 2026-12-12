@@ -19,7 +19,7 @@ liegt im GitHub-Repo `zc7ryr6ms4-eng/Osone` (seit 8. Dezember 2026 öffentlich).
 | Online-KI (wahlweise) | Claude, umschaltbar in den Einstellungen, auch während OSone läuft |
 | Rechner | AMD Ryzen 5 7640HS, Radeon 760M, 27,69 GiB RAM |
 | Dienste | laufen nur, solange OSone geöffnet ist |
-| Muse von Meta (wahlweise) | aus, bis du es in Einstellungen → KI einschaltest; dann zeigt der Reiter „Muse" die Seite muse.ai (Abschnitt 5d) |
+| Muse von Meta (wahlweise) | aus, bis du es in Einstellungen → KI einschaltest; dann zeigt der Reiter „Dein Muse" die Seite muse.ai (Abschnitt 5d) |
 
 ## 2. Installieren, aktualisieren, entfernen
 
@@ -187,7 +187,7 @@ In dieser Reihenfolge stehen sie in der Leiste unten:
 | 11 | Deine Messages | Startet das Programm Whatsie (WhatsApp) in einem eigenen Fenster. Auch per Stimme: „Öffne Deine Messages“ oder „Öffne WhatsApp“. Ist Whatsie nicht installiert, sagt OSone das in der Laufzeile und nennt den Befehl `sudo snap install whatsie`. One kann in Whatsie weder lesen noch schreiben. |
 | 12 | Meine Musik | Öffnet das Programm Spotify auf deinem Rechner. Auch per Stimme: „Öffne Meine Musik“. Abspielen, Pause und nächster Titel gehen wie bisher per Stimme oder im Reiter Apps. Ist Spotify nicht installiert, sagt OSone das in der Laufzeile. |
 | 13 | Deine Spiele | Eine Seite mit Kacheln; eine Kachel öffnet ein Spiel im Browser von OSone (Abschnitt 5c). Auch per Stimme: „Öffne Deine Spiele". |
-| – | Muse | Nur in der Leiste (hinter Deine Spiele), solange Muse eingeschaltet ist: die Seite muse.ai von Meta in einem Fenster von OSone (Abschnitt 5d). Per Stimme: „Öffne Muse". |
+| – | Dein Muse | Nur in der Leiste (hinter Deine Spiele), solange Muse eingeschaltet ist: die Seite muse.ai von Meta in einem Fenster von OSone (Abschnitt 5d). Per Stimme: „Öffne Muse". |
 | 14 | Apps | E-Mail, Kalender, Nachrichten, Spotify, Browser, jeweils mit eigenem Symbol (siehe Abschnitt 5). Darunter, nach einem Trennstrich, alle Programme dieses Rechners nach Gruppen. |
 | 15 | Office | Euro-Office in OSone: Texte, Tabellen, Präsentationen und PDFs aus `Dokumente/OSone` (siehe Abschnitt 6). |
 | 16 | Browser | Der Browser in OSone. |
@@ -337,29 +337,29 @@ neutraler Spiele-Controller.
 ## 5d. Muse von Meta (seit 1.5.1 als Seite muse.ai)
 
 Muse ist der Assistent von Meta. Er läuft **bei Meta**, nicht auf deinem Rechner, und ist ein
-anderer Assistent als One. Der Reiter „Muse" zeigt **Metas eigene Seite `muse.ai`** in einem
+anderer Assistent als One. Der Reiter „Dein Muse" zeigt **Metas eigene Seite `muse.ai`** in einem
 Fenster von OSone, so wie „Meine Lieferungen" die Seiten von Amazon und DHL zeigt. Du meldest dich
 dort mit deinem Meta-Konto an und hast alles, was Meta auf der Seite anbietet. One denkt weiter
 lokal oder mit Claude.
 
 **Muse ist aus, bis du es einschaltest.** Solange der Schalter aus ist, gibt es keinen Reiter
-„Muse", es wird keine Seite von Meta geladen, und One erwähnt Muse nicht. Eine neue Version
+„Dein Muse", es wird keine Seite von Meta geladen, und One erwähnt Muse nicht. Eine neue Version
 schaltet Muse nie von selbst ein.
 
 **Einschalten** in Einstellungen → KI, Karte „Muse von Meta":
 
 1. „Muse einschalten". Ein Fenster nennt, was das bedeutet; erst „Ja, Muse einschalten" schaltet ein.
-2. „Bei Muse anmelden" öffnet die Seite im Reiter „Muse". Meta-Konto (zum Beispiel von Facebook
+2. „Bei Muse anmelden" öffnet die Seite im Reiter „Dein Muse". Meta-Konto (zum Beispiel von Facebook
    oder Instagram), Passwort und Bestätigungscode gibst du dort selbst ein.
-3. Der Reiter „Muse" steht jetzt in der Leiste, hinter „Deine Spiele".
+3. Der Reiter „Dein Muse" steht jetzt in der Leiste, hinter „Deine Spiele".
 
 - **OSone speichert kein Passwort und liest die Seite nicht aus.** One kann den Reiter öffnen
-  („Öffne Muse"), aber keine Fragen an Muse weitergeben und keine Antworten vorlesen. Sagst du
+  („Öffne Dein Muse" oder „Öffne Muse"), aber keine Fragen an Muse weitergeben und keine Antworten vorlesen. Sagst du
   „Frag Muse: …", öffnet One den Reiter und sagt, dass du Muse dort selbst fragst.
 - **Muse bekommt keinen Zugriff auf deinen Rechner.** Es läuft kein Dienst von Meta, es gibt kein
   Token und keine Kopplung. Die Seite hat einen **eigenen Speicher**, getrennt vom Browser-Reiter
   und von den Lieferungen: keine Kamera, kein Standort, keine Downloads.
-- **Mikrofon:** nur, wenn du in den Einstellungen „Mikrofon im Reiter Muse erlauben" anhakst.
+- **Mikrofon:** nur, wenn du in den Einstellungen „Mikrofon im Reiter Dein Muse erlauben" anhakst.
   Dann kann die Seite zuhören, solange sie offen ist; der Ton geht an Meta. Ohne den Haken
   bekommt die Seite das Mikrofon nicht, auch wenn sie danach fragt.
 - **Was an Meta geht:** was du auf der Seite schreibst oder sagst, und was eine Webseite ohnehin
@@ -594,7 +594,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.7.0 | Apps: alle Programme des Rechners nach Gruppen mit OSone-Symbol als Startknopf, neue Programme werden bei jedem Start erkannt und markiert; Einstellungen: Ursprung und Dank an Nick Vasilescu |
 | 0.9.0 | High-Res-Stimmen mit 48 kHz (Silero) zur Wahl in den Einstellungen, mit Hörprobe; Ramona bleibt Standard und Rückfall |
 | 0.9.1 | Internet ohne Nachfrage; One sucht selbst im Web und liest Seiten (Claude online und lokales Modell); „Such im Internet nach …" liefert eine gesprochene Antwort; One trägt Bleibendes selbst ins Gedächtnis ein |
-| 1.5.1 | Muse von Meta neu gebaut: Der Reiter „Muse" zeigt die Seite muse.ai in einem Fenster von OSone, mit normaler Anmeldung bei Meta und eigenem Speicher; Mikrofon für die Seite nur nach eigenem Haken. Weggefallen: das Paket `osone-muse`, SDK-Token, Kopplung, Dienst und „Frag Muse" mit Vorlesen |
+| 1.5.1 | Muse von Meta neu gebaut: Der Reiter „Dein Muse" zeigt die Seite muse.ai in einem Fenster von OSone, mit normaler Anmeldung bei Meta und eigenem Speicher; Mikrofon für die Seite nur nach eigenem Haken. Weggefallen: das Paket `osone-muse`, SDK-Token, Kopplung, Dienst und „Frag Muse" mit Vorlesen |
 | 1.5.0 | Muse von Meta, aus bis zum aktiven Einschalten in Einstellungen → KI: zweites Paket `osone-muse` mit Metas Muse Gadget SDK, eigenes Konto ohne sudo, Reiter „Muse" mit Fragen als Text, „Frag Muse: …" per Stimme, zwei Befehle von Muse an OSone (Reiter öffnen, Zeile zeigen). Kein Videoanruf |
 | 1.4.0 | Neuer Reiter „Meine Lieferungen": die eigenen Seiten bei Amazon und DHL in OSone, Anmeldung und Abmeldung in Einstellungen → Lieferungen, eigener Speicher, kein Passwort in OSone. Neuer Reiter „Deine Spiele" mit einer Kachel, die ein Spiel im Browser von OSone öffnet |
 | 1.3.0 | Ursache der abgehackten Antworten behoben: Der Platz des lokalen Modells war mit 4096 Token zu klein (jetzt 8192, ältere Gesprächsteile werden rechtzeitig weggelassen). Drei Regeln, im Programm verankert: ganze Sätze (eine mitten im Satz angehaltene Antwort endet am letzten vollständigen Satz); die ganze Antwort wird Satz für Satz gesprochen (Geräusche und Ones eigene Stimme unterbrechen sie nicht mehr, dafür Knopf „Stopp" in der Laufzeile); Wissensfragen werden zuerst im Internet geprüft und nennen die Quelle. „Gedächtnis" als eigener Knopf über „Einstellungen" statt in der Leiste; „Deine Photos" direkt hinter „Post" |

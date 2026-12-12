@@ -165,7 +165,7 @@ _TAB_NAMES: list[tuple[str, str]] = [
     (r"(?:meine |deine )?(?:amazon[- ]?)?(?:lieferungen|pakete|bestellungen)(?: (?:bei|von) amazon)?", "lieferungen"),
     (r"(?:deine|meine) spiele|spiele(?:reiter|seite)", "spiele"),
     # The tab of Muse (Meta's assistant): its own page, muse.ai. It only opens while Muse is switched on in Einstellungen.
-    (r"(?:meta[- ]?)?muse", "muse"),
+    (r"(?:dein(?:e|en)? |mein(?:e|en)? |meta[- ]?)?muse", "muse"),
     (r"(?:deine |meine )?messages|whatsapp|whatsie", "messages"),
     (r"(?:meine |deine )musik", "musik"),
 ]
@@ -566,7 +566,7 @@ class LocalApps:
                     )
                 return (
                     "They asked you to ask Muse, the assistant of Meta (a different assistant, not you). You cannot pass "
-                    "questions on to Muse or hear its answers. You opened the tab Muse on their screen, where they can ask "
+                    "questions on to Muse or hear its answers. You opened the tab Dein Muse on their screen, where they can ask "
                     "Muse themselves. Say exactly that in one or two sentences, and do not answer the question in Muse's name." + TELL
                 )
             case "program":

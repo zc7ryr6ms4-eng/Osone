@@ -180,7 +180,7 @@ const DOCK: DockEntry[] = [
   { label: "Meine Musik", program: "musik" },
   { label: "Deine Spiele", extra: "games" },
   // 1.5.0. Only in the bar while Muse is switched on in Einstellungen → KI (no handler: no button).
-  { label: "Muse", extra: "muse" },
+  { label: "Dein Muse", extra: "muse" },
   { label: "Apps", surface: "connectors" },
   { label: "Office", extra: "office" },
   { label: "Browser", extra: "browser" },

@@ -299,7 +299,7 @@ class MuseOrch:
         if self.on is None:
             return None
         if path == "tab":
-            return {"ok": True, "tab": "muse", "label": "Muse"} if self.on else {"ok": False, "message": "Muse ist aus. Einschalten: Einstellungen, KI, Muse einschalten."}
+            return {"ok": True, "tab": "muse", "label": "Dein Muse"} if self.on else {"ok": False, "message": "Muse ist aus. Einschalten: Einstellungen, KI, Muse einschalten."}
         if path == "tab/read":
             return {"ok": True, "text": "The tab Muse shows muse.ai. You cannot read that page."}
         return None
@@ -329,7 +329,7 @@ def test_a_question_for_muse_opens_its_tab_and_is_never_sent_anywhere():
     orch = MuseOrch(True)
     note = run(LocalApps(orch).handle("Frag Muse: " + "wie koche ich Lasagne, " * 12))
     assert orch.calls == [("POST", "tab", {"tab": "muse"})]  # the question itself goes nowhere
-    assert "cannot pass questions on to Muse" in note and "opened the tab Muse" in note and "not you" in note
+    assert "cannot pass questions on to Muse" in note and "opened the tab Dein Muse" in note and "not you" in note
     assert "Lasagne" not in note  # and One is not handed it to answer in Muse's name
 
 
@@ -343,6 +343,8 @@ def test_when_muse_is_off_or_the_services_are_silent_one_says_so():
 def test_oeffne_muse_asks_for_the_tab():
     assert detect("Öffne Muse") == Intent("tab", "muse")
     assert detect("Zeig mir den Reiter Muse") == Intent("tab", "muse")
+    assert detect("Öffne Dein Muse") == Intent("tab", "muse")
+    assert detect("Zeig mir meine Muse") == Intent("tab", "muse")
     orch = MuseOrch(True)
     note = run(LocalApps(orch).handle("Öffne Muse"))
-    assert orch.calls[0] == ("POST", "tab", {"tab": "muse"}) and 'opened the tab "Muse"' in note
+    assert orch.calls[0] == ("POST", "tab", {"tab": "muse"}) and 'opened the tab "Dein Muse"' in note

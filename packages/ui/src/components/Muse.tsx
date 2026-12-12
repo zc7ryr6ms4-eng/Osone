@@ -5,7 +5,7 @@ import type { LocalApi } from "./LocalApps";
 /**
  * "Muse von Meta" (since 1.5.1: the page muse.ai).
  *
- * Muse is Meta's assistant. It runs at Meta. The tab "Muse" shows its own page, muse.ai, in a web view inside
+ * Muse is Meta's assistant. It runs at Meta. The tab "Dein Muse" shows its own page, muse.ai, in a web view inside
  * OSone with a store of its own, the way Meine Lieferungen shows the shops' pages. The person signs in on Meta's
  * real page; OSone never sees a password, keeps none, and reads nothing from the page. Muse gets no access to
  * this computer.
@@ -180,7 +180,7 @@ export function MuseSettings({
             <div className="osone-settings-hits">
               {onOpenTab && (
                 <button type="button" className="primary" onClick={onOpenTab}>
-                  {stored ? "Muse öffnen" : "Bei Muse anmelden"}
+                  {stored ? "Dein Muse öffnen" : "Bei Muse anmelden"}
                 </button>
               )}
               {desktop && (
@@ -194,16 +194,16 @@ export function MuseSettings({
 
           <label className="osone-muse-check">
             <input type="checkbox" checked={state.mic} onChange={(e) => void change({ mic: e.target.checked })} />
-            Mikrofon im Reiter „Muse" erlauben (zum Sprechen mit Muse; der Ton geht dann an Meta)
+            Mikrofon im Reiter „Dein Muse" erlauben (zum Sprechen mit Muse; der Ton geht dann an Meta)
           </label>
           <label className="osone-muse-check">
             <input type="checkbox" checked={state.show_tab} onChange={(e) => void change({ show_tab: e.target.checked })} />
-            Reiter „Muse" in der Leiste zeigen
+            Reiter „Dein Muse" in der Leiste zeigen
           </label>
 
           <div className="osone-muse-steps">
             <b>So läuft die Anmeldung</b>
-            <span>1. „Bei Muse anmelden" öffnet die Seite von Meta im Reiter „Muse".</span>
+            <span>1. „Bei Muse anmelden" öffnet die Seite von Meta im Reiter „Dein Muse".</span>
             <span>2. Du gibst dort dein Meta-Konto, das Passwort und den Bestätigungscode selbst ein.</span>
             <span>3. Die Anmeldung bleibt gespeichert, bis du „Abmelden" drückst. OSone speichert kein Passwort und liest die Seite nicht aus.</span>
           </div>
@@ -222,7 +222,7 @@ export function MuseSettings({
 
 type WebviewElement = HTMLElement & { getURL: () => string; goBack: () => void; reload: () => void; loadURL: (url: string) => Promise<void> };
 
-/** The tab "Muse": Meta's own page in a web view of OSone. */
+/** The tab "Dein Muse": Meta's own page in a web view of OSone. */
 export function MuseView({ onBack, onSettings, preview = false }: { onBack: () => void; onSettings: () => void; preview?: boolean }) {
   const [address, setAddress] = useState(MUSE_PAGE);
   const view = useRef<WebviewElement | null>(null);
@@ -269,7 +269,7 @@ export function MuseView({ onBack, onSettings, preview = false }: { onBack: () =
           <div className="osone-label" style={{ color: "var(--on-coral-dim)" }}>
             Die echte Seite von Meta · OSone zeigt sie an und liest sie nicht aus
           </div>
-          <h2>Muse</h2>
+          <h2>Dein Muse</h2>
         </div>
         <div className="osone-press-top">
           <button type="button" className="osone-pill" onClick={onSettings}>
