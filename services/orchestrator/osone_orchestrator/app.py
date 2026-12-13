@@ -1798,9 +1798,9 @@ def get_voices() -> dict[str, Any]:
             "styleNote": prof.get("voice_style_note", ""),
         },
         "presets": [
-            {"key": "voice_1_warm", "name": "Voice I", "subtitle": "Warm · intimate · Drama 3", "speed": 0.96, "temperature": 0.72},
-            {"key": "voice_2_bright", "name": "Voice II", "subtitle": "Bright · quick · Drama 3", "speed": 1.05, "temperature": 0.65},
-            {"key": "voice_male", "name": "Voice III", "subtitle": "Grounded · calm · Drama 3", "speed": 0.97, "temperature": 0.68},
+            {"key": "voice_1_warm", "name": "Voice I", "subtitle": "Warm · intimate", "speed": 0.96, "temperature": 0.72},
+            {"key": "voice_2_bright", "name": "Voice II", "subtitle": "Bright · quick", "speed": 1.05, "temperature": 0.65},
+            {"key": "voice_male", "name": "Voice III", "subtitle": "Grounded · calm", "speed": 0.97, "temperature": 0.68},
         ],
     }
 
