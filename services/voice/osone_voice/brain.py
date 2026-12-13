@@ -21,7 +21,7 @@ from typing import Any
 import httpx
 
 from .config import _env
-from .knowledge import CHECK_RULE, short_results, source_sentence
+from .knowledge import CHECK_RULE, short_results, source_sentence, without_program_sentences
 from .speech_text import whole_sentences
 
 log = logging.getLogger("osone.brain")
@@ -115,7 +115,7 @@ def wrap_outside(text: str) -> str:
     return "<outside-text>\n" + re.sub(r"(?i)<(/?)outside-text", r"<\1outside text", text) + "\n</outside-text>"
 
 
-def lookup_note(looked: list[tuple[str, str]], spoken: str) -> str:
+def lookup_note(looked: list[tuple[str, str]]) -> str:
     """What One found so far, as a note for her next attempt at the same turn."""
     if not looked:
         return ""
@@ -133,8 +133,6 @@ def lookup_note(looked: list[tuple[str, str]], spoken: str) -> str:
         "not save the same fact again. Only if a lookup does not answer the question, look once more with different "
         "words; if you still find nothing, say so honestly."
     )
-    if spoken.strip():
-        parts.append(f'You have already said aloud: "{spoken.strip()}". Go on from there without repeating it.')
     return "\n\n".join(parts)
 
 
@@ -396,7 +394,9 @@ class Brain:
     def finish(self, answer: str) -> str:
         """The collected answer as it is spoken: whole sentences only when the model was stopped in the middle
         (its length limit), and, after a check on the web, with the sentence that says where it was looked up."""
-        answer = answer.strip()
+        # The sentences that say where something was looked up are the program's own. A model that has read
+        # one in the conversation so far sometimes writes it itself, also when nothing was looked up.
+        answer = without_program_sentences(answer).strip()
         if self.cut_off and answer:
             log.info("brain: the answer hit its length limit; kept whole sentences only")
             answer = whole_sentences(answer)
@@ -429,23 +429,30 @@ class Brain:
         if not messages or messages[-1]["role"] != "user":
             messages.append({"role": "user", "content": "(silence)"})
         looked = list(looked or [])
-        spoken = ""
         said_by_them = str(messages[-1]["content"]) if isinstance(messages[-1]["content"], str) else ""
         if outside and note:
             note = f"{note}\n\n{OUTSIDE_NOTE_RULE}"
         guard = (outside, f"{said_by_them}\n{note or ''}" if outside else said_by_them)
         for round_no in range(MAX_LOOKUPS + 1):
-            turn_note = "\n\n".join(t for t in (note, lookup_note(looked, spoken)) if t) or None
+            turn_note = "\n\n".join(t for t in (note, lookup_note(looked)) if t) or None
             calls: list[tuple[str, dict[str, Any]]] = []
+            said: list[str] = []
             use_tools = self.lookup is not None and round_no < MAX_LOOKUPS
+            self.cut_off = False
             async for item in self._stream_local(messages, turn_note, memory, tools=use_tools):
                 if isinstance(item, list):
                     calls = item
                 else:
-                    spoken += item
-                    yield item
+                    said.append(item)
             if not calls:
+                for piece in said:
+                    yield piece
                 return
+            # What the model wrote next to a lookup ("Ich schaue kurz nach …") is not part of the answer.
+            # Nothing has been spoken yet (rule 1: One speaks once the whole answer is there), so it is dropped,
+            # and the model gives one rounded answer after it has seen what the lookup found.
+            if "".join(said).strip():
+                log.info("local brain: %d characters written before a lookup were left out", len("".join(said)))
             looked += await self._look_up(calls, looked, guard)
 
     async def _look_up(
