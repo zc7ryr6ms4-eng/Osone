@@ -2,7 +2,7 @@
 
 This document translates TypeSafe AI's **Jev** System One capabilities into a concrete architecture for building an **OSone / One** (*Her*-inspired) realtime generative interface.
 
-See [`docs/jev-reference.md`](./jev-reference.md) for API specs, limits, primitives, and ecosystem notes.
+> Note (OSone 2.0.0): this is a design note of the original project. Jev is no longer part of OSone; the UI director decides by fixed rules (`services/orchestrator/osone_orchestrator/director.py`).
 
 ---
 

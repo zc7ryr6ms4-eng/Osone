@@ -30,6 +30,7 @@ from .local_speech import STOP_WORD, LocalSpeech, interrupt_now, listen_pause, s
 from .onboarding import Dossier, OperatorAgent
 from .orchestrator_client import OrchestratorClient
 from .profile import ProfileStore
+from .tasks import in_background
 from .one import OneAgent
 from .turns import TurnEngine
 
@@ -150,6 +151,9 @@ async def entrypoint(ctx: JobContext) -> None:
 
     if profile.get("onboarded"):
         agent = one(profile.get("voice_key", DEFAULT_VOICE), first_meeting=False)
+        # While the person is still saying their first sentence, the model is loaded and reads One's
+        # persona, so the first answer does not have to wait for that (see Brain.warm_up).
+        in_background(brain.warm_up())
     else:
         agent = OperatorAgent(
             bus=bus,

@@ -8,7 +8,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import re
 from dataclasses import dataclass
@@ -17,6 +16,7 @@ from typing import Any, Protocol
 from .onboarding import first_meeting_overlay, load_script
 from .orchestrator_client import OrchestratorClient
 from .router import route as route_turn
+from .tasks import in_background
 
 log = logging.getLogger("osone.turns")
 
@@ -114,7 +114,7 @@ class TurnEngine:
 
         # The orchestrator's director lets surfaces and mood follow the conversation; never waited for.
         if self._orch is not None:
-            asyncio.ensure_future(self._orch.director_tick(text, self.recent))
+            in_background(self._orch.director_tick(text, self.recent))
 
         if route.kind == "chip":
             result = await self._chip(route.chip or "")

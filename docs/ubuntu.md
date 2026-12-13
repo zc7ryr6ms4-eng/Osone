@@ -2,12 +2,13 @@
 
 OSone ist der Ubuntu-Ableger von [os1-her](https://github.com/nickvasilescu/os1-her). Die Assistentin heißt **One**: eine Frau von 31, witzig, angenehm, genau.
 
-Stand: Stufe 2. One hört, denkt und spricht auf diesem Rechner: Sprachmodell, Spracherkennung und
-Stimme laufen lokal. Hintergrundarbeit über den Hermes-Agenten (Stufe 3) fehlt noch.
+Stand: Version 2.0.0. One hört, denkt und spricht auf diesem Rechner: Sprachmodell, Spracherkennung und
+Stimme laufen lokal. Ein anderes KI-Modell gibt es in OSone nicht mehr. Die vollständige und aktuelle
+Beschreibung steht in `OSone.md`; diese Seite ist die kurze Anleitung zur Einrichtung.
 
 ## Installieren
 
-1. Auf der GitHub-Seite des Repos unter **Releases** `osone_1.4.0_amd64.deb` herunterladen.
+1. Auf der GitHub-Seite des Repos unter **Releases** `osone_2.0.0_amd64.deb` herunterladen.
 2. Die Datei doppelklicken und installieren (oder `sudo apt install ./osone_1.4.0_amd64.deb`).
 3. **OSone** aus dem Anwendungsmenü starten. Beim ersten Start führt ein Fenster durch die
    Einrichtung: „Einrichten" klicken, warten, „OSone starten".
@@ -54,23 +55,10 @@ Anderes wählen: Variable vor dem Installer setzen, z. B.
 
 - **Mit One sprechen:** App öffnen, Namen eingeben, Mikrofon erlauben. One antwortet lokal.
 - **Vorschau ohne Dienste:** `OSONE_PREVIEW=home osone`.
-- **Noch nicht:** Hintergrundarbeit (E-Mails, Claude, Internet). Dafür braucht es den Hermes-Agenten;
-  bis dahin führt One nur das Gespräch. Die Unterscheidung „plaudern oder Auftrag" ist ebenfalls
-  noch abgeschaltet.
+- **Nicht enthalten:** Hintergrund-Helfer, die länger für dich arbeiten. Der Weg dorthin lief im
+  Ursprungsprojekt über Cloud-Modelle und ist seit 2.0.0 entfernt.
 - **Grafikeinheit:** Ollama rechnet zunächst auf der CPU. Die eingebaute Radeon lässt sich über
   Vulkan zuschalten; ob das schneller ist, muss auf dem jeweiligen Rechner gemessen werden.
-
-## One und dein Claude
-
-One kann Aufgaben an dein eigenes Claude Code auf diesem Rechner weitergeben (Werkzeug `osone_claude`).
-
-- **Jeder einzelne Lauf braucht dein OK.** One sagt, was Claude tun würde; du antwortest per Sprache
-  („Mach das" / „Lass es") oder tippst dieselbe Schaltfläche an.
-- Das OK gilt einmal, zwei Minuten lang und nur für genau die gezeigte Aufgabe im gezeigten Ordner.
-- Claude Code läuft ohne Umgehung seiner eigenen Berechtigungen und nur in Ordnern unter deinem
-  Home-Verzeichnis.
-- Voraussetzung: Claude Code ist installiert und angemeldet (`claude` im Terminal), und der
-  Hermes-Agent läuft. Beides richtet der Installer noch nicht ein.
 
 ## Zuhören
 
@@ -88,12 +76,9 @@ Vollbild und zurück. Strg+Q oder „OSone beenden" in den Einstellungen beendet
   die Anzeige oben links zeigt ihn) und den Zustand sehen: Ollama (läuft, Version, eigenes oder
   vorhandenes), KI-Modell (installiert, geladen), Sprache und Audio-Server. Die Anzeige fragt nur
   Dienste auf diesem Rechner ab und aktualisiert sich alle paar Sekunden.
-- **Lokal oder online:** In den Einstellungen wählst du, welche KI antwortet. *Lokal* ist das Modell
-  auf diesem Rechner. *Online mit Claude* schickt jeden Satz und dein Gedächtnis an Anthropic und
-  braucht einen API-Schlüssel aus der Claude Console (eigenes Konto mit Guthaben, kein claude.ai-Abo).
-  Schlüssel eintragen, speichern, „Verbindung testen". Die Umschaltung gilt ab dem nächsten Satz;
-  der Schlüssel liegt nur auf diesem Rechner (`~/.osone/brain.json`, nur für dich lesbar).
-  Spracherkennung und Stimme bleiben immer lokal.
+- **Eine KI:** In Einstellungen → KI steht das Modell auf diesem Rechner und sein Zustand. Zu wählen
+  gibt es nichts, und es gibt kein Feld für einen Schlüssel: Kein Satz und kein Eintrag aus dem
+  Gedächtnis geht an einen KI-Dienst im Internet. Spracherkennung und Stimme sind ebenfalls lokal.
 - **Mikrofon-Schalter** unten rechts: „Mikro aus" heißt, dass kein Ton die App verlässt.
 - **Datum und Uhrzeit** stehen unten links (im Gespräch oben rechts).
 - **Wetter** unten links, voreingestellt für Bergheim: Es wird nur geladen, wenn du es antippst,
@@ -142,8 +127,8 @@ jede Erinnerung und Wörter, die Erinnerungen verbinden. Die Größe eines Knote
 (Zahl der Verbindungen). Ziehen, zoomen, anklicken. Die inneren Gewichte des Sprachmodells selbst
 lassen sich nicht sinnvoll darstellen und werden nicht gezeigt.
 
-**Reiter Karten:** das Gespräch als Text, mit der KI, die geantwortet hat (lokales Modell oder
-Claude online), und einem Feld zum Schreiben statt Sprechen. Der Verlauf bleibt auf diesem Rechner.
+**Reiter Karten:** das Gespräch als Text, mit dem Namen des lokalen Modells, das geantwortet hat,
+und einem Feld zum Schreiben statt Sprechen. Der Verlauf bleibt auf diesem Rechner.
 
 **Reiter Dein Tag:** die Termine von heute aus dem Ubuntu-Kalender auf einer Zeitleiste, mit
 Markierung der aktuellen Uhrzeit. Nur lesend.
@@ -174,14 +159,11 @@ Inhalt nicht selbst lesen.
 
 ## One und das Internet
 
-One kommt nur über das Werkzeug `osone_web` ins Internet: eine Seite lesen oder eine Websuche.
+One geht ohne Nachfrage ins Internet, wenn es nötig ist: Websuche, eine Seite lesen, Wetter, Presse,
+Post. Rechts oben steht dabei „Internet".
 
-- **Jede einzelne Anfrage braucht dein OK**, per Sprache oder Antippen, genau wie bei Claude.
-- Das OK gilt einmal und nur für genau die gezeigte Adresse bzw. Suche.
 - Nur lesend, nur öffentliche Adressen: dieser Rechner und das Heimnetz sind gesperrt.
-- Grenze: Der Hermes-Agent bringt eigene Browser- und Web-Werkzeuge mit, die diese Sperre umgehen
-  würden. Sie müssen in Hermes abgeschaltet werden, sobald er eingerichtet wird (Stufe 3). Bis
-  dahin steht die Regel nur in Ones Anweisungen, erzwungen ist sie erst danach.
+- Was One dabei liest, gibt ihr keine Befehle (siehe `OSone.md`, Abschnitt 7).
 - Sprachmodell, Erkennung und Stimme laufen lokal und brauchen nach der Installation kein Internet.
 
 ## Sprache
@@ -231,5 +213,4 @@ darin die Chromium-Sandbox. Empfohlen ist der Installer bzw. das `.deb`.
   Rhythmbox) funktionieren. Klicken und Tippen in Apps braucht den Cua-Treiber, der für Linux noch fehlt.
 - **Globaler Notaus `Strg+Umschalt+Esc`:** Unter Wayland greifen globale Tastenkürzel von Electron
   nicht zuverlässig. Der Menüpunkt *Develop → Let Me Drive* und der Sprachbefehl funktionieren.
-- **Namen:** Auch intern heißt alles OSone bzw. One (Einstellungen `OSONE_*`, Module `osone_*`,
-  Hermes-Profil `one`). Nur der Verweis auf das Original `nickvasilescu/os1-her` behält dessen Namen.
+- **Namen:** Auch intern heißt alles OSone bzw. One (Einstellungen `OSONE_*`, Module `osone_*`). Nur der Verweis auf das Original `nickvasilescu/os1-her` behält dessen Namen.

@@ -1,5 +1,5 @@
 /**
- * Embedded bounded Cua Driver host + outbound authenticated tunnel (docs/architecture.md §11).
+ * Embedded bounded Cua Driver host + outbound authenticated tunnel.
  *
  * Security boundaries:
  * - Never exposes a local HTTP port; connects OUTBOUND to the OSone orchestrator over WSS with Bearer token.
