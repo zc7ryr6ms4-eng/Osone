@@ -64,7 +64,7 @@ def test_outside_text_reaches_the_model_marked_as_data_and_cannot_close_its_own_
 
 
 def test_what_one_did_herself_is_not_marked_as_outside_text():
-    note = B.lookup_note([("weather: Köln", "7 Grad, Regen."), ("remember: x", "Saved.")], "")
+    note = B.lookup_note([("weather: Köln", "7 Grad, Regen."), ("remember: x", "Saved.")])
     assert "<outside-text>" not in note and "7 Grad" in note
 
 

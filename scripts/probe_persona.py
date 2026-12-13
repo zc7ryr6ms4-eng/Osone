@@ -118,16 +118,16 @@ async def main() -> int:
     for question, check in QUESTIONS:
         await ask(brain_old, counts, question, check)
 
-    # What the warm-up saves once the model is in memory: the first answer after a changed persona
-    # (everything read anew) against the first answer after a warm-up of the same persona.
+    # What the warm-up saves once the model is in memory: the first answer with a persona Ollama has never
+    # read (a changed first line, so nothing of it is kept) against the first answer after a warm-up.
     cold = B.Brain()
-    cold._persona = new + "\n- (probe: read anew)"
+    cold._persona = "(probe: read anew)\n" + new
     cold.lookup = None
     t = time.perf_counter()
     "".join([x async for x in cold.stream([{"role": "user", "content": "Hallo One."}], B_NOTE, MEMORY)])
     without = time.perf_counter() - t
     warm = B.Brain()
-    warm._persona = new + "\n- (probe: warmed)"
+    warm._persona = "(probe: warmed)\n" + new
     warm.lookup = None
     t = time.perf_counter()
     await warm.warm_up()

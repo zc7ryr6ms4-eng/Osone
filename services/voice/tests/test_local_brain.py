@@ -175,3 +175,41 @@ def test_warm_up_never_raises_and_can_be_switched_off(monkeypatch):
     monkeypatch.setenv("OSONE_WARM_UP", "0")
     asked = []
     assert run(brain_with(lambda r: asked.append(r) or httpx.Response(200, text="{}")).warm_up()) is False and asked == []
+
+
+def test_what_the_model_writes_next_to_a_lookup_is_not_part_of_the_answer():
+    """2.0.0, seen with qwen3.5:4b: "Ich schaue mir den Kalender an und lese dir vor …" came before the lookup and
+    was spoken together with the real answer. One speaks only once the whole answer is there, so that text is
+    dropped, the model is not told it had said anything, and a length stop in that round does not shorten the answer."""
+    bodies = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        if len(bodies) == 1:
+            call = {"function": {"name": "read_tab", "arguments": {"tab": "tag"}}}
+            line = {"message": {"role": "assistant", "content": "Ich schaue kurz in den Kalender und", "tool_calls": [call]}, "done": True, "done_reason": "length"}
+        else:
+            line = {"message": {"role": "assistant", "content": "Um halb zehn hast du den Zahnarzt."}, "done": True, "done_reason": "stop"}
+        return httpx.Response(200, text=json.dumps(line) + "\n")
+
+    brain = brain_with(handler)
+
+    async def lookup(name, args):
+        return "Dein Tag, heute: 09:30 Zahnarzt."
+
+    brain.lookup = lookup
+    out = "".join(run(collect(brain, [{"role": "user", "content": "Was steht heute an?"}])))
+    assert out == "Um halb zehn hast du den Zahnarzt." and brain.cut_off is False
+    second = bodies[1]["messages"][-1]["content"]
+    assert "09:30 Zahnarzt" in second and "already said" not in second and "Ich schaue kurz" not in second
+
+
+def test_only_the_program_says_where_something_was_looked_up():
+    """2.0.0, seen in the test run: after an answer with "Nachgeschlagen bei Wikipedia." in the conversation, a small
+    model ended its answer to "Danke, das war nett." with the same words, although nothing had been looked up."""
+    brain = brain_with(lambda r: httpx.Response(200, text="{}"))
+    assert brain.finish("Gern geschehen. Nachgeschlagen bei Wikipedia.") == "Gern geschehen."
+    assert brain.finish("Gern. Im Internet konnte ich das gerade nicht prüfen. Bis gleich.") == "Gern. Bis gleich."
+    # After a real check the program still names the source itself, once, and from what the search found.
+    brain._checked = "Results:\n1. Kölner Dom\n   157 Meter.\n   https://de.wikipedia.org/wiki/K%C3%B6lner_Dom"
+    assert brain.finish("Er ist 157 Meter hoch. Nachgeschlagen bei Erfunden.") == "Er ist 157 Meter hoch. Nachgeschlagen bei Wikipedia."

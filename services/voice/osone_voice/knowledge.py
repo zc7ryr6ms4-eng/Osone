@@ -113,6 +113,15 @@ def sources(found: str, limit: int = 2) -> list[str]:
     return names[:limit]
 
 
+_OWN_SENTENCES = re.compile(r"\s*(?:Nachgeschlagen bei\b[^.!?\n]*[.!?]?|" + re.escape(NOT_CHECKED) + r")")
+
+
+def without_program_sentences(answer: str) -> str:
+    """The answer without "Nachgeschlagen bei …" and "Im Internet konnte ich das gerade nicht prüfen.":
+    only the program says these, after it has really searched (see `source_sentence`)."""
+    return _OWN_SENTENCES.sub("", answer)
+
+
 def source_sentence(answer: str, found: str) -> str:
     """The sentence to add to a checked answer: where it was looked up, unless the answer says so already;
     and, when the search brought nothing, that it could not be checked."""
