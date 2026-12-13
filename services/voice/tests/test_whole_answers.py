@@ -20,8 +20,8 @@ def run(coro):
 
 
 def local_brain(handler) -> Brain:
-    settings = BrainSettings(model="unused", effort="low", fallbacks=False, provider="local", local_model="test-model")
-    brain = Brain("drama3", settings)
+    settings = BrainSettings(local_model="test-model")
+    brain = Brain(settings)
     brain._local_http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
     return brain
 

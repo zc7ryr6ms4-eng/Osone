@@ -14,8 +14,6 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("LIVEKIT_API_KEY", "devkey")
     monkeypatch.setenv("LIVEKIT_API_SECRET", "devsecret-devsecret-devsecret-devsecret")
     monkeypatch.setenv("OSONE_CLIENT_TOKEN", "test-token")
-    monkeypatch.setenv("JEV_TRANSPORT", "mock")
-    monkeypatch.setenv("HERMES_API_URL", "")
     import osone_orchestrator.app as app_module
 
     importlib.reload(app_module)

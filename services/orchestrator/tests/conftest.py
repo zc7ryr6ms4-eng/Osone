@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 import pytest
 
 LOCAL_HOSTS = {"", "localhost", "127.0.0.1", "::1"}
-URL_VARS = ("DATABASE_URL", "HERMES_API_URL", "ORCHESTRATOR_URL", "ORCHESTRATOR_PUBLIC_URL", "BRAIN_PUBLIC_URL")
+URL_VARS = ("DATABASE_URL", "ORCHESTRATOR_URL", "ORCHESTRATOR_PUBLIC_URL")
 
 
 def _assert_local_test_env() -> None:

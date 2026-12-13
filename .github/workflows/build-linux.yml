@@ -132,11 +132,24 @@ jobs:
         run: |
           set -euxo pipefail
           prefix="$HOME/.local/share/osone"
-          grep -E '^(OSONE_BRAIN_PROVIDER|OSONE_SPEECH|OSONE_LOCAL_|OSONE_TURN|LIVEKIT_URL|JEV_TRANSPORT)' "$prefix/.env"
-          grep -q '^OSONE_BRAIN_PROVIDER=local' "$prefix/.env"
+          grep -E '^(OSONE_SPEECH_|OSONE_LOCAL_|OSONE_TURN|LIVEKIT_URL)' "$prefix/.env"
+          # 2.0.0: one AI only. No key or switch of another model in the settings, and no client library of
+          # one in the services' environments.
+          if grep -Ei '^(ANTHROPIC|GOOGLE_API|HERMES|FISH|TYPESAFE|JEV|OSONE_FAST|OSONE_BRAIN_PROVIDER|OSONE_VOICE_ENGINE|ORGO)' "$prefix/.env"; then
+            echo "::error::the settings still hold keys or switches of other models"; exit 1
+          fi
+          for service in orchestrator voice; do
+            for gone in anthropic typesafe_sdk fishaudio deepgram; do
+              if "$prefix/services/$service/.venv/bin/python" -c "import importlib.util, sys; sys.exit(0 if importlib.util.find_spec('$gone') or importlib.util.find_spec('livekit.plugins.$gone') else 1)" 2>/dev/null; then
+                echo "::error::$service still installs $gone"; exit 1
+              fi
+            done
+          done
+          if grep -rIl -iE 'anthropic|claude|hermes|typesafe|fish\.audio|muse\.ai' "$prefix/services" --exclude-dir=tests --exclude-dir=.venv --include='*.py' --include='*.md' --include='*.yaml'; then
+            echo "::error::the installed services still name another model"; exit 1
+          fi
           grep -q '^OSONE_LOCAL_LLM_URL=http://127.0.0.1:11435' "$prefix/.env"
           test -d "$prefix/ollama/models"
-          grep -q '^OSONE_SPEECH=local' "$prefix/.env"
           grep -q '^OSONE_LOCAL_TTS_VOICE=ramona' "$prefix/.env"
           grep -q '^OSONE_LOCAL_TTS_MODEL=speaches-ai/piper-de_DE-ramona-low' "$prefix/.env"
           grep -q '^OSONE_LOCAL_TTS_RATE=16000' "$prefix/.env"
@@ -145,7 +158,7 @@ jobs:
           curl -fsS http://127.0.0.1:7880
           # One speaks, understands herself and answers, using only the installed local services.
           cd "$prefix/services/voice"
-          PROBE_SKIP=speech PROBE_FORCE_LOCAL_BRAIN=0 .venv/bin/python "$GITHUB_WORKSPACE/scripts/probe_local_ai.py"
+          PROBE_SKIP=speech .venv/bin/python "$GITHUB_WORKSPACE/scripts/probe_local_ai.py"
           # Ramona is the standard voice; the 48 kHz voices and their service are gone. Since 1.2.0 Jürgen
           # (Pocket TTS) can be chosen next to her.
           cd "$GITHUB_WORKSPACE"

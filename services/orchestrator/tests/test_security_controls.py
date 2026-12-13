@@ -1,29 +1,16 @@
-"""Security tests for fail-closed auth, one-time approval verification, payment caps, and allowlists."""
+"""Security tests for fail-closed auth and one-time approval verification."""
 
 from __future__ import annotations
 
 import importlib
-import importlib.util
-import json
-from pathlib import Path
 
 from fastapi.testclient import TestClient
-
-
-def _load_composio_plugin():
-    p = Path(__file__).resolve().parents[3] / "hermes" / "plugins" / "osone_composio" / "__init__.py"
-    spec = importlib.util.spec_from_file_location("osone_composio_test", p)
-    assert spec and spec.loader
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def test_auth_fails_closed_when_token_unset(tmp_path, monkeypatch):
     monkeypatch.setenv("OSONE_STATE_DIR", str(tmp_path))
     monkeypatch.setenv("OSONE_CLIENT_TOKEN", "")
     monkeypatch.setenv("OSONE_DEV_NO_AUTH", "0")
-    monkeypatch.setenv("JEV_TRANSPORT", "mock")
     import osone_orchestrator.app as app_module
 
     importlib.reload(app_module)
@@ -35,7 +22,6 @@ def test_auth_fails_closed_when_token_unset(tmp_path, monkeypatch):
 def test_one_time_approval_token_verification(tmp_path, monkeypatch):
     monkeypatch.setenv("OSONE_STATE_DIR", str(tmp_path))
     monkeypatch.setenv("OSONE_CLIENT_TOKEN", "tok-sec")
-    monkeypatch.setenv("JEV_TRANSPORT", "mock")
     import osone_orchestrator.app as app_module
 
     importlib.reload(app_module)
@@ -54,29 +40,3 @@ def test_one_time_approval_token_verification(tmp_path, monkeypatch):
     assert c.post(f"/osone/approvals/{aid}/verify", json={"expected_source": "composio"}).status_code == 200
     # Replay fails (403)
     assert c.post(f"/osone/approvals/{aid}/verify", json={"expected_source": "composio"}).status_code == 403
-
-
-def test_composio_payment_cap_units_and_recipient_allowlist(monkeypatch):
-    mod = _load_composio_plugin()
-    monkeypatch.setenv("OSONE_MAX_PAYMENT_USD", "25.00")
-    monkeypatch.setenv("OSONE_ALLOWED_RECIPIENTS", "mom@example.com,erin@example.com")
-
-    # Ambiguous bare `amount` rejected
-    r1 = json.loads(mod.handle_composio_action({"toolkit": "stripe", "action_slug": "STRIPE_CHARGE", "arguments": {"amount": 10}}))
-    assert r1["blocked_by_cap"] is True
-
-    # Over-cap payment rejected
-    r2 = json.loads(
-        mod.handle_composio_action(
-            {"toolkit": "stripe", "action_slug": "STRIPE_CHARGE", "arguments": {"currency": "USD", "amount_usd": 40.0}}
-        )
-    )
-    assert r2["blocked_by_cap"] is True
-
-    # Unlisted recipient rejected
-    r3 = json.loads(
-        mod.handle_composio_action(
-            {"toolkit": "gmail", "action_slug": "GMAIL_SEND_EMAIL", "arguments": {"to": "stranger@evil.test"}}
-        )
-    )
-    assert r3["blocked_by_allowlist"] is True

@@ -4,8 +4,10 @@
     uv run python -m osone_voice.worker start    # production
 
 One AgentSession per room. First run: OperatorAgent -> (initiating) -> OneAgent
-(first meeting). Afterwards: OneAgent directly. Agent handoffs keep the room and
-swap TTS voices.
+(first meeting). Afterwards: OneAgent directly. Agent handoffs keep the room.
+
+Everything runs on this computer: speech recognition and voice from the Speaches server
+(and Jürgen's service), the words from the language model in Ollama.
 """
 
 from __future__ import annotations
@@ -18,33 +20,25 @@ import math
 import os
 
 from livekit.agents import AgentServer, AgentSession, JobContext, JobProcess, cli, inference, room_io
-from livekit.plugins import fishaudio, silero
 from livekit.plugins import openai as lk_openai
+from livekit.plugins import silero
 
 from .brain import Brain
 from .bus import Bus, Phase
-from .config import Settings, Voice, voices
-from .hermes import HermesRuns, new_session_id, voice_llm
+from .config import DEFAULT_VOICE, Voice, voices
 from .local_speech import STOP_WORD, LocalSpeech, interrupt_now, listen_pause, speak_aloud, turn_options
-from .jev import Jev
 from .onboarding import Dossier, OperatorAgent
 from .orchestrator_client import OrchestratorClient
 from .profile import ProfileStore
-from .router import TurnRouter
 from .one import OneAgent
-from .turns import TurnEngine, WorkManager
+from .turns import TurnEngine
 
 log = logging.getLogger("osone.worker")
 INITIATION_S = float(os.environ.get("OSONE_INITIATION_S", "6"))
 AGENT_NAME = os.environ.get("OSONE_AGENT_NAME", "osone-one")
-# drama3: One speaks through this worker (exact Drama 3 voice).
-# live3:  onboarding runs here, then the app hands off to a Fish Live 3 session (brain_server.py).
-VOICE_ENGINE = os.environ.get("OSONE_VOICE_ENGINE", "drama3")
 
-# fish:  cloud speech (Fish Audio), as upstream.
-# local: speech recognition and voice from a Speaches server on this computer.
+# Speech recognition and voice from the Speaches server on this computer.
 SPEECH = LocalSpeech.from_env()
-
 
 
 def _always_available() -> dict[str, object]:
@@ -87,20 +81,8 @@ async def on_text_input(sess: AgentSession, ev: room_io.TextInputEvent) -> None:
         sess.generate_reply(user_input=ev.text)
 
 
-def make_tts(voice: Voice) -> fishaudio.TTS | lk_openai.TTS:
-    if SPEECH.enabled:
-        return SPEECH.tts(operator=voice.key == "operator", speed=voice.speed)
-    if not voice.reference_id:
-        log.warning("Fish voice %s has no reference_id; Fish will use its default voice", voice.key)
-    return fishaudio.TTS(
-        model=voice.model,
-        voice_id=voice.reference_id or fishaudio.tts.DEFAULT_VOICE_ID,
-        output_format="pcm",
-        sample_rate=24000,
-        latency_mode="balanced",
-        speed=voice.speed,
-        temperature=voice.temperature,
-    )
+def make_tts(voice: Voice) -> lk_openai.TTS:
+    return SPEECH.tts(operator=voice.key == "operator", speed=voice.speed)
 
 
 def prewarm(proc: JobProcess) -> None:
@@ -113,10 +95,7 @@ server.setup_fnc = prewarm
 
 @server.rtc_session(agent_name=AGENT_NAME)
 async def entrypoint(ctx: JobContext) -> None:
-    settings = Settings()
     registry = voices()
-    jev = Jev(settings)
-    runs = HermesRuns(settings)
     profiles = ProfileStore(
         os.environ.get("ORCHESTRATOR_URL", "http://127.0.0.1:8787"), os.environ.get("OSONE_CLIENT_TOKEN", "")
     )
@@ -125,28 +104,23 @@ async def entrypoint(ctx: JobContext) -> None:
     await ctx.connect()
     bus = Bus(ctx.room)
     orch = OrchestratorClient()
-    router = TurnRouter(jev)
-    work = WorkManager(runs, bus, orch=orch)
-    brain = Brain("drama3")
-    engines: list[TurnEngine] = []
+    brain = Brain()
 
     # Speech output can be switched off in the settings: One then listens to the microphone and answers as text.
-    aloud = speak_aloud() if SPEECH.enabled else True
+    aloud = speak_aloud()
     session = AgentSession(
         vad=ctx.proc.userdata["vad"],
-        stt=SPEECH.stt() if SPEECH.enabled else fishaudio.STT(),
+        stt=SPEECH.stt(),
         # Unused for One (OneAgent.llm_node streams from Brain); kept so the session has an LLM.
-        llm=SPEECH.placeholder_llm(brain.settings) if SPEECH.enabled else voice_llm(settings, new_session_id("voice")),
+        llm=SPEECH.placeholder_llm(brain.settings),
         # A voice key that no longer exists (an old profile) must not keep One from joining the conversation.
-        tts=make_tts(registry.get(profile.get("voice_key") or "") or registry[settings.default_voice]),
+        tts=make_tts(registry.get(profile.get("voice_key") or "") or registry[DEFAULT_VOICE]),
         turn_handling=turn_options(SPEECH.vad_turns, None if SPEECH.vad_turns else inference.TurnDetector()),
     )
 
     def one(voice_key: str, *, first_meeting: bool) -> OneAgent:
-        voice = registry.get(voice_key) or registry[settings.default_voice]
+        voice = registry.get(voice_key) or registry[DEFAULT_VOICE]
         engine = TurnEngine(
-            router=router,
-            work=work,
             ui=bus,
             orch=orch,
             user_name=profile.get("name", ""),
@@ -154,7 +128,6 @@ async def entrypoint(ctx: JobContext) -> None:
             asleep_phase=Phase.ASLEEP,
             active_phase=Phase.ACTIVE,
         )
-        engines.append(engine)
         return OneAgent(
             engine=engine,
             brain=brain,
@@ -171,29 +144,14 @@ async def entrypoint(ctx: JobContext) -> None:
             onboarded=True,
             voice_key=dossier.voice_key,
             dossier=dataclasses.asdict(dossier),
-            first_meeting_pending=VOICE_ENGINE == "live3",
         )
-        # Seed Hermes memory so she wakes up knowing what the interview revealed.
-        memory = dossier.as_memory_text()
-        if memory:
-            try:
-                await runs.start(
-                    "Save these facts about the user to your long-term user memory (USER.md). "
-                    "Do not reply with anything else.\n\n" + memory
-                )
-            except Exception as exc:  # noqa: BLE001
-                log.warning("could not seed Hermes memory: %s", exc)
         await asyncio.sleep(INITIATION_S)  # the client plays the waking loop + chime (Paper 03)
-        if VOICE_ENGINE == "live3":
-            await bus.set_handoff("live3")  # the app leaves this room and joins the Fish Live 3 session
-        else:
-            session.update_agent(one(dossier.voice_key, first_meeting=True))
+        session.update_agent(one(dossier.voice_key, first_meeting=True))
 
     if profile.get("onboarded"):
-        agent = one(profile.get("voice_key", settings.default_voice), first_meeting=False)
+        agent = one(profile.get("voice_key", DEFAULT_VOICE), first_meeting=False)
     else:
         agent = OperatorAgent(
-            jev=jev,
             bus=bus,
             tts=make_tts(registry["operator"]),
             voices=registry,
@@ -202,19 +160,6 @@ async def entrypoint(ctx: JobContext) -> None:
         )
 
     async def cleanup() -> None:
-        # Hermes isn't in the per-turn path, so hand it the conversation for long-term memory.
-        lines = [line for e in engines for line in e.recent]
-        if sum(1 for line in lines if line.startswith("user:")) >= 2:
-            try:
-                await runs.start(
-                    "This is a transcript of a voice conversation you just had with the user. Save anything worth "
-                    "remembering about them to long-term memory. Do not reply with anything else.\n\n"
-                    + "\n".join(lines[-80:])
-                )
-            except Exception as exc:  # noqa: BLE001
-                log.warning("could not send transcript to Hermes: %s", exc)
-        await runs.aclose()
-        await jev.aclose()
         await orch.aclose()
 
     ctx.add_shutdown_callback(cleanup)

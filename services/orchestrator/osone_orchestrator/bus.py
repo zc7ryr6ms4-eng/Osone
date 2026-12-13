@@ -31,7 +31,7 @@ BOUNDED_CUA_MANIFEST: dict[str, Any] = {
 @dataclass
 class PendingAction:
     id: str
-    source: str  # "hermes" | "cua" | "triage" | "memory"
+    source: str  # "cua" | "triage" | "memory" | "inbox" | "composio"
     title: str
     summaryLines: list[str]
     stakes: str  # "low" | "shared" | "money" | "forget" | "computer"

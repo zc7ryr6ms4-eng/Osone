@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -18,73 +18,22 @@ def _env(name: str, default: str = "") -> str:
 
 @dataclass(frozen=True)
 class Voice:
-    """One of One's two voices (Paper screen 14)."""
+    """A speaker of the worker: the operator of the first-run interview, or One."""
 
     key: str
     label: str
-    reference_id: str
-    model: str = "drama-3"
     speed: float = 1.0
-    temperature: float = 0.7
+
+
+# The voice key stored in the profile. Which voice is heard (Ramona or Jürgen) is chosen in the settings.
+DEFAULT_VOICE = "voice_1_warm"
 
 
 def voices() -> dict[str, Voice]:
-    """Voice registry. Each LiveKit Agent gets its own TTS, so swapping voices mid-session
-    (operator -> One, or Voice I -> Voice II) is an agent handoff in the same room."""
+    """Each LiveKit Agent gets its own TTS, so the change from the operator to One is an agent handoff
+    in the same room."""
     return {
         # The onboarding operator: neutral, measured, clearly not One.
-        "operator": Voice(
-            key="operator",
-            label="Operator",
-            reference_id=_env("FISH_OPERATOR_VOICE_ID"),
-            speed=0.98,
-            temperature=0.55,
-        ),
-        "voice_1_warm": Voice(
-            key="voice_1_warm",
-            label="Voice I",
-            reference_id=_env("FISH_VOICE_1_ID"),
-            speed=0.96,
-            temperature=0.72,
-        ),
-        "voice_2_bright": Voice(
-            key="voice_2_bright",
-            label="Voice II",
-            reference_id=_env("FISH_VOICE_2_ID"),
-            speed=1.05,
-            temperature=0.65,
-        ),
-        # Optional: chosen when the user answers "male" in onboarding.
-        "voice_male": Voice(
-            key="voice_male",
-            label="Voice (male)",
-            reference_id=_env("FISH_VOICE_MALE_ID"),
-            speed=1.0,
-            temperature=0.7,
-        ),
+        "operator": Voice(key="operator", label="Operator", speed=0.98),
+        DEFAULT_VOICE: Voice(key=DEFAULT_VOICE, label="One", speed=0.96),
     }
-
-
-# Onboarding Q2 answer -> voice key. "surprise" picks at random among configured ones.
-VOICE_FOR_GENDER = {"female": "voice_1_warm", "male": "voice_male"}
-
-
-@dataclass(frozen=True)
-class Settings:
-    hermes_api_url: str = field(default_factory=lambda: _env("HERMES_API_URL", "http://127.0.0.1:8642"))
-    hermes_api_key: str = field(default_factory=lambda: _env("HERMES_API_KEY"))
-    # Hermes model_routes aliases (hermes/profile/config.yaml).
-    hermes_voice_model: str = field(default_factory=lambda: _env("HERMES_VOICE_MODEL", "one-voice"))
-    hermes_work_model: str = field(default_factory=lambda: _env("HERMES_WORK_MODEL", "one-work"))
-    # Durable memory scope: one per person, stable across calls.
-    session_key: str = field(default_factory=lambda: _env("OSONE_SESSION_KEY", "agent:one:voice:primary"))
-    default_voice: str = field(default_factory=lambda: _env("OSONE_DEFAULT_VOICE", "voice_1_warm"))
-    # Jev (TypeSafe System One). live | off
-    jev_transport: str = field(default_factory=lambda: _env("JEV_TRANSPORT", "live"))
-    jev_model: str = field(default_factory=lambda: _env("JEV_MODEL", "jev-1.14.0"))
-    jev_budget_s: float = field(default_factory=lambda: float(_env("JEV_BUDGET_S", "0.6")))
-    typesafe_api_key: str = field(default_factory=lambda: _env("TYPESAFE_API_KEY"))
-
-    @property
-    def jev_enabled(self) -> bool:
-        return self.jev_transport == "live" and bool(self.typesafe_api_key)

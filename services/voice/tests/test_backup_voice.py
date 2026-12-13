@@ -192,21 +192,11 @@ class Ledger(Orch):
         return True
 
 
-def test_the_model_cannot_remove_an_entry_without_the_persons_yes():
+def test_the_model_cannot_remove_or_change_an_entry_at_all():
+    """2.0.0: removing and changing entries is done only by the person's spoken command ("Vergiss …",
+    "Ändere im Gedächtnis …"). The model has no lookup for it, and a made-up one does nothing."""
     a = OneAgent.__new__(OneAgent)
-    a._orch = orch = Ledger([{"id": "mem_1", "summary": "Mein Hund heißt Bello"}, {"id": "mem_2", "summary": "Ich mag Tee"}])
-    found = asyncio.run(a._lookup("forget_memory", {"entry": "Bello"}))
-    assert "Nothing has been removed yet" in found and "Soll ich den Eintrag „Mein Hund heißt Bello“" in found and orch.removed == []
-    # Something else said next: the question is gone, nothing is removed.
-    assert asyncio.run(a._forget_answer("Mach Musik an")) is None and orch.removed == []
-    assert asyncio.run(a._forget_answer("Ja")) is None and orch.removed == []
-    asyncio.run(a._lookup("forget_memory", {"entry": "Bello"}))
-    assert "stays in your memory" in asyncio.run(a._forget_answer("Nein")) and orch.removed == []
-    asyncio.run(a._lookup("forget_memory", {"entry": "Bello"}))
-    note = asyncio.run(a._forget_answer("Ja, mach das"))
-    assert "removed this entry" in note and orch.removed == ["mem_1"]
-    assert a._next_say == "Erledigt. Den Eintrag „Mein Hund heißt Bello“ habe ich aus meinem Gedächtnis entfernt."
-    # No entry, or several: nothing to ask about.
-    assert "no entry" in asyncio.run(a._lookup("forget_memory", {"entry": "Elefant"}))
-    orch.entries.append({"id": "mem_3", "summary": "Bello mag Tee"})
-    assert "Several entries" in asyncio.run(a._lookup("forget_memory", {"entry": "Tee"})) and a._forget_pending is None
+    a._orch = orch = Ledger([{"id": "mem_1", "summary": "Mein Hund heißt Bello"}])
+    for name, args in (("forget_memory", {"entry": "Bello"}), ("change_memory", {"old": "Bello", "new": "Rex"}), ("learn", {"lesson": "x"})):
+        assert asyncio.run(a._lookup(name, args)) == "Unknown lookup."
+    assert orch.removed == [] and orch.entries == [{"id": "mem_1", "summary": "Mein Hund heißt Bello"}]

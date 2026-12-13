@@ -767,31 +767,4 @@ input::placeholder { color: var(--on-coral-faint); }
 .osone-games-tile small { font-size: 13px; color: var(--ink-dim); }
 .osone-games-play { min-height: 44px; padding: 0 22px; border-radius: 999px; background: var(--coral); color: var(--paper); font: 500 15px var(--font-sans); display: inline-flex; align-items: center; }
 
-/* Muse von Meta (1.5.1): the card in Einstellungen → KI and the tab "Muse" (Meta's own page in a web view) */
-.osone-muse-settings { gap: 10px; padding: 14px 16px; border: 1px solid rgba(56, 40, 30, 0.18); border-radius: 14px; }
-.osone-muse-settings[data-on="true"] { border: 2px solid var(--ink); }
-.osone-settings-pane > .osone-muse-settings { border-top: 1px solid rgba(56, 40, 30, 0.18); padding-top: 14px; }
-.osone-settings-pane > .osone-muse-settings[data-on="true"] { border-top: 2px solid var(--ink); }
-.osone-muse-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-.osone-muse-head > div { flex: 1 1 220px; min-width: 0; }
-.osone-muse-head b { display: block; font: 500 18px var(--font-sans); }
-.osone-muse-head small { color: #5e4a3e; font-size: 13px; }
-.osone-muse-sign { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px; background: #f6ebdf; color: var(--ink); }
-.osone-muse-sign.big { width: 56px; height: 56px; }
-.osone-muse-switch { display: flex; align-items: center; gap: 8px; font-weight: 500; }
-.osone-settings .osone-muse-switch button { position: relative; width: 56px; height: 30px; min-height: 30px; padding: 0; border-radius: 999px; border: 2px solid var(--ink); background: var(--paper); cursor: pointer; }
-.osone-settings .osone-muse-switch button i { position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); transition: left 0.15s var(--ease-soft); }
-.osone-settings .osone-muse-switch button[aria-checked="true"] { background: var(--ink); }
-.osone-settings .osone-muse-switch button[aria-checked="true"] i { left: 28px; background: var(--paper); }
-.osone-muse-ask { display: grid; gap: 8px; padding: 14px 16px; border-radius: 12px; background: #f6ebdf; }
-.osone-muse-ask b { font: 500 17px var(--font-sans); }
-.osone-muse-ask ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13.5px; }
-.osone-muse-check { display: flex; gap: 10px; align-items: center; min-height: 32px; font-size: 13.5px; }
-.osone-muse-check input { width: 18px; height: 18px; accent-color: var(--ink); flex: none; }
 .osone-settings .osone-settings-hits button.primary { background: var(--coral-deep); color: var(--paper); border-color: transparent; }
-.osone-muse-signin { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 14px; border-radius: 12px; background: #f6ebdf; }
-.osone-muse-state { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
-.osone-muse-state::before { content: ""; width: 11px; height: 11px; flex: none; border-radius: 50%; border: 2px solid var(--ink); box-sizing: border-box; }
-.osone-muse-state[data-some="true"]::before { background: var(--ink); }
-.osone-muse-steps { display: grid; gap: 5px; padding: 12px 14px; border-radius: 12px; background: #f6ebdf; font-size: 13.5px; }
-.osone-muse { position: fixed; inset: 0; z-index: 6; padding: 52px 56px 104px; display: grid; grid-template-rows: auto 1fr; gap: 14px; background: var(--coral); }

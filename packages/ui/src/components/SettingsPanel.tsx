@@ -3,18 +3,10 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 /** What GET /osone/system/status returns (local services only). */
 export interface SystemStatus {
   assistant_name: string;
-  brain_provider: string;
   ollama: { url: string; reachable: boolean; version: string | null; kind: string };
   model: { name: string; installed: boolean; loaded: boolean };
-  speech: { url: string; enabled: boolean; reachable: boolean; voice: string; stt_model: string };
+  speech: { url: string; reachable: boolean; voice: string; stt_model: string };
   livekit: { url: string; reachable: boolean };
-  brain: { provider: "local" | "claude"; claude_model: string; has_key: boolean; key_hint: string };
-}
-
-export interface BrainPatch {
-  provider?: "local" | "claude";
-  claude_model?: string;
-  api_key?: string;
 }
 
 export type SettingsTab = "allgemein" | "ki" | "stimme" | "wetter" | "presse" | "lieferungen" | "gedaechtnis" | "konten" | "ubuntu";
@@ -22,7 +14,7 @@ export type SettingsTab = "allgemein" | "ki" | "stimme" | "wetter" | "presse" | 
 /** The tabs of Einstellungen, in their order: key, name, what is in it. */
 export const SETTINGS_TABS: [SettingsTab, string, string][] = [
   ["allgemein", "Allgemein", "Name, Zustand der Dienste, Version"],
-  ["ki", "KI", "Lokal oder Claude, Muse von Meta"],
+  ["ki", "KI", "Das Modell auf diesem Rechner"],
   ["stimme", "Stimme", "Sprachausgabe, Tempo, Hörprobe"],
   ["wetter", "Wetter", "Ort"],
   ["presse", "Presse", "10 Quellen, stündlich neu"],
@@ -51,8 +43,6 @@ export function SettingsPanel({
   assistantName,
   loadStatus,
   saveName,
-  saveBrain,
-  testBrain,
   onClose,
   tabs,
   startTab = "allgemein",
@@ -61,11 +51,8 @@ export function SettingsPanel({
   assistantName: string;
   loadStatus: () => Promise<SystemStatus | null>;
   saveName: (name: string) => Promise<boolean>;
-  saveBrain: (patch: BrainPatch) => Promise<boolean>;
-  testBrain: () => Promise<{ ok: boolean; message: string } | null>;
   onClose: () => void;
-  /** What the tabs beyond Allgemein and KI hold: voice, weather place, press sources, memory, accounts, Mein Ubuntu.
-   *  `ki` is shown below the choice of the brain: Muse von Meta (1.5.0). */
+  /** What the tabs beyond Allgemein and KI hold: voice, weather place, press sources, memory, accounts, Mein Ubuntu. */
   tabs?: Partial<Record<SettingsTab, ReactNode>>;
   startTab?: SettingsTab;
 }) {
@@ -74,10 +61,6 @@ export function SettingsPanel({
   const [failed, setFailed] = useState(false);
   const [name, setName] = useState(assistantName);
   const [saved, setSaved] = useState<"" | "ok" | "error">("");
-  const [apiKey, setApiKey] = useState("");
-  const [model, setModel] = useState("");
-  const [brainNote, setBrainNote] = useState("");
-  const [busy, setBusy] = useState(false);
 
   const refresh = useCallback(async () => {
     const next = await loadStatus();
@@ -91,46 +74,6 @@ export function SettingsPanel({
     return () => clearInterval(id);
   }, [refresh]);
 
-  const choose = async (provider: "local" | "claude") => {
-    setBusy(true);
-    const ok = await saveBrain({ provider });
-    setBrainNote(
-      !ok
-        ? "Die Auswahl konnte nicht gespeichert werden."
-        : provider === "local"
-          ? "One antwortet ab dem nächsten Satz lokal."
-          : status?.brain.has_key
-            ? "One antwortet ab dem nächsten Satz online mit Claude."
-            : "Online gewählt. Es fehlt noch der API-Schlüssel.",
-    );
-    await refresh();
-    setBusy(false);
-  };
-
-  const saveOnline = async () => {
-    setBusy(true);
-    const patch: BrainPatch = {};
-    if (apiKey.trim()) patch.api_key = apiKey.trim();
-    if (model.trim()) patch.claude_model = model.trim();
-    const ok = await saveBrain(patch);
-    setBrainNote(ok ? "Gespeichert." : "Konnte nicht gespeichert werden.");
-    if (ok) {
-      setApiKey("");
-      setModel("");
-    }
-    await refresh();
-    setBusy(false);
-  };
-
-  const runTest = async () => {
-    setBusy(true);
-    setBrainNote("Teste die Verbindung zu Anthropic …");
-    const res = await testBrain();
-    setBrainNote(res ? res.message : "Der Test konnte nicht gestartet werden.");
-    setBusy(false);
-  };
-
-  const local = status?.brain_provider === "local";
   return (
     <div className="osone-settings" role="dialog" aria-label="Einstellungen">
       <div className="osone-settings-head">
@@ -186,64 +129,34 @@ export function SettingsPanel({
       {tab === "ki" && status && (
         <div className="osone-settings-brain">
           <strong>Welche KI antwortet?</strong>
-          <label>
-            <input
-              type="radio"
-              name="osone-brain"
-              checked={status.brain.provider === "local"}
-              disabled={busy}
-              onChange={() => void choose("local")}
-            />
-            Lokal auf diesem Rechner ({status.model.name}). Nichts verlässt den Rechner.
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="osone-brain"
-              checked={status.brain.provider === "claude"}
-              disabled={busy}
-              onChange={() => void choose("claude")}
-            />
-            Online mit Claude. Jeder Satz und dein Gedächtnis gehen dafür an Anthropic.
-          </label>
-          <form
-            className="osone-settings-name"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void saveOnline();
-            }}
-          >
-            <label htmlFor="osone-claude-key">API-Schlüssel</label>
-            <input
-              id="osone-claude-key"
-              type="password"
-              autoComplete="off"
-              value={apiKey}
-              placeholder={status.brain.has_key ? `gespeichert ${status.brain.key_hint}` : "sk-ant-…"}
-              onChange={(e) => setApiKey(e.target.value)}
-              style={{ width: 210 }}
-            />
-            <label htmlFor="osone-claude-model">Modell</label>
-            <input
-              id="osone-claude-model"
-              value={model}
-              placeholder={status.brain.claude_model}
-              onChange={(e) => setModel(e.target.value)}
-              style={{ width: 150 }}
-            />
-            <button type="submit" disabled={busy || (!apiKey.trim() && !model.trim())}>
-              Speichern
-            </button>
-            <button type="button" disabled={busy || !status.brain.has_key} onClick={() => void runTest()}>
-              Verbindung testen
-            </button>
-          </form>
-          <div className="osone-settings-note">
-            Für die Online-KI brauchst du einen API-Schlüssel aus der Claude Console von Anthropic (ein eigenes Konto mit
-            Guthaben, getrennt von einem claude.ai-Abo). Der Schlüssel wird nur auf diesem Rechner gespeichert.
-            Spracherkennung und Stimme bleiben in beiden Fällen lokal.
+          <div>
+            Das Modell <b>{status.model.name}</b> auf diesem Rechner. Es ist die einzige KI in OSone: Kein Satz und kein
+            Eintrag aus deinem Gedächtnis geht an einen KI-Dienst im Internet.
           </div>
-          {brainNote && <div className="osone-settings-note">{brainNote}</div>}
+          <Row
+            label="KI-Modell"
+            ok={status.model.installed}
+            text={
+              !status.model.installed
+                ? `${status.model.name} · nicht installiert`
+                : status.model.loaded
+                  ? `${status.model.name} · geladen und bereit`
+                  : `${status.model.name} · installiert, wird beim nächsten Satz geladen`
+            }
+          />
+          <Row
+            label="Ollama"
+            ok={status.ollama.reachable}
+            text={
+              status.ollama.reachable
+                ? `läuft · Version ${status.ollama.version ?? "?"} · ${status.ollama.kind} · ${status.ollama.url}`
+                : `nicht erreichbar · ${status.ollama.url}`
+            }
+          />
+          <div className="osone-settings-note">
+            Ins Internet geht One nur, um etwas nachzuschlagen: Websuche, Wetter, Presse, Post. Spracherkennung und Stimme
+            laufen ebenfalls auf diesem Rechner.
+          </div>
         </div>
       )}
 
@@ -252,37 +165,31 @@ export function SettingsPanel({
         <>
           <Row
             label="Ollama"
-            ok={local ? status.ollama.reachable : null}
+            ok={status.ollama.reachable}
             text={
-              !local
-                ? "wird gerade nicht verwendet (Online-KI gewählt)"
-                : status.ollama.reachable
-                  ? `läuft · Version ${status.ollama.version ?? "?"} · ${status.ollama.kind} · ${status.ollama.url}`
-                  : `nicht erreichbar · ${status.ollama.url}`
+              status.ollama.reachable
+                ? `läuft · Version ${status.ollama.version ?? "?"} · ${status.ollama.kind} · ${status.ollama.url}`
+                : `nicht erreichbar · ${status.ollama.url}`
             }
           />
           <Row
             label="KI-Modell"
-            ok={local ? status.model.installed : status.brain.has_key}
+            ok={status.model.installed}
             text={
-              !local
-                ? `Claude online · ${status.brain.claude_model}${status.brain.has_key ? "" : " · API-Schlüssel fehlt"}`
-                : !status.model.installed
-                  ? `${status.model.name} · nicht installiert`
-                  : status.model.loaded
-                    ? `${status.model.name} · geladen und bereit`
-                    : `${status.model.name} · installiert, wird beim nächsten Satz geladen`
+              !status.model.installed
+                ? `${status.model.name} · nicht installiert`
+                : status.model.loaded
+                  ? `${status.model.name} · geladen und bereit`
+                  : `${status.model.name} · installiert, wird beim nächsten Satz geladen`
             }
           />
           <Row
             label="Sprache"
-            ok={status.speech.enabled ? status.speech.reachable : null}
+            ok={status.speech.reachable}
             text={
-              !status.speech.enabled
-                ? "Cloud-Sprachdienst eingestellt"
-                : status.speech.reachable
-                  ? `läuft · Stimme ${status.speech.voice || "?"} · Erkennung ${status.speech.stt_model || "?"}`
-                  : "Sprachdienst nicht erreichbar"
+              status.speech.reachable
+                ? `läuft · Stimme ${status.speech.voice || "?"} · Erkennung ${status.speech.stt_model || "?"}`
+                : "Sprachdienst nicht erreichbar"
             }
           />
           <Row
@@ -292,7 +199,6 @@ export function SettingsPanel({
           />
         </>
       )}
-      {tab === "ki" && tabs?.ki}
       {tab !== "allgemein" && tab !== "ki" && tabs?.[tab]}
       {tab === "allgemein" && (
       <>

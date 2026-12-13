@@ -90,12 +90,10 @@ const BROWSER_PARTITION = "persist:osone-browser";
 /** "Meine Lieferungen" (1.4.0): the person's own pages at Amazon and DHL, in a store of their own, apart from the
  *  browser tab. They sign in there themselves; OSone never sees or keeps a password and reads nothing from the pages. */
 const DELIVERY_PARTITION = "persist:osone-lieferungen";
-/** "Muse" (1.5.1): muse.ai, the own page of Meta's assistant, in a store of its own. The person signs in there
- *  themselves; OSone keeps no password and reads nothing from the page. The page gets the microphone only while
- *  the person has allowed it in Einstellungen → KI, and never the camera or anything else. */
-const MUSE_PARTITION = "persist:osone-muse";
-let museMicrophone = false;
-const GUEST_PARTITIONS = [BROWSER_PARTITION, DELIVERY_PARTITION, MUSE_PARTITION];
+/** Until 1.5.1 the tab "Dein Muse" kept what Meta's pages stored here. The tab is gone since 2.0.0, and what is
+ *  left in that store (a sign-in at Meta, cookies, cache) is removed at the next start. */
+const FORMER_MUSE_PARTITION = "persist:osone-muse";
+const GUEST_PARTITIONS = [BROWSER_PARTITION, DELIVERY_PARTITION];
 /** The sites whose stored sign-in "Abmelden" removes, by provider. Fixed here: the window cannot name others. */
 const DELIVERY_SITES: Record<string, string[]> = { amazon: ["amazon.de"], dhl: ["dhl.de", "deutschepost.de"] };
 const isWebAddress = (url: string): boolean => /^https?:\/\//i.test(url);
@@ -135,20 +133,13 @@ async function deliveriesForget(provider: string): Promise<Record<string, number
   return deliveriesStored();
 }
 
-/** How many cookies Meta's pages have left in OSone's store for Muse (0: nothing is stored, nobody is signed in). */
-async function museStored(): Promise<number> {
-  const store = session.fromPartition(MUSE_PARTITION);
-  await store.cookies.flushStore().catch(() => undefined);
-  return (await store.cookies.get({})).length;
-}
-
-/** "Abmelden": everything in the store for Muse goes (the sign-in may involve several of Meta's sites). */
-async function museForget(): Promise<number> {
-  const store = session.fromPartition(MUSE_PARTITION);
+/** 2.0.0: nothing of Muse stays on this computer. Returns how many cookies are left afterwards (0 when it worked). */
+async function forgetFormerMuse(): Promise<number> {
+  const store = session.fromPartition(FORMER_MUSE_PARTITION);
   await store.clearStorageData().catch(() => undefined);
   await store.clearCache().catch(() => undefined);
   await store.cookies.flushStore().catch(() => undefined);
-  return museStored();
+  return (await store.cookies.get({})).length;
 }
 
 function lockDownBrowserGuests(): void {
@@ -162,16 +153,6 @@ function lockDownBrowserGuests(): void {
   // some sign-in pages turn an unknown program away.
   const plain = `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${process.versions.chrome} Safari/537.36`;
   session.fromPartition(DELIVERY_PARTITION).setUserAgent(plain);
-  const museSession = session.fromPartition(MUSE_PARTITION);
-  museSession.setUserAgent(plain);
-  // The page of Muse may listen (sound only, never video) while the person allows it; everything else stays refused.
-  museSession.setPermissionRequestHandler((_wc, permission, callback, details) => {
-    const types = (details as { mediaTypes?: string[] }).mediaTypes ?? [];
-    callback(museMicrophone && permission === "media" && types.length > 0 && types.every((type) => type === "audio"));
-  });
-  museSession.setPermissionCheckHandler((_wc, permission, _origin, details) => {
-    return museMicrophone && permission === "media" && (details as { mediaType?: string }).mediaType === "audio";
-  });
   app.on("web-contents-created", (_event, contents) => {
     contents.on("will-attach-webview", (event, webPreferences, params) => {
       delete webPreferences.preload;
@@ -252,11 +233,8 @@ app.whenReady().then(async () => {
   ipcMain.handle("osone:cua:status", () => cuaHost.status());
   ipcMain.handle("osone:deliveries:stored", () => deliveriesStored());
   ipcMain.handle("osone:deliveries:forget", (_event, provider: unknown) => deliveriesForget(String(provider)));
-  ipcMain.handle("osone:muse:stored", () => museStored());
-  ipcMain.handle("osone:muse:forget", () => museForget());
-  ipcMain.handle("osone:muse:microphone", (_event, allowed: unknown) => {
-    museMicrophone = allowed === true;
-    return museMicrophone;
+  void forgetFormerMuse().then((left) => {
+    if (left) console.warn(`[osone] ${left} cookies of the former Muse tab could not be removed`);
   });
 
   if (setupNeeded()) {

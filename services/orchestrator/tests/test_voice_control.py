@@ -33,8 +33,6 @@ def app_module(tmp_path, monkeypatch):
     monkeypatch.setenv("LIVEKIT_URL", "wss://example.livekit.cloud")
     monkeypatch.setenv("LIVEKIT_API_KEY", "devkey")
     monkeypatch.setenv("LIVEKIT_API_SECRET", "devsecret-devsecret-devsecret-devsecret")
-    monkeypatch.setenv("JEV_TRANSPORT", "mock")
-    monkeypatch.setenv("HERMES_API_URL", "")
     monkeypatch.setenv("OSONE_REGULAR_CHECKS", "0")
     monkeypatch.setenv("OSONE_OFFICE_AUTOSTART", "0")
     import osone_orchestrator.app as app_module

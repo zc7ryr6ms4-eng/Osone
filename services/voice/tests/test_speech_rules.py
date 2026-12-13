@@ -96,8 +96,6 @@ class Orch:
     async def assistant_name(self):
         return "One"
 
-    async def brain_settings(self):
-        return None
 
 
 class Engine:
@@ -185,17 +183,12 @@ def test_one_learns_how_to_speak_and_act():
 def test_rule_1_one_speaks_only_when_the_whole_answer_is_there():
     a, orch, _ = agent()
     a._next_note, a._user_name = None, ""
-    a._next_outside = True  # the note for this answer held text from outside (mail, news, a helper)
+    a._next_outside = True  # the note for this answer held text from outside (mail, news)
     a._memory_text = a._name_text = a._lessons_text = ""
     gave: list[str] = []
     flags: list[bool] = []
 
     class Brain:
-        settings = type("S", (), {"is_local": True})()
-
-        def configure(self, **kw):
-            pass
-
         def finish(self, answer):
             return answer.strip()
 
@@ -218,7 +211,7 @@ def test_rule_1_one_speaks_only_when_the_whole_answer_is_there():
     assert out == [("Es sind sieben Grad in Köln.", 3)]  # one piece, only after all three parts had arrived
     assert flags == [True] and a._next_outside is False  # the brain is told once; the next answer starts clean
     said = [c[2]["text"] for c in orch.calls if c[1] == "activity"]
-    assert said[0].startswith("One denkt nach") and said[-1] == "One spricht"
+    assert said[0] == "One denkt nach" and said[-1] == "One spricht"
 
     # 0.9.7, speech output off: still one piece after the whole answer, but as she wrote it, for reading.
     a._aloud = False
@@ -236,11 +229,6 @@ def test_a_sentence_of_the_program_is_said_word_for_word_without_the_model():
     a._next_say = "Soll ich den Stand von gestern zurückholen? Sag Ja, dann mache ich es."
 
     class Brain:
-        settings = type("S", (), {"is_local": False})()
-
-        def configure(self, **kw):
-            pass
-
         def finish(self, answer):
             return answer.strip()
 
@@ -256,7 +244,6 @@ def test_a_sentence_of_the_program_is_said_word_for_word_without_the_model():
 
     assert run(collect()) == ["Soll ich den Stand von gestern zurückholen? Sag Ja, dann mache ich es."]
     assert a._next_say is None and a._next_note is None
-    assert not [c for c in orch.calls if c[1] == "online"]  # nothing goes online for it
 
 
 def test_rule_2_one_reads_slowly_unless_told_otherwise(tmp_path, monkeypatch):
@@ -282,19 +269,20 @@ def test_rule_3_one_waits_for_the_end_of_the_sentence(monkeypatch):
     assert LS.listen_pause() == 0.4
 
 
-def test_the_rules_and_the_program_are_part_of_what_every_model_is_told():
-    from osone_voice.brain import PROGRAM_GUIDE, VOICE_RULES, claude_tools, local_tools
+def test_the_rules_and_the_program_are_part_of_what_the_model_is_told():
+    from osone_voice.brain import PROGRAM_GUIDE, VOICE_RULES, local_tools
 
     for needle in ("whole answer is finished", "read aloud slowly", "only after they have finished speaking"):
         assert needle in VOICE_RULES
     for tab in ("Dein Tag", "Dein Wetter", "Gedächtnis", "Deine Photos", "Office", "Post"):
         assert tab in PROGRAM_GUIDE
     assert "by talking to you" in PROGRAM_GUIDE
-    names = [t["name"] for t in claude_tools()]
-    assert names == ["web_search", "read_page", "weather", "read_tab", "open_tab", "start_program", "remember", "change_memory", "learn", "forget_memory"]
     # A small local model gets few tools, and never one that alters or removes stored entries.
     assert [t["function"]["name"] for t in local_tools()] == ["web_search", "read_page", "weather", "read_tab", "remember"]
-    assert claude_tools()[7]["input_schema"]["required"] == ["old", "new"]
+    # What the model has no tool for is carried out by the program on a spoken command; the rules say so.
+    for name in ("open_tab", "start_program", "change_memory", "forget_memory", " learn"):
+        assert name not in VOICE_RULES
+    assert "helpers" not in VOICE_RULES and "background-update" not in VOICE_RULES
 
 
 def test_detection_keeps_the_older_commands():

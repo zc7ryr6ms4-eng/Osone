@@ -1,5 +1,5 @@
-"""OSone Orchestrator — canonical state bus, Jev UI director, approvals/undo, memory ledger,
-Composio connector policy & triggers, Orgo VNC proxy, and Cua Driver outbound tunnel relay.
+"""OSone Orchestrator — canonical state bus, UI director, approvals/undo, memory ledger, the apps on this
+computer (mail, calendar, press, weather, office, photos), and the connector, VNC and Cua parts of the original project.
 
     uv run uvicorn osone_orchestrator.app:app --port 8787
 """
@@ -16,8 +16,6 @@ import os
 import re
 import secrets
 import time
-import urllib.error
-import urllib.request
 import uuid
 from datetime import datetime, timedelta
 from collections.abc import AsyncIterator
@@ -33,12 +31,11 @@ from fastapi.responses import FileResponse, HTMLResponse, Response
 from livekit import api
 from pydantic import BaseModel, Field
 
-from .brain_settings import BrainSettingsStore, public_view, check_claude
 from .bus import StateHub
 from .cards import CanvasPayload, validate_cards
 from .composio_client import ComposioClient
-from . import backup, local_apps, muse, office, press, voice_quality, weather, web
-from .director import MEMORY_THRESHOLD, JevDirector
+from . import backup, local_apps, office, press, voice_quality, weather, web
+from .director import MEMORY_THRESHOLD, Director
 from .pills import match_pill
 from .store import CONNECTOR_POLICIES, DEFAULT_PROFILE, MEMORY_CATEGORIES, OsoneStore
 from .system_status import collect_status
@@ -53,13 +50,9 @@ AGENT_NAME = os.environ.get("OSONE_AGENT_NAME", "osone-one")
 CLIENT_TOKEN = os.environ.get("OSONE_CLIENT_TOKEN", "")
 DEV_NO_AUTH = os.environ.get("OSONE_DEV_NO_AUTH", "0") == "1"
 ENABLE_DEV_RESET = os.environ.get("OSONE_ENABLE_DEV_RESET", "1") == "1"
-HERMES_API_URL = os.environ.get("HERMES_API_URL", "http://127.0.0.1:8642").rstrip("/")
-HERMES_API_KEY = os.environ.get("HERMES_API_KEY", "")
 VNC_UPSTREAM_WS = os.environ.get("OSONE_VNC_UPSTREAM_WS", "ws://127.0.0.1:6080/websockify")
 
 store = OsoneStore(STATE_DIR)
-brain_store = BrainSettingsStore(STATE_DIR)
-muse_store = muse.MuseStore(STATE_DIR)
 mail_store = local_apps.MailStore(STATE_DIR)
 program_store = local_apps.ProgramStore(STATE_DIR)
 voice_store = voice_quality.VoiceStore(STATE_DIR)
@@ -69,7 +62,7 @@ photo_store = local_apps.PhotoStore(STATE_DIR)
 THUMB_DIR = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "osone" / "thumbs"
 _thumb_slots = asyncio.Semaphore(3)
 hub = StateHub(store)
-director = JevDirector()
+director = Director()
 composio = ComposioClient()
 _connect_watchers: dict[str, asyncio.Task[None]] = {}
 
@@ -109,41 +102,24 @@ def write_profile(profile: dict[str, Any]) -> dict[str, Any]:
     return store.write_profile(profile)
 
 
-async def _forward_hermes_approval(run_id: str, request_id: str, generation: Any, choice: str) -> None:
-    if not (HERMES_API_URL and run_id and request_id):
-        return
-    try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            await client.post(
-                f"{HERMES_API_URL}/v1/runs/{run_id}/approval",
-                headers={"Authorization": f"Bearer {HERMES_API_KEY}"},
-                json={"request_id": request_id, "execution_generation": generation, "choice": choice},
-            )
-    except Exception as exc:  # noqa: BLE001
-        log.warning("could not forward approval to Hermes: %s", exc)
+def forget_other_models(state_dir: Path) -> list[str]:
+    """Since 2.0.0 One thinks only with the language model on this computer. What earlier versions stored for
+    other models is removed for good: brain.json held the API key of the online model, muse.json the switch
+    of the Muse tab. Returns the names of the files that were removed."""
+    gone = []
+    for name in ("brain.json", "muse.json"):
+        try:
+            (state_dir / name).unlink()
+            gone.append(name)
+        except FileNotFoundError:
+            pass
+        except OSError as exc:
+            log.warning("could not remove %s: %s", name, exc)
+    return gone
 
 
-async def _trigger_hermes_forget(deleted_rows: list[dict[str, Any]]) -> None:
-    """Best-effort cascade into Hermes MEMORY.md / USER.md when the user confirms 'Yes, forget it'."""
-    if not (HERMES_API_URL and deleted_rows):
-        return
-    summaries = "; ".join(r["summary"] for r in deleted_rows[:6])
-    try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            await client.post(
-                f"{HERMES_API_URL}/v1/runs",
-                headers={"Authorization": f"Bearer {HERMES_API_KEY}"},
-                json={
-                    "input": (
-                        "The user explicitly asked you to permanently forget these memories from MEMORY.md and USER.md: "
-                        f"{summaries}. Purge matching entries completely and do not reply with prose."
-                    ),
-                    "model": os.environ.get("HERMES_WORK_MODEL", "one-work"),
-                    "session_id": f"osone-forget-{uuid.uuid4().hex[:8]}",
-                },
-            )
-    except Exception as exc:  # noqa: BLE001
-        log.debug("hermes forget cascade skipped: %s", exc)
+if _removed := forget_other_models(STATE_DIR):
+    log.info("removed settings of other models from earlier versions: %s", ", ".join(_removed))
 
 
 # ------------------------------------------------------------------ health & profile
@@ -154,7 +130,6 @@ def health() -> dict[str, Any]:
     return {
         "ok": True,
         "livekit": bool(os.environ.get("LIVEKIT_URL")),
-        "jev": director.live_enabled,
         "composio": bool(os.environ.get("COMPOSIO_API_KEY")),
         "orgo": bool(os.environ.get("ORGO_API_KEY") and os.environ.get("ORGO_COMPUTER_ID")),
         "cua_connected": hub.cua_ws is not None,
@@ -178,36 +153,7 @@ async def system_status() -> dict[str, Any]:
     """For the Einstellungen panel: Ollama, the language model, speech and audio, plus the assistant's name."""
     status = await collect_status()
     status["assistant_name"] = str(read_profile().get("assistant_name") or "One")
-    status["brain_provider"] = brain_store.read()["provider"]
-    status["brain"] = public_view(brain_store.read())
     return status
-
-
-class BrainPatch(BaseModel):
-    provider: str | None = None
-    claude_model: str | None = None
-    api_key: str | None = None
-
-
-@app.get("/osone/brain", dependencies=authed)
-def get_brain(secret: bool = False) -> dict[str, Any]:
-    """Local or online brain. `secret=1` adds the API key; only the voice worker on this computer asks for it."""
-    settings = brain_store.read()
-    return {**public_view(settings), "api_key": settings["api_key"]} if secret else public_view(settings)
-
-
-@app.patch("/osone/brain", dependencies=authed)
-def patch_brain(req: BrainPatch) -> dict[str, Any]:
-    try:
-        return public_view(brain_store.write(provider=req.provider, claude_model=req.claude_model, api_key=req.api_key))
-    except ValueError as exc:
-        raise HTTPException(400, str(exc)) from exc
-
-
-@app.post("/osone/brain/test", dependencies=authed)
-async def test_brain() -> dict[str, Any]:
-    async with going_online():
-        return await check_claude(brain_store.read())
 
 
 @app.post("/osone/dev/reset-onboarding", dependencies=authed)
@@ -451,7 +397,7 @@ class OnlineReport(BaseModel):
 
 @app.post("/osone/local/online", dependencies=authed)
 async def local_online(req: OnlineReport) -> dict[str, Any]:
-    """The voice worker reports when the online brain (Claude) is being asked."""
+    """A part of OSone reports that it is on the internet, or no longer; the window then shows "Internet"."""
     _online["count"] = max(0, _online["count"] + (1 if req.active else -1))
     await hub.broadcast({"type": "online", "active": _online["count"] > 0})
     return {"ok": True}
@@ -820,29 +766,6 @@ def local_lesson_remove(lesson_id: str) -> dict[str, Any]:
     return {"ok": lesson_store.remove(lesson_id), "items": lesson_store.list()}
 
 
-# ------------------------------------------------------------------ Muse von Meta (since 1.5.1: the page muse.ai)
-# Off until the person switches it on. The tab shows Meta's own page in a web view; see muse.py.
-
-
-class MuseSwitch(BaseModel):
-    enabled: bool | None = None
-    show_tab: bool | None = None
-    mic: bool | None = None
-
-
-@app.get("/osone/local/muse", dependencies=authed)
-def local_muse() -> dict[str, Any]:
-    return muse_store.read()
-
-
-@app.put("/osone/local/muse", dependencies=authed)
-async def local_muse_switch(req: MuseSwitch) -> dict[str, Any]:
-    """The switch "Muse einschalten", "Reiter in der Leiste zeigen" and the microphone for the page."""
-    state = muse_store.patch(enabled=req.enabled, show_tab=req.show_tab, mic=req.mic)
-    await hub.broadcast({"type": "muse", "enabled": state["enabled"], "show_tab": state["show_tab"], "mic": state["mic"]})
-    return {"ok": True, **state}
-
-
 # Every tab of the window, by the names One may use for it. Value: ("surface", id) or ("extra", id).
 TABS: dict[str, tuple[str, str]] = {
     "reden": ("surface", "conversation"),
@@ -858,8 +781,6 @@ TABS: dict[str, tuple[str, str]] = {
     "lieferungen": ("extra", "deliveries"),
     "lieferungen-dhl": ("extra", "deliveries-dhl"),
     "spiele": ("extra", "games"),
-    # Muse von Meta (1.5.1: the page muse.ai in a web view): only there while it is switched on in Einstellungen → KI.
-    "muse": ("extra", "muse"),
     "messages": ("program", "whatsie"),
     "musik": ("music", "spotify"),
     "gedaechtnis": ("surface", "memory"),
@@ -870,7 +791,7 @@ TABS: dict[str, tuple[str, str]] = {
 }
 TAB_LABELS = {
     "reden": "Reden", "start": "Start", "tag": "Dein Tag", "wetter": "Dein Wetter", "schwarm": "Schwarm",
-    "karten": "Deine Karten", "post": "Post", "presse": "Meine Presse-Nachrichten", "lieferungen": "Meine Lieferungen", "lieferungen-dhl": "Meine Lieferungen (DHL)", "spiele": "Deine Spiele", "muse": "Dein Muse", "messages": "Deine Messages", "musik": "Meine Musik", "gedaechtnis": "Gedächtnis", "photos": "Deine Photos", "apps": "Apps",
+    "karten": "Deine Karten", "post": "Post", "presse": "Meine Presse-Nachrichten", "lieferungen": "Meine Lieferungen", "lieferungen-dhl": "Meine Lieferungen (DHL)", "spiele": "Deine Spiele", "messages": "Deine Messages", "musik": "Meine Musik", "gedaechtnis": "Gedächtnis", "photos": "Deine Photos", "apps": "Apps",
     "office": "Office", "browser": "Browser",
 }  # fmt: skip
 _TAB_ALIASES = {
@@ -887,18 +808,15 @@ _TAB_ALIASES = {
     "meine pakete": "lieferungen", "bestellungen": "lieferungen", "meine bestellungen": "lieferungen", "amazon": "lieferungen",
     "dhl": "lieferungen-dhl", "meine sendungen": "lieferungen-dhl", "sendungen": "lieferungen-dhl",
     "deine spiele": "spiele", "meine spiele": "spiele", "spiel": "spiele", "games": "spiele",
-    "dein muse": "muse", "deine muse": "muse", "mein muse": "muse", "meine muse": "muse", "meta muse": "muse", "muse von meta": "muse",
 }  # fmt: skip
 
 
-MUSE_OFF = "Muse ist aus. Einschalten: Einstellungen, KI, Muse einschalten."
 MESSAGES_MISSING = "Whatsie ist auf diesem Rechner nicht installiert. Einrichten im Terminal: sudo snap install whatsie"
 
 
 def _tab_names() -> list[str]:
-    """The tabs One may name to the person. Muse is left out while it is switched off."""
-    muse_on = muse_store.read()["enabled"]
-    return [label for key, label in TAB_LABELS.items() if key != "muse" or muse_on]
+    """The tabs One may name to the person."""
+    return list(TAB_LABELS.values())
 
 
 def tab_key(name: str) -> str | None:
@@ -918,8 +836,6 @@ async def local_tab_open(req: TabRequest) -> dict[str, Any]:
     if key is None:
         return {"ok": False, "message": f"Den Reiter „{req.tab[:40]}“ gibt es nicht.", "tabs": _tab_names()}
     kind, target = TABS[key]
-    if key == "muse" and not muse_store.read()["enabled"]:
-        return {"ok": False, "tab": key, "label": TAB_LABELS[key], "message": MUSE_OFF}
     if kind == "program":
         # "Deine Messages" is a program of its own (Whatsie); the window stays where it is.
         progs = await asyncio.to_thread(program_store.scan)
@@ -1029,14 +945,6 @@ async def tab_text(key: str) -> str:
         return (
             "Meine Lieferungen shows the person's own pages at Amazon (Meine Bestellungen) and DHL (Meine Sendungen). "
             "You cannot read these pages: OSone only displays them. Say so and offer to open the tab."
-        )
-    if key == "muse":
-        if not muse_store.read()["enabled"]:
-            return "Muse (Meta's assistant) is switched off in OSone. It is switched on in Einstellungen, KI. Say so."
-        return (
-            "The tab Dein Muse shows muse.ai, the own page of Muse, Meta's assistant: a different assistant that runs at "
-            "Meta, not you. You cannot read that page, pass questions on to Muse or hear its answers: OSone only "
-            "displays the page. Say so and offer to open the tab."
         )
     if key == "spiele":
         return "Deine Spiele holds one tile: Pac-Man online (pacmanonline.org), which opens in the browser of OSone."
@@ -1159,42 +1067,6 @@ class TokenRequest(BaseModel):
     name: str | None = None
 
 
-def _fish_session(profile: dict[str, Any]) -> dict[str, Any]:
-    agent_id, key = os.environ.get("FISH_AGENT_ID", ""), os.environ.get("FISH_API_KEY", "")
-    if not (agent_id and key):
-        raise HTTPException(503, "live3 needs FISH_AGENT_ID and FISH_API_KEY (run scripts/fish_live3_agent.py)")
-    body = {
-        "agent_id": agent_id,
-        "llm_extra_body": {
-            "first_meeting": bool(profile.get("first_meeting_pending")),
-            "name": profile.get("name", ""),
-        },
-    }
-    req = urllib.request.Request(
-        "https://api.fish.audio/v1/agent/sessions",
-        data=json.dumps(body).encode(),
-        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            session = json.load(resp)
-    except urllib.error.HTTPError as exc:
-        raise HTTPException(502, f"Fish session failed: {exc.code} {exc.read().decode()[:300]}") from exc
-    if session.get("transport") != "livekit":
-        raise HTTPException(502, f"unsupported Fish transport: {session.get('transport')}")
-    if profile.get("first_meeting_pending"):
-        write_profile({**profile, "first_meeting_pending": False})
-    return {
-        "engine": "live3",
-        "url": session["livekit_url"],
-        "token": session["token"],
-        "room": session["session_id"],
-        "session_id": session["session_id"],
-        "brain_url": os.environ.get("BRAIN_PUBLIC_URL", "").rstrip("/"),
-    }
-
-
 @app.post("/osone/token", dependencies=authed)
 def token(req: TokenRequest) -> dict[str, Any]:
     url, key, secret = (os.environ.get(k, "") for k in ("LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET"))
@@ -1202,9 +1074,6 @@ def token(req: TokenRequest) -> dict[str, Any]:
         raise HTTPException(503, "LiveKit is not configured (LIVEKIT_URL / LIVEKIT_API_KEY / LIVEKIT_API_SECRET)")
     if req.name and req.name.strip():
         store.patch_profile({"name": req.name.strip()})
-    profile = read_profile()
-    if os.environ.get("OSONE_VOICE_ENGINE", "drama3") == "live3" and profile.get("onboarded"):
-        return _fish_session(profile)
     room = f"osone-{uuid.uuid4().hex[:8]}"
     jwt = (
         api.AccessToken(key, secret)
@@ -1214,7 +1083,7 @@ def token(req: TokenRequest) -> dict[str, Any]:
         .with_room_config(api.RoomConfiguration(agents=[api.RoomAgentDispatch(agent_name=AGENT_NAME)]))
         .to_jwt()
     )
-    return {"engine": "drama3", "url": url, "token": jwt, "room": room}
+    return {"url": url, "token": jwt, "room": room}
 
 
 # ------------------------------------------------------------------ Realtime State Bus (WS + HTTP)
@@ -1354,7 +1223,7 @@ async def _start_connector_flow(slug: str) -> dict[str, Any]:
                     "eyebrow": "Composio · OAuth Connect Link",
                     "title": f"Ich öffne die Anmeldung für {label} in deinem Browser",
                     "body": (
-                        "Once you approve access, I'll immediately scan your inbox with Jev and lay out your numbered "
+                        "Once you approve access, I'll immediately scan your inbox and lay out your numbered "
                         "Spatial Inbox cards right here."
                         if slug_norm == "gmail"
                         else f"Once you approve {label}, One can use it under your Connectors policy."
@@ -1542,7 +1411,7 @@ async def handle_action(req: ActionRequest) -> dict[str, Any]:
     return await _dispatch_matched(hit.target, hit.action, {**hit.payload, **req.payload}, hit.phrase)
 
 
-# ------------------------------------------------------------------ Jev UI Director & Run Sync
+# ------------------------------------------------------------------ UI Director & Run Sync
 
 
 class DirectorTickRequest(BaseModel):
@@ -1612,7 +1481,7 @@ async def present_canvas(req: PresentCanvasRequest) -> dict[str, Any]:
 
 
 class CreateApprovalRequest(BaseModel):
-    source: str = "hermes"
+    source: str = "cua"
     title: str
     summaryLines: list[str] = Field(default_factory=list)
     stakes: str = "shared"
@@ -1662,12 +1531,8 @@ async def respond_approval(action_id: str, req: ApprovalRespondRequest) -> dict[
         raise HTTPException(404, "pending action not found")
 
     reply = "Okay."
-    if pa.source == "hermes" and pa.runId and pa.requestId:
-        await _forward_hermes_approval(pa.runId, pa.requestId, pa.executionGeneration, req.choice)
-        reply = "Ich mache weiter." if req.choice != "deny" else "Okay, ich habe es gestoppt."
-    elif pa.source == "memory" and req.choice == "forget":
+    if pa.source == "memory" and req.choice == "forget":
         deleted = store.forget_memory(memory_id=pa.meta.get("memory_id"), query=pa.meta.get("query"))
-        asyncio.ensure_future(_trigger_hermes_forget(deleted))
         await hub.broadcast()
         reply = "Es ist weg, wirklich weg." if deleted else "Dazu habe ich nichts gefunden."
     elif pa.source == "inbox" and req.choice == "confirm_trash":
@@ -1821,7 +1686,6 @@ async def forget_memory(req: ForgetRequest) -> dict[str, Any]:
         return {"ok": True, "requires_confirmation": True, "pending_action": pa.to_dict()}
 
     deleted = store.forget_memory(memory_id=req.memory_id, query=req.query)
-    asyncio.ensure_future(_trigger_hermes_forget(deleted))
     await hub.broadcast()
     return {"ok": True, "deleted": deleted}
 
@@ -1860,7 +1724,7 @@ async def connect_connector(slug: str) -> dict[str, Any]:
 
 @app.post("/osone/webhooks/composio")
 async def composio_webhook(request: Request) -> dict[str, Any]:
-    """Composio trigger webhook → Jev attention triage. Fails closed if COMPOSIO_WEBHOOK_SECRET is unset."""
+    """Composio trigger webhook → attention triage. Fails closed if COMPOSIO_WEBHOOK_SECRET is unset."""
     raw = await request.body()
     secret = os.environ.get("COMPOSIO_WEBHOOK_SECRET", "").strip()
     allow_unsigned = os.environ.get("OSONE_ALLOW_UNSIGNED_WEBHOOKS", "0") == "1"
@@ -2131,7 +1995,7 @@ class CuaCallRequest(BaseModel):
 
 @app.post("/osone/your-computer/call", dependencies=authed)
 async def your_computer_call(req: CuaCallRequest) -> dict[str, Any]:
-    """Called by Hermes's `user_computer` MCP bridge; gates mutations behind `computer` PendingAction."""
+    """A call to the Cua driver on the user's computer; mutations are gated behind a `computer` PendingAction."""
     if hub.cua_ws is None:
         raise HTTPException(503, "User computer Cua Driver tunnel is not connected.")
     if req.requireApproval:

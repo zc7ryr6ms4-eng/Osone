@@ -5,7 +5,7 @@ import { SayChips } from "../components/SayChips";
 import type { MemoryCategory, MemoryItem, VoiceSettings } from "../types";
 
 /**
- * Paper 14 — Voice: two-voice presets (Warm / Bright / Grounded Drama 3) + spoken warmth & pace tweaks.
+ * Paper 14 — Voice: two-voice presets (warm, bright, grounded) + spoken warmth & pace tweaks.
  */
 export function VoiceSurface({
   voice,
@@ -19,9 +19,9 @@ export function VoiceSurface({
   onBack: () => void;
 }) {
   const presets = [
-    { key: "voice_1_warm", name: "Stimme I", desc: "Warm · ruhig · Fish Drama 3", speed: 0.96, temperature: 0.72 },
-    { key: "voice_2_bright", name: "Stimme II", desc: "Hell · lebhaft · Fish Drama 3", speed: 1.05, temperature: 0.65 },
-    { key: "voice_male", name: "Stimme III", desc: "Geerdet · gelassen · Fish Drama 3", speed: 0.97, temperature: 0.68 },
+    { key: "voice_1_warm", name: "Stimme I", desc: "Warm · ruhig", speed: 0.96, temperature: 0.72 },
+    { key: "voice_2_bright", name: "Stimme II", desc: "Hell · lebhaft", speed: 1.05, temperature: 0.65 },
+    { key: "voice_male", name: "Stimme III", desc: "Geerdet · gelassen", speed: 0.97, temperature: 0.68 },
   ];
 
   return (

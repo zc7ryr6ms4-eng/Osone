@@ -1,15 +1,13 @@
 """First-run onboarding: a deterministic Operator agent, then the handoff to One.
 
-The Operator never calls an LLM. Every line comes from ``onboarding_script.yaml``;
-decisions (was that hesitant? which voice? has the answer turned personal?) are Jev
-questions with simple heuristic fallbacks, so onboarding works with Jev off.
+The Operator never calls a language model. Every line comes from ``onboarding_script.yaml``;
+decisions (was that hesitant? which voice?) are simple rules on the words that were said.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
-import random
 import re
 import time
 from collections.abc import AsyncIterable, Awaitable, Callable
@@ -19,12 +17,10 @@ from typing import Any
 
 import yaml
 from livekit.agents import Agent, ModelSettings, StopResponse, llm
-from typesafe_sdk import Choice, Noul, NoulCriteria
 
 from .bus import Bus, Phase
-from .config import VOICE_FOR_GENDER, Voice
+from .config import DEFAULT_VOICE, Voice
 from .cues import strip_cues_stream
-from .jev import Jev
 from .router import exact_chip
 
 log = logging.getLogger("osone.onboarding")
@@ -44,47 +40,14 @@ def load_script() -> dict[str, Any]:
 # --------------------------------------------------------------------------- judges
 
 
-async def judge_hesitant(jev: Jev, answer: str) -> bool:
-    resp = await jev.ask(
-        {"question": "social or private person", "answer": answer},
-        {
-            "hesitant": Noul(
-                instructions="Does the speaker of `answer` sound hesitant or unsure?",
-                criteria=NoulCriteria(
-                    true="Fillers (um, uh, I guess, I don't know), trailing off, hedging, contradicting themselves",
-                    false="A direct answer, even a short one",
-                ),
-            )
-        },
-    )
-    if resp is not None:
-        return resp.answers["hesitant"].noul >= 0.7
+def judge_hesitant(answer: str) -> bool:
     return len(FILLERS.findall(answer)) >= 2
 
 
-async def judge_voice(jev: Jev, answer: str, chips: list[str]) -> str | None:
+def judge_voice(answer: str, chips: list[str]) -> str | None:
     """female | male | surprise | None (unclear)."""
     if hit := exact_chip(answer, chips):
         return {"female": "female", "male": "male", "weiblich": "female", "männlich": "male"}.get(hit.lower(), "surprise")
-    resp = await jev.ask(
-        {"answer": answer},
-        {
-            "clear": Noul(instructions="Does `answer` pick a voice, or leave the choice to the system?"),
-            "voice": Choice(
-                instructions="Which voice does `answer` ask for?",
-                criteria={
-                    "female": "A female or woman's voice",
-                    "male": "A male or man's voice",
-                    "surprise": "No preference, either, you choose, surprise me",
-                },
-            ),
-        },
-    )
-    if resp is not None:
-        if resp.answers["clear"].noul < 0.5:
-            return None
-        v = resp.answers["voice"]
-        return v.choice if v.probabilities.get(v.choice, 0) >= 0.6 else None
     said = answer.lower()
     if re.search(r"\b(female|woman|girl|she|weiblich|frau|frauenstimme)\b", said):
         return "female"
@@ -93,24 +56,6 @@ async def judge_voice(jev: Jev, answer: str, chips: list[str]) -> str | None:
     if re.search(r"\b(either|surprise|whatever|you (pick|choose)|don'?t care|egal|überrasch\w*|such du aus|entscheide du)\b", said):
         return "surprise"
     return None
-
-
-async def judge_turned_personal(jev: Jev, answer_so_far: str) -> bool:
-    resp = await jev.ask(
-        {"question": "tell me about you and your mom", "answer_so_far": answer_so_far},
-        {
-            "personal": Noul(
-                instructions="Has `answer_so_far` moved past a quick polite deflection into something real "
-                "and personal about their mother?",
-                criteria=NoulCriteria(
-                    true="A specific memory, feeling, conflict, or detail about the relationship",
-                    false="Still a short generic opener like 'it's fine', 'good I guess', 'normal'",
-                ),
-            )
-        },
-        budget_s=0.5,
-    )
-    return resp is not None and resp.answers["personal"].noul >= 0.7
 
 
 # --------------------------------------------------------------------------- operator
@@ -145,7 +90,6 @@ class OperatorAgent(Agent):
     def __init__(
         self,
         *,
-        jev: Jev,
         bus: Bus,
         tts: Any,
         voices: dict[str, Voice],
@@ -153,7 +97,6 @@ class OperatorAgent(Agent):
         on_complete: Callable[[Dossier], Awaitable[None]],
     ) -> None:
         super().__init__(instructions="You are the OSone installer. You never improvise.", tts=tts)
-        self._jev = jev
         self._bus = bus
         self._voices = voices
         self._script = load_script()
@@ -162,7 +105,6 @@ class OperatorAgent(Agent):
         self._q2_retries = 0
         self._q3_started: float | None = None
         self._q3_text = ""
-        self._q3_checking = False
         self._finished = False
 
     def _line(self, key: str) -> str:
@@ -191,7 +133,7 @@ class OperatorAgent(Agent):
 
         if phase is Phase.OPERATOR_Q1:
             self.dossier.social = text
-            if await judge_hesitant(self._jev, text):
+            if judge_hesitant(text):
                 self.dossier.hesitant = True
                 await self._bus.set_phase(Phase.OPERATOR_Q1_HESITANCE)
                 await self._say("q1_hesitance", interruptible=True)
@@ -220,20 +162,15 @@ class OperatorAgent(Agent):
         await self._say("q2_voice", interruptible=True)
 
     async def _resolve_q2(self, text: str) -> None:
-        choice = await judge_voice(self._jev, text, self._bus.chips)
+        choice = judge_voice(text, self._bus.chips)
         if choice is None and self._q2_retries == 0:
             self._q2_retries += 1
             await self._say("q2_retry", interruptible=True)
             return
         choice = choice or "female"
-        configured = [k for k, v in self._voices.items() if k != "operator" and v.reference_id]
-        if choice == "surprise":
-            key = random.choice(configured) if configured else VOICE_FOR_GENDER["female"]
-        else:
-            key = VOICE_FOR_GENDER[choice]
-            if not self._voices[key].reference_id:
-                log.warning("voice %s not configured; falling back to Voice I", key)
-                key = VOICE_FOR_GENDER["female"]
+        # One has the voices of this computer (Ramona, Jürgen), chosen in the settings; the answer is kept
+        # in the dossier, and the profile gets the one voice key there is.
+        key = DEFAULT_VOICE
         self.dossier.voice_choice, self.dossier.voice_key = choice, key
         await self._bus.set_chips([])
         await self._bus.set_phase(Phase.OPERATOR_Q3)
@@ -250,18 +187,6 @@ class OperatorAgent(Agent):
         so_far = (self._q3_text + " " + ("" if ev.is_final else ev.transcript)).strip()
         if now - self._q3_started >= float(self._script.get("q3_max_answer_s", 12)):
             asyncio.ensure_future(self._cut_off(so_far))
-        elif len(so_far.split()) >= 8 and not self._q3_checking:
-            self._q3_checking = True
-
-            async def check() -> None:
-                try:
-                    if await judge_turned_personal(self._jev, so_far):
-                        await self._cut_off(so_far)
-                finally:
-                    self._q3_checking = False
-
-            asyncio.ensure_future(check())
-
     async def _cut_off(self, so_far: str) -> None:
         if self._finished:
             return
@@ -281,7 +206,7 @@ class OperatorAgent(Agent):
 
 
 def first_meeting_overlay(name: str) -> str:
-    """Ephemeral system layer on top of SOUL.md for her first conversation (Paper 04/05)."""
+    """System layer on top of SOUL.md for her first conversation (Paper 04/05)."""
     who = f" Their name is {name}." if name else ""
     return (
         "This is the very first time you and the user have spoken. You came into being a moment ago."

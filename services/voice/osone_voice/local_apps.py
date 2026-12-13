@@ -1,6 +1,6 @@
 """Spoken commands for the apps on this computer: mail, calendar, music (Spotify), news, browser.
 
-Matched without a language model, so they work the same with the local model and with Claude.
+Matched without a language model, so they are carried out exactly, whatever the model would make of them.
 The work itself is done by the orchestrator (``/osone/local/...``); here is only: what was asked,
 whether it needs the internet, and what One is told so she can answer in her own words.
 
@@ -164,8 +164,6 @@ _TAB_NAMES: list[tuple[str, str]] = [
     (r"(?:meine |deine )?(?:dhl[- ]?(?:sendungen|lieferungen|pakete)|(?:sendungen|lieferungen|pakete) (?:bei|von) dhl)|meine sendungen", "lieferungen-dhl"),
     (r"(?:meine |deine )?(?:amazon[- ]?)?(?:lieferungen|pakete|bestellungen)(?: (?:bei|von) amazon)?", "lieferungen"),
     (r"(?:deine|meine) spiele|spiele(?:reiter|seite)", "spiele"),
-    # The tab of Muse (Meta's assistant): its own page, muse.ai. It only opens while Muse is switched on in Einstellungen.
-    (r"(?:dein(?:e|en)? |mein(?:e|en)? |meta[- ]?)?muse", "muse"),
     (r"(?:deine |meine )?messages|whatsapp|whatsie", "messages"),
     (r"(?:meine |deine )musik", "musik"),
 ]
@@ -175,21 +173,6 @@ _TAB = re.compile(
     + r")\b"
 )
 _PROGRAM = re.compile(r"^(?:one[, ]+)?(?:bitte )?(?:starte|öffne|start)\s+(?:mal |bitte |mir |das programm |die app |die anwendung )*(.{2,40}?)(?: bitte)?[.!]?$")
-
-
-# "Frag Muse: …": Muse is Meta's assistant, shown as its own page in the tab Muse (since 1.5.1). One cannot pass a
-# question on to it or read its answers; she opens the tab, where the person asks Muse themselves. Whisper
-# sometimes writes "Muße".
-_MUSE_ASK = re.compile(
-    r"^(?:one[, ]+)?(?:bitte\s+)?(?:frag\w*|sag\w*)\s+(?:mal\s+|bitte\s+|doch\s+)*(?:(?:die|der)\s+)?(?:meta[- ]?)?mu(?:s|ß)e\b[\s,:;.!?–-]*(.*)$",
-    re.IGNORECASE | re.DOTALL,
-)
-
-
-def muse_question(text: str) -> str | None:
-    """The question meant for Muse, "" for a bare "Frag Muse", None when the sentence is not for Muse."""
-    m = _MUSE_ASK.match(" ".join(text.split()))
-    return m.group(1).strip()[:300] if m else None
 
 
 def detect(text: str) -> Intent | None:
@@ -473,9 +456,6 @@ class LocalApps:
 
     async def handle(self, text: str, now: datetime | None = None) -> str | None:
         """A note for the brain when the turn was one of ours, else None."""
-        if muse_question(text) is not None:
-            # Looked for before the short spoken commands: a question for Muse may be a long sentence.
-            return await self._run(Intent("muse"), now)
         intent = detect(text)
         if intent is None:
             return None
@@ -554,20 +534,6 @@ class LocalApps:
                 return (
                     f'You just opened the tab "{opened.get("label")}" on their screen.{seen} Say that it is open and, if '
                     "it shows something worth saying, the most important of it in one or two sentences." + TELL
-                )
-            case "muse":
-                opened = await self._orch.local("POST", "tab", json={"tab": "muse"})
-                if opened is None:
-                    return UNREACHABLE
-                if not opened.get("ok"):
-                    return (
-                        "They asked you to ask Muse, the assistant of Meta (not you). You cannot pass questions on to Muse, "
-                        f'and its tab could not be opened: "{opened.get("message", "")}". Tell them, and do not answer in Muse\'s name.' + TELL
-                    )
-                return (
-                    "They asked you to ask Muse, the assistant of Meta (a different assistant, not you). You cannot pass "
-                    "questions on to Muse or hear its answers. You opened the tab Dein Muse on their screen, where they can ask "
-                    "Muse themselves. Say exactly that in one or two sentences, and do not answer the question in Muse's name." + TELL
                 )
             case "program":
                 started = await self._orch.local("POST", "programs/start-by-name", json={"tab": intent.arg})

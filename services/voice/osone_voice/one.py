@@ -1,7 +1,7 @@
-"""One on the drama3 engine: LiveKit turn-taking + our brain + Fish Drama 3 voice.
+"""One: LiveKit turn-taking, our brain, and a voice on this computer.
 
-The words come from Brain (one fast Claude call, cached persona), not from Hermes.
-Turn decisions come from TurnEngine (shared with the live3 brain server).
+The words come from Brain (the language model in Ollama on this computer).
+Turn decisions come from TurnEngine.
 """
 
 from __future__ import annotations
@@ -15,11 +15,10 @@ from typing import Any
 from livekit.agents import Agent, ModelSettings, StopResponse, llm
 
 from .backup_voice import CONFIRM_SECONDS, entries, is_no, is_yes, parse_backup, pick, spoken_when, stand, through_entries, with_entries
-from .brain import Brain
+from .brain import Brain, wrap_outside
 from .bus import Bus, Phase
 from .cues import strip_cues_stream
 from .onboarding import load_script
-from .brain import wrap_outside
 from .knowledge import knowledge_question
 from .local_apps import LocalApps, read_along_note, weather_note
 from .local_speech import interrupt_now
@@ -54,15 +53,12 @@ class OneAgent(Agent):
         self._script = load_script()
         self._spoke_since_hello = False
         self._next_note: str | None = None
-        # The note for the next answer holds text written by strangers (mail, news, a page, a helper's report).
+        # The note for the next answer holds text written by strangers (mail, news, a page).
         self._next_outside = False
         # A restore One has asked about: (backup id, when asked). Only a spoken yes right after carries it out.
         self._restore_pending: tuple[str, float] | None = None
         self._next_say: str | None = None  # said word for word instead of asking the model
         self._next_check: str | None = None  # words to check on the web first: the turn is a question of knowledge
-        # An entry the model wants to remove (Claude online): (entry id, its text, when asked). Like a restore,
-        # only the person's spoken yes in their next sentence carries it out.
-        self._forget_pending: tuple[str, str, float] | None = None
         self._orch = orch
         self._user_name = user_name
         self._memory_text = ""
@@ -72,7 +68,6 @@ class OneAgent(Agent):
         self._lessons_text = ""
         if orch is not None:
             brain.lookup = self._lookup  # One may search the web, read pages and save to her memory on her own
-        engine.work.narrate = self._narrate
 
     async def on_enter(self) -> None:
         await self._bus.set_voice(self._voice_key)
@@ -92,11 +87,6 @@ class OneAgent(Agent):
         if not self._spoke_since_hello:
             self.session.say(self._script["one"]["nudge_after_silence"])
 
-    async def _narrate(self, update: str, how: str) -> None:
-        self._next_note = how
-        self._next_outside = True  # a helper's report may quote pages and mails
-        self.session.generate_reply(user_input=update)
-
     # --- turn entry points (spoken turns + typed/tapped input share one path) ---
 
     async def on_user_turn_completed(self, turn_ctx: llm.ChatContext, new_message: llm.ChatMessage) -> None:
@@ -110,15 +100,13 @@ class OneAgent(Agent):
 
     async def handle_text(self, text: str) -> str | None:
         self._spoke_since_hello = True
-        spoken = bool(text) and not text.startswith("<background-update")
+        spoken = bool(text)
         if spoken:
             await self._doing(f"One hat zugehört: „{text[:90]}“")
         # Memory by voice: back up, restore (only after a spoken yes), remember, correct, forget.
         # Done here, so it works with every model and no text the model reads can set it off.
         if spoken and self._orch is not None:
-            memory_note = await self._forget_answer(text)
-            if memory_note is None:
-                memory_note = await self._backup_command(text)
+            memory_note = await self._backup_command(text)
             if memory_note is None:
                 memory_note = await self._memory_command(text)
             if memory_note is not None:
@@ -140,28 +128,8 @@ class OneAgent(Agent):
         # Rule 3 (1.3.0): a question of knowledge is checked on the web before One answers. Only in plain
         # conversation, never in the first meeting, and never for what is about the person or their own data.
         self._next_check = knowledge_question(text) if spoken and result.chat and not self._engine.first_meeting else None
-        self._next_outside = not spoken  # a helper's report may quote pages and mails
+        self._next_outside = False
         return result.note
-
-    async def _forget_answer(self, text: str) -> str | None:
-        """The person's answer after One asked whether an entry may be removed for good."""
-        assert self._orch is not None
-        tell = " Say it in German, in one or two warm sentences."
-        pending, self._forget_pending = getattr(self, "_forget_pending", None), None
-        if pending is None or time.time() - pending[2] > CONFIRM_SECONDS:
-            return None
-        entry_id, summary, _asked = pending
-        if is_yes(text):
-            await self._doing("One entfernt einen Eintrag aus dem Gedächtnis")
-            if await self._orch.forget_memory(entry_id):
-                self._next_say = f"Erledigt. Den Eintrag „{summary}“ habe ich aus meinem Gedächtnis entfernt."
-                return f'They said yes, so you have just removed this entry from your memory for good: "{summary}". Confirm it.' + tell
-            self._next_say = "Das Entfernen hat nicht geklappt. Der Eintrag steht noch in meinem Gedächtnis."
-            return "Removing the entry did not work; it is still there. Say so honestly." + tell
-        if is_no(text):
-            self._next_say = "Gut, der Eintrag bleibt in meinem Gedächtnis."
-            return "They did not confirm, so the entry stays in your memory. Tell them briefly." + tell
-        return None
 
     async def _backup_command(self, text: str) -> str | None:
         """'Sichere dein Gedächtnis', 'Wann wurde zuletzt gesichert?', 'Stell die letzte Sicherung wieder her' (then: 'Ja')."""
@@ -283,24 +251,6 @@ class OneAgent(Agent):
             return f'You have just removed this entry from your memory for good, because they asked you to: "{found[0].get("summary")}". Confirm it.'
         return "Removing the entry did not work just now. Say so honestly."
 
-    async def _ask_before_forgetting(self, words: str) -> str:
-        """The model wants an entry gone. Nothing is removed here: the entry is noted, and only the person's
-        spoken yes in their next sentence removes it (see _forget_answer)."""
-        assert self._orch is not None
-        found = await self._orch.find_memories(words) if len(words) >= 3 else []
-        if found is None:
-            return "You could not reach your memory just now. Say so honestly."
-        if not found:
-            return f'There is no entry with "{words}" in your memory, so nothing was removed. Tell them.'
-        if len(found) > 1:
-            return "Several entries in your memory fit: " + "; ".join(f'"{m.get("summary")}"' for m in found[:5]) + ". Nothing was removed. Ask which one they mean."
-        summary = str(found[0].get("summary") or "")
-        self._forget_pending = (str(found[0].get("id")), summary, time.time())
-        return (
-            f'Nothing has been removed yet. Ask them exactly this and nothing else: "Soll ich den Eintrag „{summary}“ für immer '
-            'aus meinem Gedächtnis entfernen?" Only their spoken yes in their next sentence removes it.'
-        )
-
     async def _lookup(self, name: str, args: dict[str, Any]) -> str:
         """One's own lookups: a web search or one page, fetched by the orchestrator (window shows "Internet")."""
         assert self._orch is not None
@@ -311,12 +261,7 @@ class OneAgent(Agent):
                 "read_page": f"One liest die Seite {first}",
                 "weather": f"One holt das Wetter{' für ' + first if first else ''}",
                 "read_tab": f"One liest den Reiter {first}",
-                "open_tab": f"One öffnet den Reiter {first}",
-                "start_program": f"One startet {first}",
                 "remember": "One trägt etwas ins Gedächtnis ein",
-                "change_memory": "One ändert einen Eintrag im Gedächtnis",
-                "forget_memory": "One entfernt einen Eintrag aus dem Gedächtnis",
-                "learn": "One lernt etwas für die Zukunft",
             }.get(name, "One arbeitet")
         )
         if name == "weather":
@@ -327,22 +272,6 @@ class OneAgent(Agent):
             if not data or not data.get("ok"):
                 return f"That tab could not be read. {(data or {}).get('message', '')} Tabs: {(data or {}).get('tabs', '')}"
             return str(data.get("text") or "")
-        if name == "open_tab":
-            data = await self._orch.local("POST", "tab", json={"tab": first})
-            if not data or not data.get("ok"):
-                return f"That tab could not be opened. {(data or {}).get('message', '')}"
-            return f'The tab "{data.get("label")}" is now on their screen.'
-        if name == "start_program":
-            data = await self._orch.local("POST", "programs/start-by-name", json={"tab": first})
-            return str((data or {}).get("message") or "The program could not be started.")
-        if name == "change_memory":
-            return await self._change_memory(str(args.get("old") or "").strip(), str(args.get("new") or "").strip())
-        if name == "forget_memory":
-            return await self._ask_before_forgetting(str(args.get("entry") or "").strip())
-        if name == "learn":
-            lesson = " ".join(str(args.get("lesson") or "").split())
-            data = await self._orch.local("POST", "lessons", json={"text": lesson}) if len(lesson) >= 4 else None
-            return f'Learned for the future: "{lesson}".' if data and data.get("ok") else "This could not be saved."
         if name == "web_search":
             query = str(args.get("query") or "").strip()
             data = await self._orch.local("GET", "search", params={"q": query}) if query else None
@@ -369,7 +298,7 @@ class OneAgent(Agent):
         return "Unknown lookup."
 
     async def _read_along(self, said: str) -> str:
-        if self._orch is None or not said or said.startswith("<background-update"):
+        if self._orch is None or not said:
             return ""
         try:
             data = await self._orch.local("GET", "press/recall", params={"q": said[:400], "limit": 6})
@@ -399,13 +328,6 @@ class OneAgent(Agent):
             lessons = await self._orch.local("GET", "lessons")
             if lessons is not None:
                 self._lessons_text = format_lessons(lessons.get("items") or [])
-            chosen = await self._orch.brain_settings()
-            if chosen is not None:
-                self._brain.configure(
-                    provider=str(chosen.get("provider") or ""),
-                    claude_model=str(chosen.get("claude_model") or ""),
-                    api_key=str(chosen.get("api_key") or ""),
-                )
         return "\n\n".join(t for t in (self._name_text, self._lessons_text, self._memory_text) if t)
 
     # --- the words: our brain instead of an LLM plugin ---
@@ -425,32 +347,25 @@ class OneAgent(Agent):
         say, self._next_say = getattr(self, "_next_say", None), None
         check, self._next_check = getattr(self, "_next_check", None), None
         said_last = next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
-        memory = await self._memory(said_last)  # also applies the brain chosen in Einstellungen
+        memory = await self._memory(said_last)
         if say is None and "press sources" not in (note or ""):
             # What she read along in their press sources in the last 24 hours, when it fits the sentence.
             # It is text written by strangers: marked as such, and the turn counts as one that read outside text.
             if read_along := await self._read_along(said_last):
                 note = f"{note}\n\n{read_along}" if note else read_along
                 outside = True
-        online = say is None and not self._brain.settings.is_local and self._orch is not None
-        if online:
-            await self._orch.local("POST", "online", json={"active": True})  # the window shows "Internet"
         if say is None:
-            await self._doing("One denkt nach" + (" (Claude online)" if online else " (lokales Modell)"))
+            await self._doing("One denkt nach")
         # Rule 1: nothing is spoken before the whole answer is there. So the answer is collected first,
         # written for the ear (rule 2), and only then handed to the voice in one piece.
         answer = ""
-        try:
-            if say is None:
-                async for chunk in self._brain.stream(history, note, memory, outside=outside, check=check):
-                    answer += chunk
-                # Rule 1: whole sentences, also when the model was stopped in the middle; rule 3: the source.
-                answer = self._brain.finish(answer)
-            else:
-                answer = say
-        finally:
-            if online:
-                await self._orch.local("POST", "online", json={"active": False})
+        if say is None:
+            async for chunk in self._brain.stream(history, note, memory, outside=outside, check=check):
+                answer += chunk
+            # Rule 1: whole sentences, also when the model was stopped in the middle; rule 3: the source.
+            answer = self._brain.finish(answer)
+        else:
+            answer = say
         if not self._aloud:
             # Speech output is off: the answer goes to the window as she wrote it (numbers stay numbers).
             written = answer.strip()

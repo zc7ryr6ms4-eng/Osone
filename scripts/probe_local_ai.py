@@ -60,7 +60,6 @@ async def speech() -> bool:
 async def session() -> bool:
     """The worker's own local speech objects, and a session that ends turns on a pause."""
     if TTS_MODEL:  # probing a bare server; otherwise use the installed settings from .env
-        os.environ["OSONE_SPEECH"] = "local"
         os.environ["OSONE_LOCAL_TTS_MODEL"], os.environ["OSONE_LOCAL_TTS_VOICE"] = TTS_MODEL, TTS_VOICE
         os.environ["OSONE_LOCAL_TTS_RATE"] = str(TTS_RATE)
     from livekit import rtc
@@ -71,9 +70,6 @@ async def session() -> bool:
 
     sp = LocalSpeech.from_env()
     print("SESSION settings:", sp)
-    if not sp.enabled:
-        print("SESSION: local speech is not switched on")
-        return False
     frames = [ev.frame async for ev in sp.tts(speed=0.96).synthesize("Hallo, hörst du mich?")]
     audio = rtc.combine_audio_frames(frames)
     heard = await sp.stt().recognize(audio)
@@ -91,15 +87,10 @@ async def session() -> bool:
 
 
 async def brain() -> bool:
-    if os.environ.get("PROBE_FORCE_LOCAL_BRAIN", "1") == "1":
-        os.environ["OSONE_BRAIN_PROVIDER"] = "local"
     from osone_voice.brain import Brain
 
-    b = Brain("drama3")
-    print("BRAIN settings:", b.settings.provider, b.settings.local_model)
-    if not b.settings.is_local:
-        print("BRAIN: local brain is not switched on")
-        return False
+    b = Brain()
+    print("BRAIN settings:", b.settings.local_url, b.settings.local_model)
     out = "".join([t async for t in b.stream([{"role": "user", "content": "Hallo One, wie geht es dir?"}])])
     print("BRAIN said:", repr(out[:400]))
     bad = ("erreiche mein lokales", "antwortet nicht richtig", "Fehler gemeldet")

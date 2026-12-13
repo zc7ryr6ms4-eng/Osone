@@ -114,7 +114,7 @@ export interface CanvasState {
 
 export interface PendingAction {
   id: string;
-  source: "hermes" | "cua" | "triage" | "memory" | "inbox" | "composio" | string;
+  source: "cua" | "triage" | "memory" | "inbox" | "composio" | string;
   title: string;
   summaryLines: string[];
   stakes: "low" | "shared" | "money" | "forget" | "computer";

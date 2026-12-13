@@ -1,27 +1,19 @@
-"""Jev UI Director + Attention Triage + Inbox Keeper Scoring (docs/architecture.md §6 & §10).
+"""UI director: which surface, mood and memory hints fit what was just said.
 
-One batched `systemOne` call per debounced transcript turn (~100 ms), with:
-- Hysteresis choreographer in deterministic code (anti-flicker):
-  * Show surface when `needs_surface > 0.72` and `surface_prob > 0.70`
-  * Dismiss active surface after `needs_surface < 0.35` across 2 consecutive ticks
+Rules on the words only; no model is asked. One call per transcript turn:
+- Hysteresis choreographer (anti-flicker):
+  * Show a surface when `needs_surface > 0.72` and `surface_prob > 0.70`
+  * Dismiss the active surface after `needs_surface < 0.35` across 2 consecutive ticks
 - Mood scores (`warmth`, `pace`, `overwhelm`) with `compactMode` when overwhelmed
 - Memory gating (`worth_remembering >= 0.70` + `memory_kind`)
-- `JEV_TRANSPORT=live | mock | replay | auto` so tests and offline dev work deterministically
 """
 
 from __future__ import annotations
 
-import asyncio
-import logging
-import os
 import re
 import time
 from dataclasses import dataclass, field
 from typing import Any
-
-from typesafe_sdk import AsyncTypeSafeClient, Choice, Noul, NoulCriteria, Score
-
-log = logging.getLogger("osone.director")
 
 SURFACES = (
     "home",
@@ -64,7 +56,7 @@ class DirectorDecision:
     worth_remembering: float = 0.0
     memory_kind: str | None = None
     latency_ms: float = 0.0
-    source: str = "mock"
+    source: str = "rules"
 
 
 @dataclass
@@ -90,27 +82,9 @@ class HysteresisState:
             self.low_need_streak = 0
 
 
-class JevDirector:
-    def __init__(
-        self,
-        *,
-        api_key: str | None = None,
-        transport: str | None = None,
-        model: str | None = None,
-        budget_s: float = 1.4,
-    ) -> None:
-        self.api_key = api_key if api_key is not None else os.environ.get("TYPESAFE_API_KEY", "")
-        self.transport = (transport or os.environ.get("JEV_TRANSPORT", "auto")).lower()
-        self.model = model or os.environ.get("JEV_MODEL", "jev-1.14.0")
-        self.budget_s = budget_s
+class Director:
+    def __init__(self) -> None:
         self.hysteresis = HysteresisState()
-        self._client: AsyncTypeSafeClient | None = None
-        if self.transport in ("live", "auto") and self.api_key:
-            self._client = AsyncTypeSafeClient(api_key=self.api_key, model=self.model, timeout=budget_s + 0.4)
-
-    @property
-    def live_enabled(self) -> bool:
-        return self._client is not None
 
     async def evaluate_tick(
         self,
@@ -125,17 +99,7 @@ class JevDirector:
         self.hysteresis.active_surface = active_surface
         started = time.perf_counter()
 
-        raw = await self._call_jev_tick(
-            latest=latest,
-            rolling_transcript=rolling_transcript,
-            active_surface=active_surface,
-            recent_actions=recent_actions,
-            memories=memories,
-            has_pending_canvas=has_pending_canvas,
-        )
-        if raw is None:
-            raw = self._heuristic_tick(latest, has_pending_canvas=has_pending_canvas)
-
+        raw = self._heuristic_tick(latest, has_pending_canvas=has_pending_canvas)
         raw.latency_ms = round((time.perf_counter() - started) * 1000, 1)
         return self._apply_hysteresis(raw, active_surface)
 
@@ -156,105 +120,6 @@ class JevDirector:
 
         dec.surface = None
         return dec
-
-    async def _call_jev_tick(
-        self,
-        *,
-        latest: str,
-        rolling_transcript: list[str],
-        active_surface: str,
-        recent_actions: list[str],
-        memories: list[str],
-        has_pending_canvas: bool,
-    ) -> DirectorDecision | None:
-        if self._client is None:
-            return None
-        state = {
-            "latest": latest,
-            "transcript": rolling_transcript[-10:],
-            "ui": {
-                "active_surface": active_surface,
-                "dwell": self.hysteresis.dwell_band(),
-                "recent_actions": recent_actions[-8:],
-                "has_pending_canvas": has_pending_canvas,
-            },
-            "memories": memories[:10],
-        }
-        questions = {
-            "needs_surface": Noul(
-                instructions="Would showing or updating a visual UI surface genuinely help `latest` right now?",
-                criteria=NoulCriteria(
-                    true="User asks to see, inspect, organize, compare, or manage email, computers, memories, connectors, voices, or active work",
-                    false="Pure voice conversation, emotional reflection, casual chat, or simple spoken Q&A",
-                ),
-            ),
-            "surface": Choice(
-                instructions="Which OSone surface best fits `latest`?",
-                criteria={
-                    "home": "Ambient desktop overview of running things",
-                    "inbox_cascade": "Reading, triaging, archiving, or cleaning up emails",
-                    "your_computer": "Watching or stopping actions on the user's own Ubuntu computer",
-                    "her_computer": "Looking at One's cloud computer screen or what she did while away",
-                    "swarm": "Viewing multiple background tasks running in parallel",
-                    "made_just_now": "Showing a generated comparison, draft preview, timeline, or choice card",
-                    "connectors": "Viewing or changing connected apps and permissions",
-                    "voice_picker": "Choosing or tuning One's voice",
-                    "memory": "Viewing or forgetting saved memories",
-                },
-            ),
-            "warmth": Score(
-                instructions="How emotionally warm or personal is `latest`?",
-                criteria=["Task-focused and brisk", "Friendly and casual", "Open and reflective", "Deeply personal"],
-            ),
-            "pace": Score(
-                instructions="How fast or urgent is the user's pace in `latest`?",
-                criteria=["Slow and unhurried", "Conversational", "Focused and brisk", "Urgent and rapid"],
-            ),
-            "overwhelm": Score(
-                instructions="How overloaded or stressed does the user sound in `latest`?",
-                criteria=["Calm and clear", "Mildly scattered", "Visibly stressed or overwhelmed"],
-            ),
-            "requests_irreversible_action": Noul(
-                instructions="Does `latest` ask to send, delete, purchase, pay, or permanently forget something?",
-            ),
-            "worth_remembering": Noul(
-                instructions="Does `latest` reveal a lasting personal detail, person, place, preference, hurt, or promise worth remembering?",
-            ),
-            "memory_kind": Choice(
-                instructions="If `latest` is worth remembering, which category fits best?",
-                criteria={
-                    "people": "A person in their life and how they relate",
-                    "places": "A meaningful place, city, or destination",
-                    "things_you_love": "A taste, favorite, joy, or aspiration",
-                    "things_that_hurt": "A sensitive topic, grief, or frustration",
-                    "promises": "A commitment, reminder, or promise made",
-                },
-            ),
-        }
-        try:
-            resp = await asyncio.wait_for(
-                self._client.system_one(state=state, questions=questions),
-                timeout=self.budget_s,
-            )
-        except Exception as exc:  # noqa: BLE001
-            log.debug("director Jev tick fell back (%s: %s)", type(exc).__name__, exc)
-            return None
-
-        ans = resp.answers
-        surf = ans["surface"]
-        mk = ans["memory_kind"]
-        return DirectorDecision(
-            surface=surf.choice if surf.choice in SURFACES else None,
-            needs_surface=float(ans["needs_surface"].noul),
-            surface_prob=float(surf.probabilities.get(surf.choice, 0.0)),
-            warmth=float(ans["warmth"].score) / 3.0,
-            pace=float(ans["pace"].score) / 3.0,
-            overwhelm=float(ans["overwhelm"].score) / 2.0,
-            requests_irreversible=float(ans["requests_irreversible_action"].noul),
-            worth_remembering=float(ans["worth_remembering"].noul),
-            memory_kind=mk.choice if mk.choice in MEMORY_KINDS else None,
-            source="jev",
-        )
 
     @staticmethod
     def _heuristic_tick(latest: str, *, has_pending_canvas: bool = False) -> DirectorDecision:
@@ -310,66 +175,22 @@ class JevDirector:
             requests_irreversible=irreversible,
             worth_remembering=worth,
             memory_kind=mk,
-            source="mock",
+            source="rules",
         )
 
     async def triage_trigger(self, event: dict[str, Any], *, user_busy: bool = False) -> dict[str, Any]:
         """Classify an incoming Composio webhook into low / medium / high attention urgency."""
-        if self._client is not None:
-            try:
-                resp = await asyncio.wait_for(
-                    self._client.system_one(
-                        state={"event": event, "user_mid_conversation": user_busy},
-                        questions={
-                            "urgency": Choice(
-                                instructions="How urgently should One surface this external event?",
-                                criteria={
-                                    "low": "Newsletter, receipt, promo, routine notification — silently log/archive",
-                                    "medium": "Schedule change, non-urgent reply — mention at next natural greeting",
-                                    "high": "VIP/family urgent message, meeting starting within 10 minutes, security/payment alert — politely ask to interrupt now",
-                                },
-                            )
-                        },
-                    ),
-                    timeout=self.budget_s,
-                )
-                level = resp.answers["urgency"].choice
-                return {"urgency": level, "source": "jev"}
-            except Exception as exc:  # noqa: BLE001
-                log.debug("triage_trigger fell back: %s", exc)
-
         text = f"{event.get('title', '')} {event.get('sender', '')} {event.get('summary', '')}".lower()
         if any(k in text for k in ("urgent", "asap", "10 min", "starting soon", "flight", "mom", "dad", "fraud", "charge")):
-            return {"urgency": "high", "source": "mock"}
+            return {"urgency": "high", "source": "rules"}
         if any(k in text for k in ("reschedule", "moved", "calendar", "invite", "reply", "question")):
-            return {"urgency": "medium", "source": "mock"}
-        return {"urgency": "low", "source": "mock"}
+            return {"urgency": "medium", "source": "rules"}
+        return {"urgency": "low", "source": "rules"}
 
     async def score_inbox_items(self, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        """Score spatial inbox items (0..1 keeper score) with Jev fan-out or deterministic fallback."""
+        """Score inbox items (0..1 keeper score) by rules on sender, subject and snippet."""
         if not items:
             return []
-        if self._client is not None and len(items) <= 20:
-            try:
-                qs = {
-                    f"item_{i}": Score(
-                        instructions=f"How personally important is email #{i + 1} (`{it.get('sender')}: {it.get('subject')}`) to keep vs archive/trash?",
-                        criteria=["Bulk newsletter or spam", "Low-priority notification", "Useful reference or work", "Personal or VIP keeper"],
-                    )
-                    for i, it in enumerate(items)
-                }
-                resp = await asyncio.wait_for(
-                    self._client.system_one(state={"emails": items}, questions=qs),
-                    timeout=2.5,
-                )
-                scored = []
-                for i, it in enumerate(items):
-                    score = float(resp.answers[f"item_{i}"].score) / 3.0
-                    scored.append({**it, "keeper_score": round(score, 2), "is_vip": score >= 0.85 or bool(it.get("is_vip"))})
-                return scored
-            except Exception as exc:  # noqa: BLE001
-                log.debug("score_inbox_items fell back: %s", exc)
-
         scored = []
         for it in items:
             blob = f"{it.get('sender', '')} {it.get('subject', '')} {it.get('snippet', '')}".lower()
@@ -383,7 +204,3 @@ class JevDirector:
                 score, cat = 0.65, "work"
             scored.append({**it, "keeper_score": score, "is_vip": score >= 0.85, "category": it.get("category") or cat})
         return scored
-
-    async def aclose(self) -> None:
-        if self._client is not None:
-            await self._client.aclose()
