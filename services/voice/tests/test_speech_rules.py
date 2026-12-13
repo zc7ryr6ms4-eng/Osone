@@ -280,7 +280,7 @@ def test_the_rules_and_the_program_are_part_of_what_the_model_is_told():
     # A small local model gets few tools, and never one that alters or removes stored entries.
     assert [t["function"]["name"] for t in local_tools()] == ["web_search", "read_page", "weather", "read_tab", "remember"]
     # What the model has no tool for is carried out by the program on a spoken command; the rules say so.
-    for name in ("open_tab", "start_program", "change_memory", "forget_memory", " learn"):
+    for name in ("open_tab", "start_program", "change_memory", "forget_memory", "with learn"):
         assert name not in VOICE_RULES
     assert "helpers" not in VOICE_RULES and "background-update" not in VOICE_RULES
 

@@ -1,10 +1,10 @@
 # OSone
 
-Stand: Version 1.5.1 · 12. Dezember 2026
+Stand: Version 2.0.0 · 14. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
-Die KI heißt **One**. Sie spricht Deutsch, läuft mit lokaler KI auf deinem Rechner und kann
-wahlweise Claude online benutzen. Grundlage ist das Projekt `nickvasilescu/os1-her`; der Code
+Die KI heißt **One**. Sie spricht Deutsch und läuft vollständig mit lokaler KI auf deinem Rechner:
+Seit 2.0.0 gibt es in OSone kein anderes KI-Modell mehr. Grundlage ist das Projekt `nickvasilescu/os1-her`; der Code
 liegt im GitHub-Repo `zc7ryr6ms4-eng/Osone` (seit 8. Dezember 2026 öffentlich).
 
 ## 1. Auf einen Blick
@@ -15,21 +15,23 @@ liegt im GitHub-Repo `zc7ryr6ms4-eng/Osone` (seit 8. Dezember 2026 öffentlich).
 | KI | One: weiblich, 31, freundlich, humorvoll, genau; kennt sich mit Linux, Ubuntu und GNOME aus |
 | Stimme | Ramona (Piper, `speaches-ai/piper-de_DE-ramona-low`, 16 kHz) oder, seit 1.2.0, Jürgen (Pocket TTS, 24 kHz); beide lokal auf dem Rechner, keine Online-Stimme |
 | Spracherkennung | faster-whisper small, lokal |
-| Lokales Sprachmodell | `qwen3.5:4b` über Ollama |
-| Online-KI (wahlweise) | Claude, umschaltbar in den Einstellungen, auch während OSone läuft |
+| Sprachmodell | `qwen3.5:4b` über Ollama, auf deinem Rechner. Es ist die einzige KI in OSone (seit 2.0.0) |
 | Rechner | AMD Ryzen 5 7640HS, Radeon 760M, 27,69 GiB RAM |
 | Dienste | laufen nur, solange OSone geöffnet ist |
-| Muse von Meta (wahlweise) | aus, bis du es in Einstellungen → KI einschaltest; dann zeigt der Reiter „Dein Muse" die Seite muse.ai (Abschnitt 5d) |
 
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_1.5.1_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_2.0.0_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
 - **Ein Paket.** Das zweite Paket `osone-muse` gab es nur in 1.5.0. Wer es installiert hat, entfernt
   es mit `sudo apt purge osone-muse`; `osone-uninstall.sh` nimmt es ebenfalls mit.
+- **Beim Update auf 2.0.0 räumt OSone auf:** Ein gespeicherter Claude-Schlüssel (`~/.osone/brain.json`), die
+  Einstellung von Muse (`~/.osone/muse.json`), alles, was Metas Seiten im Reiter „Dein Muse" gespeichert
+  hatten (Anmeldung, Cookies), und die Schlüssel und Schalter anderer KI-Modelle in der Datei `.env`
+  werden gelöscht. Dein Gedächtnis, das Gelernte und alle anderen Einstellungen bleiben.
 - Beim ersten Start richtet ein geführtes Fenster alles ein (Sprachmodell, Stimme, Erkennung,
   Audio-Server). Ist ein funktionierendes Ollama mit `qwen3.5:4b` schon da, wird es mitbenutzt;
   das Paket wirkt dann als reines Update.
@@ -144,16 +146,20 @@ Deine Karten):
 | „Starte Firefox", „Öffne GIMP" | Das Programm startet in seinem eigenen Fenster |
 | „Merk dir, dass …", „Kannst du dir merken, dass …", „Trag ins Gedächtnis ein, dass …" | Neuer Eintrag im Gedächtnis |
 | „Ändere im Gedächtnis Bello in Rex" | Der Eintrag wird geändert und gespeichert |
-| „Vergiss, dass …", „Lösche den Eintrag … aus dem Gedächtnis" | Der Eintrag wird entfernt (nur wenn genau einer passt). Will One mit Claude online von sich aus einen Eintrag entfernen, fragt sie erst und entfernt ihn nur nach deinem gesprochenen „Ja" im nächsten Satz (seit 1.0.2) |
+| „Vergiss, dass …", „Lösche den Eintrag … aus dem Gedächtnis" | Der Eintrag wird entfernt (nur wenn genau einer passt). Das Sprachmodell selbst kann keinen Eintrag ändern oder entfernen (seit 2.0.0) |
 | „Sichere dein Gedächtnis", „Mach eine Sicherung" | Eine Sicherung wird sofort angelegt |
 | „Wann wurde zuletzt gesichert?" | One nennt Zeitpunkt und Zahl der Sicherungen |
 | „Stell die letzte Sicherung wieder her", „Hol die Sicherung von gestern zurück" | One fragt nach; erst dein „Ja" im nächsten Satz holt den Stand zurück |
 | „In Zukunft …", „Ab jetzt …", „Lerne: …" | One lernt eine Regel für ihr Sprechen und Handeln |
 
 Dazu kommen die Befehle für E-Mail, Kalender, Nachrichten, Spotify, Browser und Office aus
-Abschnitt 5. Claude online und das lokale Modell können dieselben Dinge außerdem von sich aus
-tun, wenn es zur Frage passt: jeden Reiter öffnen und lesen, Wetter holen, im Web suchen,
-Programme starten, Gedächtnis-Einträge anlegen, ändern und entfernen.
+Abschnitt 5. Diese Sätze führt das Programm selbst aus, genau und ohne das Sprachmodell.
+
+Von sich aus kann das Sprachmodell fünf Dinge tun, wenn es zur Frage passt: im Web suchen, eine
+Seite lesen, das Wetter holen, einen Reiter lesen und einen Eintrag im Gedächtnis anlegen. Mehr
+wird ihm nicht angeboten. Nennt es ein Werkzeug, das es nicht gibt, führt OSone nichts aus
+(seit 2.0.0). Reiter öffnen, Programme starten, Einträge ändern oder entfernen und Lernen gehen
+nur über deine gesprochenen Sätze.
 
 ### Laufzeile
 
@@ -164,7 +170,7 @@ nach", „One sucht im Internet: …", „One liest den Reiter …", „One spri
 
 Ein Sprachmodell kann sich im Betrieb nicht selbst umschreiben. Lernen heißt hier: Was du One
 beibringst, wird auf deinem Rechner gespeichert und ihr bei jeder Antwort mitgegeben. Es gilt
-damit in jedem späteren Gespräch, für Claude online und für das lokale Modell. Außerdem kennt One
+damit in jedem späteren Gespräch. Außerdem kennt One
 jetzt das Programm: seinen Sinn, alle Reiter und was sie darin tun kann. Was sie gelernt hat,
 steht in den Einstellungen unter „Was One gelernt hat" und lässt sich dort entfernen oder ergänzen.
 
@@ -187,7 +193,6 @@ In dieser Reihenfolge stehen sie in der Leiste unten:
 | 11 | Deine Messages | Startet das Programm Whatsie (WhatsApp) in einem eigenen Fenster. Auch per Stimme: „Öffne Deine Messages“ oder „Öffne WhatsApp“. Ist Whatsie nicht installiert, sagt OSone das in der Laufzeile und nennt den Befehl `sudo snap install whatsie`. One kann in Whatsie weder lesen noch schreiben. |
 | 12 | Meine Musik | Öffnet das Programm Spotify auf deinem Rechner. Auch per Stimme: „Öffne Meine Musik“. Abspielen, Pause und nächster Titel gehen wie bisher per Stimme oder im Reiter Apps. Ist Spotify nicht installiert, sagt OSone das in der Laufzeile. |
 | 13 | Deine Spiele | Eine Seite mit Kacheln; eine Kachel öffnet ein Spiel im Browser von OSone (Abschnitt 5c). Auch per Stimme: „Öffne Deine Spiele". |
-| – | Dein Muse | Nur in der Leiste (hinter Deine Spiele), solange Muse eingeschaltet ist: die Seite muse.ai von Meta in einem Fenster von OSone (Abschnitt 5d). Per Stimme: „Öffne Muse". |
 | 14 | Apps | E-Mail, Kalender, Nachrichten, Spotify, Browser, jeweils mit eigenem Symbol (siehe Abschnitt 5). Darunter, nach einem Trennstrich, alle Programme dieses Rechners nach Gruppen. |
 | 15 | Office | Euro-Office in OSone: Texte, Tabellen, Präsentationen und PDFs aus `Dokumente/OSone` (siehe Abschnitt 6). |
 | 16 | Browser | Der Browser in OSone. |
@@ -206,7 +211,7 @@ beim Start und danach alle 30 Minuten von selbst geladen; ein Klick darauf öffn
   Balken, die dem folgen, was das Mikrofon hört. Ein Klick schaltet das Mikrofon aus und an.
 
 **Oben rechts** erscheint „Internet" mit einem kleinen rotierenden weißen Kreis, solange OSone
-online ist (Mail, Nachrichten, Claude, Wetter, Browser, Download von Euro-Office).
+online ist (Mail, Nachrichten, Websuche, Wetter, Browser, Download von Euro-Office).
 
 **Gestaltung:** Alle Karten sind Milchglas, zu 20 % durchscheinend. „Deine Photos" und der Schwarm
 sind in den OSone-Farben gehalten. Die Symbole in Apps sind eigene Zeichnungen, keine Markenlogos.
@@ -334,59 +339,6 @@ Browser von OSone; „Schließen" führt zurück. Das Spiel selbst ist nicht Tei
 auf der fremden Webseite; wer sie betreibt, steht dort nicht. Das Symbol der Kachel ist ein
 neutraler Spiele-Controller.
 
-## 5d. Muse von Meta (seit 1.5.1 als Seite muse.ai)
-
-Muse ist der Assistent von Meta. Er läuft **bei Meta**, nicht auf deinem Rechner, und ist ein
-anderer Assistent als One. Der Reiter „Dein Muse" zeigt **Metas eigene Seite `muse.ai`** in einem
-Fenster von OSone, so wie „Meine Lieferungen" die Seiten von Amazon und DHL zeigt. Du meldest dich
-dort mit deinem Meta-Konto an und hast alles, was Meta auf der Seite anbietet. One denkt weiter
-lokal oder mit Claude.
-
-**Muse ist aus, bis du es einschaltest.** Solange der Schalter aus ist, gibt es keinen Reiter
-„Dein Muse", es wird keine Seite von Meta geladen, und One erwähnt Muse nicht. Eine neue Version
-schaltet Muse nie von selbst ein.
-
-**Einschalten** in Einstellungen → KI, Karte „Muse von Meta":
-
-1. „Muse einschalten". Ein Fenster nennt, was das bedeutet; erst „Ja, Muse einschalten" schaltet ein.
-2. „Bei Muse anmelden" öffnet die Seite im Reiter „Dein Muse". Meta-Konto (zum Beispiel von Facebook
-   oder Instagram), Passwort und Bestätigungscode gibst du dort selbst ein.
-3. Der Reiter „Dein Muse" steht jetzt in der Leiste, hinter „Deine Spiele".
-
-- **OSone speichert kein Passwort und liest die Seite nicht aus.** One kann den Reiter öffnen
-  („Öffne Dein Muse" oder „Öffne Muse"), aber keine Fragen an Muse weitergeben und keine Antworten vorlesen. Sagst du
-  „Frag Muse: …", öffnet One den Reiter und sagt, dass du Muse dort selbst fragst.
-- **Muse bekommt keinen Zugriff auf deinen Rechner.** Es läuft kein Dienst von Meta, es gibt kein
-  Token und keine Kopplung. Die Seite hat einen **eigenen Speicher**, getrennt vom Browser-Reiter
-  und von den Lieferungen: keine Kamera, kein Standort, keine Downloads.
-- **Mikrofon:** nur, wenn du in den Einstellungen „Mikrofon im Reiter Dein Muse erlauben" anhakst.
-  Dann kann die Seite zuhören, solange sie offen ist; der Ton geht an Meta. Ohne den Haken
-  bekommt die Seite das Mikrofon nicht, auch wenn sie danach fragt.
-- **Was an Meta geht:** was du auf der Seite schreibst oder sagst, und was eine Webseite ohnehin
-  erfährt (Adresse deines Anschlusses, ein gewöhnlicher Chrome-Name ohne „Electron" und „OSone").
-  Ones Gedächtnis, deine Post, dein Kalender und deine Dateien gehen nicht mit.
-- **Abmelden** in den Einstellungen löscht alles, was Meta in OSone gespeichert hat. Die
-  Einstellungen zeigen nur, ob etwas gespeichert ist; ob du angemeldet bist, zeigt die Seite.
-- **Ausschalten** nimmt den Reiter weg, meldet aber nicht ab. Wer ganz weg will, drückt vorher
-  „Abmelden".
-- Nimmt Meta die Anmeldung im Fenster von OSone nicht an: „In Firefox öffnen" in der Leiste über
-  der Seite öffnet sie in deinem gewohnten Browser.
-- **Kein Bild und keine Figur von Meta ist Teil von OSone.** Das Zeichen in den Einstellungen ist
-  eine neutrale Sprechblase. Was die Seite zeigt, kommt von Meta, wenn sie offen ist.
-- **Nicht geprüft werden konnte** die echte Anmeldung (dazu wäre dein Konto nötig), also auch
-  nicht, ob Meta im Fenster von OSone eine zusätzliche Abfrage stellt, ob eine Anmeldung über ein
-  eigenes kleines Fenster von Facebook oder Instagram gelingt (solche Fenster öffnet OSone in
-  derselben Ansicht) und ob das Sprechen mit Muse über das Mikrofon geht.
-
-**1.5.0 war anders gebaut** und ist ersetzt: Muse lief dort über Metas Muse Gadget SDK, mit
-einem zweiten Paket `osone-muse`, SDK-Token, Bluetooth-Kopplung und einem Dienst, über den Muse
-Befehle in einem eigenen Konto ausführen konnte, dazu „Frag Muse" mit Vorlesen durch One. Das
-alles gibt es seit 1.5.1 nicht mehr. Gründe: Die Seite zeigt alles von Muse (auch Taten-Feed,
-Ideen, Ziele, Dateien, Medien, Verbindungen), wofür das SDK keine Schnittstelle hat, und Muse
-braucht so keinen Zugriff auf den Rechner. Wer 1.5.0 mit `osone-muse` eingerichtet hatte:
-`sudo apt purge osone-muse` entfernt Dienst, Kopplung, Token und das Konto `osone-muse`; das
-Gerät danach auch in der Muse-App entfernen.
-
 ## 6. Office (Euro-Office)
 
 Euro-Office ist die europäische, quelloffene Office-Suite (Text, Tabellen, Präsentationen, PDF).
@@ -418,7 +370,7 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
   Suchanfrage ins Web, die Antwort nennt die Quelle.
 - **One sucht selbst.** Braucht One für eine Antwort etwas Aktuelles oder ist sie unsicher, sucht
   sie von sich aus im Web (DuckDuckGo, ersatzweise Wikipedia) und kann eine gefundene Seite lesen,
-  bis zu drei Mal je Antwort. Das gilt für Claude online und für das lokale Modell. Sagst du
+  bis zu drei Mal je Antwort. Sagst du
   „Such im Internet nach …", sucht sie, zeigt die Suche im Browser-Reiter und sagt dir das Ergebnis.
 - **Gedächtnis:** Einträge entstehen per Stimme („Merk dir, dass …" und ähnliche Sätze), durch One
   selbst, wenn du etwas Bleibendes erzählst, oder im Reiter Gedächtnis. Dort hat jeder Eintrag
@@ -429,7 +381,7 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
     selbst (ab 03:00 Uhr; war der Rechner aus, beim nächsten Start). Der Schalter dafür steht in
     der Karte.
   - **Was gesichert wird:** die Einträge, das Gelernte und dein Profil, als eine lesbare Datei
-    je Sicherung. **Nie** enthalten sind der Mail-Zugang und der API-Schlüssel.
+    je Sicherung. **Nie** enthalten ist der Mail-Zugang.
     Zurückgeholt werden die Einträge und das Gelernte. Dein Profil (Name, Einrichtung, Stimmwahl)
     steht zum Nachlesen in der Datei, bleibt beim Wiederherstellen aber, wie es heute ist (seit 1.0.2).
   - **Wohin:** in den Ordner `~/OSone-Sicherung`. Über „Ändern…" wählst du einen anderen Ordner
@@ -452,16 +404,16 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
   nennt ein Hinweis die Termine von heute, später nur Neues.
 - **Browser:** Seiten laufen abgeschottet: kein Zugriff auf OSone oder deine Dateien, keine
   Kamera, kein Mikrofon, keine Downloads. One kann eine Seite anzeigen, aber nicht selbst lesen.
-- **Claude steuern:** Jede Steuerung deines Claude braucht dein gesprochenes OK. Diese Funktion
-  ist vorbereitet, aber noch nicht aktiv (siehe Abschnitt 11).
-- **Lokale KI:** Sprachmodell, Erkennung und Stimme laufen auf deinem Rechner und brauchen nach
-  der Installation kein Internet.
+- **Nur lokale KI** (seit 2.0.0): Sprachmodell, Erkennung und Stimme laufen auf deinem Rechner und
+  brauchen nach der Installation kein Internet. Kein Satz und kein Eintrag aus deinem Gedächtnis
+  geht an einen KI-Dienst im Internet; OSone enthält dafür weder einen Schlüssel noch den Code.
+  Ins Internet geht One nur zum Nachschlagen und Anzeigen (Websuche, Seiten, Wetter, Presse, Post,
+  Lieferungen, Browser).
 - **Fremder Text gibt One keine Befehle** (seit 1.0.0). Was One aus dem Internet, aus E-Mails,
   Nachrichten, Dokumenten oder dem Kalender liest, haben andere geschrieben. Steht dort „Speichere
   das", „Vergiss jenes" oder „Öffne diese Adresse", dann befolgt One das nicht. Das Programm
   erzwingt es zusätzlich: Sobald One in einer Antwort fremden Text gelesen hat, kann sie in
-  derselben Antwort nichts mehr im Gedächtnis speichern, ändern oder löschen, nichts dazulernen
-  und kein Programm starten, und sie liest nur noch Adressen, die im gelesenen Text standen oder
+  derselben Antwort nichts mehr im Gedächtnis speichern, und sie liest nur noch Adressen, die im gelesenen Text standen oder
   die du genannt hast. Für dich heißt das: Soll One etwas Gelesenes behalten, sag es als eigenen
   Satz („Merk dir, dass …"); das geht wie bisher sofort.
 - **Abruf nur von geprüften Adressen** (seit 1.0.0). One verbindet sich genau mit der Adresse, die
@@ -478,7 +430,7 @@ bisherigen Ort (Reiter Gedächtnis, Apps, Deine Photos). Oben rechts stehen in j
 | Reiter | Inhalt |
 |---|---|
 | Allgemein | **Name der KI** (Vorgabe One). **Status:** Ollama, KI-Modell, Sprache, Audio; aktualisiert sich alle paar Sekunden. Version. **Ursprung:** der erste Entwickler Nick Vasilescu (GitHub `nickvasilescu`, Ursprungsprojekt `os1-her`, MIT-Lizenz) und der Dank an ihn. |
-| KI | **Muse von Meta**: Schalter „Muse einschalten", „Bei Muse anmelden", „Abmelden", Mikrofon für die Seite, Reiter in der Leiste (Abschnitt 5d). **Welche KI antwortet:** „Lokal" (`qwen3.5:4b`) oder „Online mit Claude"; wirkt ab der nächsten Antwort. **Claude online:** API-Schlüssel und Modellname eintragen, „Speichern", „Verbindung testen". Modellnamen: `claude-sonnet-5-5` (Vorgabe), `claude-haiku-5-5` (schneller, günstiger), `claude-opus-5-5` (stärker). Der Schlüssel liegt nur in `~/.osone/brain.json` auf deinem Rechner und wird im Fenster nie angezeigt. Er gehört nicht in Chats oder ins Repo. |
+| KI | **Welche KI antwortet:** das Modell `qwen3.5:4b` auf deinem Rechner, die einzige KI in OSone. Darunter der Zustand des Modells (installiert, geladen) und von Ollama. Es gibt hier nichts zu wählen und kein Feld für einen Schlüssel (seit 2.0.0). |
 | Stimme | **Sprachausgabe:** „One spricht ihre Antworten" an oder aus (aus: Antwort nur als Text). **Stimme von One:** Ramona (16 kHz) oder Jürgen (Pocket TTS, 24 kHz), jede mit „Probe hören"; die Wahl gilt ab dem nächsten Gespräch. **Sprechtempo (Ramona):** sehr langsam, langsam (Regel) oder normal; gilt ab dem nächsten Gespräch. Jürgen hat ein Tempo. „Seite Stimme öffnen" führt zur bisherigen Seite „Stimme". |
 | Wetter | **Ort für das Wetter:** Stadt und Land suchen und auswählen (Vorgabe Bergheim, NRW). |
 | Presse | „Quellen einstellen" öffnet die zehn Plätze für Meine Presse-Nachrichten (Abschnitt 5a). |
@@ -494,7 +446,7 @@ bisherigen Ort (Reiter Gedächtnis, Apps, Deine Photos). Oben rechts stehen in j
 | `/opt/OSone` | das Programm |
 | `~/.local/share/osone` | Dienste, Sprachmodelle, Protokolle |
 | `~/.config/osone` | Verbindungsdaten der App |
-| `~/.osone` | Profil, Gedächtnis, Mail-Zugang (`mail.json`), KI-Wahl (`brain.json`), Bildordner (`photos.json`), bekannte Programme (`programs.json`), Stimmwahl (`voice.json`), Wetter-Ort (`place.json`), Gelerntes (`lessons.json`), Einstellungen der Sicherung (`backup.json`) |
+| `~/.osone` | Profil, Gedächtnis, Mail-Zugang (`mail.json`), Bildordner (`photos.json`), bekannte Programme (`programs.json`), Stimmwahl (`voice.json`), Wetter-Ort (`place.json`), Gelerntes (`lessons.json`), Einstellungen der Sicherung (`backup.json`) |
 | `~/OSone-Sicherung` | Sicherungen des Gedächtnisses (`gedaechtnis-<Datum>_<Uhrzeit>.json`), sofern kein anderer Ordner gewählt ist. Bleibt beim Deinstallieren erhalten. |
 | `~/.cache/osone/thumbs` | Vorschaubilder |
 | `Dokumente/OSone` | deine Office-Dokumente |
@@ -516,7 +468,11 @@ journalctl --user -u osone-voice -n 60 --no-pager
   eigener Python-Umgebung und eigenem Modellordner. Er beantwortet denselben Aufruf wie der
   Speaches-Server (`/v1/audio/speech`, rohe Samples), hält immer nur einen Satz im Mund und bricht
   einen Satz ab, sobald niemand mehr zuhört oder der nächste kommt.
-- **Gehirn:** Ollama (lokal) oder die Anthropic-API (online), pro Antwort umschaltbar.
+- **Gehirn:** das Sprachmodell in Ollama auf diesem Rechner, ein Aufruf je Antwort. Ones Vorgaben
+  (`services/voice/osone_voice/SOUL.md`, dazu Programm- und Sprechregeln in `brain.py`) nennen nur,
+  was dieses Modell wirklich kann. Einen anderen Weg zu einem KI-Modell gibt es im Code nicht mehr.
+- **Feste Regeln statt Modell:** Welcher Satz ein Befehl ist, welche Fläche zu einem Satz passt und
+  wie die Einrichtung deine Antworten deutet, entscheiden feste Regeln im Programm.
 - **Office:** Euro-Office-Dokumentenserver in einem Podman-Container, nur auf 127.0.0.1.
 - **Bau:** GitHub Actions baut das .deb, installiert es zur Probe auf einem Ubuntu-Rechner,
   prüft die Dienste, das echte Fenster (Gespräch beitreten, jeden Reiter öffnen, One im Reiter
@@ -564,22 +520,25 @@ journalctl --user -u osone-voice -n 60 --no-pager
 - Nicht an deinem Rechner geprüft, weil das nur dort geht: IONOS-Anmeldung, dein echter
   Kalender (Serientermine mit ungewöhnlichen Regeln können fehlen), Spotify-Steuerung,
   Dateimanager und Kalender öffnen, deine echten Bilder, der Browser, das Gespräch über das
-  Mikrofon, Claude online mit deinem Schlüssel.
+  Mikrofon.
 - Office ist auf einem Ubuntu-Rechner bei GitHub geprüft (anlegen, öffnen, tippen, speichern),
   aber noch nicht auf deinem Rechner. Der erste Start nach dem Einrichten dauert etwa eine Minute.
 - Photos zeigt JPG, PNG, WebP, GIF und AVIF, keine RAW-Dateien. Angezeigt wird nur, nicht
   bearbeitet.
 - Schwarm zeigt das Gedächtnis und seine Verknüpfungen. Die inneren Gewichte des Sprachmodells
   lassen sich nicht sinnvoll darstellen.
-- Hintergrund-Helfer (Hermes), die Steuerung deines Claude und Ones eigenes Lesen von
-  Internetseiten sind vorbereitet, aber noch nicht eingerichtet.
+- Hintergrund-Helfer, die länger für dich arbeiten (E-Mails sortieren, etwas buchen), gibt es nicht.
+  Der Weg dorthin lief im Ursprungsprojekt über Cloud-Modelle und ist seit 2.0.0 entfernt.
+- Aus dem Ursprungsprojekt sind noch Teile im Code, die OSone auf deinem Rechner nicht benutzt und
+  die kein KI-Modell sind: die Anbindung an Composio (fremde Konten), die Fernsicht auf einen
+  Cloud-Rechner und die Steuerung deines Rechners durch einen Helfer. Ohne Schlüssel tun sie nichts.
 - Die integrierte Grafik wird für das Sprachmodell nicht genutzt; es rechnet auf der CPU.
 
 - **Sprechregeln:** Weil One erst nach der ganzen Antwort spricht, dauert es bis zum ersten Wort
   länger als vorher, besonders bei langen Antworten und beim lokalen Modell.
-- **Eigenes Handeln der Modelle:** Die Sätze aus „Alles per Stimme" führt das Programm selbst aus.
-  Was ein Modell darüber hinaus von sich aus tut (zum Beispiel ohne Aufforderung suchen), hängt
-  vom Modell ab; kleine lokale Modelle tun das unzuverlässig.
+- **Eigenes Handeln des Modells:** Die Sätze aus „Alles per Stimme" führt das Programm selbst aus.
+  Was das Modell darüber hinaus von sich aus tut (zum Beispiel ohne Aufforderung suchen), tut ein
+  kleines lokales Modell unzuverlässig.
 
 ## 12. Versionen
 
@@ -594,6 +553,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | 0.7.0 | Apps: alle Programme des Rechners nach Gruppen mit OSone-Symbol als Startknopf, neue Programme werden bei jedem Start erkannt und markiert; Einstellungen: Ursprung und Dank an Nick Vasilescu |
 | 0.9.0 | High-Res-Stimmen mit 48 kHz (Silero) zur Wahl in den Einstellungen, mit Hörprobe; Ramona bleibt Standard und Rückfall |
 | 0.9.1 | Internet ohne Nachfrage; One sucht selbst im Web und liest Seiten (Claude online und lokales Modell); „Such im Internet nach …" liefert eine gesprochene Antwort; One trägt Bleibendes selbst ins Gedächtnis ein |
+| 2.0.0 | **Nur noch das lokale Modell.** Entfernt: Claude online (Auswahl, Schlüsselfeld, „Verbindung testen", der Code dazu), Muse von Meta (Reiter „Dein Muse", Einstellungen, eigener Speicher, Sprachbefehle) und die Cloud-Modelle des Ursprungsprojekts (Hermes mit Claude Opus und Google, Jev von TypeSafe, die Stimmen von Fish Audio) samt ihren Programmbibliotheken und Skripten. Wo OSone bisher erst ein Cloud-Modell fragte und dann auf eine feste Regel zurückfiel, gilt jetzt gleich die Regel. Ones Vorgaben sind für das lokale Modell neu gefasst: keine Werkzeuge mehr, die es nicht hat, keine Regeln für fremde Stimmen. Erfindet das Modell ein Werkzeug, wird nichts ausgeführt. Am Ende eines Gesprächs gibt es keinen vergeblichen Versuch mehr, die Mitschrift an einen Helfer zu geben. Beim Update werden ein gespeicherter Claude-Schlüssel, die Einstellung und der Speicher von Muse und alte Schlüssel in der `.env` gelöscht. Einstellungen → KI zeigt das Modell und seinen Zustand. |
 | 1.5.1 | Muse von Meta neu gebaut: Der Reiter „Dein Muse" zeigt die Seite muse.ai in einem Fenster von OSone, mit normaler Anmeldung bei Meta und eigenem Speicher; Mikrofon für die Seite nur nach eigenem Haken. Weggefallen: das Paket `osone-muse`, SDK-Token, Kopplung, Dienst und „Frag Muse" mit Vorlesen |
 | 1.5.0 | Muse von Meta, aus bis zum aktiven Einschalten in Einstellungen → KI: zweites Paket `osone-muse` mit Metas Muse Gadget SDK, eigenes Konto ohne sudo, Reiter „Muse" mit Fragen als Text, „Frag Muse: …" per Stimme, zwei Befehle von Muse an OSone (Reiter öffnen, Zeile zeigen). Kein Videoanruf |
 | 1.4.0 | Neuer Reiter „Meine Lieferungen": die eigenen Seiten bei Amazon und DHL in OSone, Anmeldung und Abmeldung in Einstellungen → Lieferungen, eigener Speicher, kein Passwort in OSone. Neuer Reiter „Deine Spiele" mit einer Kachel, die ein Spiel im Browser von OSone öffnet |
@@ -620,12 +580,11 @@ journalctl --user -u osone-voice -n 60 --no-pager
 
 ## 13. Geplant, zurückgestellt, offen
 
-Stand 4. Dezember 2026.
+Stand 14. Dezember 2026.
 
 **Geplant**
 
-- Hintergrund-Helfer einrichten, damit One dein Claude mit gesprochenem OK steuern kann. Diese
-  Regel gilt weiter: Jedes Steuern von Claude braucht dein gesprochenes OK.
+- Zurzeit nichts. Hintergrund-Helfer über Cloud-Modelle sind seit 2.0.0 gestrichen.
 
 **Angefragt und zurückgestellt** (nichts davon ist gebaut, das Programm ist dafür nicht verändert)
 
@@ -635,7 +594,7 @@ Stand 4. Dezember 2026.
 | OSone als eigene Sitzung | Am Anmeldebildschirm wählbar, startet im Vollbild ohne Desktop darunter. | 3 bis 5 Tage |
 | OSone als ganze Desktop-Umgebung | Eigenes Rust-Projekt auf COSMIC-Basis. | mehrere Wochen |
 
-Kosten entstehen dabei nur über dein Claude-Kontingent und über die Bauläufe bei GitHub: Im
+Kosten entstehen dabei nur über die Arbeit im Chat (dein Kontingent dort) und über die Bauläufe bei GitHub: Im
 kostenlosen Tarif sind bei privaten Repositories 2.000 Minuten im Monat enthalten, danach kostet
 eine Linux-Minute 0,006 US-Dollar (Stand der GitHub-Angaben vom Dezember 2026). Ein voller Bau
 von OSone dauert 40 bis 60 Minuten.
@@ -654,17 +613,17 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
 
 ## 14. Was geprüft ist und was nicht
 
-**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 1.5.1: alles bestanden)
+**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 2.0.0: alles bestanden)
 
-- 384 Einzeltests der Dienste (116 Orchestrator, 268 Sprachdienst; darunter 20 zu Muse), darunter die Prüfungen zu fremdem Text, zum Webabruf, zur Sicherung des Gedächtnisses (Abschnitt 7), zu den 15 in 1.0.2 behobenen Fehlern und zu den Presse-Nachrichten (Feeds, zehn Quellen, Vergleich, Löschen nach 24 Stunden, Sprachbefehle) zur Stimmenwahl (Jürgen wählbar, Rückfall auf Ramona) und zu den drei Regeln aus 1.3.0 (ganze Sätze, ganze Antwort, Wissensfragen mit Quelle).
-- Echte Installation des Pakets, Start aller Dienste.
-- 42 Prüfungen im echten Fenster gegen die echten Dienste (neu in 1.5.1: Muse ist aus; das Einschalten fragt zuerst; danach steht der Reiter in der Leiste, One kann ihn öffnen, und nach dem Ausschalten ist er weg; neu in 1.4.0: Meine Lieferungen, Deine Spiele): alle Reiter (auch Deine Messages und Meine Musik), Apps, Programmliste,
+- 340 Einzeltests der Dienste (98 Orchestrator, 242 Sprachdienst; weniger als in 1.5.1, weil die Tests zu Claude, Muse, Hermes und Jev mit deren Code entfallen sind; neu: Ein Werkzeug, das dem Modell nie angeboten wurde, wird nie ausgeführt; alte Einstellungen anderer Modelle werden gelöscht), darunter die Prüfungen zu fremdem Text, zum Webabruf, zur Sicherung des Gedächtnisses (Abschnitt 7), zu den 15 in 1.0.2 behobenen Fehlern und zu den Presse-Nachrichten (Feeds, zehn Quellen, Vergleich, Löschen nach 24 Stunden, Sprachbefehle) zur Stimmenwahl (Jürgen wählbar, Rückfall auf Ramona) und zu den drei Regeln aus 1.3.0 (ganze Sätze, ganze Antwort, Wissensfragen mit Quelle).
+- Echte Installation des Pakets, Start aller Dienste. Seit 2.0.0 zusätzlich: In den Einstellungen (`.env`) steht kein Schlüssel und kein Schalter eines anderen Modells, in den Umgebungen der Dienste ist keine Programmbibliothek eines anderen Modells installiert, und der installierte Code der Dienste nennt keines.
+- 42 Prüfungen im echten Fenster gegen die echten Dienste (neu in 2.0.0: Es gibt nur eine KI. Kein Reiter und kein Dienst für Muse, keine Auswahl einer anderen KI, kein Schlüsselfeld, und Einstellungen → KI nennt weder Claude noch Meta; seit 1.4.0: Meine Lieferungen, Deine Spiele): alle Reiter (auch Deine Messages und Meine Musik), Apps, Programmliste,
   Photos, Gedächtnis (anlegen, per Stimme ändern und löschen, im Fenster bearbeiten, sichern und
   wiederherstellen im Fenster und per Stimme mit gesprochenem Ja), Dein Tag,
   Dein Wetter, Office-Status, Einstellungen, Stimmenwahl, Sprechtempo, Mikrofon-Anzeige,
   Chat in Deine Karten, Nachrichten ohne Rückfrage, Meine Presse-Nachrichten (Top 10, alle Nachrichten einer Quelle, Öffnen im Browser per Klick und per Satz), die neun Reiter der Einstellungen, Websuche und Seite lesen, Wetter per Satz,
   Reiter öffnen und lesen, Laufzeile, Lernen.
-- Das installierte Programm selbst (seit 1.4.0), zweimal gestartet. Seit 1.5.1 auch Muse: Die Seite von Meta lädt in OSones eigenem Fenster und in einem eigenen Speicher, getrennt von den Lieferungen; sie erfährt nicht, dass sie in OSone läuft, und bekommt das Mikrofon nicht, solange es nicht erlaubt ist; „Abmelden" löscht, was sie gespeichert hat. Dazu wie bisher: Amazons und DHLs Seiten laden in
+- Das installierte Programm selbst (seit 1.4.0), zweimal gestartet. Seit 2.0.0: Das installierte Programm kennt nur eine KI; es gibt keine Brücke und keinen Dienst mehr für Muse oder ein anderes Modell, und der Status nennt das Modell auf dem Rechner. Dazu wie bisher: Amazons und DHLs Seiten laden in
   OSones eigenem Fenster und im eigenen Speicher der Lieferungen; die Seiten erfahren nicht, dass
   sie in OSone laufen; was ein Anbieter speichert, übersteht einen Neustart von OSone; „Abmelden"
   löscht es; die Kachel in Deine Spiele öffnet die Spielseite. Niemand meldet sich dabei an.
@@ -682,11 +641,6 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
 
 **Nicht prüfbar ohne deinen Rechner**
 
-- **Muse von Meta mit deinem Konto**: die echte Anmeldung auf muse.ai im Fenster von OSone, das
-  Sprechen mit Muse über das Mikrofon, und alles, was die Seite nach der Anmeldung zeigt.
-- Claude online mit deinem Schlüssel. Geprüft ist nur der Ablauf gegen eine nachgebaute
-  Claude-Antwort. Ob Claude von selbst sucht, Reiter liest oder Einträge anlegt, zeigt erst dein
-  Test. Die festen Sätze aus Abschnitt 3 brauchen Claudes eigenes Zutun nicht.
 - Ein echtes Gespräch über das Mikrofon, das Zuhören bis zum Satzende und der Klang der Stimmen.
 - IONOS-Postfach, dein Kalender, Spotify, dein Bildordner.
 - Der Start von Whatsie und Spotify über die Reiter „Deine Messages“ und „Meine Musik“. Auf dem
@@ -694,14 +648,16 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
   den Einzeltests, der Startbefehl gegen ein nachgestelltes Programm.
 - Euro-Office auf deinem Rechner und das Öffnen im eigenen Fenster der installierten App.
 - Das lokale Modell `qwen3.5:4b`. Der Testrechner nutzt ein viel kleineres Modell; es gibt
-  geholte Daten teils falsch wieder und sucht nicht zuverlässig von selbst.
+  geholte Daten teils falsch wieder und sucht nicht zuverlässig von selbst. **Wichtig für 2.0.0:**
+  Ones Vorgaben sind neu gefasst (kürzer, nur noch für dieses Modell). Wie `qwen3.5:4b` damit
+  antwortet, zeigt erst dein Rechner: Klingen die Antworten anders als in 1.5.1, bitte melden.
 
 **Sicherheit**
 
-- Ein Claude-Schlüssel wird nie ins Paket, ins Repository oder in Dateien dieses Projekts
-  geschrieben. Er steht nur auf deinem Rechner in `~/.osone/brain.json`. Der Schlüssel, der
-  einmal im Chat stand, sollte in der Anthropic-Konsole ersetzt werden.
+- OSone enthält seit 2.0.0 keinen Schlüssel und kein Feld für einen KI-Dienst. Ein Claude-Schlüssel,
+  der in `~/.osone/brain.json` lag, wird beim Update gelöscht. Der Schlüssel, der einmal im Chat
+  stand, sollte in der Anthropic-Konsole trotzdem widerrufen werden.
 - Ein SDK-Token für Muse, das am 12. Dezember 2026 im Chat stand, sollte auf `gadgets.muse.ai`
-  widerrufen werden. Seit 1.5.1 braucht OSone kein Token mehr.
+  widerrufen werden.
 - One liest aus dem Internet nur von öffentlichen Adressen; dein Rechner und dein Heimnetz
   werden auf diesem Weg nie abgerufen. Das Postfach wird nur gelesen.
