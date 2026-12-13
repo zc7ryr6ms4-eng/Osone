@@ -12,12 +12,15 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import re
 import subprocess
 import sys
 import time
 
-from osone_voice import brain as B
+sys.path.insert(0, os.getcwd())  # run from services/voice: makes osone_voice importable
+
+from osone_voice import brain as B  # noqa: E402
 
 OLD = sys.argv[1] if len(sys.argv) > 1 else "6f43436"
 QUESTIONS: list[tuple[str, str | None]] = [
