@@ -153,7 +153,7 @@ export function HomeSurface({
 }
 
 /**
- * Paper 11 — Swarm ("Viele von ihr"): each parallel Hermes run rendered as an orbital floating card
+ * Paper 11 — Swarm ("Viele von ihr"): each parallel task rendered as an orbital floating card
  * with live status and speakable control chips.
  */
 export function SwarmSurface({

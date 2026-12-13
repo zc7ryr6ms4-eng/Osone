@@ -1,6 +1,6 @@
 """Deterministic zero-LLM speakable-pill matcher (docs/architecture.md §5).
 
-Every interactive control on screen carries a speakable phrase. Before any LLM or Jev
+Every interactive control on screen carries a speakable phrase. Before any language model
 call is spent, the orchestrator matches the utterance against visible phrases, active
 modal options, the 60 s undo toast, and built-in OSone surface/safety phrases.
 """

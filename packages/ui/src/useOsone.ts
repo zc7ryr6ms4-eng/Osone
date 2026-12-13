@@ -20,7 +20,7 @@ import type {
   Phase,
   WorkItem,
 } from "./types";
-import type { BrainPatch, SystemStatus } from "./components/SettingsPanel";
+import type { SystemStatus } from "./components/SettingsPanel";
 
 export type { AgentState, OsoneBusState, OsoneConfig, OsoneState, Phase, WorkItem };
 
@@ -85,11 +85,8 @@ function readMicChoice(): boolean {
 }
 
 interface TokenResponse {
-  engine: "drama3" | "live3";
   url: string;
   token: string;
-  session_id?: string;
-  brain_url?: string;
 }
 
 export function useOsone(config: OsoneConfig) {
@@ -97,10 +94,6 @@ export function useOsone(config: OsoneConfig) {
   const [bus, setBus] = useState<OsoneBusState>(INITIAL_BUS);
   const room = useRef<Room | null>(null);
   const levels = useRef({ agent: 0, user: 0 });
-  const engine = useRef<TokenResponse["engine"]>("drama3");
-  const events = useRef<{ close: () => void } | null>(null);
-  const switching = useRef(false);
-  const connectRef = useRef<(name?: string) => Promise<void>>(async () => {});
   // Microphone switch: the choice is remembered and applied to every connection.
   const [micOn, setMicOn] = useState<boolean>(() => readMicChoice());
   const micWanted = useRef(micOn);
@@ -148,7 +141,6 @@ export function useOsone(config: OsoneConfig) {
   const [officeAsked, setOfficeAsked] = useState(0); // counts spoken "open Office" requests
   // One opens a tab herself: which extra view (day, weather, office, browser; "" = none) and a counter.
   const [tabAsked, setTabAsked] = useState<{ tab: string; n: number }>({ tab: "", n: 0 });
-  const [museChanged, setMuseChanged] = useState(0); // counts what the services report about Muse (switch, chat)
   const [activity, setActivity] = useState(""); // what One is doing right now (running line at the top)
   useEffect(() => {
     const onCount = (e: Event) => setWindowOnline((n) => Math.max(0, n + ((e as CustomEvent<number>).detail || 0)));
@@ -219,7 +211,6 @@ export function useOsone(config: OsoneConfig) {
             if (data.type === "snapshot") applySnapshot(data);
             else if (data.type === "online") setServerOnline(Boolean((data as { active?: unknown }).active));
             else if (data.type === "office") setOfficeAsked((n) => n + 1);
-            else if (data.type === "muse") setMuseChanged((n) => n + 1);
             else if (data.type === "tab" && typeof (data as { tab?: unknown }).tab === "string") {
               const tab = (data as { tab: string }).tab;
               setTabAsked((t) => ({ tab, n: t.n + 1 }));
@@ -253,12 +244,6 @@ export function useOsone(config: OsoneConfig) {
     };
   }, [apiFetch, config.orchestratorUrl, config.clientToken]);
 
-  /** live3: Fish's client protocol takes text as a `user.message` on the `client-event` topic. */
-  const sendFish = useCallback(async (text: string) => {
-    const payload = new TextEncoder().encode(JSON.stringify({ type: "user.message", text }));
-    await room.current?.localParticipant.publishData(payload, { reliable: true, topic: "client-event" });
-  }, []);
-
   const readAgent = useCallback((p: Participant) => {
     const a = p.attributes;
     setState((s) => ({
@@ -269,27 +254,16 @@ export function useOsone(config: OsoneConfig) {
       work: parseJson(a["osone.work"], s.work),
       voice: a["osone.voice"] ?? s.voice,
     }));
-    if (a["osone.handoff"] === "live3" && engine.current === "drama3" && !switching.current) {
-      switching.current = true;
-      void (async () => {
-        await room.current?.disconnect();
-        await connectRef.current();
-        switching.current = false;
-      })();
-    }
   }, []);
 
-  /** Which AI is answering right now: the local model or Claude online (as set in Einstellungen). */
+  /** Which AI is answering: the model on this computer, by its name. */
   const whichAi = useCallback(async (): Promise<string | undefined> => {
     try {
       if (!localModel.current) {
         const st = await apiFetch("/osone/system/status");
         if (st.ok) localModel.current = String(((await st.json()) as { model?: { name?: string } }).model?.name ?? "");
       }
-      const r = await apiFetch("/osone/brain");
-      if (!r.ok) return undefined;
-      const b = (await r.json()) as { provider: string; claude_model: string };
-      return b.provider === "claude" ? `Claude online · ${b.claude_model}` : `Lokales Modell${localModel.current ? ` · ${localModel.current}` : ""}`;
+      return `Lokales Modell${localModel.current ? ` · ${localModel.current}` : ""}`;
     } catch {
       return undefined;
     }
@@ -306,9 +280,6 @@ export function useOsone(config: OsoneConfig) {
         if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).detail ?? `token ${resp.status}`);
         const t = (await resp.json()) as TokenResponse;
         const { url, token } = t;
-        engine.current = t.engine ?? "drama3";
-        events.current?.close();
-        events.current = null;
 
         const r = new Room({ adaptiveStream: true, dynacast: true });
         room.current = r;
@@ -320,7 +291,7 @@ export function useOsone(config: OsoneConfig) {
           if (track.kind === Track.Kind.Audio) document.body.appendChild(track.attach());
         });
         r.on(RoomEvent.ConnectionStateChanged, (cs) => {
-          if (cs === ConnectionState.Disconnected && !switching.current) setState((s) => ({ ...s, connection: "idle" }));
+          if (cs === ConnectionState.Disconnected) setState((s) => ({ ...s, connection: "idle" }));
         });
         r.registerTextStreamHandler("lk.transcription", async (reader, participant) => {
           const mine = participant.identity === r.localParticipant.identity;
@@ -340,41 +311,17 @@ export function useOsone(config: OsoneConfig) {
         await r.connect(url, token);
         await r.localParticipant.setMicrophoneEnabled(micWanted.current);
         r.remoteParticipants.forEach(readAgent);
-        if (engine.current === "live3") {
-          setState((s) => ({ ...s, phase: "active" }));
-          if (t.brain_url && t.session_id) {
-            const pollUrl = `${t.brain_url}/osone/sessions/${t.session_id}/poll`;
-            const headers = config.clientToken ? { Authorization: `Bearer ${config.clientToken}` } : undefined;
-            const timer = window.setInterval(async () => {
-              try {
-                const res = await fetch(pollUrl, { headers });
-                if (!res.ok) return;
-                const data = (await res.json()) as { chips: string[]; events: { type: string; [k: string]: unknown }[] };
-                setState((s) => ({ ...s, chips: data.chips }));
-                for (const ev of data.events) {
-                  if (ev.type === "work") setState((s) => ({ ...s, work: ev.items as WorkItem[] }));
-                  else if (ev.type === "phase") setState((s) => ({ ...s, phase: ev.phase as Phase }));
-                  else if (ev.type === "narrate") void sendFish(ev.text as string);
-                }
-              } catch {
-                /* transient */
-              }
-            }, 1000);
-            events.current = { close: () => window.clearInterval(timer) };
-          }
-        }
         setState((s) => ({ ...s, connection: "connected" }));
       } catch (err) {
         setState((s) => ({ ...s, connection: "error", error: err instanceof Error ? err.message : String(err) }));
       }
     },
-    [apiFetch, config.clientToken, readAgent, sendFish],
+    [apiFetch, readAgent],
   );
-  connectRef.current = connect;
 
   /** The "Stopp" button: One stops speaking at once. Not a turn; the voice worker knows the word. */
   const stopSpeaking = useCallback(async () => {
-    if (room.current?.state === ConnectionState.Connected && engine.current !== "live3") {
+    if (room.current?.state === ConnectionState.Connected) {
       await room.current.localParticipant.sendText("/stopp", { topic: "lk.chat" }).catch(() => undefined);
     }
   }, []);
@@ -385,14 +332,13 @@ export function useOsone(config: OsoneConfig) {
       setState((s) => ({ ...s, userLine: phrase }));
       addChat("user", phrase);
       if (room.current?.state === ConnectionState.Connected) {
-        if (engine.current === "live3") await sendFish(phrase);
-        else await room.current.localParticipant.sendText(phrase, { topic: "lk.chat" });
+        await room.current.localParticipant.sendText(phrase, { topic: "lk.chat" });
       } else {
         // Voice off: route straight through orchestrator pill matcher so buttons always work!
         await apiFetch("/osone/actions", { method: "POST", body: JSON.stringify({ phrase, source: "tap" }) }).catch(() => undefined);
       }
     },
-    [apiFetch, sendFish, addChat],
+    [apiFetch, addChat],
   );
 
   const dispatchAction = useCallback(
@@ -536,27 +482,6 @@ export function useOsone(config: OsoneConfig) {
     }
   }, [apiFetch]);
 
-  const saveBrain = useCallback(
-    async (patch: BrainPatch) => {
-      try {
-        const r = await apiFetch("/osone/brain", { method: "PATCH", body: JSON.stringify(patch) });
-        return r.ok;
-      } catch {
-        return false;
-      }
-    },
-    [apiFetch],
-  );
-
-  const testBrain = useCallback(async () => {
-    try {
-      const r = await apiFetch("/osone/brain/test", { method: "POST" });
-      return r.ok ? ((await r.json()) as { ok: boolean; message: string }) : null;
-    } catch {
-      return null;
-    }
-  }, [apiFetch]);
-
   /** Apps on this computer (mail, calendar, music, news, Spotify, browser). null when it cannot be reached. */
   const localApi = useCallback(
     async (method: string, path: string, body?: unknown): Promise<Record<string, unknown> | null> => {
@@ -614,7 +539,6 @@ export function useOsone(config: OsoneConfig) {
   }, [apiFetch]);
 
   const disconnect = useCallback(async () => {
-    events.current?.close();
     await room.current?.disconnect();
     room.current = null;
     setState(INITIAL);
@@ -690,8 +614,6 @@ export function useOsone(config: OsoneConfig) {
     assistantName,
     saveAssistantName,
     fetchSystemStatus,
-    saveBrain,
-    testBrain,
     localApi,
     localBlob,
     chat,
@@ -700,7 +622,6 @@ export function useOsone(config: OsoneConfig) {
     officeApi,
     officeAsked,
     tabAsked,
-    museChanged,
     activity,
     online: serverOnline || windowOnline > 0,
     browserUrl,

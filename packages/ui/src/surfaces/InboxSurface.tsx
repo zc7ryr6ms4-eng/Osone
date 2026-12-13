@@ -2,7 +2,7 @@ import { SayChips } from "../components/SayChips";
 import type { InboxItem } from "../types";
 
 /**
- * Paper 07/08 — Spatial Inbox: numbered tactile paper/studio tiles ranked by Jev keeper score.
+ * Paper 07/08 — Spatial Inbox: numbered tactile paper/studio tiles ranked by keeper score.
  * Everything on screen can be named aloud ("open number two", "archive number four", "trash the newsletters").
  */
 export function InboxSurface({
@@ -152,7 +152,7 @@ export function InboxSurface({
                   </p>
                 )}
 
-                {/* Jev keeper score bar */}
+                {/* keeper score bar */}
                 <div style={{ height: 2, background: "rgba(56,40,30,0.10)", borderRadius: 2, overflow: "hidden" }}>
                   <div
                     style={{

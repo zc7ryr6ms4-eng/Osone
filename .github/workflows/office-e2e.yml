@@ -25,8 +25,6 @@ jobs:
       OSONE_STATE_DIR: /tmp/osone-state
       OSONE_OFFICE_FOLDER: /tmp/osone-docs
       OSONE_REGULAR_CHECKS: "0"
-      JEV_TRANSPORT: mock
-      HERMES_API_URL: ""
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

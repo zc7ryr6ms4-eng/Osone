@@ -23,7 +23,7 @@ def test_memories_become_a_block_for_the_model():
 
 
 def test_memory_is_part_of_every_local_request():
-    settings = BrainSettings(model="x", effort="low", fallbacks=False, provider="local")
+    settings = BrainSettings()
     memory = format_memories(ITEMS, "Theo")
     body = local_request(settings, "PERSONA", [{"role": "user", "content": "Wie heißt meine Schwester?"}], "NOTE", memory)
     assert body["messages"][0]["role"] == "system"

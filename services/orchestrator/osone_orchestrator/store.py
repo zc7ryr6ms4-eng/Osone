@@ -6,7 +6,7 @@ Owns:
 - Connector Policy Table (per-app access levels & spoken status)
 - Activity log ("While you were away" + Cua / trigger events)
 - 60-second undo queue
-- Spatial Inbox cache (numbered email tiles with Jev keeper scores)
+- Spatial Inbox cache (numbered email tiles with keeper scores)
 """
 
 from __future__ import annotations
@@ -237,7 +237,7 @@ class OsoneStore:
         return [f"[{r['category'].replace('_', ' ')}] {r['summary']}" for r in rows]
 
     def forget_memory(self, memory_id: str | None = None, query: str | None = None) -> list[dict[str, Any]]:
-        """Hard-delete by exact id or substring match; returns deleted rows so Hermes can purge too."""
+        """Hard-delete by exact id or substring match; returns the deleted rows."""
         with self._conn() as conn:
             if memory_id:
                 rows = [dict(r) for r in conn.execute("SELECT * FROM memories WHERE id = ?", (memory_id,)).fetchall()]

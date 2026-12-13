@@ -284,67 +284,8 @@ def test_read_along_news_reach_one_only_when_they_fit():
     assert read_along_note("Wie geht es dir?", []) == "" and read_along_note("Hallo", [{"title": "x", "score": 0}]) == ""
 
 
-# ------------------------------------------------------------------ Muse (1.5.1: the page muse.ai in its tab)
-
-
-class MuseOrch:
-    """The services as a sentence about Muse sees them: the tab opens, or Muse is switched off."""
-
-    def __init__(self, on: bool | None) -> None:
-        self.on = on
-        self.calls: list[tuple[str, str, dict | None]] = []
-
-    async def local(self, method, path, *, json=None, params=None):
-        self.calls.append((method, path, json))
-        if self.on is None:
-            return None
-        if path == "tab":
-            return {"ok": True, "tab": "muse", "label": "Dein Muse"} if self.on else {"ok": False, "message": "Muse ist aus. Einschalten: Einstellungen, KI, Muse einschalten."}
-        if path == "tab/read":
-            return {"ok": True, "text": "The tab Muse shows muse.ai. You cannot read that page."}
-        return None
-
-
-@pytest.mark.parametrize(
-    ("said", "question"),
-    [
-        ("Frag Muse: Schreib mir eine Einkaufsliste für Lasagne.", "Schreib mir eine Einkaufsliste für Lasagne."),
-        ("One, frag mal Muse, wie das Wetter in Rom wird", "wie das Wetter in Rom wird"),
-        ("Bitte frage Meta Muse was heute ansteht", "was heute ansteht"),
-        ("Sag Muße: Hallo", "Hallo"),
-        ("Frag Muse", ""),
-        ("Frag mich etwas", None),
-        ("Die Muse küsst mich", None),
-        ("Frag Museum Ludwig nach Karten", None),
-        ("Spiel Musik", None),
-    ],
-)
-def test_which_sentences_are_meant_for_muse(said, question):
-    from osone_voice.local_apps import muse_question
-
-    assert muse_question(said) == question
-
-
-def test_a_question_for_muse_opens_its_tab_and_is_never_sent_anywhere():
-    orch = MuseOrch(True)
-    note = run(LocalApps(orch).handle("Frag Muse: " + "wie koche ich Lasagne, " * 12))
-    assert orch.calls == [("POST", "tab", {"tab": "muse"})]  # the question itself goes nowhere
-    assert "cannot pass questions on to Muse" in note and "opened the tab Dein Muse" in note and "not you" in note
-    assert "Lasagne" not in note  # and One is not handed it to answer in Muse's name
-
-
-def test_when_muse_is_off_or_the_services_are_silent_one_says_so():
-    off = MuseOrch(False)
-    note = run(LocalApps(off).handle("Frag Muse: Wie spät ist es?"))
-    assert "could not be opened" in note and "Muse ist aus" in note and "do not answer in Muse's name" in note
-    assert "did not answer" in run(LocalApps(MuseOrch(None)).handle("Frag Muse: Hallo"))
-
-
-def test_oeffne_muse_asks_for_the_tab():
-    assert detect("Öffne Muse") == Intent("tab", "muse")
-    assert detect("Zeig mir den Reiter Muse") == Intent("tab", "muse")
-    assert detect("Öffne Dein Muse") == Intent("tab", "muse")
-    assert detect("Zeig mir meine Muse") == Intent("tab", "muse")
-    orch = MuseOrch(True)
-    note = run(LocalApps(orch).handle("Öffne Muse"))
-    assert orch.calls[0] == ("POST", "tab", {"tab": "muse"}) and 'opened the tab "Dein Muse"' in note
+def test_muse_is_gone_and_a_sentence_about_it_is_ordinary_talk():
+    """2.0.0: there is no tab and no command for Muse any more; such a sentence goes to the model as talk."""
+    for said in ("Öffne Muse", "Frag Muse: Wie spät ist es?", "Zeig mir den Reiter Muse"):
+        intent = detect(said)
+        assert intent is None or intent.kind == "program", said  # "Öffne Muse" may only look for a program of that name

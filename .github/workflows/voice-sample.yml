@@ -54,7 +54,7 @@ jobs:
           export PATH="$HOME/.local/bin:$PATH"
           cd services/voice && uv sync --frozen --no-dev
           mkdir -p /tmp/state && echo '{"engine": "pocket", "voice": "juergen", "pace": "slow"}' > /tmp/state/voice.json
-          OSONE_STATE_DIR=/tmp/state OSONE_SPEECH=local OSONE_CLIENT_TOKEN=probe .venv/bin/python - <<'PY'
+          OSONE_STATE_DIR=/tmp/state OSONE_CLIENT_TOKEN=probe .venv/bin/python - <<'PY'
           import asyncio
           from livekit import rtc
           from osone_voice.local_speech import LocalSpeech
@@ -75,7 +75,7 @@ jobs:
         run: |
           set -euxo pipefail
           cd services/voice
-          OSONE_STATE_DIR=/tmp/state OSONE_SPEECH=local OSONE_CLIENT_TOKEN=probe .venv/bin/python - <<'PY'
+          OSONE_STATE_DIR=/tmp/state OSONE_CLIENT_TOKEN=probe .venv/bin/python - <<'PY'
           import asyncio, inspect, time
           from livekit import rtc
           from livekit.agents import tts as lk_tts, tokenize

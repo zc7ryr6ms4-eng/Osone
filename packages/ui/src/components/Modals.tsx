@@ -18,9 +18,7 @@ export function PendingActionModal({
       ? "Wirklich weg · Bestätigung mit Vorlesen"
       : action.stakes === "money"
         ? "Geld · Bestätigung mit Vorlesen"
-        : action.source === "claude"
-          ? "Claude · braucht dein OK"
-          : action.source === "web"
+        : action.source === "web"
             ? "Internet · braucht dein OK"
             : action.stakes === "computer"
               ? "Dein Ubuntu · begrenzte Aktion"
@@ -160,7 +158,7 @@ export function RememberedShimmerBadge({ shimmer }: { shimmer: RememberedShimmer
 
 type DockEntry =
   | { label: string; surface: ActiveSurface }
-  | { label: string; extra: "day" | "weather" | "office" | "browser" | "press" | "deliveries" | "games" | "muse" }
+  | { label: string; extra: "day" | "weather" | "office" | "browser" | "press" | "deliveries" | "games" }
   | { label: string; program: "messages" | "musik" };
 
 /** The tab bar, in the order the user asked for. "Mein Ubuntu" and "Stimme" are reached from Einstellungen;
@@ -179,8 +177,6 @@ const DOCK: DockEntry[] = [
   { label: "Deine Messages", program: "messages" },
   { label: "Meine Musik", program: "musik" },
   { label: "Deine Spiele", extra: "games" },
-  // 1.5.0. Only in the bar while Muse is switched on in Einstellungen → KI (no handler: no button).
-  { label: "Dein Muse", extra: "muse" },
   { label: "Apps", surface: "connectors" },
   { label: "Office", extra: "office" },
   { label: "Browser", extra: "browser" },
@@ -204,8 +200,6 @@ export function AmbientDock({
   onDeliveries,
   gamesOpen = false,
   onGames,
-  museOpen = false,
-  onMuse,
   onProgram,
 }: {
   active: ActiveSurface;
@@ -224,8 +218,6 @@ export function AmbientDock({
   onDeliveries?: () => void;
   gamesOpen?: boolean;
   onGames?: () => void;
-  museOpen?: boolean;
-  onMuse?: () => void;
   onProgram?: (tab: "messages" | "musik") => void;
 }) {
   const extras = {
@@ -236,9 +228,8 @@ export function AmbientDock({
     press: { open: pressOpen, toggle: onPress },
     deliveries: { open: deliveriesOpen, toggle: onDeliveries },
     games: { open: gamesOpen, toggle: onGames },
-    muse: { open: museOpen, toggle: onMuse },
   };
-  const anyExtra = dayOpen || weatherOpen || officeOpen || browserOpen || pressOpen || deliveriesOpen || gamesOpen || museOpen;
+  const anyExtra = dayOpen || weatherOpen || officeOpen || browserOpen || pressOpen || deliveriesOpen || gamesOpen;
   return (
     <nav className="osone-dock" aria-label="OSone-Oberflächen">
       {DOCK.map((entry) => {

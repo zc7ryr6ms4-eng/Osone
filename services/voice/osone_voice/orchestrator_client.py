@@ -1,4 +1,4 @@
-"""Async client from services/voice (drama3 worker & live3 brain) to the OSone Orchestrator bus."""
+"""Async client from the voice worker to the OSone orchestrator."""
 
 from __future__ import annotations
 
@@ -47,54 +47,6 @@ class OrchestratorClient:
             log.debug("director_tick skipped: %s", exc)
         return None
 
-    async def sync_runs(self, runs: list[dict[str, Any]]) -> None:
-        try:
-            await self._http.post("/osone/runs/sync", json={"runs": runs})
-        except Exception as exc:  # noqa: BLE001
-            log.debug("sync_runs skipped: %s", exc)
-
-    async def create_approval(
-        self,
-        *,
-        run_id: str,
-        request_id: str,
-        generation: Any,
-        title: str,
-        summary_lines: list[str],
-        stakes: str = "shared",
-    ) -> dict[str, Any] | None:
-        try:
-            r = await self._http.post(
-                "/osone/approvals",
-                json={
-                    "source": "hermes",
-                    "runId": run_id,
-                    "requestId": request_id,
-                    "executionGeneration": generation,
-                    "title": title,
-                    "summaryLines": summary_lines,
-                    "stakes": stakes,
-                    "options": [
-                        {"phrase": "Mach das", "choice": "once"},
-                        {"phrase": "Lass es", "choice": "deny"},
-                    ],
-                },
-            )
-            if r.is_success:
-                return r.json()
-        except Exception as exc:  # noqa: BLE001
-            log.debug("create_approval skipped: %s", exc)
-        return None
-
-    async def log_activity(self, title: str, detail: str = "", status: str = "done") -> None:
-        try:
-            await self._http.post(
-                "/osone/her-computer/activity",
-                json={"source": "her_computer", "title": title, "detail": detail, "status": status},
-            )
-        except Exception as exc:  # noqa: BLE001
-            log.debug("log_activity skipped: %s", exc)
-
     async def memories(self) -> list[dict[str, Any]] | None:
         """The memory ledger (what the Gedächtnis screen shows). None when it cannot be read."""
         try:
@@ -113,16 +65,6 @@ class OrchestratorClient:
                 return str(r.json().get("assistant_name") or "").strip() or None
         except Exception as exc:  # noqa: BLE001
             log.debug("assistant_name skipped: %s", exc)
-        return None
-
-    async def brain_settings(self) -> dict[str, Any] | None:
-        """Local or online brain as chosen in Einstellungen (with the API key). None when it cannot be read."""
-        try:
-            r = await self._http.get("/osone/brain", params={"secret": 1})
-            if r.is_success:
-                return dict(r.json())
-        except Exception as exc:  # noqa: BLE001
-            log.debug("brain_settings skipped: %s", exc)
         return None
 
     async def remember(self, summary: str, category: str) -> bool:

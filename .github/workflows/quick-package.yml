@@ -5,6 +5,11 @@ name: Quick package (unchecked)
 # For when the user asks for the package before the full build has finished its checks.
 on:
   workflow_dispatch:
+    inputs:
+      relock:
+        description: "Write the uv.lock files anew from the pyproject.toml files and commit them to this branch"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -25,6 +30,25 @@ jobs:
         run: |
           curl -LsSf https://astral.sh/uv/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Write the lock files anew (only when asked)
+        if: ${{ inputs.relock }}
+        run: |
+          set -euxo pipefail
+          (cd services/orchestrator && uv lock)
+          (cd services/voice && uv lock)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add services/orchestrator/uv.lock services/voice/uv.lock
+          if git diff --cached --quiet; then
+            echo "The lock files already fit."
+          else
+            git commit -q -m "Lock files written anew from pyproject.toml [skip ci]"
+            git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${GITHUB_REF_NAME}"
+          fi
+      - name: The lock files fit the pyproject.toml files
+        run: |
+          (cd services/orchestrator && uv lock --check)
+          (cd services/voice && uv lock --check)
       - name: Orchestrator tests
         working-directory: services/orchestrator
         run: uv run pytest -q

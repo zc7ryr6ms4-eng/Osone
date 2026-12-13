@@ -31,8 +31,6 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("OSONE_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("OSONE_OFFICE_FOLDER", str(tmp_path / "Dokumente" / "OSone"))
     monkeypatch.setenv("OSONE_CLIENT_TOKEN", "test-token")
-    monkeypatch.setenv("JEV_TRANSPORT", "mock")
-    monkeypatch.setenv("HERMES_API_URL", "")
     import osone_orchestrator.app as app_module
 
     importlib.reload(app_module)

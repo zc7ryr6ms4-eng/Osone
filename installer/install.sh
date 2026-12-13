@@ -76,6 +76,19 @@ set_env() {
   fi
 }
 
+# Since 2.0.0 One thinks only with the language model on this computer. What an earlier version kept for
+# other models goes: their keys and switches in the .env, the stored API key and the switch of the Muse tab.
+other_models='ANTHROPIC_API_KEY|GOOGLE_API_KEY|HERMES_[A-Z_]*|FISH_[A-Z0-9_]*|TYPESAFE_API_KEY|JEV_[A-Z_]*|OSONE_FAST_[A-Z_]*'
+other_models+='|OSONE_BRAIN_PROVIDER|OSONE_BRAIN_TOKEN|BRAIN_PUBLIC_URL|OSONE_VOICE_ENGINE|OSONE_SPEECH|OSONE_SESSION_KEY|ORGO_[A-Z_]*'
+if grep -Eq "^[[:space:]]*#?[[:space:]]*($other_models)=" "$ENV_FILE"; then
+  sed -i -E "/^[[:space:]]*#?[[:space:]]*($other_models)=/d" "$ENV_FILE"
+  echo "    Einstellungen und Schlüssel anderer KI-Modelle aus früheren Versionen wurden entfernt."
+fi
+rm -f "$HOME/.osone/brain.json" "$HOME/.osone/muse.json"
+if dpkg -s osone-muse >/dev/null 2>&1; then
+  warn "Das Paket osone-muse aus Version 1.5.0 ist noch installiert. Entfernen: sudo apt purge osone-muse"
+fi
+
 token="$(get_env OSONE_CLIENT_TOKEN)"
 if [[ -z "$token" ]]; then
   token="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
@@ -360,14 +373,12 @@ PY
   fi
   [[ "$livekit_ok" == 1 ]] || warn "Der LiveKit-Server läuft nicht."
 
-  # Point One at the local services. Cloud keys in the .env are left untouched but no longer used.
+  # Point One at the services on this computer.
   if [[ "$llm_ok" == 1 ]]; then
-    set_env OSONE_BRAIN_PROVIDER local
     set_env OSONE_LOCAL_LLM_URL "$OLLAMA_URL"
     set_env OSONE_LOCAL_LLM_MODEL "$LLM_MODEL"
   fi
   if [[ "$speech_ok" == 1 ]]; then
-    set_env OSONE_SPEECH local
     set_env OSONE_SPEECH_URL http://127.0.0.1:8003
     set_env OSONE_SPEECH_LANGUAGE de
     set_env OSONE_LOCAL_STT_MODEL "$STT_MODEL"
@@ -381,7 +392,6 @@ PY
     set_env LIVEKIT_API_KEY devkey
     set_env LIVEKIT_API_SECRET secret
   fi
-  set_env JEV_TRANSPORT off
 fi
 
 say "OSone-Dienste starten"

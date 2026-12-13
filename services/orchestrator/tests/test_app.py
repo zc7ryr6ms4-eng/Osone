@@ -29,7 +29,7 @@ def test_profile_roundtrip_and_reset(client):
 
 def test_token_dispatches_agent_and_saves_name(client):
     resp = client.post("/osone/token", json={"name": "Theo"}).json()
-    assert resp["engine"] == "drama3"
+    assert "engine" not in resp  # one way to speak: the worker on this computer
     assert resp["url"].startswith("wss://") and resp["token"].count(".") == 2
     assert client.get("/osone/profile").json()["name"] == "Theo"
 
@@ -38,3 +38,15 @@ def test_requires_token(client):
     assert client.get("/health").status_code == 200
     assert client.get("/osone/profile", headers={"Authorization": "Bearer wrong"}).status_code == 401
     assert client.post("/osone/token", json={}, headers={"Authorization": ""}).status_code == 401
+
+
+def test_what_earlier_versions_stored_for_other_models_is_removed(tmp_path):
+    """2.0.0: the API key of the online model and the switch of the Muse tab are deleted, nothing else."""
+    from osone_orchestrator.app import forget_other_models
+
+    (tmp_path / "brain.json").write_text('{"provider": "claude", "api_key": "sk-ant-GEHEIM"}')
+    (tmp_path / "muse.json").write_text('{"enabled": true}')
+    (tmp_path / "voice.json").write_text('{"engine": "pocket"}')
+    assert forget_other_models(tmp_path) == ["brain.json", "muse.json"]
+    assert sorted(f.name for f in tmp_path.iterdir()) == ["voice.json"]
+    assert forget_other_models(tmp_path) == []

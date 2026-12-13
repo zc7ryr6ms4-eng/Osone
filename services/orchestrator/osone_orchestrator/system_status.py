@@ -56,7 +56,6 @@ async def collect_status(client: httpx.AsyncClient | None = None) -> dict[str, A
     except ValueError:
         ollama_version = None
     return {
-        "brain_provider": _env("OSONE_BRAIN_PROVIDER", "claude"),
         "ollama": {
             "url": ollama_url,
             "reachable": ollama_ok,
@@ -66,7 +65,6 @@ async def collect_status(client: httpx.AsyncClient | None = None) -> dict[str, A
         "model": {"name": model, "installed": model in names(tags), "loaded": model in names(loaded)},
         "speech": {
             "url": speech_url,
-            "enabled": _env("OSONE_SPEECH", "fish") == "local",
             "reachable": speech is not None and speech.is_success,
             "voice": _env("OSONE_LOCAL_TTS_VOICE"),
             "stt_model": _env("OSONE_LOCAL_STT_MODEL"),

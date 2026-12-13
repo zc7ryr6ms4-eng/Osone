@@ -2,8 +2,8 @@
 
 A language model cannot change itself while it runs. "Learning" therefore works like her memory:
 each lesson is stored on this computer and handed to the model with every turn, so it holds in
-every later conversation, with the local model and with Claude online alike. The user teaches by
-voice ("In Zukunft …", "Ab jetzt …", "Lerne: …"), or One notes a lesson herself after a correction.
+every later conversation. The user teaches by
+voice ("In Zukunft …", "Ab jetzt …", "Lerne: …").
 """
 
 from __future__ import annotations

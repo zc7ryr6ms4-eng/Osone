@@ -17,12 +17,12 @@ const SAMPLE_CHAT: ChatLine[] = [
   { id: "1", who: "user", text: "Guten Abend, One. Was steht morgen an?", at: Date.UTC(2026, 11, 2, 21, 4) },
   { id: "2", who: "one", text: "Guten Abend. Morgen um halb zehn hast du den Zahnarzt in Bergheim, sonst ist der Tag frei.", at: Date.UTC(2026, 11, 2, 21, 4), ki: "Lokales Modell · qwen3.5:4b" },
   { id: "3", who: "user", text: "Lies mir die Nachrichten vor.", at: Date.UTC(2026, 11, 2, 21, 6) },
-  { id: "4", who: "one", text: "Darf ich dafür online zu n-tv.de gehen?", at: Date.UTC(2026, 11, 2, 21, 6), ki: "Claude online · claude-sonnet-5-5" },
+  { id: "4", who: "one", text: "Darf ich dafür online zu n-tv.de gehen?", at: Date.UTC(2026, 11, 2, 21, 6), ki: "Lokales Modell · qwen3.5:4b" },
 ];
 
 /**
  * Karten tab: the conversation as text. Everything said or typed, with the AI that answered
- * (the local model or Claude online), and a field to write instead of speaking.
+ * (the model on this computer), and a field to write instead of speaking.
  */
 export function ChatSurface({
   lines,
@@ -159,12 +159,8 @@ function buildGraph(memories: MemoryItem[], assistantName: string, status: Syste
 
   const core = add("core", assistantName, "core");
   if (status) {
-    const local = add("model:local", `Lokales Modell · ${status.model.name}`, "model", status.brain.provider === "local" ? "Antwortet gerade." : "Steht bereit.");
+    const local = add("model:local", `Lokales Modell · ${status.model.name}`, "model", "Antwortet auf diesem Rechner.");
     link(core, local);
-    if (status.brain.has_key || status.brain.provider === "claude") {
-      const online = add("model:claude", `Claude online · ${status.brain.claude_model}`, "model", status.brain.provider === "claude" ? "Antwortet gerade." : "Steht bereit.");
-      link(core, online);
-    }
   }
   const words = new Map<string, number[]>();
   for (const m of memories) {
