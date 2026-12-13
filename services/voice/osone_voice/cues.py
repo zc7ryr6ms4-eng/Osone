@@ -1,7 +1,7 @@
-"""Drama 3 delivery cues: performed by Fish, never shown on screen.
+"""Bracketed delivery cues such as ``[softly]``: taken out of the text that is shown on screen.
 
-One's text can contain plain-language directions like ``[softly, amused]`` or
-``[small laugh]``. The TTS path keeps them; the caption path strips them.
+The voices on this computer read every character aloud, so One's rules tell the model not to write
+such directions at all (see CUES in brain.py). Should one slip through, it does not show in the captions.
 """
 
 from __future__ import annotations

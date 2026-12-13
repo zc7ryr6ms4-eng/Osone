@@ -427,7 +427,6 @@ OSone ist installiert. (Version $(cut -d' ' -f1 "$SRC/VERSION" 2>/dev/null || ec
 
 Alles läuft auf diesem Rechner, und nur solange OSone geöffnet ist: Beim Beenden der App
 werden Sprachmodell, Sprachdienst und die übrigen Dienste gestoppt.
-Hintergrundarbeit (Hermes-Agent) ist noch nicht eingerichtet.
 
 Alles wieder entfernen:  bash $SRC/uninstall.sh
 DONE
