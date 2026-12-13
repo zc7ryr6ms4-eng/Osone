@@ -60,6 +60,7 @@ async def speech() -> bool:
 async def session() -> bool:
     """The worker's own local speech objects, and a session that ends turns on a pause."""
     if TTS_MODEL:  # probing a bare server; otherwise use the installed settings from .env
+        os.environ["OSONE_SPEECH_URL"] = BASE.removesuffix("/v1")  # the bare server, wherever it listens
         os.environ["OSONE_LOCAL_TTS_MODEL"], os.environ["OSONE_LOCAL_TTS_VOICE"] = TTS_MODEL, TTS_VOICE
         os.environ["OSONE_LOCAL_TTS_RATE"] = str(TTS_RATE)
     from livekit import rtc
