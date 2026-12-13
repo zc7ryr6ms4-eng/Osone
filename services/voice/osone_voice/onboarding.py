@@ -6,7 +6,6 @@ decisions (was that hesitant? which voice?) are simple rules on the words that w
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import re
 import time
@@ -22,6 +21,7 @@ from .bus import Bus, Phase
 from .config import DEFAULT_VOICE, Voice
 from .cues import strip_cues_stream
 from .router import exact_chip
+from .tasks import in_background
 
 log = logging.getLogger("osone.onboarding")
 
@@ -186,7 +186,7 @@ class OperatorAgent(Agent):
             self._q3_text = (self._q3_text + " " + ev.transcript).strip()
         so_far = (self._q3_text + " " + ("" if ev.is_final else ev.transcript)).strip()
         if now - self._q3_started >= float(self._script.get("q3_max_answer_s", 12)):
-            asyncio.ensure_future(self._cut_off(so_far))
+            in_background(self._cut_off(so_far))
     async def _cut_off(self, so_far: str) -> None:
         if self._finished:
             return

@@ -339,6 +339,35 @@ class Brain:
 
 
 
+    async def warm_up(self) -> bool:
+        """Loads the model and lets it read One's fixed persona once, before the first question.
+
+        On a computer without a fast graphics card, reading the persona takes most of the time of the
+        first answer. Ollama keeps what it has read; the first real turn then only has to read the
+        memory, the question and the note. The request has the same model options as a real one
+        (another context size would make Ollama load the model anew) and asks for a single token.
+        Never raises: if it fails, the first answer simply takes as long as it did before."""
+        if _env("OSONE_WARM_UP", "1") == "0":
+            return False
+        if self._local_http is None:
+            self._local_http = httpx.AsyncClient(timeout=httpx.Timeout(300.0, connect=3.0))
+        body = local_request(self.settings, self._persona, [], None)
+        body["stream"] = False
+        body["options"] = {**body["options"], "num_predict": 1}
+        if self.lookup is not None and not self._no_local_tools:
+            body["tools"] = local_tools()
+        started = time.perf_counter()
+        try:
+            resp = await self._local_http.post(f"{self.settings.local_url}/api/chat", json=body)
+        except httpx.HTTPError as exc:
+            log.info("local brain warm-up skipped: %s", exc)
+            return False
+        if resp.status_code != 200:
+            log.info("local brain warm-up: HTTP %s", resp.status_code)
+            return False
+        log.info("local brain warmed up in %.0f ms (%s)", (time.perf_counter() - started) * 1000, self.settings.local_model)
+        return True
+
     async def stream(
         self,
         history: list[dict[str, str]],

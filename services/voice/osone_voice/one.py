@@ -25,6 +25,7 @@ from .local_speech import interrupt_now
 from .lessons import format_lessons, parse_lesson
 from .memory import format_memories, guess_category, name_note, parse_changes, parse_forget, parse_remember
 from .speech_text import for_speech
+from .tasks import in_background
 from .orchestrator_client import OrchestratorClient
 from .turns import TurnEngine, names_herself
 
@@ -75,7 +76,7 @@ class OneAgent(Agent):
             await self._bus.set_phase(Phase.ONE_FIRST_MEETING)
             await self._bus.set_chips([])
             self.session.say(self._script["one"]["first_words"])
-            asyncio.ensure_future(self._nudge_if_silent())
+            in_background(self._nudge_if_silent())
         else:
             await self._bus.set_phase(Phase.ACTIVE)
             await self._bus.set_chips(self._engine.chips())
@@ -318,14 +319,15 @@ class OneAgent(Agent):
         """The current memory ledger as text for the model; keeps the last good copy if it cannot be read.
         `said` is what the person just said: older entries that fit it are given to the model too."""
         if self._orch is not None:
-            items = await self._orch.memories()
+            # Asked together: the answer does not wait for three requests one after the other.
+            items, name, lessons = await asyncio.gather(
+                self._orch.memories(), self._orch.assistant_name(), self._orch.local("GET", "lessons")
+            )
             if items is not None:
                 self._memory_text = format_memories(items, self._user_name, said)
-            name = await self._orch.assistant_name()
             if name is not None:
                 self._name_text = name_note(name)
                 self._assistant_name = name
-            lessons = await self._orch.local("GET", "lessons")
             if lessons is not None:
                 self._lessons_text = format_lessons(lessons.get("items") or [])
         return "\n\n".join(t for t in (self._name_text, self._lessons_text, self._memory_text) if t)

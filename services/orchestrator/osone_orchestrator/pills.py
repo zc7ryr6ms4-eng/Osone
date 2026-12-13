@@ -1,4 +1,4 @@
-"""Deterministic zero-LLM speakable-pill matcher (docs/architecture.md §5).
+"""Deterministic zero-LLM speakable-pill matcher.
 
 Every interactive control on screen carries a speakable phrase. Before any language model
 call is spent, the orchestrator matches the utterance against visible phrases, active

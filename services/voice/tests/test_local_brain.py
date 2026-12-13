@@ -144,3 +144,34 @@ def test_lookups_end_after_three_rounds():
     brain.lookup = lookup
     assert "".join(run(collect(brain, [{"role": "user", "content": "Such x"}]))) == "Ich habe nichts gefunden."
     assert ["tools" in b for b in bodies] == [True, True, True, False]
+
+
+def test_warm_up_asks_for_one_token_with_the_same_persona_and_options_as_a_real_turn(monkeypatch):
+    """2.0.0: the model is loaded and reads the fixed persona before the first question. The request must
+    begin exactly like a real one (same model, same context size, same persona), or Ollama would read it all again."""
+    bodies = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, text=json.dumps({"message": {"role": "assistant", "content": "H"}, "done": True}) + "\n")
+
+    monkeypatch.delenv("OSONE_WARM_UP", raising=False)
+    brain = brain_with(handler)
+    assert run(brain.warm_up()) is True
+    run(collect(brain, [{"role": "user", "content": "Hallo"}]))
+    warm, real = bodies
+    assert warm["model"] == real["model"] and warm["keep_alive"] == real["keep_alive"] and warm["think"] is False
+    assert warm["messages"] == [real["messages"][0]]  # the persona, word for word, and nothing after it
+    assert warm["options"]["num_predict"] == 1 and warm["stream"] is False
+    assert {k: v for k, v in warm["options"].items() if k != "num_predict"} == {k: v for k, v in real["options"].items() if k != "num_predict"}
+
+
+def test_warm_up_never_raises_and_can_be_switched_off(monkeypatch):
+    def refuse(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("refused", request=request)
+
+    assert run(brain_with(refuse).warm_up()) is False
+    assert run(brain_with(lambda r: httpx.Response(404, text="model not found")).warm_up()) is False
+    monkeypatch.setenv("OSONE_WARM_UP", "0")
+    asked = []
+    assert run(brain_with(lambda r: asked.append(r) or httpx.Response(200, text="{}")).warm_up()) is False and asked == []
