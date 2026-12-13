@@ -3,6 +3,11 @@ name: Local AI probe
 # Exploratory: checks the local speech server and local model against One's own libraries.
 on:
   workflow_dispatch:
+    inputs:
+      persona_model:
+        description: "Model for the persona comparison (for example qwen3.5:4b). Empty: the comparison is skipped."
+        type: string
+        default: ""
   push:
     branches: [main]
     paths:
@@ -150,3 +155,32 @@ jobs:
         run: |
           model="$(ollama list | awk 'NR==2 {print $1}')"
           OSONE_LOCAL_LLM_MODEL="$model" PROBE_SKIP=speech,session uv run python ../../scripts/probe_local_ai.py
+
+  persona:
+    # One's persona with the model the person really uses, next to the persona of 1.5.1. Only when asked for.
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.persona_model != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          df -h / | tail -n 1
+      - name: Install uv
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Install Ollama and the model
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:11434/api/version && break; sleep 1; done
+          echo
+          ollama pull "${{ inputs.persona_model }}"
+          ollama list
+          nproc; free -g | head -n 2
+      - name: The same questions with the persona of 1.5.1 and with today's
+        working-directory: services/voice
+        run: OSONE_LOCAL_LLM_MODEL="${{ inputs.persona_model }}" uv run python ../../scripts/probe_persona.py 6f43436
