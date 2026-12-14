@@ -238,8 +238,7 @@ try {
     await panel.locator(".osone-settings-brain .osone-settings-row").first().waitFor({ timeout: 5000 }); // model and Ollama
     await settingsTab("Stimme");
     await panel.getByText("Stimme von One").waitFor({ timeout: 8000 });
-    await panel.locator("#osone-pace").waitFor({ timeout: 5000 });
-    await panel.getByRole("button", { name: "Seite Stimme öffnen" }).waitFor({ timeout: 5000 });
+    await panel.locator(".osone-voice-row", { hasText: "Jürgen" }).waitFor({ timeout: 5000 });
     await settingsTab("Wetter");
     await panel.getByText("Ort für das Wetter").waitFor({ timeout: 5000 });
     await settingsTab("Gedächtnis");
@@ -426,17 +425,15 @@ try {
       console.log("   NOTE: the place search (Open-Meteo) did not answer from this test machine.");
     }
     await settingsTab("Stimme");
-    await panel.getByRole("button", { name: "Seite Stimme öffnen" }).click();
-    await page.waitForTimeout(1200);
-    if ((await page.locator("main").getAttribute("data-surface")) !== "voice_picker") throw new Error("Stimme did not open");
-    await page.getByRole("button", { name: "Einstellungen" }).click();
+    // 2.0.1: the page "Stimme" of the original project (three presets) is gone, and so is the way to it.
+    if (await panel.getByRole("button", { name: "Seite Stimme öffnen" }).count()) throw new Error("the page Stimme can still be opened");
     await settingsTab("Mein Ubuntu");
     await page.locator(".osone-settings").getByRole("button", { name: "Seite Mein Ubuntu öffnen" }).click();
     await page.waitForTimeout(1200);
     if ((await page.locator("main").getAttribute("data-surface")) !== "your_computer") throw new Error("Mein Ubuntu did not open");
     await go("Reden");
   });
-  await check("Einstellungen: Ramona and Jürgen can be chosen and speech output can be switched", async () => {
+  await check("Einstellungen: Jürgen is the only voice and speech output can be switched", async () => {
     await page.getByRole("button", { name: "Einstellungen" }).click();
     await settingsTab("Stimme");
     const voices = page.locator(".osone-settings .osone-voices");
@@ -451,37 +448,29 @@ try {
     await speak.click();
     await page.waitForTimeout(1200);
     if ((await spoken()) !== true) throw new Error("speech output was not switched on again");
-    // Two voices on this computer: Ramona (standard) and, since 1.2.0, Jürgen (Pocket TTS).
-    const rows = voices.locator(".osone-voice-row:not(.osone-voice-pace)");
-    if ((await rows.count()) !== 2) throw new Error(`expected Ramona and Jürgen, saw ${await rows.count()} rows`);
+    // One voice on this computer since 2.0.1: Jürgen (Pocket TTS). Nothing to choose, no pace to set.
+    const rows = voices.locator(".osone-voice-row");
+    if ((await rows.count()) !== 1) throw new Error(`expected Jürgen alone, saw ${await rows.count()} rows`);
     const row = (await rows.first().textContent()) ?? "";
-    if (!row.includes("Ramona") || !row.includes("16 kHz")) throw new Error(`the voice row says: ${row}`);
-    const second = (await rows.nth(1).textContent()) ?? "";
-    if (!second.includes("Jürgen") || !second.includes("24 kHz") || !second.includes("Probe hören")) throw new Error(`the second voice row says: ${second}`);
-    // Choosing Jürgen is kept and shown; choosing Ramona again as well.
-    const chosenNow = async () => (await (await api("GET", "/osone/local/voice")).json()).chosen;
-    await rows.nth(1).getByRole("radio").check();
-    // His model is loaded when he is chosen; that takes a few seconds the first time.
-    for (let i = 0; i < 360 && (await chosenNow()).engine !== "pocket"; i++) await page.waitForTimeout(250);
-    let now = await chosenNow();
-    if (now.engine !== "pocket" || now.voice !== "juergen") throw new Error(`Jürgen was not stored: ${JSON.stringify(now)}`);
-    if (!(await rows.nth(1).getByRole("radio").isChecked())) throw new Error("Jürgen is not shown as chosen");
+    if (!row.includes("Jürgen") || !row.includes("24 kHz") || !row.includes("Probe hören")) throw new Error(`the voice row says: ${row}`);
+    if (/Ramona/.test((await voices.textContent()) ?? "")) throw new Error("Ramona is still named in the settings");
+    if (await voices.locator("#osone-pace, input[type=radio]").count()) throw new Error("a choice of voice or pace is still shown");
+    const view = await (await api("GET", "/osone/local/voice")).json();
+    if (view.chosen.engine !== "pocket" || view.chosen.voice !== "juergen" || "standard" in view) throw new Error(`the voice is ${JSON.stringify(view)}`);
     const juergen = await api("GET", "/osone/local/voice/sample?voice=pocket");
     if (!juergen.ok || (await juergen.arrayBuffer()).byteLength < 48000) throw new Error("no sample from Jürgen");
-    await rows.first().getByRole("radio").check();
-    for (let i = 0; i < 40 && (await chosenNow()).engine !== "standard"; i++) await page.waitForTimeout(250);
-    now = await chosenNow();
-    if (now.engine !== "standard") throw new Error(`Ramona was not stored again: ${JSON.stringify(now)}`);
-    const sample = await api("GET", "/osone/local/voice/sample?voice=standard");
-    if (!sample.ok || (await sample.arrayBuffer()).byteLength < 16000) throw new Error("no sample from Ramona");
+    const ramona = await api("GET", "/osone/local/voice/sample?voice=standard");
+    if (ramona.ok) throw new Error("Ramona still speaks a sample");
+    const back = await api("PUT", "/osone/local/voice", { engine: "standard" });
+    if (back.status !== 400) throw new Error(`choosing Ramona answered ${back.status}`);
     // No further voice and no way to one: neither sections nor addresses for the OpenAI voice or a local voice service.
     if (await voices.locator(".osone-openai, .osone-local-voice").count()) throw new Error("a section for another voice is still shown");
     for (const path of ["/osone/local/openai", "/osone/local/local-voice"]) {
       const gone = await api("GET", path);
       if (gone.status !== 404) throw new Error(`${path} still answers (${gone.status})`);
     }
-    const view = await (await api("GET", "/osone/local/voice")).json();
-    if (view.voices.length !== 1 || view.voices[0].id !== "juergen" || view.openai || view.local || view.chosen.engine !== "standard") throw new Error(JSON.stringify(view));
+    const voiceNow = await (await api("GET", "/osone/local/voice")).json();
+    if (view.voices.length !== 1 || view.voices[0].id !== "juergen" || view.openai || view.local || voiceNow.chosen.engine !== "standard") throw new Error(JSON.stringify(voiceNow));
     await page.locator(".osone-settings").getByRole("button", { name: "Schließen" }).click();
   });
   await check("Mikrofon: the symbol shows the signal strength (a test tone is fed into the microphone)", async () => {
@@ -764,16 +753,8 @@ try {
     await page.getByRole("button", { name: "Sicherung", exact: true }).click();
     if (await card.count()) throw new Error("the backup card did not close");
   });
-  await check("Einstellungen: the reading pace is slow by rule and can be changed; lessons are listed", async () => {
+  await check("Einstellungen: lessons are listed", async () => {
     if (!(await page.locator(".osone-settings").count())) await page.getByRole("button", { name: "Einstellungen" }).click();
-    await settingsTab("Stimme");
-    const pace = page.locator("#osone-pace");
-    await pace.waitFor({ timeout: 8000 });
-    if ((await pace.inputValue()) !== "slow") throw new Error(`pace is ${await pace.inputValue()}`);
-    await pace.selectOption("very_slow");
-    await until("the pace was not stored", async () => (await (await api("GET", "/osone/local/voice")).json()).chosen.pace === "very_slow");
-    await pace.selectOption("slow");
-    await until("the pace was not set back", async () => (await (await api("GET", "/osone/local/voice")).json()).chosen.pace === "slow");
     await settingsTab("Gedächtnis");
     await page.locator(".osone-lessons").getByText(/zwei Sätzen/).waitFor({ timeout: 8000 });
     await page.locator(".osone-settings").getByRole("button", { name: "Schließen" }).click();

@@ -41,7 +41,7 @@ There is no warranty and no support. Use at your own risk.
 
 OSone is a voice-first personal system for Ubuntu with GNOME. You talk to **One**, and she answers in German.
 
-- **One AI, on your computer.** One thinks with a language model in [Ollama](https://ollama.com) (`qwen3.5:4b` by default). Speech recognition (faster-whisper) and the voices (Ramona, Jürgen) run on the computer too. No sentence and no memory entry goes to an AI service on the internet; the code holds no key and no client for one.
+- **One AI, on your computer.** One thinks with a language model in [Ollama](https://ollama.com) (`qwen3.5:4b` by default). Speech recognition (faster-whisper) and the voice (Jürgen, Pocket TTS) run on the computer too. No sentence and no memory entry goes to an AI service on the internet; the code holds no key and no client for one.
 - **Everything by voice.** Spoken commands for tabs, programs, memory, backups, weather, mail, calendar, press and music are matched by fixed rules and carried out by the program, not by the model.
 - **The internet only to look things up.** Web search, pages, weather, press, mail, and the pages shown in the browser, delivery and game tabs.
 - **Text from outside gives no orders.** What One reads on the web or in a mail is marked as data; after reading it she can save nothing in the same answer, and a lookup the model was never offered is never carried out.
@@ -78,7 +78,7 @@ The first start sets up the language model, speech and the audio server in a gui
 | `scripts/` | Build, window tests, speech test, probes |
 | `docs/` | `ubuntu.md`, and notes of the original project on its connector and canvas parts |
 
-Parts of the original project that are still in the code but not used by OSone on a local installation, and that are not AI models: the Composio connector client, the VNC view of a cloud computer, and the Cua driver relay. Without keys they do nothing.
+One part of the original project that is not an AI model is still in the code: the Cua driver relay behind the page "Mein Ubuntu". The Composio connector client and the VNC view of a cloud computer were removed in 2.0.1.
 
 ---
 
@@ -107,7 +107,7 @@ npm run typecheck
 ## Security & Safety Controls
 
 See [`AGENTS.md`](AGENTS.md). Highlights:
-- **Fail-closed auth:** Orchestrator routes fail closed (`503`) if `OSONE_CLIENT_TOKEN` is unset; Composio webhooks fail closed (`503`) if `COMPOSIO_WEBHOOK_SECRET` is unset.
+- **Fail-closed auth:** Orchestrator routes fail closed (`503`) if `OSONE_CLIENT_TOKEN` is unset. There is no webhook: nothing reaches the orchestrator from outside this computer.
 - **Outside text is data:** see above; enforced in `services/voice/osone_voice/brain.py` and tested in `tests/test_outside_text.py`.
 - **Public addresses only:** One fetches web pages only from addresses checked to be public (`services/orchestrator/osone_orchestrator/web.py`).
 - **Local-only test guards:** `conftest.py` in both Python services aborts pytest if a service URL points to a non-local host.

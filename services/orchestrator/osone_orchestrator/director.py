@@ -23,7 +23,6 @@ SURFACES = (
     "swarm",
     "made_just_now",
     "connectors",
-    "voice_picker",
     "memory",
 )
 
@@ -130,11 +129,10 @@ class Director:
 
         patterns: list[tuple[str, str]] = [
             (r"\b(inbox|email|mail|newsletters|messages)\b", "inbox_cascade"),
-            (r"\b(her computer|your computer|your screen|while i was away|vnc)\b", "her_computer"),
+            (r"\b(her computer|your computer|your screen|while i was away)\b", "her_computer"),
             (r"\b(my ubuntu|my pc|my computer|my screen|let me drive|on my machine)\b", "your_computer"),
             (r"\b(swarm|running in the background|everything running|all tasks)\b", "swarm"),
             (r"\b(connector|permissions|connected apps|stripe|spotify|calendar access)\b", "connectors"),
-            (r"\b(voice|warmer|brighter|slower|faster|sound like)\b", "voice_picker"),
             (r"\b(remember|memories|forget|memory ledger)\b", "memory"),
             (r"\b(compare|comparison|draft|timeline|sketch|show me)\b", "made_just_now"),
         ]
@@ -179,7 +177,7 @@ class Director:
         )
 
     async def triage_trigger(self, event: dict[str, Any], *, user_busy: bool = False) -> dict[str, Any]:
-        """Classify an incoming Composio webhook into low / medium / high attention urgency."""
+        """Classify an incoming notice into low / medium / high attention urgency."""
         text = f"{event.get('title', '')} {event.get('sender', '')} {event.get('summary', '')}".lower()
         if any(k in text for k in ("urgent", "asap", "10 min", "starting soon", "flight", "mom", "dad", "fraud", "charge")):
             return {"urgency": "high", "source": "rules"}

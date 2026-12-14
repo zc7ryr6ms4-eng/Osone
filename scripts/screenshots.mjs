@@ -29,7 +29,6 @@ const SHOTS = [
   ["11-swarm", "swarm", 2500],
   ["12-canvas", "made_just_now", 3000],
   ["13-connectors", "connectors", 2500],
-  ["14-voice", "voice_picker", 2500],
   ["15-memory", "memory", 2500],
   ["16-confirm-forget", "modal_forget", 2500],
   ["17-dein-tag", "day", 2500],

@@ -1,5 +1,5 @@
 """OSone Orchestrator — canonical state bus, UI director, approvals/undo, memory ledger, the apps on this
-computer (mail, calendar, press, weather, office, photos), and the connector, VNC and Cua parts of the original project.
+computer (mail, calendar, press, weather, office, photos), and the Cua tunnel behind the page "Mein Ubuntu".
 
     uv run uvicorn osone_orchestrator.app:app --port 8787
 """
@@ -8,8 +8,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import hashlib
-import hmac
 import json
 import logging
 import os
@@ -22,8 +20,6 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
-import httpx
-import websockets
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -33,7 +29,6 @@ from pydantic import BaseModel, Field
 
 from .bus import StateHub
 from .cards import CanvasPayload, validate_cards
-from .composio_client import ComposioClient
 from . import backup, local_apps, office, press, voice_quality, weather, web
 from .director import MEMORY_THRESHOLD, Director
 from .pills import match_pill
@@ -50,7 +45,6 @@ AGENT_NAME = os.environ.get("OSONE_AGENT_NAME", "osone-one")
 CLIENT_TOKEN = os.environ.get("OSONE_CLIENT_TOKEN", "")
 DEV_NO_AUTH = os.environ.get("OSONE_DEV_NO_AUTH", "0") == "1"
 ENABLE_DEV_RESET = os.environ.get("OSONE_ENABLE_DEV_RESET", "1") == "1"
-VNC_UPSTREAM_WS = os.environ.get("OSONE_VNC_UPSTREAM_WS", "ws://127.0.0.1:6080/websockify")
 
 store = OsoneStore(STATE_DIR)
 mail_store = local_apps.MailStore(STATE_DIR)
@@ -63,8 +57,6 @@ THUMB_DIR = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "
 _thumb_slots = asyncio.Semaphore(3)
 hub = StateHub(store)
 director = Director()
-composio = ComposioClient()
-_connect_watchers: dict[str, asyncio.Task[None]] = {}
 
 
 def _check_token(raw_token: str) -> bool:
@@ -130,8 +122,6 @@ def health() -> dict[str, Any]:
     return {
         "ok": True,
         "livekit": bool(os.environ.get("LIVEKIT_URL")),
-        "composio": bool(os.environ.get("COMPOSIO_API_KEY")),
-        "orgo": bool(os.environ.get("ORGO_API_KEY") and os.environ.get("ORGO_COMPUTER_ID")),
         "cua_connected": hub.cua_ws is not None,
     }
 
@@ -188,7 +178,7 @@ class SpeakChoice(BaseModel):
 class VoiceChoice(BaseModel):
     engine: str
     voice: str = ""
-    pace: str = ""
+    pace: str = ""  # sent by older windows; no longer used
 
 
 class PlaceChoice(BaseModel):
@@ -1014,19 +1004,18 @@ async def local_voice_output(req: SpeakChoice) -> dict[str, Any]:
 
 @app.put("/osone/local/voice", dependencies=authed)
 async def local_voice_choose(req: VoiceChoice) -> dict[str, Any]:
+    """Kept for older windows: Jürgen is the only voice (2.0.1), anything else is refused."""
     try:
-        chosen = voice_store.set(req.engine.strip(), req.voice.strip(), req.pace.strip())
+        voice_store.set(req.engine.strip(), req.voice.strip())
     except ValueError:
         raise HTTPException(400, "Diese Stimme gibt es nicht.") from None
-    # Jürgen's model takes about 1.15 GB of memory: loaded while he is the voice, let go while Ramona is.
-    await asyncio.to_thread(voice_quality.pocket_call, "warm" if chosen["engine"] == "pocket" else "rest", 60 if chosen["engine"] == "pocket" else 5)
+    await asyncio.to_thread(voice_quality.pocket_call, "warm", 60)
     return {**await asyncio.to_thread(voice_quality.overview, voice_store), "speak": output_store.speak()}
 
 
 @app.get("/osone/local/voice/sample", dependencies=authed)
-async def local_voice_sample(voice: str = "standard") -> Response:
-    speed = voice_quality.PACES[voice_store.get()["pace"]]
-    data = await asyncio.to_thread(voice_quality.sample, voice, speed)
+async def local_voice_sample(voice: str = "pocket") -> Response:
+    data = await asyncio.to_thread(voice_quality.sample, voice)
     if data is None:
         raise HTTPException(503, "Diese Stimme ist gerade nicht bereit.")
     return Response(data, media_type="audio/wav")
@@ -1154,102 +1143,6 @@ async def _apply_voice_tweak(action: str) -> dict[str, Any]:
     return {"ok": True, "label": label, "voice": read_profile()}
 
 
-async def _sync_composio_statuses() -> dict[str, dict[str, Any]]:
-    active = await composio.list_active_toolkits()
-    for slug, info in active.items():
-        store.upsert_connector(slug, connected=True, account_label=info.get("account_label") or "Connected")
-    return active
-
-
-async def _refresh_live_gmail(*, open_surface: bool = True) -> dict[str, Any]:
-    res = await composio.fetch_gmail_inbox(limit=12)
-    if not res.get("ok"):
-        return res
-    scored = await director.score_inbox_items(res["items"])
-    saved = store.set_inbox_items(scored)
-    store.add_activity(source="her_computer", title=f"{len(saved)} E-Mails gelesen", detail="Für den Posteingang bewertet", status="done")
-    if open_surface:
-        hub.active_surface = "inbox_cascade"
-    await hub.broadcast()
-    return {"ok": True, "count": len(saved), "items": saved}
-
-
-async def _watch_connect_completion(slug: str) -> None:
-    """Poll Composio until OAuth finishes; for Gmail, auto-fetch & open the Paper Spatial Inbox cards!"""
-    for _ in range(72):  # ~3 minutes
-        await asyncio.sleep(2.5)
-        active = await _sync_composio_statuses()
-        if slug in active:
-            store.add_activity(source="composio", title=f"{slug} verbunden", detail="Anmeldung abgeschlossen", status="done")
-            if slug == "gmail":
-                await _refresh_live_gmail(open_surface=True)
-            else:
-                hub.active_surface = "connectors"
-                await hub.broadcast()
-            return
-
-
-async def _start_connector_flow(slug: str) -> dict[str, Any]:
-    slug_norm = slug.lower().strip()
-    active = await _sync_composio_statuses()
-    if slug_norm in active:
-        if slug_norm == "gmail":
-            refreshed = await _refresh_live_gmail(open_surface=True)
-            return {
-                "ok": True,
-                "already_connected": True,
-                "count": refreshed.get("count", 0),
-                "reply": f"Gmail ist schon verbunden. Ich habe dir gerade {refreshed.get('count', 0)} E-Mails geholt.",
-            }
-        await hub.set_surface("connectors")
-        return {"ok": True, "already_connected": True, "reply": f"{slug_norm} ist schon verbunden."}
-
-    link = await composio.create_connect_link(slug_norm)
-    if not link.get("ok") or not link.get("redirect_url"):
-        await hub.set_surface("connectors")
-        return {**link, "reply": f"Ich konnte den Link für {slug_norm} noch nicht öffnen. Schau bei den Verbindungen nach."}
-
-    url = str(link["redirect_url"])
-    label = (store.get_connector(slug_norm) or {}).get("label", slug_norm.title())
-    # Show a calm Generative UI card while the browser OAuth tab opens automatically.
-    await hub.set_canvas(
-        f"Connect {label}",
-        "Sign in in your browser — your cards appear automatically once you finish.",
-        validate_cards(
-            [
-                {
-                    "kind": "QuickDecisionCard",
-                    "id": f"connect_{slug_norm}",
-                    "eyebrow": "Composio · OAuth Connect Link",
-                    "title": f"Ich öffne die Anmeldung für {label} in deinem Browser",
-                    "body": (
-                        "Once you approve access, I'll immediately scan your inbox and lay out your numbered "
-                        "Spatial Inbox cards right here."
-                        if slug_norm == "gmail"
-                        else f"Once you approve {label}, One can use it under your Connectors policy."
-                    ),
-                    "actions": [
-                        {"label": "Verbindungen öffnen", "speakablePhrase": "Zeig die Verbindungen", "tone": "secondary"},
-                        {"label": "Zurück zum Gespräch", "speakablePhrase": "Zurück zum Gespräch", "tone": "primary"},
-                    ],
-                }
-            ]
-        ),
-        show_now=True,
-    )
-    # Ask Electron desktop client to open the verified Composio Connect Link immediately.
-    await hub.broadcast({"type": "open_url", "url": url, "slug": slug_norm})
-
-    prev = _connect_watchers.get(slug_norm)
-    if prev and not prev.done():
-        prev.cancel()
-    _connect_watchers[slug_norm] = asyncio.create_task(_watch_connect_completion(slug_norm))
-    return {
-        **link,
-        "reply": f"Ich habe die Anmeldung für {label} in deinem Browser geöffnet. Sobald du zustimmst, hole ich deine E-Mails.",
-    }
-
-
 async def _execute_inbox_action(action: str, payload: dict[str, Any]) -> dict[str, Any]:
     if action in ("open_inbox", "refresh"):
         # The mailbox set up under Apps (IMAP, read-only) fills the Post screen.
@@ -1259,14 +1152,6 @@ async def _execute_inbox_action(action: str, payload: dict[str, Any]) -> dict[st
                 return {"ok": True, "reply": f"Hier ist dein Posteingang: {len(res['items'])} Nachrichten, {res['unread']} ungelesen."}
             await hub.set_surface("inbox_cascade")
             return {"ok": False, "reply": str(res.get("message") or "Das Postfach konnte nicht gelesen werden.")}
-        if composio.configured:
-            active = await _sync_composio_statuses()
-            if "gmail" in active:
-                res = await _refresh_live_gmail(open_surface=True)
-                if res.get("ok"):
-                    return {"ok": True, "reply": f"Hier ist dein Posteingang: {res.get('count', 0)} Nachrichten."}
-            elif action == "open_inbox" and not store.list_inbox():
-                return await _start_connector_flow("gmail")
         await hub.set_surface("inbox_cascade")
         return {"ok": True, "reply": "Ich öffne deinen Posteingang."}
 
@@ -1300,8 +1185,6 @@ async def _execute_inbox_action(action: str, payload: dict[str, Any]) -> dict[st
             rows = store.update_inbox_status([num], status)
             if rows:
                 gmail_ids = [r["id"] for r in rows if not str(r["id"]).startswith("msg_")]
-                if status == "trashed" and gmail_ids and composio.configured:
-                    asyncio.ensure_future(composio.trash_gmail(gmail_ids))
                 store.push_undo(
                     label=f"Nr. {num} ({rows[0]['sender']}) {'gelöscht' if status == 'trashed' else 'archiviert'}",
                     action_type="inbox_restore",
@@ -1345,7 +1228,6 @@ SURFACE_NAMES_DE = {
     "swarm": "alles, was läuft",
     "made_just_now": "die Karten",
     "connectors": "die Apps",
-    "voice_picker": "die Stimmen",
     "memory": "das Gedächtnis",
 }
 
@@ -1358,10 +1240,6 @@ async def _dispatch_matched(target: str, action: str, payload: dict[str, Any], p
     if target == "surface":
         await hub.set_surface(action)
         return {"matched": True, "target": target, "action": action, "reply": f"Ich zeige {SURFACE_NAMES_DE.get(action, action.replace('_', ' '))}."}
-
-    if target == "connect":
-        res = await _start_connector_flow(action)
-        return {"matched": True, "target": target, "action": action, "result": res, "reply": res.get("reply", "")}
 
     if target == "cua" and action == "revoke":
         res = await hub.revoke_cua()
@@ -1539,8 +1417,6 @@ async def respond_approval(action_id: str, req: ApprovalRespondRequest) -> dict[
         nums = pa.meta.get("numbers") or []
         gmail_ids = pa.meta.get("gmail_ids") or []
         store.update_inbox_status(nums, "trashed")
-        if gmail_ids and composio.configured:
-            asyncio.ensure_future(composio.trash_gmail(gmail_ids))
         store.push_undo(
             label=f"{len(nums)} Newsletter in den Papierkorb verschoben",
             action_type="inbox_restore",
@@ -1562,7 +1438,7 @@ class VerifyApprovalRequest(BaseModel):
 
 @app.post("/osone/approvals/{action_id}/verify", dependencies=authed)
 def verify_approval(action_id: str, req: VerifyApprovalRequest) -> dict[str, Any]:
-    """Consume a one-time server-verified human approval token (used by osone_composio / tools)."""
+    """Consume a one-time server-verified human approval token (used by tools that act for the person)."""
     rec = hub.consume_approval_token(action_id, expected_source=req.expected_source)
     if rec is None:
         raise HTTPException(403, "approval_id is missing, expired, denied, or already consumed")
@@ -1583,9 +1459,6 @@ async def run_undo(req: UndoRequest) -> dict[str, Any]:
     payload = entry["payload"]
     if atype == "inbox_restore":
         store.update_inbox_status(payload.get("numbers", []), "active")
-        gmail_ids = payload.get("gmail_ids") or []
-        if gmail_ids and composio.configured:
-            asyncio.ensure_future(composio.untrash_gmail(gmail_ids))
     elif atype == "voice_tweak":
         store.patch_profile(payload)
     await hub.broadcast()
@@ -1690,12 +1563,12 @@ async def forget_memory(req: ForgetRequest) -> dict[str, Any]:
     return {"ok": True, "deleted": deleted}
 
 
-# ------------------------------------------------------------------ Connectors (Composio) & Triggers (Paper 13)
+# ------------------------------------------------------------------ Connectors (the table on this computer)
 
 
 @app.get("/osone/connectors", dependencies=authed)
 def list_connectors() -> dict[str, Any]:
-    return {"composioConfigured": bool(os.environ.get("COMPOSIO_API_KEY")), "items": store.list_connectors()}
+    return {"items": store.list_connectors()}
 
 
 class ConnectorPatchRequest(BaseModel):
@@ -1714,54 +1587,6 @@ async def patch_connector(slug: str, req: ConnectorPatchRequest) -> dict[str, An
     )
     await hub.broadcast()
     return updated
-
-
-@app.post("/osone/connectors/{slug}/connect", dependencies=authed)
-async def connect_connector(slug: str) -> dict[str, Any]:
-    """Generate a Composio v3 Connect Link and start polling for completion (auto-opens Spatial Inbox for Gmail)."""
-    return await _start_connector_flow(slug)
-
-
-@app.post("/osone/webhooks/composio")
-async def composio_webhook(request: Request) -> dict[str, Any]:
-    """Composio trigger webhook → attention triage. Fails closed if COMPOSIO_WEBHOOK_SECRET is unset."""
-    raw = await request.body()
-    secret = os.environ.get("COMPOSIO_WEBHOOK_SECRET", "").strip()
-    allow_unsigned = os.environ.get("OSONE_ALLOW_UNSIGNED_WEBHOOKS", "0") == "1"
-    if not secret:
-        if not allow_unsigned:
-            raise HTTPException(
-                503,
-                "COMPOSIO_WEBHOOK_SECRET is not set; refusing unsigned webhook (set OSONE_ALLOW_UNSIGNED_WEBHOOKS=1 only in local tests)",
-            )
-    else:
-        sig = request.headers.get("x-composio-signature", "") or request.headers.get("webhook-signature", "")
-        expected = hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
-        if not sig or not secrets.compare_digest(sig.removeprefix("sha256="), expected):
-            raise HTTPException(401, "invalid webhook signature")
-
-    event = json.loads(raw.decode() or "{}")
-    triage = await director.triage_trigger(event, user_busy=hub.active_surface != "home")
-    urgency = triage["urgency"]
-    title = str(event.get("title") or event.get("type") or "Incoming update")
-    summary = str(event.get("summary") or event.get("snippet") or "")
-
-    store.add_activity(source="trigger", title=title, detail=f"[{urgency}] {summary}", status="done")
-    if urgency == "medium":
-        hub.next_greeting_queue.append({"title": title, "summary": summary})
-        await hub.broadcast()
-    elif urgency == "high":
-        await hub.create_pending_action(
-            source="triage",
-            title="Entschuldige, darf ich kurz stören?",
-            summary_lines=[title, summary] if summary else [title],
-            stakes="shared",
-            options=[
-                {"phrase": "Mach das", "choice": "accept"},
-                {"phrase": "In zehn Minuten", "choice": "later"},
-            ],
-        )
-    return {"ok": True, "urgency": urgency, "source": triage["source"]}
 
 
 # ------------------------------------------------------------------ Spatial Inbox (Paper 07/08)
@@ -1784,62 +1609,7 @@ async def sync_inbox(req: InboxSyncRequest) -> dict[str, Any]:
     return {"ok": True, "count": len(saved), "items": saved}
 
 
-# ------------------------------------------------------------------ Voice Registry (Paper 14)
-
-
-@app.get("/osone/voices", dependencies=authed)
-def get_voices() -> dict[str, Any]:
-    prof = read_profile()
-    return {
-        "active": {
-            "voiceKey": prof.get("voice_key", "voice_1_warm"),
-            "speed": prof.get("voice_speed", 0.96),
-            "temperature": prof.get("voice_temperature", 0.72),
-            "styleNote": prof.get("voice_style_note", ""),
-        },
-        "presets": [
-            {"key": "voice_1_warm", "name": "Voice I", "subtitle": "Warm · intimate", "speed": 0.96, "temperature": 0.72},
-            {"key": "voice_2_bright", "name": "Voice II", "subtitle": "Bright · quick", "speed": 1.05, "temperature": 0.65},
-            {"key": "voice_male", "name": "Voice III", "subtitle": "Grounded · calm", "speed": 0.97, "temperature": 0.68},
-        ],
-    }
-
-
-class VoicePatchRequest(BaseModel):
-    voiceKey: str | None = None
-    speed: float | None = None
-    temperature: float | None = None
-    styleNote: str | None = None
-
-
-@app.patch("/osone/voices", dependencies=authed)
-async def patch_voices(req: VoicePatchRequest) -> dict[str, Any]:
-    updates: dict[str, Any] = {}
-    if req.voiceKey is not None:
-        updates["voice_key"] = req.voiceKey
-    if req.speed is not None:
-        updates["voice_speed"] = max(0.75, min(1.3, round(req.speed, 2)))
-    if req.temperature is not None:
-        updates["voice_temperature"] = max(0.3, min(1.0, round(req.temperature, 2)))
-    if req.styleNote is not None:
-        updates["voice_style_note"] = req.styleNote
-    if updates:
-        store.patch_profile(updates)
-        await hub.broadcast()
-    return get_voices()
-
-
-# ------------------------------------------------------------------ Her Computer — Orgo + noVNC Proxy (Paper 10)
-
-
-@app.get("/osone/her-computer/status", dependencies=authed)
-def her_computer_status() -> dict[str, Any]:
-    return {
-        "online": True,
-        "computerId": os.environ.get("ORGO_COMPUTER_ID", ""),
-        "resolution": "1920x1080",
-        "activity": store.list_activity(source="her_computer", limit=25),
-    }
+# ------------------------------------------------------------------ Activity log
 
 
 class ActivityCreateRequest(BaseModel):
@@ -1854,82 +1624,6 @@ async def post_activity(req: ActivityCreateRequest) -> dict[str, Any]:
     item = store.add_activity(source=req.source, title=req.title, detail=req.detail, status=req.status)
     await hub.broadcast()
     return item
-
-
-@app.post("/osone/her-computer/vnc-session", dependencies=authed)
-async def her_computer_vnc_session() -> dict[str, Any]:
-    """Fetch Orgo's VNC password server-side (never shipped in client bundle) and return proxy WS path."""
-    api_key = os.environ.get("ORGO_API_KEY", "")
-    cid = os.environ.get("ORGO_COMPUTER_ID", "")
-    password = ""
-    if api_key and cid:
-        try:
-            async with httpx.AsyncClient(timeout=12.0) as client:
-                r = await client.get(
-                    f"https://www.orgo.ai/api/computers/{cid}/vnc-password",
-                    headers={"Authorization": f"Bearer {api_key}"},
-                )
-                if r.is_success:
-                    password = str(r.json().get("password") or "")
-        except Exception as exc:  # noqa: BLE001
-            log.warning("orgo vnc-password fetch failed: %s", exc)
-    return {
-        "wsPath": "/osone/her-computer/vnc",
-        "password": password,
-        "readOnlyDefault": True,
-        "resolution": "1920x1080",
-    }
-
-
-@app.websocket("/osone/her-computer/vnc")
-async def her_computer_vnc_proxy(websocket: WebSocket, token: str = "") -> None:
-    """Authenticated binary WebSocket proxy from desktop noVNC client → VM localhost:6080 websockify."""
-    auth = token or websocket.headers.get("authorization", "")
-    if not _check_token(auth):
-        await websocket.close(code=4401)
-        return
-    subprotocols = websocket.headers.get("sec-websocket-protocol", "")
-    chosen = "binary" if "binary" in subprotocols else None
-    await websocket.accept(subprotocol=chosen)
-    try:
-        async with websockets.connect(
-            VNC_UPSTREAM_WS,
-            subprotocols=["binary"] if chosen else None,
-            max_size=None,
-        ) as upstream:
-
-            async def client_to_vnc() -> None:
-                while True:
-                    msg = await websocket.receive()
-                    if msg.get("type") == "websocket.disconnect":
-                        break
-                    if msg.get("bytes") is not None:
-                        await upstream.send(msg["bytes"])
-                    elif msg.get("text") is not None:
-                        await upstream.send(msg["text"])
-
-            async def vnc_to_client() -> None:
-                async for data in upstream:
-                    if isinstance(data, bytes):
-                        await websocket.send_bytes(data)
-                    else:
-                        await websocket.send_text(data)
-
-            done, pending = await asyncio.wait(
-                [asyncio.create_task(client_to_vnc()), asyncio.create_task(vnc_to_client())],
-                return_when=asyncio.FIRST_COMPLETED,
-            )
-            for t in pending:
-                t.cancel()
-            for t in done:
-                t.exception() if not t.cancelled() else None
-    except Exception as exc:  # noqa: BLE001
-        log.debug("vnc proxy ended: %s", exc)
-    finally:
-        try:
-            await websocket.close()
-        except Exception as exc:  # noqa: BLE001
-            log.debug("vnc websocket close ignored: %s", exc)
 
 
 # ------------------------------------------------------------------ Your Computer — Cua Outbound Tunnel (Paper 09)

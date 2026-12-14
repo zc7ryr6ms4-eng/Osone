@@ -53,7 +53,7 @@ jobs:
           set -euxo pipefail
           export PATH="$HOME/.local/bin:$PATH"
           cd services/voice && uv sync --frozen --no-dev
-          mkdir -p /tmp/state && echo '{"engine": "pocket", "voice": "juergen", "pace": "slow"}' > /tmp/state/voice.json
+          mkdir -p /tmp/state && echo '{"engine": "pocket", "voice": "juergen"}' > /tmp/state/voice.json
           OSONE_STATE_DIR=/tmp/state OSONE_CLIENT_TOKEN=probe .venv/bin/python - <<'PY'
           import asyncio
           from livekit import rtc

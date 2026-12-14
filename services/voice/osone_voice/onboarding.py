@@ -168,7 +168,7 @@ class OperatorAgent(Agent):
             await self._say("q2_retry", interruptible=True)
             return
         choice = choice or "female"
-        # One has the voices of this computer (Ramona, Jürgen), chosen in the settings; the answer is kept
+        # One has one voice on this computer (Jürgen); the answer is kept
         # in the dossier, and the profile gets the one voice key there is.
         key = DEFAULT_VOICE
         self.dossier.voice_choice, self.dossier.voice_key = choice, key

@@ -23,7 +23,6 @@ export type ActiveSurface =
   | "swarm"
   | "made_just_now"
   | "connectors"
-  | "voice_picker"
   | "memory";
 
 export type Surface = "startup" | "preflight" | "boot" | "setup" | "waking" | "naming" | ActiveSurface;
@@ -114,7 +113,7 @@ export interface CanvasState {
 
 export interface PendingAction {
   id: string;
-  source: "cua" | "triage" | "memory" | "inbox" | "composio" | string;
+  source: "cua" | "triage" | "memory" | "inbox" | string;
   title: string;
   summaryLines: string[];
   stakes: "low" | "shared" | "money" | "forget" | "computer";
