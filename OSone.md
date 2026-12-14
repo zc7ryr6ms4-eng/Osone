@@ -615,7 +615,13 @@ von OSone dauert 40 bis 60 Minuten.
 
 ## 14. Was geprüft ist und was nicht
 
-**Bei jedem Bau geprüft** (Ubuntu 26.04 auf einem Testrechner, Version 2.0.1: alles bestanden)
+**Stand der Prüfung von 2.0.1:** Auf Wunsch nur der kurze Weg. Gelaufen sind die 344 Einzeltests,
+die Typprüfung, der Paketbau und der kurze Lauf (echte Einrichtung des Pakets auf einem Testrechner
+und Test des installierten Programms). **Nicht gelaufen** ist für 2.0.1 der vollständige Prüflauf:
+der Sprachtest mit Jürgen, die 42 Prüfungen im Fenster und die Deinstallation. Deshalb gibt es für
+2.0.1 kein Release auf GitHub; das Paket liegt auf dem Zweig `downloads-quick`.
+
+**Im vollständigen Prüflauf geprüft** (Ubuntu 26.04 auf einem Testrechner; zuletzt vollständig bestanden mit Version 2.0.0)
 
 - 344 Einzeltests der Dienste (98 Orchestrator, 246 Sprachdienst; in 2.0.1 gleich viele, die Tests zu Ramona, Sprechtempo, Composio-Webhook sind durch Tests ersetzt, dass es sie nicht mehr gibt; weniger als in 1.5.1, weil die Tests zu Claude, Muse, Hermes und Jev mit deren Code entfallen sind; neu: Ein Werkzeug, das dem Modell nie angeboten wurde, wird nie ausgeführt; alte Einstellungen anderer Modelle werden gelöscht; das Vorwärmen des Modells beginnt genau wie eine echte Anfrage), darunter die Prüfungen zu fremdem Text, zum Webabruf, zur Sicherung des Gedächtnisses (Abschnitt 7), zu den 15 in 1.0.2 behobenen Fehlern und zu den Presse-Nachrichten (Feeds, zehn Quellen, Vergleich, Löschen nach 24 Stunden, Sprachbefehle) zur Stimmenwahl (Jürgen wählbar, Rückfall auf Ramona) und zu den drei Regeln aus 1.3.0 (ganze Sätze, ganze Antwort, Wissensfragen mit Quelle).
 - Echte Installation des Pakets, Start aller Dienste. Seit 2.0.0 zusätzlich: In den Einstellungen (`.env`) steht kein Schlüssel und kein Schalter eines anderen Modells, in den Umgebungen der Dienste ist keine Programmbibliothek eines anderen Modells installiert, und der installierte Code der Dienste nennt keines.
