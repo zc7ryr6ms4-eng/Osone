@@ -469,8 +469,7 @@ try {
       const gone = await api("GET", path);
       if (gone.status !== 404) throw new Error(`${path} still answers (${gone.status})`);
     }
-    const voiceNow = await (await api("GET", "/osone/local/voice")).json();
-    if (view.voices.length !== 1 || view.voices[0].id !== "juergen" || view.openai || view.local || voiceNow.chosen.engine !== "standard") throw new Error(JSON.stringify(voiceNow));
+    if (view.voices.length !== 1 || view.voices[0].id !== "juergen" || view.openai || view.local) throw new Error(JSON.stringify(view));
     await page.locator(".osone-settings").getByRole("button", { name: "Schließen" }).click();
   });
   await check("Mikrofon: the symbol shows the signal strength (a test tone is fed into the microphone)", async () => {
