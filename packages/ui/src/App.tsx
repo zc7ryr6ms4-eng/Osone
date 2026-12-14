@@ -14,7 +14,7 @@ import { sound } from "./sound";
 import { YourComputerSurface } from "./surfaces/ComputerSurfaces";
 import { HomeSurface } from "./surfaces/HomeAndSwarm";
 import { InboxSurface } from "./surfaces/InboxSurface";
-import { MemorySurface, VoiceSurface } from "./surfaces/SettingsSurfaces";
+import { MemorySurface } from "./surfaces/SettingsSurfaces";
 import type { ActiveSurface, OsoneBusState, OsoneConfig, OsoneState, Surface } from "./types";
 import { INITIAL_BUS, useOsone } from "./useOsone";
 
@@ -32,7 +32,6 @@ const ACTIVE_SURFACES: ActiveSurface[] = [
   "swarm",
   "made_just_now",
   "connectors",
-  "voice_picker",
   "memory",
 ];
 
@@ -1015,14 +1014,6 @@ export function App({ config }: { config: OsoneConfig }) {
               onBack={() => onSelectSurface("conversation")}
             />
           )}
-          {surface === "voice_picker" && (
-            <VoiceSurface
-              voice={bus.voice}
-              onUpdate={(patch) => void live.updateVoice(patch)}
-              onSay={onSay}
-              onBack={() => onSelectSurface("conversation")}
-            />
-          )}
           {surface === "memory" && (
             <MemorySurface
               memories={bus.memories}
@@ -1258,19 +1249,7 @@ export function App({ config }: { config: OsoneConfig }) {
             setSettingsTab("allgemein");
           }}
           tabs={{
-            stimme: (
-              <>
-                <VoiceQuality api={live.localApi} load={live.localBlob} preview={Boolean(preview)} />
-                <div className="osone-settings-section">
-                  <div className="osone-settings-label">Wie sie klingt</div>
-                  <div className="osone-settings-hits">
-                    <button type="button" onClick={() => leaveSettingsFor("voice_picker")}>
-                      Seite Stimme öffnen
-                    </button>
-                  </div>
-                </div>
-              </>
-            ),
+            stimme: <VoiceQuality api={live.localApi} load={live.localBlob} preview={Boolean(preview)} />,
             wetter: <PlacePicker />,
             lieferungen: (
               <DeliveriesSettings

@@ -108,31 +108,19 @@ def test_inbox_scoring_trash_and_60s_undo(client):
     assert len(client.get("/osone/inbox").json()["items"]) == 2
 
 
-def test_connectors_policies_and_webhook_triage(client, monkeypatch):
-    import hashlib
-    import hmac
-
+def test_connector_policies_and_no_way_in_from_outside(client):
     updated = client.patch("/osone/connectors/gmail", json={"connected": True, "policy": "read_only"}).json()
     assert updated["connected"] is True
     assert updated["spoken_status"] == "Mail · nur lesen"
 
-    body = json.dumps({"title": "Urgent message from Mom", "summary": "Flight moved up 2 hours"}).encode()
-
-    # Without COMPOSIO_WEBHOOK_SECRET, webhook MUST fail closed (503).
-    monkeypatch.delenv("COMPOSIO_WEBHOOK_SECRET", raising=False)
-    assert client.post("/osone/webhooks/composio", content=body, headers={"Content-Type": "application/json"}).status_code == 503
-
-    # With secret + valid HMAC signature, high-urgency webhook triggers "Sorry — can I interrupt?" modal.
-    monkeypatch.setenv("COMPOSIO_WEBHOOK_SECRET", "whsec_test_123")
-    sig = hmac.new(b"whsec_test_123", body, hashlib.sha256).hexdigest()
-    wh = client.post(
-        "/osone/webhooks/composio",
-        content=body,
-        headers={"Content-Type": "application/json", "x-composio-signature": f"sha256={sig}"},
-    ).json()
-    assert wh["urgency"] == "high"
-    pa = client.get("/osone/state").json()["pendingAction"]
-    assert pa is not None and "stören" in pa["title"].lower()
+    # 2.0.1: the sign-in through Composio, its webhook, the remote view of a cloud computer and the page
+    # "Stimme" of the original project are gone.
+    assert client.post("/osone/webhooks/composio", content=b"{}", headers={"Content-Type": "application/json"}).status_code == 404
+    assert client.post("/osone/connectors/gmail/connect").status_code in (404, 405)
+    assert client.post("/osone/her-computer/vnc-session").status_code == 404
+    assert client.get("/osone/voices").status_code == 404
+    said = client.post("/osone/actions", json={"phrase": "connect to gmail", "source": "voice"}).json()
+    assert said.get("target") != "connect"
 
 
 def test_ws_events_and_cua_tunnel_revoke(client):

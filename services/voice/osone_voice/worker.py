@@ -26,7 +26,7 @@ from livekit.plugins import silero
 from .brain import Brain
 from .bus import Bus, Phase
 from .config import DEFAULT_VOICE, Voice, voices
-from .local_speech import STOP_WORD, LocalSpeech, interrupt_now, listen_pause, speak_aloud, turn_options
+from .local_speech import STOP_WORD, LocalSpeech, interrupt_now, listen_pause, speak_aloud, turn_options, voice_ready, warm_pocket
 from .onboarding import Dossier, OperatorAgent
 from .orchestrator_client import OrchestratorClient
 from .profile import ProfileStore
@@ -109,6 +109,15 @@ async def entrypoint(ctx: JobContext) -> None:
 
     # Speech output can be switched off in the settings: One then listens to the microphone and answers as text.
     aloud = speak_aloud()
+    if aloud:
+        # One has one voice (Jürgen, 2.0.1). If his service does not answer, it is started again; if it still
+        # does not, this conversation is answered as text and the window says why.
+        if await asyncio.to_thread(voice_ready):
+            in_background(asyncio.to_thread(warm_pocket))
+        else:
+            aloud = False
+            log.warning("Jürgen's service does not answer: this conversation is answered as text")
+            in_background(orch.local("POST", "notice", json={"text": "Jürgens Stimme ist gerade nicht bereit. One antwortet als Text."}))
     session = AgentSession(
         vad=ctx.proc.userdata["vad"],
         stt=SPEECH.stt(),

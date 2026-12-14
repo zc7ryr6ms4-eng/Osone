@@ -371,42 +371,32 @@ def test_only_listed_programs_can_be_started(tmp_path, monkeypatch):
     assert started == ["firefox"]
 
 
-def test_voice_choice_is_stored_and_only_known_voices_are_taken(tmp_path, monkeypatch):
+def test_juergen_is_the_only_voice_whatever_was_stored_before(tmp_path, monkeypatch):
     from osone_orchestrator import voice_quality as V
 
     store = V.VoiceStore(tmp_path)
-    monkeypatch.setattr(V, "POCKET_URL", "http://127.0.0.1:9")  # nothing listens there: Jürgen is not set up
-    # Nothing chosen means Ramona, read slowly.
-    assert store.get() == {"engine": "standard", "voice": "", "pace": "slow"}
-    assert store.set("standard", "", "normal") == {"engine": "standard", "voice": "", "pace": "normal"}
-    assert V.VoiceStore(tmp_path).get() == {"engine": "standard", "voice": "", "pace": "normal"}
-    assert store.set("standard")["pace"] == "normal"  # the pace stays when it is not named
-    assert store.set("standard", "", "rasend")["pace"] == "normal"
-    assert store.set("standard", "", "slow")["pace"] == "slow"
-    for gone in ("hires", "own", "eleven", "openai", "local", "../x"):
+    monkeypatch.setattr(V, "POCKET_URL", "http://127.0.0.1:9")  # nothing listens there: his service is not running
+    juergen = {"engine": "pocket", "voice": "juergen"}
+    # 2.0.1: nothing stored means Jürgen, and so does everything an older version stored.
+    assert store.get() == juergen
+    for old in ("standard", "hires", "openai", "local"):
+        (tmp_path / "voice.json").write_text('{"engine": "%s", "voice": "eva_k", "pace": "very_slow"}' % old)
+        assert store.get() == juergen
+    (tmp_path / "voice.json").write_text("kaputt")
+    assert store.get() == juergen
+    for gone in ("standard", "hires", "own", "eleven", "openai", "local", "../x"):
         with pytest.raises(ValueError):
             store.set(gone, "eva_k")
-    # A choice from an older version (a 48 kHz voice, the OpenAI voice, the local voice) counts as Ramona.
-    for old in ("hires", "openai", "local"):
-        (tmp_path / "voice.json").write_text('{"engine": "%s", "voice": "eva_k", "pace": "very_slow"}' % old)
-        assert store.get() == {"engine": "standard", "voice": "", "pace": "very_slow"}
-    (tmp_path / "voice.json").write_text("kaputt")
-    assert store.get()["engine"] == "standard"  # unreadable counts as not chosen
-    monkeypatch.delenv("OSONE_LOCAL_TTS_VOICE", raising=False)
-    view = V.overview(store)
-    assert view["available"] is False and view["standard"] == {"label": "Ramona", "rate": 16000}
-    assert V.sample("eva_k") is None
-    # Jürgen (1.2.0): listed, but not ready and without a sample while his service does not answer.
-    assert view["voices"] == [{"engine": "pocket", "id": "juergen", "label": "Jürgen", "rate": 24000, "ready": False}]
-    assert V.sample("pocket") is None and V.pocket_call("rest", 1) is False
-    # He can be chosen and is kept; a name his service does not have is refused, a damaged one counts as Jürgen.
-    assert store.set("pocket", "", "slow") == {"engine": "pocket", "voice": "juergen", "pace": "slow"}
-    assert V.VoiceStore(tmp_path).get() == {"engine": "pocket", "voice": "juergen", "pace": "slow"}
     with pytest.raises(ValueError):
         store.set("pocket", "eva_k")
-    (tmp_path / "voice.json").write_text('{"engine": "pocket", "voice": "../x", "pace": "normal"}')
-    assert store.get() == {"engine": "pocket", "voice": "juergen", "pace": "normal"}
-    assert store.set("standard") == {"engine": "standard", "voice": "", "pace": "normal"}
+    assert store.set("pocket") == juergen and store.set("pocket", "juergen") == juergen
+    view = V.overview(store)
+    assert "standard" not in view and "paces" not in view and view["chosen"] == juergen
+    # Listed, but not ready and without a sample while his service does not answer.
+    assert view["voices"] == [{"engine": "pocket", "id": "juergen", "label": "Jürgen", "rate": 24000, "ready": False}]
+    assert V.sample("pocket") is None and V.sample("standard") is None and V.sample("eva_k") is None
+    assert V.pocket_call("warm", 1) is False
+    assert not hasattr(V, "standard_pcm") and not hasattr(V, "PACES")
     # His service answers: ready, and the sample is a 24 kHz WAV made from its raw samples.
     asked = []
 

@@ -66,7 +66,7 @@ async def collect_status(client: httpx.AsyncClient | None = None) -> dict[str, A
         "speech": {
             "url": speech_url,
             "reachable": speech is not None and speech.is_success,
-            "voice": _env("OSONE_LOCAL_TTS_VOICE"),
+            "voice": "Jürgen",  # the only voice since 2.0.1; he speaks from his own service
             "stt_model": _env("OSONE_LOCAL_STT_MODEL"),
         },
         "livekit": {"url": livekit_ws, "reachable": livekit is not None and livekit.is_success},

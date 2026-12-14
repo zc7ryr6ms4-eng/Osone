@@ -217,9 +217,6 @@ export function useOsone(config: OsoneConfig) {
             } else if (data.type === "activity" && typeof (data as { text?: unknown }).text === "string") setActivity((data as { text: string }).text);
             else if (data.type === "notice" && typeof (data as { text?: unknown }).text === "string") setNotice((data as { text: string }).text);
             else if (data.type === "browser" && typeof data.url === "string" && /^https?:\/\//i.test(data.url)) setBrowserUrl(data.url);
-            else if (data.type === "open_url" && typeof data.url === "string" && data.url.startsWith("https://connect.composio.dev/")) {
-              window.open(data.url, "_blank", "noopener");
-            }
           } catch {
             /* ignore malformed frames */
           }
@@ -424,26 +421,6 @@ export function useOsone(config: OsoneConfig) {
     [apiFetch],
   );
 
-  const connectConnector = useCallback(
-    async (slug: string): Promise<{ ok: boolean; redirect_url?: string; message?: string }> => {
-      try {
-        const res = await apiFetch(`/osone/connectors/${slug}/connect`, { method: "POST" });
-        return (await res.json()) as { ok: boolean; redirect_url?: string; message?: string };
-      } catch {
-        return { ok: false, message: "Orchestrator unreachable" };
-      }
-    },
-    [apiFetch],
-  );
-
-  const updateVoice = useCallback(
-    async (patch: { voiceKey?: string; speed?: number; temperature?: number; styleNote?: string }) => {
-      setBus((b) => ({ ...b, voice: { ...b.voice, ...patch } }));
-      await apiFetch("/osone/voices", { method: "PATCH", body: JSON.stringify(patch) }).catch(() => undefined);
-    },
-    [apiFetch],
-  );
-
   // --- Einstellungen: the assistant's name and the state of the local services ---
   const [assistantName, setAssistantName] = useState("One");
   useEffect(() => {
@@ -530,12 +507,6 @@ export function useOsone(config: OsoneConfig) {
       /* ignore */
     }
     await apiFetch("/osone/your-computer/revoke", { method: "POST" }).catch(() => undefined);
-  }, [apiFetch]);
-
-  const fetchVncSession = useCallback(async () => {
-    const res = await apiFetch("/osone/her-computer/vnc-session", { method: "POST" });
-    if (!res.ok) throw new Error(`VNC session failed (${res.status})`);
-    return (await res.json()) as { wsPath: string; password: string; readOnlyDefault: boolean; resolution: string };
   }, [apiFetch]);
 
   const disconnect = useCallback(async () => {
@@ -638,9 +609,6 @@ export function useOsone(config: OsoneConfig) {
     changeMemory,
     requestForgetMemory,
     updateConnector,
-    connectConnector,
-    updateVoice,
     revokeCua,
-    fetchVncSession,
   };
 }
