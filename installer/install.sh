@@ -19,7 +19,6 @@ LOCAL_AI="${OSONE_LOCAL_AI:-1}"
 LLM_MODEL="${OSONE_LOCAL_LLM_MODEL:-qwen3.5:4b}"
 LLM_FALLBACK="qwen3.5:4b"   # used when the chosen model cannot be loaded
 STT_MODEL="${OSONE_LOCAL_STT_MODEL:-Systran/faster-whisper-small}"
-TTS_MODEL="${OSONE_LOCAL_TTS_MODEL:-speaches-ai/piper-de_DE-ramona-low}"
 
 say()  { printf '\n\033[1;38;5;209m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33mHinweis:\033[0m %s\n' "$*" >&2; }
@@ -85,6 +84,11 @@ if grep -Eq "^[[:space:]]*#?[[:space:]]*($other_models)=" "$ENV_FILE"; then
   echo "    Einstellungen und Schlüssel anderer KI-Modelle aus früheren Versionen wurden entfernt."
 fi
 rm -f "$HOME/.osone/brain.json" "$HOME/.osone/muse.json"
+# 2.0.1: the connectors of the original project (Composio) and the voice Ramona are gone; their settings go.
+gone_201='COMPOSIO_[A-Z_]*|OSONE_ALLOW_UNSIGNED_WEBHOOKS|OSONE_VNC_UPSTREAM_WS|OSONE_LOCAL_TTS_MODEL|OSONE_LOCAL_TTS_VOICE|OSONE_LOCAL_TTS_RATE|OSONE_LOCAL_OPERATOR_TTS_[A-Z_]*'
+if grep -Eq "^[[:space:]]*#?[[:space:]]*($gone_201)=" "$ENV_FILE"; then
+  sed -i -E "/^[[:space:]]*#?[[:space:]]*($gone_201)=/d" "$ENV_FILE"
+fi
 if dpkg -s osone-muse >/dev/null 2>&1; then
   warn "Das Paket osone-muse aus Version 1.5.0 ist noch installiert. Entfernen: sudo apt purge osone-muse"
 fi
@@ -241,7 +245,7 @@ if [[ "$LOCAL_AI" == "1" ]]; then
   # A voice choice the program no longer knows goes back to "nothing chosen".
   if grep -q '"engine": *"own"' "$HOME/.osone/voice.json" 2>/dev/null; then rm -f "$HOME/.osone/voice.json"; fi
 
-  say "Lokale Sprache: Speaches (Erkennung und Stimme)"
+  say "Lokale Sprache: Speaches (Erkennung)"
   SPEACHES_DIR="$PREFIX/speaches"
   if [[ ! -d "$SPEACHES_DIR/.git" ]]; then
     git clone --depth 1 https://github.com/speaches-ai/speaches.git "$SPEACHES_DIR"
@@ -257,40 +261,20 @@ if [[ "$LOCAL_AI" == "1" ]]; then
   # Port 8003 since 0.9.10 (it was 8000): port 8000 is left to the user's own voice service („Lokale Stimme").
   service osone-speech "OSone speech server (Speaches on 127.0.0.1:8003)" "$SPEACHES_DIR" \
     "$SPEACHES_DIR/.venv/bin/uvicorn" --factory --host 127.0.0.1 --port 8003 speaches.main:create_app
-  tts_voice=""; tts_rate=""
   if wait_for http://127.0.0.1:8003/health 120; then
     export SPEACHES_BASE_URL=http://127.0.0.1:8003
     note "HF_MODEL=$STT_MODEL"
-    note "HF_MODEL=$TTS_MODEL"
-    uvx speaches-cli model download "$STT_MODEL" >/dev/null
-    before="$(curl -fsS http://127.0.0.1:8003/v1/audio/voices || echo '{}')"
-    uvx speaches-cli model download "$TTS_MODEL" >/dev/null
-    # Voice name: the one this model added (or the name inside the model id); sample rate: from a test sentence.
-    tts_voice="$( (curl -fsS http://127.0.0.1:8003/v1/audio/voices || echo '{}') | BEFORE="$before" MODEL="$TTS_MODEL" python3 -c '
-import json, os, re, sys
-try:
-    now = [v["id"] for v in json.load(sys.stdin).get("voices", [])]
-except ValueError:
-    now = []  # the server could not list its voices; the name inside the model id still serves
-try:
-    old = {v["id"] for v in json.loads(os.environ["BEFORE"]).get("voices", [])}
-except ValueError:
-    old = set()
-new = [v for v in now if v not in old]
-m = re.search(r"piper-[a-z]{2}_[A-Z]{2}-(.+)-(?:x_low|low|medium|high)$", os.environ["MODEL"])
-guess = m.group(1) if m else ""
-print(new[0] if new else guess if (guess in now or not now) else now[0])
-')"
-    if [[ -n "$tts_voice" ]]; then
-      curl -fsS http://127.0.0.1:8003/v1/audio/speech -H "Content-Type: application/json" -o "$LOG_DIR/voice-test.wav" \
-        --data "{\"input\": \"Hallo, ich bin One.\", \"model\": \"$TTS_MODEL\", \"voice\": \"$tts_voice\", \"response_format\": \"wav\"}" || true
-      tts_rate="$(python3 -c 'import sys, wave; print(wave.open(sys.argv[1]).getframerate())' "$LOG_DIR/voice-test.wav" 2>/dev/null || true)"
-    fi
-    [[ -n "$tts_voice" && -n "$tts_rate" ]] && speech_ok=1
+    # Since 2.0.1 this server only listens (faster-whisper). One's voice is Jürgen, further down.
+    uvx speaches-cli model download "$STT_MODEL" >/dev/null && speech_ok=1
   fi
   [[ "$speech_ok" == 1 ]] || warn "Der Sprachdienst ist nicht bereit. Protokoll: $LOG_DIR/osone-speech.log bzw. journalctl --user -u osone-speech"
 
-  # 0.9.9: Ramona is the only voice on this computer. The 48 kHz voices (0.9.0 to 0.9.8) are taken off:
+  # 2.0.1: the voice Ramona (Piper, 16 kHz) is gone; Jürgen is One's only voice. Her model file (about 60 MB)
+  # and the choice of voice and pace of older versions are removed.
+  rm -rf "${HF_HOME:-$HOME/.cache/huggingface}"/hub/models--speaches-ai--piper-de_DE-ramona-low 2>/dev/null || true
+  rm -f "$HOME/.osone/voice.json" "$LOG_DIR/voice-test.wav"
+
+  # 0.9.9: the 48 kHz voices (0.9.0 to 0.9.8) are taken off:
   # their service, their programs (about 1 GB) and their model file.
   if [[ -e "$UNIT_DIR/osone-hires.service" || -d "$PREFIX/hires" || -d "$HOME/.osone/hires" ]]; then
     say "High-Res-Stimmen entfernen"
@@ -303,22 +287,12 @@ print(new[0] if new else guess if (guess in now or not now) else now[0])
   # 0.9.11: the OpenAI voice and the connection to a local voice service are taken out again. Their settings go,
   # the stored OpenAI key with them.
   rm -rf "$HOME/.osone/openai.json" "$HOME/.osone/local_voice.json" "$HOME/.osone/local_voice"
-  # A choice of a voice that no longer exists goes back to "nothing chosen", which is Ramona. The pace is kept.
-  if grep -q -E '"engine": *"(hires|openai|local|eleven|own)"' "$HOME/.osone/voice.json" 2>/dev/null; then
-    python3 - "$HOME/.osone/voice.json" <<'PY' || rm -f "$HOME/.osone/voice.json"
-import json, sys
-path = sys.argv[1]
-data = json.load(open(path))
-json.dump({"engine": "standard", "voice": "", "pace": data.get("pace", "slow")}, open(path, "w"))
-PY
-  fi
-
-  # 1.2.0: Jürgen, a second voice to choose in the settings. Pocket TTS (Kyutai) speaks him on this computer,
+  # Jürgen (1.2.0; One's only voice since 2.0.1). Pocket TTS (Kyutai) speaks him on this computer,
   # from its own small service on port 8004. No recording of a person is involved: the voice comes with the
   # model. About 1 GB of programs and 220 MB of model. The model goes into this service's own folder, not
   # into the shared one: there its files made the speech server fail to list its voices (0.9.7, see above).
-  # If anything here fails, OSone is still set up: One speaks as Ramona and the settings say so.
-  say "Zweite Stimme: Jürgen (Pocket TTS, rund 1,2 GB)"
+  # If anything here fails, OSone is still set up: One answers as text and the settings say so.
+  say "Stimme: Jürgen (Pocket TTS, rund 1,2 GB)"
   POCKET_DIR="$PREFIX/pocket"
   mkdir -p "$POCKET_DIR"
   if (
@@ -328,7 +302,7 @@ PY
       --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match
   ) > "$LOG_DIR/pocket-install.log" 2>&1; then
     SERVICE_ENV=("HF_HOME=$POCKET_DIR/hf" "OSONE_POCKET_LANGUAGE=german")
-    service osone-pocket "OSone second voice (Pocket TTS on 127.0.0.1:8004)" "$PREFIX/services/pocket" \
+    service osone-pocket "OSone voice Jürgen (Pocket TTS on 127.0.0.1:8004)" "$PREFIX/services/pocket" \
       "$POCKET_DIR/.venv/bin/uvicorn" osone_pocket:app --host 127.0.0.1 --port 8004
     # Loading the voice once fetches the model; a sentence shows that he really speaks.
     if wait_for http://127.0.0.1:8004/health 90 && curl -fsS -m 900 -X POST http://127.0.0.1:8004/warm >/dev/null \
@@ -336,12 +310,10 @@ PY
         --data '{"input": "Hallo, ich bin One.", "voice": "juergen", "response_format": "pcm"}' \
       && [[ "$(stat -c %s "$LOG_DIR/voice-test-juergen.pcm" 2>/dev/null || echo 0)" -gt 20000 ]]; then
       pocket_ok=1
-      # His model stays in memory (about 1.15 GB) only while he is the chosen voice.
-      grep -q '"engine": *"pocket"' "$HOME/.osone/voice.json" 2>/dev/null || curl -fsS -m 30 -X POST http://127.0.0.1:8004/rest >/dev/null || true
     fi
   fi
   if [[ "$pocket_ok" != 1 ]]; then
-    warn "Die zweite Stimme (Jürgen) ist nicht eingerichtet; One spricht als Ramona. Protokoll: $LOG_DIR/pocket-install.log bzw. $LOG_DIR/osone-pocket.log"
+    warn "Die Stimme (Jürgen) ist nicht eingerichtet; One antwortet als Text im Fenster. Protokoll: $LOG_DIR/pocket-install.log bzw. $LOG_DIR/osone-pocket.log"
     systemctl --user stop osone-pocket.service >/dev/null 2>&1 || true
     rm -f "$UNIT_DIR/osone-pocket.service"
     systemctl --user daemon-reload >/dev/null 2>&1 || true
@@ -382,9 +354,6 @@ PY
     set_env OSONE_SPEECH_URL http://127.0.0.1:8003
     set_env OSONE_SPEECH_LANGUAGE de
     set_env OSONE_LOCAL_STT_MODEL "$STT_MODEL"
-    set_env OSONE_LOCAL_TTS_MODEL "$TTS_MODEL"
-    set_env OSONE_LOCAL_TTS_VOICE "$tts_voice"
-    set_env OSONE_LOCAL_TTS_RATE "$tts_rate"
     set_env OSONE_TURN_DETECTION vad
   fi
   if [[ "$livekit_ok" == 1 ]]; then
@@ -420,8 +389,8 @@ OSone ist installiert. (Version $(cut -d' ' -f1 "$SRC/VERSION" 2>/dev/null || ec
 
   Orchestrator:       $(state "$started")
   Sprachmodell:       $(state "$llm_ok")  ($LLM_MODEL, ${ollama_kind:-kein Ollama})
-  Sprache:            $(state "$speech_ok")  (Stimme: ${tts_voice:-?})
-  Zweite Stimme:      $([[ "$pocket_ok" == 1 ]] && echo "bereit  (Jürgen, in den Einstellungen wählbar)" || echo "nicht eingerichtet  (One spricht als Ramona)")
+  Zuhören:            $(state "$speech_ok")  (Erkennung: $STT_MODEL)
+  Stimme:             $([[ "$pocket_ok" == 1 ]] && echo "bereit  (Jürgen)" || echo "nicht eingerichtet  (One antwortet als Text)")
   Audioverbindung:    $(state "$livekit_ok")
   One hört zu:        $([[ "$voice_on" == 1 ]] && echo "ja, der Voice-Dienst läuft" || echo "nein")
 

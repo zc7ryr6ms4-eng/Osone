@@ -15,7 +15,7 @@ export type SettingsTab = "allgemein" | "ki" | "stimme" | "wetter" | "presse" | 
 export const SETTINGS_TABS: [SettingsTab, string, string][] = [
   ["allgemein", "Allgemein", "Name, Zustand der Dienste, Version"],
   ["ki", "KI", "Das Modell auf diesem Rechner"],
-  ["stimme", "Stimme", "Sprachausgabe, Tempo, Hörprobe"],
+  ["stimme", "Stimme", "Sprachausgabe, Jürgen, Hörprobe"],
   ["wetter", "Wetter", "Ort"],
   ["presse", "Presse", "10 Quellen, stündlich neu"],
   ["lieferungen", "Lieferungen", "Anmeldung bei Amazon und DHL"],

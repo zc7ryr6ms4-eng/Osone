@@ -246,16 +246,14 @@ def test_a_sentence_of_the_program_is_said_word_for_word_without_the_model():
     assert a._next_say is None and a._next_note is None
 
 
-def test_rule_2_one_reads_slowly_unless_told_otherwise(tmp_path, monkeypatch):
+def test_rule_2_one_reads_at_juergens_one_pace(tmp_path, monkeypatch):
     import json
 
     monkeypatch.setenv("OSONE_STATE_DIR", str(tmp_path))
     sp = LS.LocalSpeech.from_env()
-    assert sp.tts_options()["speed"] == 0.75  # slow is the rule
+    assert sp.tts_options()["speed"] == 1.0  # Jürgen has one pace (2.0.1); the paces were Ramona's
     (tmp_path / "voice.json").write_text(json.dumps({"engine": "standard", "voice": "", "pace": "very_slow"}))
-    assert sp.tts_options()["speed"] == 0.6
-    (tmp_path / "voice.json").write_text(json.dumps({"engine": "standard", "voice": "", "pace": "normal"}))
-    assert sp.tts_options()["speed"] == 1.0
+    assert sp.tts_options()["speed"] == 1.0  # a pace stored by an older version changes nothing
 
 
 def test_rule_3_one_waits_for_the_end_of_the_sentence(monkeypatch):

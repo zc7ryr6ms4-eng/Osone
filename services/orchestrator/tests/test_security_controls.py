@@ -27,16 +27,16 @@ def test_one_time_approval_token_verification(tmp_path, monkeypatch):
     importlib.reload(app_module)
     c = TestClient(app_module.app, headers={"Authorization": "Bearer tok-sec"})
 
-    pa = c.post("/osone/approvals", json={"source": "composio", "title": "Send email", "stakes": "shared"}).json()
+    pa = c.post("/osone/approvals", json={"source": "inbox", "title": "Send email", "stakes": "shared"}).json()
     aid = pa["id"]
 
     # Before human approval, verify fails (403)
-    assert c.post(f"/osone/approvals/{aid}/verify", json={"expected_source": "composio"}).status_code == 403
+    assert c.post(f"/osone/approvals/{aid}/verify", json={"expected_source": "inbox"}).status_code == 403
 
     # Human approves
     assert c.post(f"/osone/approvals/{aid}/respond", json={"choice": "allow"}).status_code == 200
 
     # First verify succeeds and consumes the one-time token
-    assert c.post(f"/osone/approvals/{aid}/verify", json={"expected_source": "composio"}).status_code == 200
+    assert c.post(f"/osone/approvals/{aid}/verify", json={"expected_source": "inbox"}).status_code == 200
     # Replay fails (403)
-    assert c.post(f"/osone/approvals/{aid}/verify", json={"expected_source": "composio"}).status_code == 403
+    assert c.post(f"/osone/approvals/{aid}/verify", json={"expected_source": "inbox"}).status_code == 403

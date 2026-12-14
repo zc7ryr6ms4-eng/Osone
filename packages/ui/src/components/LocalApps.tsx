@@ -398,27 +398,21 @@ export function AppsSurface({
   );
 }
 
-/* ---- Voice quality: the standard voice or a 48 kHz voice ---- */
+/* ---- Voice: Jürgen, the only voice since 2.0.1 ---- */
 
 interface VoiceView {
   speak?: boolean;
-  available: boolean;
-  chosen: { engine: string; voice: string; pace?: string };
-  paces?: { id: string; label: string }[];
-  standard: { label: string; rate: number };
+  chosen: { engine: string; voice: string };
   voices: { engine?: string; id: string; label: string; rate: number; ready?: boolean }[];
 }
 
 const SAMPLE_VOICES: VoiceView = {
-  available: false,
   speak: true,
-  chosen: { engine: "standard", voice: "", pace: "slow" },
-  paces: [{ id: "very_slow", label: "sehr langsam" }, { id: "slow", label: "langsam" }, { id: "normal", label: "normal" }],
-  standard: { label: "Ramona", rate: 16000 },
+  chosen: { engine: "pocket", voice: "juergen" },
   voices: [{ engine: "pocket", id: "juergen", label: "Jürgen", rate: 24000, ready: true }],
 };
 
-/** Settings: which voice One speaks with. Each voice can be heard before it is chosen. */
+/** Settings: whether One speaks, and her voice (Jürgen) with its state and a sample to listen to. */
 export function VoiceQuality({
   api,
   load,
@@ -450,27 +444,10 @@ export function VoiceQuality({
 
   if (!view) return null;
   const kHz = (rate: number) => `${String(rate / 1000).replace(".", ",")} kHz`;
-  const rows = [
-    { engine: "standard", id: "", label: `${view.standard.label} · Standard`, rate: view.standard.rate, ready: true },
-    // Jürgen (1.2.0): the second voice on this computer, spoken by Pocket TTS.
-    ...(view.voices ?? [])
-      .filter((v) => v.engine === "pocket")
-      .map((v) => ({ engine: "pocket", id: v.id, label: `${v.label} · Pocket TTS`, rate: v.rate, ready: v.ready === true })),
-  ];
-  const missing = rows.some((row) => !row.ready);
-  const choose = async (engine: string, voice: string, pace = view.chosen.pace ?? "slow") => {
-    if (preview) return;
-    const before = view.chosen;
-    setView({ ...view, chosen: { engine, voice, pace } }); // shown at once; taken back if it cannot be stored
-    const r = await api("PUT", "voice", { engine, voice, pace });
-    if (r?.ok) {
-      setView(r as unknown as VoiceView);
-      setNote("Gespeichert. Gilt ab dem nächsten Gespräch (Mikro aus und wieder an).");
-    } else {
-      setView((v) => (v ? { ...v, chosen: before } : v));
-      setNote("Konnte nicht gespeichert werden.");
-    }
-  };
+  const rows = (view.voices ?? [])
+    .filter((v) => v.engine === "pocket")
+    .map((v) => ({ engine: "pocket", id: v.id, label: `${v.label} · Pocket TTS`, rate: v.rate, ready: v.ready === true }));
+  const missing = rows.length === 0 || rows.some((row) => !row.ready);
   const listen = async (key: string) => {
     if (preview) return;
     setBusy(key);
@@ -509,38 +486,24 @@ export function VoiceQuality({
       </label>
       <div className="osone-settings-note">Aus: One hört dir über das Mikrofon zu und antwortet als Text im Fenster.</div>
       <div className="osone-settings-label">Stimme von One</div>
-      {rows.map((row) => {
-        const key = row.engine;
-        const checked = view.chosen.engine === row.engine;
-        return (
-          <div className="osone-voice-row" key={key}>
-            <label>
-              <input type="radio" name="osone-voice" checked={checked} disabled={!row.ready} onChange={() => void choose(row.engine, row.id)} />
-              {row.label}
-            </label>
-            <span>{kHz(row.rate)}</span>
-            <button type="button" disabled={!row.ready || busy !== ""} onClick={() => void listen(key)}>
-              {busy === key ? "lädt …" : "Probe hören"}
-            </button>
-          </div>
-        );
-      })}
+      {rows.map((row) => (
+        <div className="osone-voice-row" key={row.id}>
+          <span className="osone-voice-name">
+            {row.label}
+            <small>{row.ready ? "bereit" : "nicht bereit"}</small>
+          </span>
+          <span>{kHz(row.rate)}</span>
+          <button type="button" disabled={!row.ready || busy !== ""} onClick={() => void listen(row.engine)}>
+            {busy === row.engine ? "lädt …" : "Probe hören"}
+          </button>
+        </div>
+      ))}
       {missing && (
         <div className="osone-settings-note">
-          Jürgen ist auf diesem Rechner nicht eingerichtet. Er wird bei der Einrichtung von OSone geladen (rund 1,2 GB).
+          Jürgens Stimme antwortet gerade nicht. One startet sie beim nächsten Gespräch neu; bis dahin antwortet sie als Text. Fehlt sie ganz,
+          lädt die Einrichtung von OSone sie neu (rund 1,2 GB).
         </div>
       )}
-      <div className="osone-voice-row osone-voice-pace">
-        <label htmlFor="osone-pace">Sprechtempo (Ramona)</label>
-        <span />
-        <select id="osone-pace" value={view.chosen.pace ?? "slow"} onChange={(e) => void choose(view.chosen.engine, view.chosen.voice, e.target.value)}>
-          {(view.paces ?? []).map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-      </div>
       {note && <div className="osone-settings-note" role="status">{note}</div>}
     </div>
   );

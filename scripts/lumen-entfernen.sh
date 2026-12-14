@@ -6,7 +6,7 @@
 #   bash lumen-entfernen.sh --zeigen   zeigt nur, was gefunden wurde, und löscht nichts
 #
 # Als normaler Benutzer starten, nicht mit sudo. Nur für das Paket selbst wird nach dem Passwort gefragt.
-# OSone selbst und seine Stimme Ramona bleiben unberührt.
+# OSone selbst und seine Stimme bleiben unberührt.
 set -u
 
 [[ "$(id -u)" != "0" ]] || { echo "Bitte als normaler Benutzer starten, nicht mit sudo."; exit 1; }
@@ -119,11 +119,11 @@ for o in "${orte[@]:-}"; do [[ -n "$o" ]] && weg "$o"; done
 for p in "${projekte[@]:-}"; do [[ -n "$p" ]] && weg "$p"; done
 for p in "${pakete[@]:-}"; do [[ -n "$p" ]] && weg "$p"; done
 
-# Eine in OSone gewählte lokale oder OpenAI-Stimme zurück auf Ramona.
+# Eine in OSone gewählte lokale oder OpenAI-Stimme wird vergessen.
 if grep -q -E '"engine": *"(local|openai)"' "$HOME/.osone/voice.json" 2>/dev/null; then weg "$HOME/.osone/voice.json"; fi
 
 echo
-echo "Fertig. OSone und Ramona sind unverändert."
+echo "Fertig. OSone und seine Stimme sind unverändert."
 if [[ -f "$hf/token" ]]; then
   echo
   echo "Hinweis: Auf diesem Rechner liegt noch eine Anmeldung bei Hugging Face ($hf/token)."

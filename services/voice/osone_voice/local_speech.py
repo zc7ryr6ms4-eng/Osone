@@ -1,16 +1,18 @@
-"""Local speech for One: recognition and voice from a Speaches server on this computer.
+"""Local speech for One: recognition from a Speaches server and her voice from Pocket TTS, both on this computer.
 
-Speaches speaks the OpenAI audio API, so LiveKit's OpenAI plugin is pointed at it. Two details
-were found by testing against a real server:
-- ask for raw samples (``pcm``): its streamed ``wav`` has no usable header;
-- raw samples arrive at the voice's own rate, so that rate has to be configured per voice
-  (Piper "low" voices are 16000 Hz, "medium" and "high" voices 22050 Hz).
+Both speak the OpenAI audio API, so LiveKit's OpenAI plugin is pointed at them. One has a single voice
+since 2.0.1: Jürgen, spoken by his own small service (Pocket TTS, 24000 Hz, one pace). Two details were found
+by testing against real servers:
+- ask for raw samples (``pcm``): a streamed ``wav`` has no usable header;
+- raw samples arrive at the voice's own rate, so that rate has to be configured.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import subprocess
+import time
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
@@ -19,18 +21,6 @@ from typing import Any
 from livekit.plugins import openai as lk_openai
 
 from .config import _env
-
-
-PACES = {"very_slow": 0.6, "slow": 0.75, "normal": 1.0}  # the same values as in the orchestrator's voice_quality
-
-
-def _voice_choice() -> dict[str, Any]:
-    path = Path(os.environ.get("OSONE_STATE_DIR", Path.home() / ".osone")) / "voice.json"
-    try:
-        chosen = json.loads(path.read_text(encoding="utf-8"))
-        return chosen if isinstance(chosen, dict) else {}
-    except (OSError, ValueError):
-        return {}
 
 
 def speak_aloud() -> bool:
@@ -51,11 +41,6 @@ def listen_pause() -> float:
     except ValueError:
         pause = 1.4
     return max(0.4, min(pause, 4.0))
-
-
-def reading_speed() -> float:
-    """How fast One reads aloud. Slow unless the user chose otherwise: every word has to arrive."""
-    return PACES.get(str(_voice_choice().get("pace")), PACES["slow"])
 
 
 STOP_WORD = "/stopp"  # sent by the window's "Stopp" button: One stops speaking, nothing else happens
@@ -82,8 +67,9 @@ def interrupt_now(sess: Any) -> Any:
         return sess.interrupt()
 
 
-POCKET_VOICES = ("juergen",)  # the same names as in the orchestrator's voice_quality
+POCKET_VOICE = "juergen"  # the same name as in the orchestrator's voice_quality
 POCKET_RATE = 24000
+POCKET_UNIT = "osone-pocket.service"
 
 
 def pocket_url() -> str:
@@ -100,13 +86,36 @@ def pocket_ready(timeout: float = 1.0) -> bool:
     return isinstance(data, dict) and data.get("ok") is True
 
 
-def pocket_choice() -> str:
-    """The Pocket TTS voice chosen in the settings ("juergen"), or "" when One speaks as Ramona."""
-    chosen = _voice_choice()
-    if chosen.get("engine") != "pocket":
-        return ""
-    voice = str(chosen.get("voice") or "juergen")
-    return voice if voice in POCKET_VOICES else "juergen"
+def start_pocket() -> None:
+    """Ask systemd to start Jürgen's service. Whatever goes wrong here is found by the next `pocket_ready`."""
+    try:
+        subprocess.run(["systemctl", "--user", "restart", "--no-block", POCKET_UNIT], capture_output=True, timeout=5, check=False)  # noqa: S603, S607
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def voice_ready(wait: float = 12.0) -> bool:
+    """Whether One can speak. There is no second voice to fall back on (2.0.1): if Jürgen's service does not
+    answer, it is started again and given `wait` seconds. False means: this conversation is answered as text."""
+    if pocket_ready():
+        return True
+    start_pocket()
+    until = time.monotonic() + max(0.0, wait)
+    while time.monotonic() < until:
+        time.sleep(1.0)
+        if pocket_ready():
+            return True
+    return False
+
+
+def warm_pocket(timeout: float = 60.0) -> bool:
+    """Load Jürgen's model now, so that One's first sentence does not wait for it."""
+    req = urllib.request.Request(f"{pocket_url()}/warm", data=b"{}", headers={"Content-Type": "application/json"})  # noqa: S310
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 - fixed local address
+            return r.status == 200
+    except (OSError, ValueError):
+        return False
 
 
 @dataclass(frozen=True)
@@ -114,56 +123,28 @@ class LocalSpeech:
     url: str
     stt_model: str
     language: str
-    tts_model: str
-    tts_voice: str
-    tts_rate: int
-    operator_model: str
-    operator_voice: str
-    operator_rate: int
     vad_turns: bool
 
     @classmethod
     def from_env(cls) -> LocalSpeech:
-        tts_model = _env("OSONE_LOCAL_TTS_MODEL", "speaches-ai/piper-de_DE-ramona-low")
-        tts_voice = _env("OSONE_LOCAL_TTS_VOICE", "ramona")
-        tts_rate = int(_env("OSONE_LOCAL_TTS_RATE", "16000"))
         return cls(
             url=_env("OSONE_SPEECH_URL", "http://127.0.0.1:8003").rstrip("/") + "/v1",
             stt_model=_env("OSONE_LOCAL_STT_MODEL", "Systran/faster-whisper-small"),
             language=_env("OSONE_SPEECH_LANGUAGE", "de"),
-            tts_model=tts_model,
-            tts_voice=tts_voice,
-            tts_rate=tts_rate,
-            # The installer voice of the first-run interview; defaults to One's voice.
-            operator_model=_env("OSONE_LOCAL_OPERATOR_TTS_MODEL", tts_model),
-            operator_voice=_env("OSONE_LOCAL_OPERATOR_TTS_VOICE", tts_voice),
-            operator_rate=int(_env("OSONE_LOCAL_OPERATOR_TTS_RATE", str(tts_rate))),
             # "vad": a pause ends the turn. Anything else keeps LiveKit's turn detector model.
             vad_turns=_env("OSONE_TURN_DETECTION", "vad").lower() == "vad",
         )
 
     def tts_options(self, *, operator: bool = False, speed: float = 1.0) -> dict[str, Any]:
-        if not operator:
-            speed = reading_speed()  # rule 2: read slowly enough that every word arrives
-            voice = pocket_choice()
-            # Jürgen (1.2.0) speaks from his own service on this computer. If it does not answer, One speaks as
-            # Ramona rather than staying silent. He has one pace; the pace of the settings is Ramona's.
-            if voice and pocket_ready():
-                return {
-                    "model": "pocket-tts",
-                    "voice": voice,
-                    "sample_rate": POCKET_RATE,
-                    "speed": 1.0,
-                    "base_url": pocket_url() + "/v1",
-                    "api_key": "local",
-                    "response_format": "pcm",
-                }
+        """Jürgen, for One and for the operator of the first-run interview alike. He has one pace, so `speed`
+        is taken and not used; `operator` is kept for the callers."""
+        del operator, speed
         return {
-            "model": self.operator_model if operator else self.tts_model,
-            "voice": self.operator_voice if operator else self.tts_voice,
-            "sample_rate": self.operator_rate if operator else self.tts_rate,
-            "speed": speed,
-            "base_url": self.url,
+            "model": "pocket-tts",
+            "voice": POCKET_VOICE,
+            "sample_rate": POCKET_RATE,
+            "speed": 1.0,
+            "base_url": pocket_url() + "/v1",
             "api_key": "local",
             "response_format": "pcm",
         }

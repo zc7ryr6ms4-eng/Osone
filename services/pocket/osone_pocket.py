@@ -1,24 +1,22 @@
-"""Jürgen: a second voice for One, spoken by Pocket TTS (Kyutai) on this computer.
+"""Jürgen: One's voice (the only one since 2.0.1), spoken by Pocket TTS (Kyutai) on this computer.
 
 A small server on 127.0.0.1 that answers the OpenAI speech call (``POST /v1/audio/speech``) with raw
-16-bit mono samples, the way the voice worker and the settings already ask Ramona's server. Nothing leaves
+16-bit mono samples, the way the voice worker and the settings ask for speech. Nothing leaves
 the computer: the model (about 220 MB) is fetched once at set-up into this service's own folder.
 
 Measured on 6 December 2026 with pocket-tts 4.0.1 on the four processor cores of the test machine: model
 loaded in 4 s, the first sound after 0.2 s, speech made twice as fast as it is spoken, 99.5 % of ten test
 sentences understood by the recogniser; about 1.15 GB of memory while the model is loaded.
-That is why the model is only loaded when Jürgen is the chosen voice or is asked to speak, and is let go
-again when Ramona is chosen (``POST /rest``).
+The model is loaded when the service starts, so that the first sentence does not wait for it. The services
+only run while OSone is open.
 """
 
 from __future__ import annotations
 
 import asyncio
-import json
 import os
 import threading
 from collections.abc import AsyncIterator
-from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
@@ -155,7 +153,7 @@ def warm() -> dict[str, Any]:
 
 @app.post("/rest")
 def rest() -> dict[str, Any]:
-    """Let the model go (about 1.15 GB of memory) while another voice is chosen."""
+    """Let the model go (about 1.15 GB of memory); it is loaded again with the next sentence."""
     for old in list(_current):
         old.set()
     with _speak, _load:
@@ -167,19 +165,10 @@ def rest() -> dict[str, Any]:
     return {"ok": True, "loaded": False}
 
 
-def chosen() -> bool:
-    path = Path(os.environ.get("OSONE_STATE_DIR", Path.home() / ".osone")) / "voice.json"
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
-    return isinstance(data, dict) and data.get("engine") == "pocket"
-
-
 @app.on_event("startup")
 def _start() -> None:
-    if chosen():  # Jürgen is One's voice: be ready before the first sentence
-        threading.Thread(target=lambda: _try(warm), daemon=True).start()
+    # Jürgen is One's voice: be ready before the first sentence.
+    threading.Thread(target=lambda: _try(warm), daemon=True).start()
 
 
 def _try(call: Any) -> None:

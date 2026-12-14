@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 2.0.0 · 14. Dezember 2026
+Stand: Version 2.0.1 · 14. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch und läuft vollständig mit lokaler KI auf deinem Rechner:
@@ -13,7 +13,7 @@ liegt im GitHub-Repo `zc7ryr6ms4-eng/Osone` (seit 8. Dezember 2026 öffentlich).
 |---|---|
 | Programm | OSone (Paket `osone`, Start über das App-Menü oder `osone`) |
 | KI | One: weiblich, 31, freundlich, humorvoll, genau; kennt sich mit Linux, Ubuntu und GNOME aus |
-| Stimme | Ramona (Piper, `speaches-ai/piper-de_DE-ramona-low`, 16 kHz) oder, seit 1.2.0, Jürgen (Pocket TTS, 24 kHz); beide lokal auf dem Rechner, keine Online-Stimme |
+| Stimme | Jürgen (Pocket TTS, 24 kHz), lokal auf dem Rechner, keine Online-Stimme. Seit 2.0.1 die einzige Stimme; Ramona ist entfernt |
 | Spracherkennung | faster-whisper small, lokal |
 | Sprachmodell | `qwen3.5:4b` über Ollama, auf deinem Rechner. Es ist die einzige KI in OSone (seit 2.0.0) |
 | Rechner | AMD Ryzen 5 7640HS, Radeon 760M, 27,69 GiB RAM |
@@ -22,7 +22,7 @@ liegt im GitHub-Repo `zc7ryr6ms4-eng/Osone` (seit 8. Dezember 2026 öffentlich).
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_2.0.0_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_2.0.1_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -32,6 +32,9 @@ bash osone-uninstall.sh                      # alles wieder entfernen
   Einstellung von Muse (`~/.osone/muse.json`), alles, was Metas Seiten im Reiter „Dein Muse" gespeichert
   hatten (Anmeldung, Cookies), und die Schlüssel und Schalter anderer KI-Modelle in der Datei `.env`
   werden gelöscht. Dein Gedächtnis, das Gelernte und alle anderen Einstellungen bleiben.
+- **Beim Update auf 2.0.1 räumt OSone weiter auf:** Ramonas Modelldatei (rund 60 MB), die gespeicherte
+  Wahl von Stimme und Sprechtempo (`~/.osone/voice.json`) und die Einstellungen von Ramona, Composio
+  und der Fernsicht in der Datei `.env` werden gelöscht. Alles andere bleibt.
 - Beim ersten Start richtet ein geführtes Fenster alles ein (Sprachmodell, Stimme, Erkennung,
   Audio-Server). Ist ein funktionierendes Ollama mit `qwen3.5:4b` schon da, wird es mitbenutzt;
   das Paket wirkt dann als reines Update.
@@ -68,15 +71,10 @@ gilt ab dem nächsten Gespräch (Mikro aus und wieder an).
 
 1. **Erst die ganze Antwort, dann sprechen.** One spricht erst, wenn ihre Antwort vollständig
    fertig ist. Vorher hörst du nichts; die Laufzeile oben zeigt, dass sie nachdenkt.
-2. **Langsam und klar vorlesen.** Das Sprechtempo ist „langsam" (in den Einstellungen änderbar:
-   sehr langsam, langsam, normal). Vor dem Sprechen wird der Text fürs Ohr umgeschrieben: Zahlen,
+2. **Klar vorlesen.** Vor dem Sprechen wird der Text fürs Ohr umgeschrieben: Zahlen,
    Uhrzeiten, Einheiten und Abkürzungen als Wörter, keine Zeichen, Emojis oder Webadressen.
-   Zwischen den Sätzen liegt eine deutliche Pause.
-   Ramona liest in drei Tempi, gemessen auf dem Testrechner: normal rund 170 Wörter pro Minute,
-   langsam rund 148, sehr langsam rund 125. Ihre Sprechdauer schwankt außerdem von Mal zu Mal um
-   einige Prozent; das ist eine Eigenart dieser Stimme. Der frühere „offene Punkt" (Ramona lese nicht langsamer) war ein
-   Messfehler meines Tests: Er verglich nur zwei Sätze, und der Unterschied ging in dieser
-   Schwankung unter. Seit 0.9.9 misst der Test alle zehn Sätze.
+   Zwischen den Sätzen liegt eine deutliche Pause. Jürgen hat ein Tempo (gemessen rund 160 Wörter
+   pro Minute); die drei wählbaren Tempi gehörten zu Ramona und sind mit ihr in 2.0.1 entfallen.
 3. **Ganz zuhören.** One antwortet erst, wenn du zu Ende gesprochen hast. Eine Sprechpause zählt
    erst nach 1,4 Sekunden Stille als Ende (einstellbar über `OSONE_LISTEN_PAUSE` in der `.env`).
 
@@ -106,23 +104,25 @@ Sie sind im Programm verankert, nicht nur dem Modell aufgetragen.
    „wir" oder „One" vorkommt. In einer geprüften Antwort speichert, ändert und startet One nichts
    (Schutz vor fremdem Text, Abschnitt 7).
 
-**Stimmen seit 1.2.0: Ramona oder Jürgen.** One spricht mit **Ramona** (Piper, 16 kHz) oder mit
-**Jürgen** (Pocket TTS von Kyutai, 24 kHz, Männerstimme). Du wählst in Einstellungen → Stimme und
-kannst beide vorher mit „Probe hören" anhören; die Wahl gilt ab dem nächsten Gespräch (Mikro aus
-und wieder an). Beide laufen auf deinem Rechner, es gibt keine Verbindung zu einem Stimmdienst im
-Netz. Ramona bleibt die Stimme, solange du nichts wählst.
+**Die Stimme: Jürgen (seit 2.0.1 die einzige).** One spricht mit **Jürgen** (Pocket TTS von
+Kyutai, 24 kHz, Männerstimme). Zu wählen gibt es nichts mehr; in Einstellungen → Stimme siehst du
+seinen Zustand und kannst ihn mit „Probe hören" anhören. Er läuft auf deinem Rechner, es gibt
+keine Verbindung zu einem Stimmdienst im Netz. Die Stimme Ramona (Piper, 16 kHz) ist entfernt.
 
 - **Jürgen** ist die deutsche Stimme, die Pocket TTS mitbringt. Es wird keine Aufnahme eines
   Menschen verwendet und keine Stimme nachgebildet.
-- Er hat **ein Tempo** (gemessen rund 160 Wörter pro Minute). Das Sprechtempo der Einstellungen
-  gilt nur für Ramona.
+- Er hat **ein Tempo** (gemessen rund 160 Wörter pro Minute). Ein Sprechtempo ist nicht mehr
+  einstellbar.
 - Die Einrichtung lädt für ihn einmalig rund 1,2 GB (Programme rund 1 GB, Modell 216 MB) in
-  `~/.local/share/osone/pocket`. Sein Modell belegt rund 1,15 GB Arbeitsspeicher, aber nur,
-  solange er die gewählte Stimme ist; wählst du Ramona, wird es wieder freigegeben.
-- Antwortet sein Dienst nicht, spricht One als Ramona weiter, statt stumm zu bleiben. Die Stimme
-  des Einrichtungsgesprächs beim ersten Start bleibt Ramona.
+  `~/.local/share/osone/pocket`. Sein Modell belegt rund 1,15 GB Arbeitsspeicher, solange OSone
+  geöffnet ist; es wird beim Start seines Dienstes geladen.
+- **Antwortet sein Dienst nicht, gibt es keine Ersatzstimme mehr.** Beim Betreten des Gesprächs
+  startet OSone seinen Dienst neu und wartet bis zu zwölf Sekunden. Kommt er nicht, antwortet One
+  in diesem Gespräch als Text im Fenster, und eine Zeile im Fenster sagt das. Beim nächsten
+  Gespräch wird es wieder versucht.
+- Auch das Einrichtungsgespräch beim ersten Start spricht Jürgen.
 - Schlägt sein Teil der Einrichtung fehl (zum Beispiel ohne Netz), ist OSone trotzdem
-  eingerichtet. Die Einstellungen zeigen ihn dann als „nicht eingerichtet".
+  eingerichtet, antwortet aber nur als Text. Die Einstellungen zeigen ihn dann als „nicht bereit".
 
 Alle früheren Versuche sind entfernt, und das Update räumt ihre Reste von deinem
 Rechner: die fünf 48-kHz-Stimmen (bis 0.9.8), die Piper-Eva (0.9.3), die „eigene Stimme" (0.9.4),
@@ -431,12 +431,7 @@ bisherigen Ort (Reiter Gedächtnis, Apps, Deine Photos). Oben rechts stehen in j
 |---|---|
 | Allgemein | **Name der KI** (Vorgabe One). **Status:** Ollama, KI-Modell, Sprache, Audio; aktualisiert sich alle paar Sekunden. Version. **Ursprung:** der erste Entwickler Nick Vasilescu (GitHub `nickvasilescu`, Ursprungsprojekt `os1-her`, MIT-Lizenz) und der Dank an ihn. |
 | KI | **Welche KI antwortet:** das Modell `qwen3.5:4b` auf deinem Rechner, die einzige KI in OSone. Darunter der Zustand des Modells (installiert, geladen) und von Ollama. Es gibt hier nichts zu wählen und kein Feld für einen Schlüssel (seit 2.0.0). |
-| Stimme | **Sprachausgabe:** „One spricht ihre Antworten" an oder aus (aus: Antwort nur als Text). **Stimme von One:** Ramona (16 kHz) oder Jürgen (Pocket TTS, 24 kHz), jede mit „Probe hören"; die Wahl gilt ab dem nächsten Gespräch. **Sprechtempo (Ramona):** sehr langsam, langsam (Regel) oder normal; gilt ab dem nächsten Gespräch. Jürgen hat ein Tempo. „Seite Stimme öffnen" führt zur bisherigen Seite „Stimme". |
-| Wetter | **Ort für das Wetter:** Stadt und Land suchen und auswählen (Vorgabe Bergheim, NRW). |
-| Presse | „Quellen einstellen" öffnet die zehn Plätze für Meine Presse-Nachrichten (Abschnitt 5a). |
-| Lieferungen | Je eine Karte für Amazon und DHL: Stand der Anmeldung, „Anmelden" (öffnet die echte Anmeldeseite im Reiter Meine Lieferungen) und „Abmelden" (löscht, was der Anbieter in OSone gespeichert hat). Abschnitt 5b. |
-| Gedächtnis | **Was One gelernt hat:** die Regeln, die du ihr beigebracht hast, zum Entfernen und Ergänzen. **Sicherung:** dieselbe Karte wie im Reiter Gedächtnis (jetzt sichern, tägliche Sicherung, Ordner, wiederherstellen). |
-| Konten und Apps | **E-Mail (nur lesen):** anmelden und abmelden wie im Reiter Apps. **Bildordner** für Deine Photos. Welche Programme OSone gefunden hat. |
+| Stimme | **Sprachausgabe:** „One spricht ihre Antworten" an oder aus (aus: Antwort nur als Text). **Stimme von One:** Jürgen (Pocket TTS, 24 kHz) mit seinem Zustand („bereit" oder „nicht bereit") und „Probe hören". Seit 2.0.1 gibt es keine Wahl der Stimme, kein Sprechtempo und keine Seite „Stimme" mehr. |
 | Mein Ubuntu | „Seite Mein Ubuntu öffnen" führt zur bisherigen Seite. |
 
 ## 9. Wo was liegt
@@ -486,14 +481,11 @@ journalctl --user -u osone-voice -n 60 --no-pager
 
 ## 11. Bekannte Grenzen
 
-- **Ramona:** 16 kHz, 16 Bit. Eine Ramona in höherer Auflösung gibt es nicht. Im Sprachtest
-  versteht die Erkennung im langsamen Tempo je nach Lauf 83 bis 90 % ihrer Wörter exakt (93 bis
-  96 % der Buchstaben); sie ist verständlich, aber nicht fehlerfrei, und kein Lauf gleicht dem
-  anderen.
 - **Jürgen:** 24 kHz, 16 Bit, ein Tempo, eine Stimme. Weitere deutsche Stimmen bringt Pocket TTS
   nicht mit. Im Vorab-Test verstand die Erkennung 99,5 % seiner zehn Testsätze (schlechtester
-  Satz 95 %); er spricht leiser als Ramona und wird deshalb um den Faktor 1,4 angehoben. Sein
-  Modell braucht rund 1,15 GB Arbeitsspeicher, solange er gewählt ist. Wie er über deine
+  Satz 95 %); er spricht leise und wird deshalb um den Faktor 1,4 angehoben. Sein
+  Modell braucht rund 1,15 GB Arbeitsspeicher, solange OSone geöffnet ist. Ohne seinen Dienst
+  antwortet One nur als Text; eine zweite Stimme gibt es nicht. Wie er über deine
   Lautsprecher klingt, zeigt erst dein Test.
 - Fremder Text kann One keine Befehle mehr geben (Abschnitt 7), aber er kann falsch sein: Was
   auf einer Webseite oder in einer E-Mail steht, gibt One als Gelesenes wieder, nicht als geprüfte
@@ -533,9 +525,12 @@ journalctl --user -u osone-voice -n 60 --no-pager
   lassen sich nicht sinnvoll darstellen.
 - Hintergrund-Helfer, die länger für dich arbeiten (E-Mails sortieren, etwas buchen), gibt es nicht.
   Der Weg dorthin lief im Ursprungsprojekt über Cloud-Modelle und ist seit 2.0.0 entfernt.
-- Aus dem Ursprungsprojekt sind noch Teile im Code, die OSone auf deinem Rechner nicht benutzt und
-  die kein KI-Modell sind: die Anbindung an Composio (fremde Konten), die Fernsicht auf einen
-  Cloud-Rechner und die Steuerung deines Rechners durch einen Helfer. Ohne Schlüssel tun sie nichts.
+- Aus dem Ursprungsprojekt ist noch die Steuerung deines Rechners durch einen Helfer im Code (der
+  Cua-Treiber hinter der Seite „Mein Ubuntu"); sie bleibt auf deinen Wunsch. Entfernt sind seit
+  2.0.1 die Anbindung an Composio (fremde Konten), die Fernsicht auf einen Cloud-Rechner und die
+  Seite „Stimme" mit ihren drei Voreinstellungen. Geblieben sind davon die lokale Tabelle der
+  Verbindungen und die Sprachbefehle „etwas wärmer", „langsamer", „schneller", die auf Jürgen
+  nicht wirken.
 - Die integrierte Grafik wird für das Sprachmodell nicht genutzt; es rechnet auf der CPU.
 
 - **Vorwärmen:** In den ersten Sekunden nach dem Betreten des Gesprächs rechnet der Rechner dafür.
@@ -550,6 +545,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 
 | Version | Inhalt |
 |---|---|
+| 2.0.1 | **Nur noch Jürgen, und aufgeräumt.** Entfernt: die Stimme Ramona (Modell, Wahl der Stimme, Sprechtempo, Ersatzstimme), die Seite „Stimme" des Ursprungsprojekts, die Anbindung an Composio (Client, Anmelde-Link, Webhook, zwei Dokumente) und die Fernsicht auf einen Cloud-Rechner (Orgo, noVNC). Jürgen spricht auch das Einrichtungsgespräch; sein Modell wird beim Start seines Dienstes geladen. Antwortet sein Dienst nicht, wird er neu gestartet, sonst antwortet One als Text. „Mein Ubuntu" bleibt. Beim Update werden Ramonas Modell und die alten Einstellungen gelöscht. |
 | 0.2.0 | Erste Fassung als .deb: geführte Einrichtung, lokale KI, Stimme Ramona, Mikro-Schalter, Datum, Wetter, Gedächtnis, Einstellungen, lokale KI oder Claude, Deinstaller, Versionsnummer |
 | 0.2.1 | Korrektur für Claude online (Notfallsatz „Ich hatte dich kurz verloren") |
 | 0.3.0 | Reiter Apps: IONOS-Mail (nur lesen), Kalender, Musik, n-tv, Spotify; Browser in OSone |
@@ -605,7 +601,7 @@ kostenlosen Tarif sind bei privaten Repositories 2.000 Minuten im Monat enthalte
 eine Linux-Minute 0,006 US-Dollar (Stand der GitHub-Angaben vom Dezember 2026). Ein voller Bau
 von OSone dauert 40 bis 60 Minuten.
 
-**Weitere Stimmen, gemessen und nicht eingebaut** (eingebaut ist seit 1.2.0 Jürgen aus Pocket TTS:
+**Weitere Stimmen, gemessen und nicht eingebaut** (eingebaut ist Jürgen aus Pocket TTS, seit 2.0.1 als einzige Stimme:
 99,5 % verstanden, 2-fache Echtzeit auf dem Testrechner, 24 kHz)
 
 | Stimme | Verstanden im Sprachtest | Tempo auf dem Testrechner | Anmerkung |
@@ -615,7 +611,7 @@ von OSone dauert 40 bis 60 Minuten.
 | Phonon 40m German | nicht gemessen | laut Hersteller schnell | 24 kHz, nur nicht-kommerziell, Zugang nur mit Anmeldung |
 | MOSS-TTS-Nano | nicht gemessen | 0,2-fache Echtzeit | für Gespräche zu langsam |
 
-Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nicht möglich.
+24 Bit sind in der Tonstrecke von OSone nicht möglich.
 
 ## 14. Was geprüft ist und was nicht
 
@@ -626,22 +622,23 @@ Eine Ramona in 48 kHz gibt es nicht. 24 Bit sind in der Tonstrecke von OSone nic
 - 42 Prüfungen im echten Fenster gegen die echten Dienste (neu in 2.0.0: Es gibt nur eine KI. Kein Reiter und kein Dienst für Muse, keine Auswahl einer anderen KI, kein Schlüsselfeld, und Einstellungen → KI nennt weder Claude noch Meta; seit 1.4.0: Meine Lieferungen, Deine Spiele): alle Reiter (auch Deine Messages und Meine Musik), Apps, Programmliste,
   Photos, Gedächtnis (anlegen, per Stimme ändern und löschen, im Fenster bearbeiten, sichern und
   wiederherstellen im Fenster und per Stimme mit gesprochenem Ja), Dein Tag,
-  Dein Wetter, Office-Status, Einstellungen, Stimmenwahl, Sprechtempo, Mikrofon-Anzeige,
+  Dein Wetter, Office-Status, Einstellungen, Jürgen als einzige Stimme, Mikrofon-Anzeige,
   Chat in Deine Karten, Nachrichten ohne Rückfrage, Meine Presse-Nachrichten (Top 10, alle Nachrichten einer Quelle, Öffnen im Browser per Klick und per Satz), die neun Reiter der Einstellungen, Websuche und Seite lesen, Wetter per Satz,
   Reiter öffnen und lesen, Laufzeile, Lernen.
 - Das installierte Programm selbst (seit 1.4.0), zweimal gestartet. Seit 2.0.0: Das installierte Programm kennt nur eine KI; es gibt keine Brücke und keinen Dienst mehr für Muse oder ein anderes Modell, und der Status nennt das Modell auf dem Rechner. Dazu wie bisher: Amazons und DHLs Seiten laden in
   OSones eigenem Fenster und im eigenen Speicher der Lieferungen; die Seiten erfahren nicht, dass
   sie in OSone laufen; was ein Anbieter speichert, übersteht einen Neustart von OSone; „Abmelden"
   löscht es; die Kachel in Deine Spiele öffnet die Spielseite. Niemand meldet sich dabei an.
-- Sprachtest: Ramona liest zehn Sätze langsam und normal, die Spracherkennung schreibt sie zurück.
-  Verlangt sind: mindestens 85 % richtig verstanden (gezählt nach Buchstaben), kein Satz unter
-  55 %, laut genug, nicht übersteuert, 80 bis 165 Wörter pro Minute und langsam mindestens
-  1,05-mal so lang wie normal (gemessen: 1,08- bis 1,22-mal). Sonst entsteht kein Paket.
-- Jürgen: Sein Dienst ist nach der Einrichtung da, sein Modell liegt im eigenen Ordner und erst
-  im Arbeitsspeicher, wenn er gewählt ist; die Hörprobe kommt mit 24 kHz; One spricht über ihre
-  eigene Sprachstrecke als Jürgen und die Erkennung versteht den Satz; ein abgebrochener Satz
-  hält den nächsten nicht auf; nach der Rückwahl spricht wieder Ramona. Im Sprachtest liest auch
-  er die zehn Sätze (verlangt: 85 % verstanden, kein Satz unter 55 %, laut genug, nicht
+- Sprachtest: Jürgen liest zehn Sätze, die Spracherkennung schreibt sie zurück. Verlangt sind:
+  mindestens 85 % richtig verstanden (gezählt nach Buchstaben), kein Satz unter 55 %, laut genug,
+  nicht übersteuert, und keine andere Stimme im Angebot. Sonst entsteht kein Paket.
+- Jürgen: Sein Dienst ist nach der Einrichtung da, sein Modell liegt im eigenen Ordner und wird
+  beim Start geladen; die Hörprobe kommt mit 24 kHz; One spricht über ihre eigene Sprachstrecke
+  als Jürgen und die Erkennung versteht den Satz; ein abgebrochener Satz hält den nächsten nicht
+  auf; wird sein Dienst angehalten, startet der Sprach-Arbeiter ihn neu. Seit 2.0.1 zusätzlich:
+  Ramona lässt sich weder wählen noch anhören, ihr Modell und ihre Einstellungen sind nach der
+  Einrichtung nicht mehr da, und der installierte Code nennt weder sie noch Composio noch die
+  Fernsicht.
   übersteuert).
 - Office: Öffnen, Tippen und Speichern eines Dokuments in Euro-Office (eigener Prüflauf).
 

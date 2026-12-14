@@ -25,7 +25,7 @@ class Voice:
     speed: float = 1.0
 
 
-# The voice key stored in the profile. Which voice is heard (Ramona or Jürgen) is chosen in the settings.
+# The voice key stored in the profile. One is heard as Jürgen, the only voice (2.0.1).
 DEFAULT_VOICE = "voice_1_warm"
 
 

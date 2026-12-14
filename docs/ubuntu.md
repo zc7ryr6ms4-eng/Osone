@@ -36,7 +36,7 @@ dieselbe Einrichtung ohne Fenster.
 |---|---|---|
 | Sprachmodell | vorhandenes Ollama, wenn es läuft, das Modell hat und antwortet; sonst ein eigenes (Port 11435) | `qwen3.5:4b` (etwa 3,5 GB) |
 | Spracherkennung | Speaches mit faster-whisper | `Systran/faster-whisper-small`, Deutsch |
-| Stimme | Speaches mit Piper | Ramona (`speaches-ai/piper-de_DE-ramona-low`) |
+| Stimme | eigener kleiner Dienst mit Pocket TTS (Port 8004) | Jürgen, 24 kHz (die einzige Stimme seit 2.0.1) |
 | Audioverbindung | LiveKit-Server | nur auf diesem Rechner (`127.0.0.1:7880`) |
 
 Der Download ist mehrere GB groß; die erste Einrichtung dauert entsprechend. **Als Update** lädt die
@@ -48,8 +48,8 @@ Audio-Server und die OSone-Dienste beim Öffnen und stoppt sie beim Beenden; dan
 Arbeitsspeicher wieder frei. Der Start dauert dadurch einige Sekunden länger.
 
 Anderes wählen: Variable vor dem Installer setzen, z. B.
-`OSONE_LOCAL_LLM_MODEL=qwen3.5:9b bash osone-installer.run` (besseres Deutsch, langsamer) oder
-`OSONE_LOCAL_TTS_MODEL=speaches-ai/piper-de_DE-kerstin-low`. Ohne lokale KI: `OSONE_LOCAL_AI=0`.
+`OSONE_LOCAL_LLM_MODEL=qwen3.5:9b bash osone-installer.run` (besseres Deutsch, langsamer).
+Ohne lokale KI: `OSONE_LOCAL_AI=0`.
 
 ## Was danach funktioniert
 

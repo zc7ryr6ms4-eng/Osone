@@ -16,7 +16,6 @@ def test_status_when_everything_runs(monkeypatch):
     monkeypatch.setenv("OSONE_LOCAL_LLM_URL", "http://127.0.0.1:11435")
     monkeypatch.setenv("OSONE_LOCAL_LLM_MODEL", "qwen3.5:4b")
     monkeypatch.setenv("OSONE_SPEECH", "local")
-    monkeypatch.setenv("OSONE_LOCAL_TTS_VOICE", "ramona")
     monkeypatch.setenv("LIVEKIT_URL", "ws://127.0.0.1:7880")
     seen = []
 
@@ -34,7 +33,7 @@ def test_status_when_everything_runs(monkeypatch):
     status = run(collect_status(httpx.AsyncClient(transport=httpx.MockTransport(handler))))
     assert status["ollama"] == {"url": "http://127.0.0.1:11435", "reachable": True, "version": "0.40.19", "kind": "eigenes"}
     assert status["model"] == {"name": "qwen3.5:4b", "installed": True, "loaded": False}
-    assert status["speech"]["reachable"] and status["speech"]["voice"] == "ramona"
+    assert status["speech"]["reachable"] and status["speech"]["voice"] == "Jürgen"
     assert status["livekit"]["reachable"]
     assert all(u.startswith("http://127.0.0.1") for u in seen)
 

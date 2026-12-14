@@ -214,10 +214,10 @@ def test_speech_output_is_on_until_switched_off(app_module, client, monkeypatch)
     assert client.put("/osone/local/voice/output", json={"speak": False}).json() == {"ok": True, "speak": False}
     assert client.get("/osone/local/voice").json()["speak"] is False
     assert app_module.voice_quality.OutputStore(app_module.STATE_DIR).speak() is False  # kept on disk
-    assert client.put("/osone/local/voice", json={"engine": "standard"}).json()["speak"] is False  # choosing a voice leaves it
+    assert client.put("/osone/local/voice", json={"engine": "pocket"}).json()["speak"] is False  # choosing the voice leaves it
     assert client.put("/osone/local/voice/output", json={"speak": True}).json()["speak"] is True
     assert client.put("/osone/local/voice/output", json={"speak": "vielleicht"}).status_code == 422
-    # Ramona and Jürgen (1.2.0), both on this computer: no other voice can be chosen, sampled or reached.
+    # Jürgen is the only voice (2.0.1), on this computer: no other voice can be chosen, sampled or reached.
     view = client.get("/osone/local/voice").json()
     assert [(v["engine"], v["id"], v["rate"]) for v in view["voices"]] == [("pocket", "juergen", 24000)]
     assert "openai" not in view and "local" not in view
@@ -225,9 +225,10 @@ def test_speech_output_is_on_until_switched_off(app_module, client, monkeypatch)
     monkeypatch.setattr(app_module.voice_quality, "pocket_call", lambda what, timeout=60: called.append(what) or True)
     assert client.put("/osone/local/voice", json={"engine": "pocket", "voice": "juergen"}).json()["chosen"]["engine"] == "pocket"
     assert client.put("/osone/local/voice", json={"engine": "pocket", "voice": "eva_k"}).status_code == 400
-    assert client.put("/osone/local/voice", json={"engine": "standard"}).json()["chosen"] == {"engine": "standard", "voice": "", "pace": "slow"}
-    assert called == ["warm", "rest"]  # his model is loaded while he is the voice and let go afterwards
-    for gone in ("hires", "openai", "local"):
+    assert client.put("/osone/local/voice", json={"engine": "standard"}).status_code == 400  # Ramona is gone
+    assert client.get("/osone/local/voice").json()["chosen"] == {"engine": "pocket", "voice": "juergen"}
+    assert called == ["warm"]  # his model is loaded; nothing lets it go for another voice
+    for gone in ("standard", "hires", "openai", "local"):
         assert client.put("/osone/local/voice", json={"engine": gone, "voice": "eva_k"}).status_code == 400
         assert client.get("/osone/local/voice/sample", params={"voice": gone}).status_code == 503
     for path in ("/osone/local/openai", "/osone/local/local-voice"):
