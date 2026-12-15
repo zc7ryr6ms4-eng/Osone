@@ -555,7 +555,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 
 | Version | Inhalt |
 |---|---|
-| 2.5.1 | **Startkorrektur.** Wer kurz nach dem Öffnen des Programms das Gespräch betrat, konnte bei „Dein OSone wird gestartet" hängen bleiben: One wird beim Anlegen des Gesprächsraums genau einmal gerufen, und war ihr Sprach-Arbeiter da noch nicht angemeldet, kam sie nie. Jetzt prüft das Fenster nach dem Verbinden, ob One da ist. Fehlt sie nach 8 Sekunden, betritt es von selbst einen neuen Raum und ruft sie erneut; nach 90 Sekunden ohne One erscheint auf der ersten Seite eine Meldung mit dem Knopf „Erneut versuchen". Der Knopf der ersten Seite heißt jetzt „Beginnen" (vorher englisch „Begin"). An Stimme und Zuhören ist nichts geändert. |
+| 2.5.1 | **Startkorrektur.** Wer kurz nach dem Öffnen des Programms das Gespräch betrat, konnte bei „Dein OSone wird gestartet" hängen bleiben: One wird beim Anlegen des Gesprächsraums genau einmal gerufen, und war ihr Sprach-Arbeiter da noch nicht angemeldet, kam sie nie. Jetzt prüft das Fenster nach dem Verbinden, ob One da ist. Fehlt sie nach 8 Sekunden, betritt es von selbst einen neuen Raum und ruft sie erneut; nach 90 Sekunden ohne One erscheint auf der ersten Seite eine Meldung mit dem Knopf „Erneut versuchen". Der Knopf der ersten Seite heißt jetzt „Beginnen" (vorher englisch „Begin"). **Einrichtung nach einem Update:** Liegt das Modell der Spracherkennung schon auf dem Rechner, fragt die Einrichtung nicht mehr bei huggingface.co nach (bis 2.5.0 bei jedem Update, ohne Zeitgrenze; alle Schritte danach warteten darauf). Muss das Modell geladen werden, gilt eine Grenze von 15 Minuten, danach geht die Einrichtung weiter. Ein hängender Sprachserver wird nach 10 statt 90 Sekunden beendet. Wird das Einrichtungsfenster geschlossen, statt OSone zu starten, werden die Dienste gestoppt. Das Erkennungsmodell und die Stimme selbst sind unverändert. |
 | 2.5.0 | **Aufgeräumte Ränder.** Unten steht alles in einer Zeile: Version, Tag, Uhrzeit und Wetter links, daneben die Leiste, rechts „Gedächtnis", „Einstellungen" und das Mikrofon (vorher vier Stufen übereinander). Oben stehen Ones Zustand und „Internet" auf einer Höhe; die doppelte Zustandsangabe und die zweite Uhr im Gespräch sind entfallen. Der Tag steht kurz da („Di. 15.12."). „Start" ist nicht mehr in der Leiste (15 statt 16 Reiter); die Seite bleibt und One öffnet sie per Stimme. Version, Tag und Wetter stehen jetzt auch auf den Seiten „Deine Photos" und „Schwarm". |
 | 2.0.1 | **Nur noch Jürgen, und aufgeräumt.** Entfernt: die Stimme Ramona (Modell, Wahl der Stimme, Sprechtempo, Ersatzstimme), die Seite „Stimme" des Ursprungsprojekts, die Anbindung an Composio (Client, Anmelde-Link, Webhook, zwei Dokumente) und die Fernsicht auf einen Cloud-Rechner (Orgo, noVNC). Jürgen spricht auch das Einrichtungsgespräch; sein Modell wird beim Start seines Dienstes geladen. Antwortet sein Dienst nicht, wird er neu gestartet, sonst antwortet One als Text. „Mein Ubuntu" bleibt. Beim Update werden Ramonas Modell und die alten Einstellungen gelöscht. |
 | 0.2.0 | Erste Fassung als .deb: geführte Einrichtung, lokale KI, Stimme Ramona, Mikro-Schalter, Datum, Wetter, Gedächtnis, Einstellungen, lokale KI oder Claude, Deinstaller, Versionsnummer |
@@ -629,8 +629,10 @@ von OSone dauert 40 bis 60 Minuten.
 
 **Stand der Prüfung von 2.5.1:** Auf Wunsch nur der kurze Weg: Einzeltests der Dienste, Typprüfung,
 Paketbau und der kurze Lauf (echte Einrichtung des Pakets auf einem Testrechner und Test des
-installierten Programms). **Nicht geprüft** ist der Fall selbst, den 2.5.1 behebt: Dass One zu spät
-kommt und das Fenster sie erneut ruft, ist auf dem Testrechner nicht nachgestellt worden. Kein
+installierten Programms). **Nicht geprüft** sind die Fälle selbst, die 2.5.1 behebt: Dass One zu spät
+kommt und das Fenster sie erneut ruft, ein Update auf einem Rechner, auf dem das Erkennungsmodell
+schon liegt (der Testrechner ist jedes Mal leer), und das Schließen des Einrichtungsfensters sind
+auf dem Testrechner nicht nachgestellt worden. Kein
 Release auf GitHub; das Paket liegt auf dem Zweig `downloads-quick`.
 
 **Stand der Prüfung von 2.5.0:** Auf Wunsch nur der kurze Weg, wie bei 2.0.1: Einzeltests der
