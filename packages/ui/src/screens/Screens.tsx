@@ -263,25 +263,18 @@ export function Conversation({
 }) {
   const presence = presenceFor(state.agentState, state.phase, state.work);
   const running = state.work.filter((w) => w.status === "running" || w.status === "waiting").length;
-  const [clock, setClock] = useState(() => new Date());
-  useEffect(() => {
-    const id = setInterval(() => setClock(new Date()), 15_000);
-    return () => clearInterval(id);
-  }, []);
   const statusWord = { asleep: "Schläft", listening: "Hört zu", thinking: "Denkt nach", speaking: "Spricht", working: "Arbeitet" }[
     presence
   ];
   return (
     <>
-      <div className="osone-label" style={{ ...corner("tl"), display: "flex", gap: 14, alignItems: "center" }}>
-        <span style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--paper)" }} />
-        <span style={{ color: "var(--on-coral)" }}>{assistantName}</span>
-        <span>{statusWord}</span>
-      </div>
-      <div className="osone-label" style={corner("tr")}>
-        {clock.toLocaleString("de-DE", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
-      </div>
-      <div style={{ display: "grid", justifyItems: "center", gap: 30, maxWidth: 1000, textAlign: "center" }}>
+      {/* 2.5.0: the top is one line (One's state in the middle, "Internet" on the right). The corner labels that stood
+          lower (her state once more, and the clock that the bottom line shows anyway) are gone. */}
+      <div
+        role="group"
+        aria-label={`${assistantName}: ${statusWord}`}
+        style={{ display: "grid", justifyItems: "center", gap: 30, maxWidth: 1000, textAlign: "center" }}
+      >
         <Presence state={presence} getLevel={levelGetter(levels, presence)} size={460} />
         <div className="osone-heard" style={{ minHeight: 26 }}>
           {state.userLine && `You — “${state.userLine}”`}

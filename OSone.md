@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 2.0.1 · 14. Dezember 2026
+Stand: Version 2.5.0 · 15. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch und läuft vollständig mit lokaler KI auf deinem Rechner:
@@ -22,7 +22,7 @@ liegt im GitHub-Repo `zc7ryr6ms4-eng/Osone` (seit 8. Dezember 2026 öffentlich).
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_2.0.1_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_2.5.0_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -181,37 +181,45 @@ In dieser Reihenfolge stehen sie in der Leiste unten:
 | Nr. | Reiter | Inhalt |
 |---|---|---|
 | 1 | Reden | Das Gespräch mit One. |
-| 2 | Start | Übersicht und Vorschläge. „Zeig mir meinen Posteingang" öffnet die Post, „Zeig mir deinen Computer" den Dateimanager von Ubuntu. |
-| 3 | Dein Tag | Links der heutige Tag von 08:00 bis 24:00 Uhr mit Markierung der aktuellen Uhrzeit, rechts die Woche (die sechs folgenden Tage), darunter die Frage „Soll ich den Kalender öffnen?". |
-| 4 | Dein Wetter | Aktuelles Wetter mit Stationswerten (Luftdruck mit Trend, Wind mit Windrose und Böen, Luftfeuchte und Taupunkt, Bewölkung und Sichtweite, Niederschlag, UV-Index, Sonnenschein, gefühlte Temperatur), die nächsten 24 Stunden als Kurve mit Regenrisiko und sieben Tage. |
-| 5 | Schwarm | Ones Gedächtnis als Graph: One, KI-Modelle, Bereiche, Erinnerungen und verbindende Wörter. Die Knotengröße ist das Gewicht (Zahl der Verbindungen). |
-| 6 | Deine Karten | Das Gespräch als Text, mit der KI, die geantwortet hat, und einem Feld zum Schreiben. |
-| 7 | Post | Posteingang des IONOS-Kontos, ungelesene hervorgehoben. Nur lesend. |
-| 8 | Deine Photos | Bildbibliothek für `/run/media/tuxlux/Volume/bilder 2026` samt Unterordnern: Raster, Lupe mit Filmstreifen, Pfeiltasten. Ein Klick auf den Pfad wählt einen anderen Ordner. |
-| 9 | Meine Presse-Nachrichten | Die Top 10 Schlagzeilen von bis zu zehn Quellen, die du selbst einträgst; „Die Quelle" zeigt alle Nachrichten einer Quelle; „Themen im Vergleich" und „Blinder Fleck" stellen die Quellen nebeneinander. Ein Klick auf eine Schlagzeile öffnet den Artikel im Browser von OSone. Wird jede Stunde neu geladen, sofort mit „Aktualisieren" (siehe Abschnitt 5a). |
-| 10 | Meine Lieferungen | Deine eigenen Seiten bei Amazon („Meine Bestellungen") und DHL („Meine Sendungen"), in OSone geöffnet. Anmeldung über Einstellungen → Lieferungen (Abschnitt 5b). Auch per Stimme: „Öffne meine Lieferungen". |
-| 11 | Deine Messages | Startet das Programm Whatsie (WhatsApp) in einem eigenen Fenster. Auch per Stimme: „Öffne Deine Messages“ oder „Öffne WhatsApp“. Ist Whatsie nicht installiert, sagt OSone das in der Laufzeile und nennt den Befehl `sudo snap install whatsie`. One kann in Whatsie weder lesen noch schreiben. |
-| 12 | Meine Musik | Öffnet das Programm Spotify auf deinem Rechner. Auch per Stimme: „Öffne Meine Musik“. Abspielen, Pause und nächster Titel gehen wie bisher per Stimme oder im Reiter Apps. Ist Spotify nicht installiert, sagt OSone das in der Laufzeile. |
-| 13 | Deine Spiele | Eine Seite mit Kacheln; eine Kachel öffnet ein Spiel im Browser von OSone (Abschnitt 5c). Auch per Stimme: „Öffne Deine Spiele". |
-| 14 | Apps | E-Mail, Kalender, Nachrichten, Spotify, Browser, jeweils mit eigenem Symbol (siehe Abschnitt 5). Darunter, nach einem Trennstrich, alle Programme dieses Rechners nach Gruppen. |
-| 15 | Office | Euro-Office in OSone: Texte, Tabellen, Präsentationen und PDFs aus `Dokumente/OSone` (siehe Abschnitt 6). |
-| 16 | Browser | Der Browser in OSone. |
+| 2 | Dein Tag | Links der heutige Tag von 08:00 bis 24:00 Uhr mit Markierung der aktuellen Uhrzeit, rechts die Woche (die sechs folgenden Tage), darunter die Frage „Soll ich den Kalender öffnen?". |
+| 3 | Dein Wetter | Aktuelles Wetter mit Stationswerten (Luftdruck mit Trend, Wind mit Windrose und Böen, Luftfeuchte und Taupunkt, Bewölkung und Sichtweite, Niederschlag, UV-Index, Sonnenschein, gefühlte Temperatur), die nächsten 24 Stunden als Kurve mit Regenrisiko und sieben Tage. |
+| 4 | Schwarm | Ones Gedächtnis als Graph: One, KI-Modelle, Bereiche, Erinnerungen und verbindende Wörter. Die Knotengröße ist das Gewicht (Zahl der Verbindungen). |
+| 5 | Deine Karten | Das Gespräch als Text, mit der KI, die geantwortet hat, und einem Feld zum Schreiben. |
+| 6 | Post | Posteingang des IONOS-Kontos, ungelesene hervorgehoben. Nur lesend. |
+| 7 | Deine Photos | Bildbibliothek für `/run/media/tuxlux/Volume/bilder 2026` samt Unterordnern: Raster, Lupe mit Filmstreifen, Pfeiltasten. Ein Klick auf den Pfad wählt einen anderen Ordner. |
+| 8 | Meine Presse-Nachrichten | Die Top 10 Schlagzeilen von bis zu zehn Quellen, die du selbst einträgst; „Die Quelle" zeigt alle Nachrichten einer Quelle; „Themen im Vergleich" und „Blinder Fleck" stellen die Quellen nebeneinander. Ein Klick auf eine Schlagzeile öffnet den Artikel im Browser von OSone. Wird jede Stunde neu geladen, sofort mit „Aktualisieren" (siehe Abschnitt 5a). |
+| 9 | Meine Lieferungen | Deine eigenen Seiten bei Amazon („Meine Bestellungen") und DHL („Meine Sendungen"), in OSone geöffnet. Anmeldung über Einstellungen → Lieferungen (Abschnitt 5b). Auch per Stimme: „Öffne meine Lieferungen". |
+| 10 | Deine Messages | Startet das Programm Whatsie (WhatsApp) in einem eigenen Fenster. Auch per Stimme: „Öffne Deine Messages“ oder „Öffne WhatsApp“. Ist Whatsie nicht installiert, sagt OSone das in der Laufzeile und nennt den Befehl `sudo snap install whatsie`. One kann in Whatsie weder lesen noch schreiben. |
+| 11 | Meine Musik | Öffnet das Programm Spotify auf deinem Rechner. Auch per Stimme: „Öffne Meine Musik“. Abspielen, Pause und nächster Titel gehen wie bisher per Stimme oder im Reiter Apps. Ist Spotify nicht installiert, sagt OSone das in der Laufzeile. |
+| 12 | Deine Spiele | Eine Seite mit Kacheln; eine Kachel öffnet ein Spiel im Browser von OSone (Abschnitt 5c). Auch per Stimme: „Öffne Deine Spiele". |
+| 13 | Apps | E-Mail, Kalender, Nachrichten, Spotify, Browser, jeweils mit eigenem Symbol (siehe Abschnitt 5). Darunter, nach einem Trennstrich, alle Programme dieses Rechners nach Gruppen. |
+| 14 | Office | Euro-Office in OSone: Texte, Tabellen, Präsentationen und PDFs aus `Dokumente/OSone` (siehe Abschnitt 6). |
+| 15 | Browser | Der Browser in OSone. |
+| – | Start (nur per Stimme) | Übersicht und Vorschläge. Seit 2.5.0 nicht mehr in der Leiste; One öffnet die Seite weiter mit „Zeig den Start". |
 | – | Gedächtnis (eigener Knopf) | Was One sich merkt; Einträge hinzufügen, bearbeiten und löschen. Das Modell bekommt sie bei jeder Antwort mit. Der Knopf „Sicherung" öffnet die Sicherungen des Gedächtnisses. |
 
-**Gedächtnis** steht seit 1.3.0 nicht mehr in der Leiste, sondern als eigener Knopf „Gedächtnis"
-rechts unten, direkt über „Einstellungen". Per Stimme geht es wie bisher („Öffne den Reiter
-Gedächtnis"). „Mein Ubuntu" und „Stimme" erreichst du über die Einstellungen (Reiter „Mein Ubuntu" und „Stimme").
-
-**Unten links** stehen Version, Tag, Uhrzeit und daneben das Wetter für deinen Ort. Das Wetter wird
-beim Start und danach alle 30 Minuten von selbst geladen; ein Klick darauf öffnet „Dein Wetter".
-
-**Unten rechts:**
-- **Einstellungen**, mit einem kleinen Zahnrad, das sich dreht.
+**Unten steht seit 2.5.0 alles in einer Zeile**, von links nach rechts:
+- **Version, Tag, Uhrzeit und das Wetter** für deinen Ort (zum Beispiel „OSone 2.5.0 · Di. 15.12. ·
+  20:47 · Bergheim 10 °C · bedeckt"). Der Tag steht kurz da; das ganze Datum zeigt sich, wenn die
+  Maus darauf ruht. Das Wetter wird beim Start und danach alle 30 Minuten von selbst geladen; ein
+  Klick darauf öffnet „Dein Wetter".
+- **Die Leiste** mit den 15 Reitern.
+- **Gedächtnis** (eigener Knopf seit 1.3.0; per Stimme: „Öffne den Reiter Gedächtnis").
+- **Einstellungen**, mit einem kleinen Zahnrad, das sich dreht. „Mein Ubuntu" erreichst du über die
+  Einstellungen (Reiter „Mein Ubuntu").
 - **Mikrofon:** ein Symbol eines Studio-Sprechermikrofons, dahinter die Signalstärke als acht
   Balken, die dem folgen, was das Mikrofon hört. Ein Klick schaltet das Mikrofon aus und an.
 
-**Oben rechts** erscheint „Internet" mit einem kleinen rotierenden weißen Kreis, solange OSone
-online ist (Mail, Nachrichten, Websuche, Wetter, Browser, Download von Euro-Office).
+Die Zeile ist für ein breites Fenster gemacht (ab etwa 2400 Pixeln steht alles da). Wird das
+Fenster schmaler, weicht zuerst der Text links: unter 2380 Pixeln die Version (sie steht auch in
+den Einstellungen), unter 1900 Pixeln Tag und Uhrzeit, unter 1200 Pixeln auch das Wetter. Reicht
+der Platz dann noch nicht, lässt sich die Leiste seitlich schieben.
+
+**Oben steht ebenfalls alles in einer Zeile:** in der Mitte die Laufzeile mit Ones Zustand („One
+hört zu", „One spricht …" mit dem Knopf „Stopp"), rechts „Internet" mit einem kleinen rotierenden
+weißen Kreis, solange OSone online ist (Mail, Nachrichten, Websuche, Wetter, Browser, Download von
+Euro-Office). Die beiden Angaben, die im Gespräch früher eine Stufe tiefer standen (Ones Zustand
+noch einmal links, Datum und Uhrzeit rechts), sind seit 2.5.0 entfallen.
 
 **Gestaltung:** Alle Karten sind Milchglas, zu 20 % durchscheinend. „Deine Photos" und der Schwarm
 sind in den OSone-Farben gehalten. Die Symbole in Apps sind eigene Zeichnungen, keine Markenlogos.
@@ -545,6 +553,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 
 | Version | Inhalt |
 |---|---|
+| 2.5.0 | **Aufgeräumte Ränder.** Unten steht alles in einer Zeile: Version, Tag, Uhrzeit und Wetter links, daneben die Leiste, rechts „Gedächtnis", „Einstellungen" und das Mikrofon (vorher vier Stufen übereinander). Oben stehen Ones Zustand und „Internet" auf einer Höhe; die doppelte Zustandsangabe und die zweite Uhr im Gespräch sind entfallen. Der Tag steht kurz da („Di. 15.12."). „Start" ist nicht mehr in der Leiste (15 statt 16 Reiter); die Seite bleibt und One öffnet sie per Stimme. Version, Tag und Wetter stehen jetzt auch auf den Seiten „Deine Photos" und „Schwarm". |
 | 2.0.1 | **Nur noch Jürgen, und aufgeräumt.** Entfernt: die Stimme Ramona (Modell, Wahl der Stimme, Sprechtempo, Ersatzstimme), die Seite „Stimme" des Ursprungsprojekts, die Anbindung an Composio (Client, Anmelde-Link, Webhook, zwei Dokumente) und die Fernsicht auf einen Cloud-Rechner (Orgo, noVNC). Jürgen spricht auch das Einrichtungsgespräch; sein Modell wird beim Start seines Dienstes geladen. Antwortet sein Dienst nicht, wird er neu gestartet, sonst antwortet One als Text. „Mein Ubuntu" bleibt. Beim Update werden Ramonas Modell und die alten Einstellungen gelöscht. |
 | 0.2.0 | Erste Fassung als .deb: geführte Einrichtung, lokale KI, Stimme Ramona, Mikro-Schalter, Datum, Wetter, Gedächtnis, Einstellungen, lokale KI oder Claude, Deinstaller, Versionsnummer |
 | 0.2.1 | Korrektur für Claude online (Notfallsatz „Ich hatte dich kurz verloren") |
@@ -614,6 +623,15 @@ von OSone dauert 40 bis 60 Minuten.
 24 Bit sind in der Tonstrecke von OSone nicht möglich.
 
 ## 14. Was geprüft ist und was nicht
+
+**Stand der Prüfung von 2.5.0:** Auf Wunsch nur der kurze Weg, wie bei 2.0.1: Einzeltests der
+Dienste, Typprüfung, Paketbau und der kurze Lauf (echte Einrichtung des Pakets auf einem Testrechner
+und Test des installierten Programms). Die neue Zeile unten und oben ist außerdem mit den echten
+Stilen von OSone in vier Fensterbreiten (2490, 2225, 1700 und 1280 Pixel) gerendert und ausgemessen
+worden: alle Teile stehen auf einer Höhe und überlappen nicht. **Nicht gelaufen** ist der
+vollständige Prüflauf mit den Prüfungen im Fenster; die Prüfung der neuen Zeile ist dort
+eingetragen (`live_ui_test.mjs`), aber noch nie gelaufen. Deshalb gibt es auch für 2.5.0 kein
+Release auf GitHub; das Paket liegt auf dem Zweig `downloads-quick`.
 
 **Stand der Prüfung von 2.0.1:** Auf Wunsch nur der kurze Weg. Gelaufen sind die 344 Einzeltests,
 die Typprüfung, der Paketbau und der kurze Lauf (echte Einrichtung des Pakets auf einem Testrechner
