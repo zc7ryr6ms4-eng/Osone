@@ -165,7 +165,7 @@ type DockEntry =
  * "Gedächtnis" has its own button above the Einstellungen button (1.3.0), and "Deine Photos" follows "Post". */
 const DOCK: DockEntry[] = [
   { label: "Reden", surface: "conversation" },
-  { label: "Start", surface: "home" },
+  // 2.5.0: "Start" is no longer in the bar; the page itself stays and One still opens it ("Zeig den Start").
   { label: "Dein Tag", extra: "day" },
   { label: "Dein Wetter", extra: "weather" },
   { label: "Schwarm", surface: "swarm" },

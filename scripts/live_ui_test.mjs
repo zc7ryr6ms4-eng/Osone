@@ -78,7 +78,7 @@ try {
     if (tab === "Browser") await tabButton("Browser").click(); // close it again
   }
   // Leaving Karten has to work, in both directions and repeatedly.
-  for (const tab of ["Deine Karten", "Start", "Deine Karten", "Apps", "Deine Karten", "Reden"]) {
+  for (const tab of ["Deine Karten", "Post", "Deine Karten", "Apps", "Deine Karten", "Reden"]) {
     await go(tab).catch((e) => fail(`leaving/entering via ${tab}: ${String(e).slice(0, 200)}`));
   }
 
@@ -371,15 +371,34 @@ try {
     await page.locator(".osone-press").waitFor({ timeout: 5000 }); // the press tab is still there
     await go("Reden");
   });
-  await check("Tab bar: the order asked for (Deine Photos after Post), and Gedächtnis sits above Einstellungen", async () => {
-    const want = "Reden|Start|Dein Tag|Dein Wetter|Schwarm|Deine Karten|Post|Deine Photos|Meine Presse-Nachrichten|Meine Lieferungen|Deine Messages|Meine Musik|Deine Spiele|Apps|Office|Browser";
+  await check("Tab bar: the order asked for (no Start since 2.5.0), and the bottom is one line: text, bar, Gedächtnis, Einstellungen, microphone", async () => {
+    const want = "Reden|Dein Tag|Dein Wetter|Schwarm|Deine Karten|Post|Deine Photos|Meine Presse-Nachrichten|Meine Lieferungen|Deine Messages|Meine Musik|Deine Spiele|Apps|Office|Browser";
     const got = (await page.locator("nav.osone-dock button").allTextContents()).join("|");
     if (got !== want) throw new Error(`order is ${got}`);
     const memory = page.locator("button.osone-memory-button");
     if (((await memory.textContent()) ?? "").trim() !== "Gedächtnis") throw new Error(`the button says ${await memory.textContent()}`);
     const [m, e] = [await memory.boundingBox(), await page.locator("button.osone-settings-button").boundingBox()];
     if (!m || !e) throw new Error("a button is not on the screen");
-    if (m.y + m.height > e.y || Math.abs(m.x + m.width - (e.x + e.width)) > 2) throw new Error(`Gedächtnis ${JSON.stringify(m)} is not directly above Einstellungen ${JSON.stringify(e)}`);
+    // 2.5.0: one line at the bottom. Every part has the same middle height and they follow each other from left to right.
+    // Measured in a wide window: in a narrow one the text on the left gives way to the bar (version, then day and time).
+    await page.setViewportSize({ width: 2400, height: 1000 });
+    await page.waitForTimeout(300);
+    const parts = [];
+    for (const sel of [".osone-info", "nav.osone-dock", "button.osone-memory-button", "button.osone-settings-button", "button.osone-mic"]) {
+      const box = await page.locator(sel).boundingBox();
+      if (!box) throw new Error(`${sel} is not on the screen`);
+      parts.push({ sel, left: box.x, right: box.x + box.width, mid: box.y + box.height / 2 });
+    }
+    for (const [i, part] of parts.entries()) {
+      if (Math.abs(part.mid - parts[0].mid) > 2) throw new Error(`${part.sel} is not on the line: ${JSON.stringify(parts)}`);
+      if (i > 0 && part.left < parts[i - 1].right - 1) throw new Error(`${part.sel} overlaps ${parts[i - 1].sel}: ${JSON.stringify(parts)}`);
+    }
+    if (m.x + m.width > e.x) throw new Error(`Gedächtnis ${JSON.stringify(m)} is not left of Einstellungen ${JSON.stringify(e)}`);
+    // The top is one line too: One's state in the middle and "Internet" (when it shows) at the same height.
+    const act = await page.locator(".osone-activity").boundingBox();
+    const net = await page.locator(".osone-online").boundingBox().catch(() => null);
+    if (act && net && Math.abs(act.y + act.height / 2 - (net.y + net.height / 2)) > 2) throw new Error(`top line: ${JSON.stringify([act, net])}`);
+    await page.setViewportSize({ width: 1440, height: 900 });
     await go("Gedächtnis");
     if ((await page.locator("main").getAttribute("data-surface")) !== "memory") throw new Error("the button did not open the memory");
     await go("Reden");
@@ -400,11 +419,13 @@ try {
     if (!read.ok || !/Spotify/.test(read.text)) throw new Error(JSON.stringify(read));
   });
   await check("Corner: day, time and the weather stand together and the weather loads by itself", async () => {
-    await go("Start");
+    await go("Reden");
+    await page.setViewportSize({ width: 2400, height: 1000 }); // day and time show from 1900 px on
     const line = page.locator(".osone-info-line");
     await line.waitFor({ timeout: 8000 });
     const text = await line.innerText();
-    if (!/\d{4} · \d{2}:\d{2}/.test(text) || !/Bergheim/i.test(text)) throw new Error(`corner says: ${text}`);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    if (!/\d{2}\.\d{2}\. · \d{2}:\d{2}/.test(text) || !/Bergheim/i.test(text)) throw new Error(`corner says: ${text}`);
     console.log("   corner:", text.replace(/\n/g, " "));
     if ((await page.getByText(/Ort ändern/i).count()) > 0) throw new Error("the place button is still in the corner");
   });
@@ -681,7 +702,9 @@ try {
     for (const [tab, label] of [["wetter", "Dein Wetter"], ["office", "Office"], ["gedaechtnis", "Gedächtnis"], ["photos", "Deine Photos"], ["apps", "Apps"], ["schwarm", "Schwarm"], ["post", "Post"], ["start", "Start"], ["karten", "Deine Karten"]]) {
       const opened = await (await api("POST", "/osone/local/tab", { tab })).json();
       if (!opened.ok) throw new Error(`tab ${tab} was not opened: ${JSON.stringify(opened)}`);
-      await until(`the window did not show ${label}`, async () => (await tabButton(label).getAttribute("data-active")) === "true", 8000);
+      // "Start" has no button in the bar since 2.5.0; One still opens the page.
+      if (tab === "start") await until("the window did not show Start", async () => (await page.locator("main").getAttribute("data-surface")) === "home", 8000);
+      else await until(`the window did not show ${label}`, async () => (await tabButton(label).getAttribute("data-active")) === "true", 8000);
       const read = await (await api("GET", `/osone/local/tab/read?tab=${tab}`)).json();
       if (!read.ok || !read.text) throw new Error(`tab ${tab} could not be read`);
     }
@@ -761,7 +784,7 @@ try {
   await go("Deine Karten");
 
   // After a written exchange: leaving Karten still works, and the lines are there on return.
-  await go("Start");
+  await go("Post");
   await go("Gedächtnis");
   await go("Deine Karten");
   if ((await page.locator(".osone-chat-line").count()) < 2) fail("the chat history was lost when switching tabs");
