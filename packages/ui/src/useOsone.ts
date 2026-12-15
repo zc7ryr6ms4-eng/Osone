@@ -84,6 +84,10 @@ function readMicChoice(): boolean {
   }
 }
 
+/** How long the window waits for One in a room before it enters a fresh one, and when it gives up (2.5.1). */
+const ONE_WAIT_MS = 8_000;
+const ONE_GIVE_UP_MS = 90_000;
+
 interface TokenResponse {
   url: string;
   token: string;
@@ -266,13 +270,22 @@ export function useOsone(config: OsoneConfig) {
     }
   }, [apiFetch]);
 
+  // 2.5.1: One is called into the conversation once, when its room is made. If her voice worker is not signed in
+  // yet (the first seconds after the program opens), that call is lost and she never comes. So the window looks
+  // after connecting: if she is not there after ONE_WAIT_MS, it leaves the room and enters a fresh one, which calls
+  // her again. After ONE_GIVE_UP_MS it stops and says so; "Erneut versuchen" starts over.
+  const joinRun = useRef(0);
   const connect = useCallback(
     async (name?: string) => {
+      const run = ++joinRun.current;
+      const current = () => joinRun.current === run;
+      const startedAt = Date.now();
       setState((s) => ({ ...s, connection: "connecting", error: undefined }));
-      try {
+
+      const join = async (first: boolean): Promise<Room> => {
         const resp = await apiFetch("/osone/token", {
           method: "POST",
-          body: JSON.stringify({ name }),
+          body: JSON.stringify({ name: first ? name : undefined }),
         });
         if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).detail ?? `token ${resp.status}`);
         const t = (await resp.json()) as TokenResponse;
@@ -288,7 +301,8 @@ export function useOsone(config: OsoneConfig) {
           if (track.kind === Track.Kind.Audio) document.body.appendChild(track.attach());
         });
         r.on(RoomEvent.ConnectionStateChanged, (cs) => {
-          if (cs === ConnectionState.Disconnected) setState((s) => ({ ...s, connection: "idle" }));
+          // A room the window left on purpose (to call One again) must not send it back to the first page.
+          if (cs === ConnectionState.Disconnected && room.current === r) setState((s) => ({ ...s, connection: "idle" }));
         });
         r.registerTextStreamHandler("lk.transcription", async (reader, participant) => {
           const mine = participant.identity === r.localParticipant.identity;
@@ -308,9 +322,53 @@ export function useOsone(config: OsoneConfig) {
         await r.connect(url, token);
         await r.localParticipant.setMicrophoneEnabled(micWanted.current);
         r.remoteParticipants.forEach(readAgent);
-        setState((s) => ({ ...s, connection: "connected" }));
-      } catch (err) {
-        setState((s) => ({ ...s, connection: "error", error: err instanceof Error ? err.message : String(err) }));
+        return r;
+      };
+
+      const leave = async (r: Room | null) => {
+        if (!r) return;
+        if (room.current === r) room.current = null;
+        await r.disconnect().catch(() => undefined);
+      };
+
+      let first = true;
+      let lastError = "";
+      while (current()) {
+        let r: Room | null = null;
+        try {
+          r = await join(first);
+          first = false;
+          if (!current()) {
+            await leave(r);
+            return;
+          }
+          setState((s) => ({ ...s, connection: "connected" }));
+          const waitUntil = Date.now() + ONE_WAIT_MS;
+          while (current() && room.current === r && r.remoteParticipants.size === 0 && Date.now() < waitUntil) {
+            await new Promise((done) => window.setTimeout(done, 250));
+          }
+          if (!current() || room.current !== r || r.remoteParticipants.size > 0) return; // One is there (or the user left)
+          lastError = "";
+        } catch (err) {
+          lastError = err instanceof Error ? err.message : String(err);
+          // The very first try failing is shown at once, as before (services not running, no microphone, ...).
+          if (first) {
+            await leave(r ?? room.current);
+            if (current()) setState((s) => ({ ...s, connection: "error", error: lastError }));
+            return;
+          }
+        }
+        await leave(r ?? room.current);
+        if (!current()) return;
+        if (Date.now() - startedAt > ONE_GIVE_UP_MS) {
+          setState((s) => ({
+            ...s,
+            connection: "error",
+            error: `One meldet sich nicht. Bitte „Erneut versuchen“ antippen.${lastError ? ` (${lastError})` : ""}`,
+          }));
+          return;
+        }
+        if (lastError) await new Promise((done) => window.setTimeout(done, 1500));
       }
     },
     [apiFetch, readAgent],
@@ -510,6 +568,7 @@ export function useOsone(config: OsoneConfig) {
   }, [apiFetch]);
 
   const disconnect = useCallback(async () => {
+    joinRun.current += 1; // stops a join that is still waiting for One
     await room.current?.disconnect();
     room.current = null;
     setState(INITIAL);

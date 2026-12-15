@@ -84,7 +84,7 @@ export function Preflight({
           opacity: busy ? 0.6 : 1,
         }}
       >
-        {busy ? "Starting…" : "Begin"}
+        {busy ? "Startet …" : error ? "Erneut versuchen" : "Beginnen"}
       </button>
       <p className="osone-label" style={{ fontSize: 11, color: "var(--on-coral-dim)", maxWidth: 420, textAlign: "center" }}>
         OSone hört über dein Mikrofon zu. Du wirst gleich um Erlaubnis gefragt.
