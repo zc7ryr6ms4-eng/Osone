@@ -210,10 +210,12 @@ In dieser Reihenfolge stehen sie in der Leiste unten:
 - **Mikrofon:** ein Symbol eines Studio-Sprechermikrofons, dahinter die Signalstärke als acht
   Balken, die dem folgen, was das Mikrofon hört. Ein Klick schaltet das Mikrofon aus und an.
 
-Die Zeile ist für ein breites Fenster gemacht (ab etwa 2400 Pixeln steht alles da). Wird das
-Fenster schmaler, weicht zuerst der Text links: unter 2380 Pixeln die Version (sie steht auch in
-den Einstellungen), unter 1900 Pixeln Tag und Uhrzeit, unter 1200 Pixeln auch das Wetter. Reicht
-der Platz dann noch nicht, lässt sich die Leiste seitlich schieben.
+Die Zeile ist für ein breites Fenster gemacht (ab etwa 2400 Pixeln steht alles da). Zwischen 1900
+und 2380 Pixeln entfällt nur die Version links (sie steht auch in den Einstellungen) und die Reiter
+rücken enger. Bis 1900 Pixel passt nicht alles in eine Zeile: Dann behält die Leiste mit dem
+Mikrofon die untere Zeile, und der Text (links) sowie „Gedächtnis" und „Einstellungen" (rechts)
+stehen gemeinsam eine Zeile darüber, also zwei Zeilen statt früher vier. Reicht der Platz auch dann
+nicht, lässt sich die Leiste seitlich schieben.
 
 **Oben steht ebenfalls alles in einer Zeile:** in der Mitte die Laufzeile mit Ones Zustand („One
 hört zu", „One spricht …" mit dem Knopf „Stopp"), rechts „Internet" mit einem kleinen rotierenden
@@ -627,8 +629,9 @@ von OSone dauert 40 bis 60 Minuten.
 **Stand der Prüfung von 2.5.0:** Auf Wunsch nur der kurze Weg, wie bei 2.0.1: Einzeltests der
 Dienste, Typprüfung, Paketbau und der kurze Lauf (echte Einrichtung des Pakets auf einem Testrechner
 und Test des installierten Programms). Die neue Zeile unten und oben ist außerdem mit den echten
-Stilen von OSone in vier Fensterbreiten (2490, 2225, 1700 und 1280 Pixel) gerendert und ausgemessen
-worden: alle Teile stehen auf einer Höhe und überlappen nicht. **Nicht gelaufen** ist der
+Stilen und danach mit der gebauten Oberfläche aus dem Paket in mehreren Fensterbreiten (2490, 2225,
+1700, 1440 und 1280 Pixel) gerendert und ausgemessen worden: Die Teile stehen auf einer Höhe und
+überlappen nicht. **Nicht gelaufen** ist der
 vollständige Prüflauf mit den Prüfungen im Fenster; die Prüfung der neuen Zeile ist dort
 eingetragen (`live_ui_test.mjs`), aber noch nie gelaufen. Deshalb gibt es auch für 2.5.0 kein
 Release auf GitHub; das Paket liegt auf dem Zweig `downloads-quick`.
