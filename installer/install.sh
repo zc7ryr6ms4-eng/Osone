@@ -107,6 +107,7 @@ systemctl --user show-environment >/dev/null 2>&1 && HAVE_SYSTEMD=1
 # service <name> <description> <working dir> <command...>: a systemd user service that the app
 # starts and stops; without a user session (containers) the command is started directly instead.
 SERVICE_ENV=()   # KEY=value entries for the next service() call
+SERVICE_STOP_SEC=""
 service() {
   local name="$1" desc="$2" dir="$3"; shift 3
   local env_lines="" kv
@@ -120,7 +121,8 @@ WorkingDirectory=$dir
 ${env_lines}ExecStart=$*
 Restart=on-failure
 RestartSec=4
-
+${SERVICE_STOP_SEC:+TimeoutStopSec=$SERVICE_STOP_SEC
+}
 [Install]
 WantedBy=default.target
 UNIT
@@ -134,6 +136,7 @@ UNIT
     ( cd "$dir" && nohup env "${SERVICE_ENV[@]}" "$@" > "$LOG_DIR/$name.log" 2>&1 & )
   fi
   SERVICE_ENV=()
+  SERVICE_STOP_SEC=""
 }
 
 wait_for() {  # wait_for <url> <seconds>
@@ -259,13 +262,25 @@ if [[ "$LOCAL_AI" == "1" ]]; then
     uv pip install -U ctranslate2
   )
   # Port 8003 since 0.9.10 (it was 8000): port 8000 is left to the user's own voice service („Lokale Stimme").
+  # 2.5.1: a speech server that hangs is ended after 10 seconds, not after systemd's 90.
+  SERVICE_STOP_SEC=10
   service osone-speech "OSone speech server (Speaches on 127.0.0.1:8003)" "$SPEACHES_DIR" \
     "$SPEACHES_DIR/.venv/bin/uvicorn" --factory --host 127.0.0.1 --port 8003 speaches.main:create_app
   if wait_for http://127.0.0.1:8003/health 120; then
     export SPEACHES_BASE_URL=http://127.0.0.1:8003
     note "HF_MODEL=$STT_MODEL"
     # Since 2.0.1 this server only listens (faster-whisper). One's voice is Jürgen, further down.
-    uvx speaches-cli model download "$STT_MODEL" >/dev/null && speech_ok=1
+    # 2.5.1: a model that is already on this computer is not asked for again. Until 2.5.0 every update compared
+    # it with huggingface.co, without a time limit, and everything after this step waited for it.
+    stt_files=("${HF_HOME:-$HOME/.cache/huggingface}/hub/models--${STT_MODEL//\//--}"/snapshots/*/model.bin)
+    if [[ -s "${stt_files[0]}" ]]; then
+      note "Erkennungsmodell liegt schon auf dem Rechner, kein Abgleich mit dem Internet."
+      speech_ok=1
+    elif timeout 900 uvx speaches-cli model download "$STT_MODEL" >/dev/null; then
+      speech_ok=1
+    else
+      warn "Das Erkennungsmodell konnte nicht in 15 Minuten geladen werden. Die Einrichtung geht ohne es weiter."
+    fi
   fi
   [[ "$speech_ok" == 1 ]] || warn "Der Sprachdienst ist nicht bereit. Protokoll: $LOG_DIR/osone-speech.log bzw. journalctl --user -u osone-speech"
 
