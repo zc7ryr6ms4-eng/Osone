@@ -770,3 +770,38 @@ input::placeholder { color: var(--on-coral-faint); }
 .osone-games-play { min-height: 44px; padding: 0 22px; border-radius: 999px; background: var(--coral); color: var(--paper); font: 500 15px var(--font-sans); display: inline-flex; align-items: center; }
 
 .osone-settings .osone-settings-hits button.primary { background: var(--coral-deep); color: var(--paper); border-color: transparent; }
+
+/* 2.5.0: one line at the bottom and one line at the top.
+   Bottom, left to right: version · day · time · weather, the bar, then Gedächtnis, Einstellungen and the microphone.
+   The bar and the text share one row (z-index of the bar, so a question from One still covers them); the three
+   buttons on the right keep their own row above everything, as before. The bar scrolls sideways when the window
+   is too narrow for all of it. */
+.osone-bottom-row {
+  position: fixed; left: 24px; right: 486px; bottom: 20px; height: 38px; z-index: 30;
+  display: flex; align-items: center; gap: 14px; pointer-events: none;
+}
+.osone-bottom-row > * { pointer-events: auto; }
+.osone-bottom-row .osone-info { position: static; display: block; flex: none; z-index: auto; }
+.osone-info-line { flex-wrap: nowrap; white-space: nowrap; }
+.osone-version { opacity: 1; }
+.osone-bottom-row .osone-dock {
+  position: static; transform: none; margin: 0 auto; flex: 0 1 auto; min-width: 0; width: auto; max-width: none;
+  gap: 2px; padding: 6px 8px;
+}
+.osone-bottom-row .osone-dock button { padding: 5px 8px; flex: none; }
+.osone-corner-row {
+  position: fixed; right: 24px; bottom: 20px; height: 38px; z-index: 55;
+  display: flex; align-items: center; gap: 12px; pointer-events: none;
+}
+.osone-corner-row > * { position: static; flex: none; white-space: nowrap; pointer-events: auto; }
+.osone-settings { bottom: 66px; }
+/* Narrower windows: the text on the left gives way first, the bar keeps its room. */
+@media (max-width: 2380px) {
+  .osone-version { display: none; }
+  .osone-bottom-row .osone-dock { gap: 0; }
+  .osone-bottom-row .osone-dock button { padding: 5px 5px; letter-spacing: 0.1em; }
+}
+@media (max-width: 1900px) { .osone-info-date { display: none; } }
+@media (max-width: 1200px) { .osone-bottom-row .osone-info { display: none; } }
+/* Top: One's state in the middle and "Internet" on the right stand on the same line. */
+.osone-online { top: 10px; right: 24px; height: 30px; }

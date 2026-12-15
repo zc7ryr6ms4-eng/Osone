@@ -756,6 +756,10 @@ function InfoCorner({ showDate, version, onOpenWeather }: { showDate: boolean; v
     return () => clearInterval(id);
   }, []);
   const date = now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  // 2.5.0: the line at the bottom holds everything, so the day is written short ("Di. 15.12."); the long form is the tooltip.
+  const shortDate =
+    `${now.toLocaleDateString("de-DE", { weekday: "short" }).replace(/\.$/, "")}. ` +
+    `${String(now.getDate()).padStart(2, "0")}.${String(now.getMonth() + 1).padStart(2, "0")}.`;
   const time = now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 
   // Loaded when the app opens, when the place changes, and then every half hour.
@@ -801,11 +805,11 @@ function InfoCorner({ showDate, version, onOpenWeather }: { showDate: boolean; v
 
   return (
     <div className="osone-info">
-      {version && <div className="osone-version">OSone {version}</div>}
       <div className="osone-info-line">
+        {version && <span className="osone-version">OSone {version} ·</span>}
         {showDate && (
-          <span>
-            {date} · {time} ·
+          <span className="osone-info-date" title={date}>
+            {shortDate} · {time} ·
           </span>
         )}
         <button
@@ -1029,97 +1033,112 @@ export function App({ config }: { config: OsoneConfig }) {
         </div>
       )}
 
-      {isPostOnboarding && (
-        <AmbientDock
-          active={surface as ActiveSurface}
-          onSelect={(next) => {
-            live.setBrowserUrl(null);
-            setDayOpen(false);
-            setOfficeOpen(false);
-            setWeatherOpen(false);
-            setPressOpen(null);
-            closeNewTabs();
-            onSelectSurface(next);
-          }}
-          browserOpen={Boolean(live.browserUrl)}
-          weatherOpen={weatherOpen}
-          pressOpen={pressOpen !== null}
-          deliveriesOpen={deliveriesOpen !== null}
-          onDeliveries={() => {
-            sound.tap();
-            live.setBrowserUrl(null);
-            setDayOpen(false);
-            setOfficeOpen(false);
-            setWeatherOpen(false);
-            setPressOpen(null);
-            setGamesOpen(false);
-            setDeliveriesOpen((open) => (open === null ? "amazon" : null));
-          }}
-          gamesOpen={gamesOpen}
-          onGames={() => {
-            sound.tap();
-            live.setBrowserUrl(null);
-            setDayOpen(false);
-            setOfficeOpen(false);
-            setWeatherOpen(false);
-            setPressOpen(null);
-            setDeliveriesOpen(null);
-            setGamesOpen((open) => !open);
-          }}
-          onPress={() => {
-            sound.tap();
-            live.setBrowserUrl(null);
-            setDayOpen(false);
-            setOfficeOpen(false);
-            setWeatherOpen(false);
-            setPressOpen((open) => (open === null ? "top" : null));
-            closeNewTabs();
-          }}
-          onProgram={(tab) => {
-            sound.tap();
-            setDockNote(tab === "musik" ? "Spotify wird geöffnet …" : "Whatsie wird geöffnet …");
-            void live.localApi("POST", "tab", { tab }).then((r) => setDockNote(r ? String(r.message ?? "") : "OSone antwortet gerade nicht."));
-          }}
-          onWeather={() => {
-            sound.tap();
-            live.setBrowserUrl(null);
-            setDayOpen(false);
-            setOfficeOpen(false);
-            setPressOpen(null);
-            closeNewTabs();
-            setWeatherOpen((open) => !open);
-          }}
-          officeOpen={officeOpen}
-          onOffice={() => {
-            sound.tap();
-            live.setBrowserUrl(null);
-            setDayOpen(false);
-            setWeatherOpen(false);
-            setPressOpen(null);
-            closeNewTabs();
-            setOfficeOpen((open) => !open);
-          }}
-          onBrowser={() => {
-            sound.tap();
-            setDayOpen(false);
-            setOfficeOpen(false);
-            setWeatherOpen(false);
-            setPressOpen(null);
-            closeNewTabs();
-            live.setBrowserUrl(live.browserUrl ? null : BROWSER_HOME);
-          }}
-          dayOpen={dayOpen}
-          onDay={() => {
-            sound.tap();
-            live.setBrowserUrl(null);
-            setOfficeOpen(false);
-            setWeatherOpen(false);
-            setPressOpen(null);
-            closeNewTabs();
-            setDayOpen((open) => !open);
-          }}
-        />
-      )}
+      {/* 2.5.0: everything at the bottom stands on one line. Left: version, day, time, weather; then the bar. */}
+      <div className="osone-bottom-row">
+        {surface !== "startup" && surface !== "preflight" && (
+          <InfoCorner
+            showDate
+            version={config.version}
+            onOpenWeather={() => {
+              live.setBrowserUrl(null);
+              setDayOpen(false);
+              setOfficeOpen(false);
+              setWeatherOpen(true);
+            }}
+          />
+        )}
+        {isPostOnboarding && (
+          <AmbientDock
+            active={surface as ActiveSurface}
+            onSelect={(next) => {
+              live.setBrowserUrl(null);
+              setDayOpen(false);
+              setOfficeOpen(false);
+              setWeatherOpen(false);
+              setPressOpen(null);
+              closeNewTabs();
+              onSelectSurface(next);
+            }}
+            browserOpen={Boolean(live.browserUrl)}
+            weatherOpen={weatherOpen}
+            pressOpen={pressOpen !== null}
+            deliveriesOpen={deliveriesOpen !== null}
+            onDeliveries={() => {
+              sound.tap();
+              live.setBrowserUrl(null);
+              setDayOpen(false);
+              setOfficeOpen(false);
+              setWeatherOpen(false);
+              setPressOpen(null);
+              setGamesOpen(false);
+              setDeliveriesOpen((open) => (open === null ? "amazon" : null));
+            }}
+            gamesOpen={gamesOpen}
+            onGames={() => {
+              sound.tap();
+              live.setBrowserUrl(null);
+              setDayOpen(false);
+              setOfficeOpen(false);
+              setWeatherOpen(false);
+              setPressOpen(null);
+              setDeliveriesOpen(null);
+              setGamesOpen((open) => !open);
+            }}
+            onPress={() => {
+              sound.tap();
+              live.setBrowserUrl(null);
+              setDayOpen(false);
+              setOfficeOpen(false);
+              setWeatherOpen(false);
+              setPressOpen((open) => (open === null ? "top" : null));
+              closeNewTabs();
+            }}
+            onProgram={(tab) => {
+              sound.tap();
+              setDockNote(tab === "musik" ? "Spotify wird geöffnet …" : "Whatsie wird geöffnet …");
+              void live.localApi("POST", "tab", { tab }).then((r) => setDockNote(r ? String(r.message ?? "") : "OSone antwortet gerade nicht."));
+            }}
+            onWeather={() => {
+              sound.tap();
+              live.setBrowserUrl(null);
+              setDayOpen(false);
+              setOfficeOpen(false);
+              setPressOpen(null);
+              closeNewTabs();
+              setWeatherOpen((open) => !open);
+            }}
+            officeOpen={officeOpen}
+            onOffice={() => {
+              sound.tap();
+              live.setBrowserUrl(null);
+              setDayOpen(false);
+              setWeatherOpen(false);
+              setPressOpen(null);
+              closeNewTabs();
+              setOfficeOpen((open) => !open);
+            }}
+            onBrowser={() => {
+              sound.tap();
+              setDayOpen(false);
+              setOfficeOpen(false);
+              setWeatherOpen(false);
+              setPressOpen(null);
+              closeNewTabs();
+              live.setBrowserUrl(live.browserUrl ? null : BROWSER_HOME);
+            }}
+            dayOpen={dayOpen}
+            onDay={() => {
+              sound.tap();
+              live.setBrowserUrl(null);
+              setOfficeOpen(false);
+              setWeatherOpen(false);
+              setPressOpen(null);
+              closeNewTabs();
+              setDayOpen((open) => !open);
+            }}
+          />
+        )}
+      </div>
 
       {bus.pendingAction && (
         <PendingActionModal
@@ -1194,48 +1213,58 @@ export function App({ config }: { config: OsoneConfig }) {
 
       {live.browserUrl && <BrowserPanel url={live.browserUrl} onNavigate={live.setBrowserUrl} onClose={() => live.setBrowserUrl(null)} />}
 
-      {surface !== "startup" && surface !== "preflight" && surface !== "her_computer" && surface !== "swarm" && (
-        <InfoCorner
-          showDate
-          version={config.version}
-          onOpenWeather={() => {
-            live.setBrowserUrl(null);
-            setDayOpen(false);
-            setOfficeOpen(false);
-            setWeatherOpen(true);
-          }}
-        />
-      )}
-
-      {surface !== "startup" && (
-        <button
-          type="button"
-          className="osone-memory-button"
-          data-active={surface === "memory" && !settingsOpen && !dayOpen && !officeOpen && !weatherOpen && pressOpen === null && deliveriesOpen === null && !gamesOpen && !live.browserUrl}
-          onClick={() => leaveSettingsFor("memory")}
-        >
-          Gedächtnis
-        </button>
-      )}
-      {surface !== "startup" && (
-        <button
-          type="button"
-          className="osone-settings-button"
-          aria-expanded={settingsOpen}
-          onClick={() => {
-            sound.tap();
-            setSettingsOpen((v) => !v);
-          }}
-        >
-          <svg className="osone-gear" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-            <path
-              fill="currentColor"
-              d="M10.3 2h3.4l.5 2.6 1.7.7 2.2-1.5 2.4 2.4-1.5 2.2.7 1.7 2.6.5v3.4l-2.6.5-.7 1.7 1.5 2.2-2.4 2.4-2.2-1.5-1.7.7-.5 2.6h-3.4l-.5-2.6-1.7-.7-2.2 1.5-2.4-2.4 1.5-2.2-.7-1.7L2 13.7v-3.4l2.6-.5.7-1.7-1.5-2.2 2.4-2.4 2.2 1.5 1.7-.7L10.3 2Zm1.7 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"
-            />
-          </svg>
-          Einstellungen
-        </button>
-      )}
+      {/* 2.5.0: the right end of the same line: Gedächtnis, Einstellungen, Mikrofon. */}
+      <div className="osone-corner-row">
+        {surface !== "startup" && (
+          <button
+            type="button"
+            className="osone-memory-button"
+            data-active={surface === "memory" && !settingsOpen && !dayOpen && !officeOpen && !weatherOpen && pressOpen === null && deliveriesOpen === null && !gamesOpen && !live.browserUrl}
+            onClick={() => leaveSettingsFor("memory")}
+          >
+            Gedächtnis
+          </button>
+        )}
+        {surface !== "startup" && (
+          <button
+            type="button"
+            className="osone-settings-button"
+            aria-expanded={settingsOpen}
+            onClick={() => {
+              sound.tap();
+              setSettingsOpen((v) => !v);
+            }}
+          >
+            <svg className="osone-gear" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="M10.3 2h3.4l.5 2.6 1.7.7 2.2-1.5 2.4 2.4-1.5 2.2.7 1.7 2.6.5v3.4l-2.6.5-.7 1.7 1.5 2.2-2.4 2.4-2.2-1.5-1.7.7-.5 2.6h-3.4l-.5-2.6-1.7-.7-2.2 1.5-2.4-2.4 1.5-2.2-.7-1.7L2 13.7v-3.4l2.6-.5.7-1.7-1.5-2.2 2.4-2.4 2.2 1.5 1.7-.7L10.3 2Zm1.7 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"
+              />
+            </svg>
+            Einstellungen
+          </button>
+        )}
+        {surface !== "startup" && surface !== "preflight" && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={live.micOn}
+            aria-label="Mikrofon"
+            title={live.micOn ? "Mikrofon ist an – antippen schaltet es aus" : "Mikrofon ist aus – antippen schaltet es an"}
+            className={`osone-mic ${live.micOn ? "on" : "off"}`}
+            onClick={() => {
+              sound.tap();
+              const next = !live.micOn;
+              void live.setMic(next);
+              showToast(next ? "Mikrofon an" : "Mikrofon aus");
+            }}
+          >
+            <MicSymbol />
+            <MicLevel levels={levels} on={live.micOn} />
+            <span className="osone-mic-word">{live.micOn ? "an" : "aus"}</span>
+          </button>
+        )}
+      </div>
       {settingsOpen && (
         <SettingsPanel
           key={settingsTab}
@@ -1314,26 +1343,6 @@ export function App({ config }: { config: OsoneConfig }) {
         />
       )}
 
-      {surface !== "startup" && surface !== "preflight" && (
-        <button
-          type="button"
-          role="switch"
-          aria-checked={live.micOn}
-          aria-label="Mikrofon"
-          title={live.micOn ? "Mikrofon ist an – antippen schaltet es aus" : "Mikrofon ist aus – antippen schaltet es an"}
-          className={`osone-mic ${live.micOn ? "on" : "off"}`}
-          onClick={() => {
-            sound.tap();
-            const next = !live.micOn;
-            void live.setMic(next);
-            showToast(next ? "Mikrofon an" : "Mikrofon aus");
-          }}
-        >
-          <MicSymbol />
-          <MicLevel levels={levels} on={live.micOn} />
-          <span className="osone-mic-word">{live.micOn ? "an" : "aus"}</span>
-        </button>
-      )}
 
       {bus.rememberedShimmer && !toast && <RememberedShimmerBadge shimmer={bus.rememberedShimmer} />}
       {(toast || live.notice) && <div className="osone-toast">{toast || live.notice}</div>}
