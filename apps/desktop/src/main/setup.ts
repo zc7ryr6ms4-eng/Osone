@@ -33,6 +33,11 @@ type SetupEvent = { type: "step" | "log" | "done"; text?: string; code?: number 
 
 let running = false;
 
+/** True while the installer script is at work (its services must not be stopped under it). */
+export function setupRunning(): boolean {
+  return running;
+}
+
 function runSetup(win: BrowserWindow | null): Promise<number> {
   return new Promise((resolve) => {
     if (running) {

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { BrowserWindow, Menu, app, globalShortcut, ipcMain, session, shell } from "electron";
 import { CuaTunnelHost } from "./cuaHost";
 import { startServices, stopServices } from "./services";
-import { openSetupWindow, setupNeeded } from "./setup";
+import { openSetupWindow, setupNeeded, setupRunning } from "./setup";
 
 /**
  * A packaged app started from the desktop menu has no shell environment, so read OSONE_* settings
@@ -30,6 +30,8 @@ const CORAL = "#cd4f33";
 const cuaHost = new CuaTunnelHost(ORCHESTRATOR_URL, CLIENT_TOKEN);
 // True once this app instance has started the background services and so must stop them again.
 let ownsServices = false;
+// True when this app instance only showed the setup window (first start after installing or updating).
+let endedInSetup = false;
 // A second OSone window would stop the first one's services when it closes.
 const isPrimaryInstance = app.requestSingleInstanceLock();
 
@@ -241,6 +243,9 @@ app.whenReady().then(async () => {
     // First start after installing or updating the .deb: guide the user through the setup.
     // Finishing it relaunches the app, which then reads the freshly written settings.
     buildMenu();
+    // 2.5.1: the setup starts the services. If its window is closed instead of going on to OSone, they are
+    // stopped like after a normal run (until 2.5.0 they kept running and held memory).
+    endedInSetup = true;
     openSetupWindow(join(__dirname, "../preload/index.js"));
     return;
   }
@@ -275,7 +280,7 @@ for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const) {
 app.on("will-quit", () => {
   globalShortcut.unregisterAll();
   cuaHost.stop();
-  if (ownsServices) stopServices();
+  if (ownsServices || (endedInSetup && !setupRunning())) stopServices();
 });
 
 app.on("window-all-closed", () => {
