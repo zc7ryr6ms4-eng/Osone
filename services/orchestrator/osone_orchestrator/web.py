@@ -271,3 +271,48 @@ def search(query: str, limit: int = 5) -> dict[str, Any]:
             return {"ok": True, "query": query, "source": source, "items": items}
         problems.append(f"{source}: keine Treffer")
     return {"ok": False, "query": query, "items": [], "message": "Die Suche hat nichts ergeben. " + "; ".join(problems)}
+
+
+# ---- "One, öffne Spiegel" (2.8.0): the address that belongs to a spoken site name
+
+_NAME_WORD = re.compile(r"[^a-z0-9äöüß]+")
+_SOFT = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
+
+
+def _key(text: str) -> str:
+    """A name or a host as one run of letters and digits: "n-tv" and "N TV" are "ntv", "Süddeutsche" "sueddeutsche"."""
+    return _NAME_WORD.sub("", text.lower()).translate(_SOFT)
+
+
+def pick_site(name: str, items: list[dict[str, str]]) -> tuple[str, bool]:
+    """Out of search results the address to open for a site name, and whether it is the site's own front page.
+
+    A result whose host carries the name ("spiegel" in www.spiegel.de) is the site itself: its front page is
+    opened. Otherwise the first result is opened as it is. ("", False) when there is no usable result."""
+    wanted = _key(name)
+    first = ""
+    for item in items:
+        url = str(item.get("url") or "")
+        parts = urllib.parse.urlsplit(url)
+        host = (parts.hostname or "").lower()
+        if parts.scheme not in ("http", "https") or not host:
+            continue
+        first = first or url
+        own = host[4:] if host.startswith("www.") else host
+        if wanted and len(wanted) >= 3 and wanted in _key(own.rsplit(".", 1)[0]):
+            return f"https://{host}/", True
+    return first, False
+
+
+def find_site(name: str) -> dict[str, Any]:
+    """The address for a spoken site name, by a web search. {ok, url, host, own} or {ok: False, message}."""
+    name = " ".join(name.split())[:120]
+    if not name:
+        return {"ok": False, "message": "Es fehlt der Name der Seite."}
+    found = search(name, 8)
+    if not found.get("ok"):
+        return {"ok": False, "message": str(found.get("message") or "Die Suche hat nichts ergeben.")}
+    url, own = pick_site(name, found.get("items") or [])
+    if not url:
+        return {"ok": False, "message": "Die Suche hat keine Seite ergeben."}
+    return {"ok": True, "url": url, "host": urllib.parse.urlsplit(url).hostname or "", "own": own}
