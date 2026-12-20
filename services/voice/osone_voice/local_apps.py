@@ -102,7 +102,7 @@ _SEARCH = re.compile(
     r"|\bgoogle\w*\b(?P<c>.+)"
 )
 _OPEN_SITE = re.compile(rf"\b(?:öffne|zeig\w*|geh\w* (?:auf|zu)|ruf\w*|besuch\w*|lade|surf\w* (?:auf|zu))\b.*?{_SITE}")
-# 2.8.0: a site by its name, without an address ("Geh auf Spiegel", "Öffne die Seite vom DLR"). The name is
+# 2.8.0: a site by its name, without an address ("Geh auf Spiegel", "Öffne die Seite von Wikipedia"). The name is
 # looked up on the web and the site is put into the browser at once.
 _PAGE_WORD = r"(?:(?:web|internet)?seite|website|homepage|internetauftritt)"
 _SITE_NAME = re.compile(
@@ -119,7 +119,7 @@ _SPOKEN_WWW = re.compile(r"\bw ?w ?w(?=\.)")
 
 def spoken_address(said: str) -> str:
     """An address as it is said and heard, written as an address: "spiegel punkt de" is "spiegel.de",
-    "n bindestrich tv punkt de" is "n-tv.de", "w w w punkt dlr punkt de" is "www.dlr.de"."""
+    "n bindestrich tv punkt de" is "n-tv.de", "w w w punkt wikipedia punkt org" is "www.wikipedia.org"."""
     if not re.search(r"\b(?:punkt|dot)\b", said):
         return said
     out = _SPOKEN_DOT.sub(".", _SPOKEN_DASH.sub("-", said))
