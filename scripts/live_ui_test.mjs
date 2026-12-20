@@ -173,26 +173,23 @@ try {
     const head = await page.locator(".osone-graph header span").textContent();
     if (!/[1-9]\d* Erinnerungen/.test(head ?? "")) throw new Error(`header says: ${head}`);
   });
-  await check("Dein Tag: the time line of today is there", async () => {
+  await check("Dein Tag: the board with its notes and what One says is there", async () => {
     await go("Dein Tag");
-    await page.locator(".osone-day-grid").waitFor({ timeout: 8000 });
-    const labels = await page.locator(".osone-day-hour span").allTextContents();
-    if (labels[0] !== "08:00" || labels.at(-1) !== "23:00" || labels.length !== 16) throw new Error(`hours shown: ${labels[0]} … ${labels.at(-1)} (${labels.length})`);
-    // The line for "now" belongs to the hours shown (08:00 to 24:00).
-    const hourNow = await page.evaluate(() => new Date().getHours());
-    const lines = await page.locator(".osone-day-now").count();
-    if ((hourNow >= 8) !== (lines === 1)) throw new Error(`at ${hourNow} h the now-line count is ${lines}`);
-    if ((await page.locator(".osone-week-day").count()) !== 6) throw new Error("the week (six days after today) is missing");
-    const left = await page.locator(".osone-day-columns > .osone-day-card").boundingBox();
-    const right = await page.locator(".osone-day-side").boundingBox();
-    if (!(left.x + left.width <= right.x)) throw new Error("today is not to the left of the week");
-    const ask = page.locator(".osone-day-ask");
-    if (!(await ask.innerText()).includes("Soll ich den Kalender öffnen?")) throw new Error("the question is missing");
-    const week = await page.locator(".osone-day-week").boundingBox();
-    const askBox = await ask.boundingBox();
-    if (!(askBox.y >= week.y + week.height)) throw new Error("the question is not below the week");
-    await ask.getByRole("button", { name: "Ja, öffnen" }).click();
-    await ask.getByText(/Kalender wird geöffnet|nicht installiert/).waitFor({ timeout: 10_000 });
+    await page.locator(".osone-board").waitFor({ timeout: 8000 });
+    // 2.6.0: five notes (appointments, mail, the week, weather, headlines) and below them what One says.
+    for (const note of ["termine", "post", "woche", "wetter", "presse", "one"]) {
+      if ((await page.locator(`.osone-board [data-note="${note}"]`).count()) !== 1) throw new Error(`the note "${note}" is missing`);
+    }
+    if ((await page.locator('[data-note="woche"] .osone-note-row').count()) !== 6) throw new Error("the week (six days after today) is missing");
+    const one = page.locator('[data-note="one"]');
+    await one.getByText(/Guten (Morgen|Tag|Abend)\./).waitFor({ timeout: 30_000 });
+    const notes = await page.locator(".osone-board-notes").boundingBox();
+    const oneBox = await one.boundingBox();
+    if (!(oneBox.y >= notes.y + notes.height - 1)) throw new Error("what One says is not below the notes");
+    if ((await one.getByRole("button", { name: "Vorlesen" }).count()) !== 1) throw new Error('the "Vorlesen" button is missing');
+    const dates = page.locator('[data-note="termine"]');
+    await dates.getByRole("button", { name: "Kalender öffnen" }).click();
+    await dates.getByText(/Kalender wird geöffnet|nicht installiert/).waitFor({ timeout: 10_000 });
   });
   await check("Wetter: current weather and seven days are loaded", async () => {
     await go("Dein Wetter");
@@ -697,7 +694,7 @@ try {
   });
   await check("Tabs by voice: One opens Dein Tag, and every tab can be opened and read by her", async () => {
     const answer = await tell("Zeig mir Dein Tag");
-    await page.locator(".osone-day-grid").waitFor({ timeout: 20_000 });
+    await page.locator(".osone-board").waitFor({ timeout: 20_000 });
     await answer().catch(() => undefined);
     for (const [tab, label] of [["wetter", "Dein Wetter"], ["office", "Office"], ["gedaechtnis", "Gedächtnis"], ["photos", "Deine Photos"], ["apps", "Apps"], ["schwarm", "Schwarm"], ["post", "Post"], ["start", "Start"], ["karten", "Deine Karten"]]) {
       const opened = await (await api("POST", "/osone/local/tab", { tab })).json();
@@ -708,7 +705,7 @@ try {
       const read = await (await api("GET", `/osone/local/tab/read?tab=${tab}`)).json();
       if (!read.ok || !read.text) throw new Error(`tab ${tab} could not be read`);
     }
-    if (await page.locator(".osone-day-grid").count()) throw new Error("Dein Tag stayed open over another tab");
+    if (await page.locator(".osone-board").count()) throw new Error("Dein Tag stayed open over another tab");
   });
   await check("Gedächtnis in the window: an entry is edited and saved", async () => {
     await (await api("POST", "/osone/memories", { category: "people", summary: "Probe vor dem Bearbeiten" })).json();

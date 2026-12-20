@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 2.5.1 · 15. Dezember 2026
+Stand: Version 2.6.0 · 20. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch und läuft vollständig mit lokaler KI auf deinem Rechner:
@@ -22,7 +22,7 @@ liegt im GitHub-Repo `zc7ryr6ms4-eng/Osone` (seit 8. Dezember 2026 öffentlich).
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_2.5.1_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_2.6.0_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -143,6 +143,7 @@ Deine Karten):
 |---|---|
 | „Wie ist das Wetter?", „Wie wird das Wetter morgen in Köln?", „Brauche ich eine Jacke?" | One holt die Werte vom Wetterdienst und sagt sie dir |
 | „Zeig mir Dein Tag", „Öffne den Reiter Gedächtnis", „Geh zu Deine Photos" | Der Reiter öffnet sich, One sagt das Wichtigste daraus |
+| „Was liegt an?", „Gib mir meinen Tagesüberblick", „Wie sieht mein Tag aus?" | Der Tagesüberblick (seit 2.6.0): „Dein Tag" öffnet sich, One sagt die Termine von heute, die Zahl der ungelesenen Nachrichten und das Wetter und fragt, ob sie die Schlagzeilen vorlesen soll. Auf „Ja" liest sie sie vor. Die Sätze setzt das Programm aus den Daten zusammen, nicht das Sprachmodell |
 | „Starte Firefox", „Öffne GIMP" | Das Programm startet in seinem eigenen Fenster |
 | „Merk dir, dass …", „Kannst du dir merken, dass …", „Trag ins Gedächtnis ein, dass …" | Neuer Eintrag im Gedächtnis |
 | „Ändere im Gedächtnis Bello in Rex" | Der Eintrag wird geändert und gespeichert |
@@ -181,7 +182,7 @@ In dieser Reihenfolge stehen sie in der Leiste unten:
 | Nr. | Reiter | Inhalt |
 |---|---|---|
 | 1 | Reden | Das Gespräch mit One. |
-| 2 | Dein Tag | Links der heutige Tag von 08:00 bis 24:00 Uhr mit Markierung der aktuellen Uhrzeit, rechts die Woche (die sechs folgenden Tage), darunter die Frage „Soll ich den Kalender öffnen?". |
+| 2 | Dein Tag | Seit 2.6.0 eine Tafel mit Zetteln: Termine von heute (mit dem Knopf „Kalender öffnen"), Post (Zahl der ungelesenen Nachrichten und die drei neuesten), die Woche (die sechs folgenden Tage), Wetter (jetzt, heute, morgen) und Presse (die ersten drei Schlagzeilen der ersten Quelle). Darunter steht, was One auf „Was liegt an?" sagt, mit dem Knopf „Vorlesen". Alles nur lesend; neu gelesen alle fünf Minuten oder mit „Aktualisieren". Der Zeitstrahl von 08:00 bis 24:00 Uhr ist entfallen. |
 | 3 | Dein Wetter | Aktuelles Wetter mit Stationswerten (Luftdruck mit Trend, Wind mit Windrose und Böen, Luftfeuchte und Taupunkt, Bewölkung und Sichtweite, Niederschlag, UV-Index, Sonnenschein, gefühlte Temperatur), die nächsten 24 Stunden als Kurve mit Regenrisiko und sieben Tage. |
 | 4 | Schwarm | Ones Gedächtnis als Graph: One, KI-Modelle, Bereiche, Erinnerungen und verbindende Wörter. Die Knotengröße ist das Gewicht (Zahl der Verbindungen). |
 | 5 | Deine Karten | Das Gespräch als Text, mit der KI, die geantwortet hat, und einem Feld zum Schreiben. |
@@ -555,6 +556,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 
 | Version | Inhalt |
 |---|---|
+| 2.6.0 | **Tagesüberblick.** „Dein Tag" ist jetzt eine Tafel mit Zetteln in den OSone-Farben: Termine, Post, die Woche, Wetter und Presse, darunter der Text, den One spricht, mit dem Knopf „Vorlesen". Neuer Sprachbefehl „Was liegt an?" (auch „Gib mir meinen Tagesüberblick", „Wie sieht mein Tag aus?"): One sagt die Termine von heute, die Zahl der ungelesenen Nachrichten und das Wetter und fragt, ob sie die Schlagzeilen vorlesen soll. Die Sätze setzt das Programm Wort für Wort aus Kalender, Postfach, Wetterdienst und Pressequellen zusammen; das Sprachmodell ist daran nicht beteiligt, es kann also keinen Termin und keine Zahl erfinden. Absender, Betreffzeilen und Schlagzeilen stehen nur auf der Tafel; One spricht von der Post nur die Zahl und liest Schlagzeilen erst auf dein Ja. One meldet sich nicht von selbst, nur auf die Frage oder den Knopf. Die Lieferungen fehlen im Überblick, weil die Seiten von Amazon und DHL nicht ausgelesen werden. Der Zeitstrahl von „Heute" und die Frage „Soll ich den Kalender öffnen?" sind entfallen; der Knopf „Kalender öffnen" steht auf dem Zettel Termine. An Stimme und Spracherkennung ist nichts geändert. |
 | 2.5.1 | **Startkorrektur.** Wer kurz nach dem Öffnen des Programms das Gespräch betrat, konnte bei „Dein OSone wird gestartet" hängen bleiben: One wird beim Anlegen des Gesprächsraums genau einmal gerufen, und war ihr Sprach-Arbeiter da noch nicht angemeldet, kam sie nie. Jetzt prüft das Fenster nach dem Verbinden, ob One da ist. Fehlt sie nach 8 Sekunden, betritt es von selbst einen neuen Raum und ruft sie erneut; nach 90 Sekunden ohne One erscheint auf der ersten Seite eine Meldung mit dem Knopf „Erneut versuchen". Der Knopf der ersten Seite heißt jetzt „Beginnen" (vorher englisch „Begin"). **Einrichtung nach einem Update:** Liegt das Modell der Spracherkennung schon auf dem Rechner, fragt die Einrichtung nicht mehr bei huggingface.co nach (bis 2.5.0 bei jedem Update, ohne Zeitgrenze; alle Schritte danach warteten darauf). Muss das Modell geladen werden, gilt eine Grenze von 15 Minuten, danach geht die Einrichtung weiter. Ein hängender Sprachserver wird nach 10 statt 90 Sekunden beendet. Wird das Einrichtungsfenster geschlossen, statt OSone zu starten, werden die Dienste gestoppt. Das Erkennungsmodell und die Stimme selbst sind unverändert. |
 | 2.5.0 | **Aufgeräumte Ränder.** Unten steht alles in einer Zeile: Version, Tag, Uhrzeit und Wetter links, daneben die Leiste, rechts „Gedächtnis", „Einstellungen" und das Mikrofon (vorher vier Stufen übereinander). Oben stehen Ones Zustand und „Internet" auf einer Höhe; die doppelte Zustandsangabe und die zweite Uhr im Gespräch sind entfallen. Der Tag steht kurz da („Di. 15.12."). „Start" ist nicht mehr in der Leiste (15 statt 16 Reiter); die Seite bleibt und One öffnet sie per Stimme. Version, Tag und Wetter stehen jetzt auch auf den Seiten „Deine Photos" und „Schwarm". |
 | 2.0.1 | **Nur noch Jürgen, und aufgeräumt.** Entfernt: die Stimme Ramona (Modell, Wahl der Stimme, Sprechtempo, Ersatzstimme), die Seite „Stimme" des Ursprungsprojekts, die Anbindung an Composio (Client, Anmelde-Link, Webhook, zwei Dokumente) und die Fernsicht auf einen Cloud-Rechner (Orgo, noVNC). Jürgen spricht auch das Einrichtungsgespräch; sein Modell wird beim Start seines Dienstes geladen. Antwortet sein Dienst nicht, wird er neu gestartet, sonst antwortet One als Text. „Mein Ubuntu" bleibt. Beim Update werden Ramonas Modell und die alten Einstellungen gelöscht. |
@@ -626,6 +628,17 @@ von OSone dauert 40 bis 60 Minuten.
 24 Bit sind in der Tonstrecke von OSone nicht möglich.
 
 ## 14. Was geprüft ist und was nicht
+
+**Stand der Prüfung von 2.6.0:** Auf Wunsch nur der kurze Weg: Einzeltests der Dienste (darunter die
+neuen zum Tagesüberblick: die gesprochenen Sätze aus Beispieldaten, der Sprachbefehl, das Ja und
+Nein auf die Frage nach den Schlagzeilen), Typprüfung, Paketbau und der kurze Lauf (echte
+Einrichtung des Pakets auf einem Testrechner und Test des installierten Programms). Die Tafel ist
+außerdem mit der gebauten Oberfläche aus dem Paket im Vorschaumodus mit Beispieldaten gerendert und
+angesehen worden. **Nicht geprüft** sind: der Überblick mit echtem Kalender, echtem Postfach und
+echten Pressequellen, das Vorlesen durch Jürgen über die Lautsprecher und das Gespräch über das
+Mikrofon („Was liegt an?", danach „Ja"). **Nicht gelaufen** ist der vollständige Prüflauf; die
+Prüfung der Tafel ist dort eingetragen (`live_ui_test.mjs`), aber noch nie gelaufen. Kein Release
+auf GitHub; das Paket liegt auf dem Zweig `downloads-quick`.
 
 **Stand der Prüfung von 2.5.1:** Auf Wunsch nur der kurze Weg: Einzeltests der Dienste, Typprüfung,
 Paketbau und der kurze Lauf (echte Einrichtung des Pakets auf einem Testrechner und Test des

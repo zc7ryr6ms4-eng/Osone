@@ -14,6 +14,7 @@ from typing import Any
 
 from livekit.agents import Agent, ModelSettings, StopResponse, llm
 
+from . import briefing
 from .backup_voice import CONFIRM_SECONDS, entries, is_no, is_yes, parse_backup, pick, spoken_when, stand, through_entries, with_entries
 from .brain import Brain, wrap_outside
 from .bus import Bus, Phase
@@ -59,6 +60,8 @@ class OneAgent(Agent):
         # A restore One has asked about: (backup id, when asked). Only a spoken yes right after carries it out.
         self._restore_pending: tuple[str, float] | None = None
         self._next_say: str | None = None  # said word for word instead of asking the model
+        # One has just asked "Soll ich dir noch die Schlagzeilen vorlesen?": when. A yes right after reads them.
+        self._press_offered: float | None = None
         self._next_check: str | None = None  # words to check on the web first: the turn is a question of knowledge
         self._orch = orch
         self._user_name = user_name
@@ -114,6 +117,14 @@ class OneAgent(Agent):
                 self._engine.recent.append(f"user: {text}")
                 self._next_note = memory_note
                 return memory_note
+        # Der Tagesüberblick ("Was liegt an?"): the orchestrator's finished sentences, said word for word.
+        if spoken and self._orch is not None:
+            overview_note = await self._briefing_command(text)
+            if overview_note is not None:
+                self._engine.recent.append(f"user: {text}")
+                self._next_note = overview_note
+                self._next_outside = "press sources" in overview_note
+                return overview_note
         # Weather, tabs, programs, mail, calendar, music, news, browser, web search: done at once.
         if self._apps is not None and spoken:
             app_note = await self._apps.handle(text)
@@ -131,6 +142,31 @@ class OneAgent(Agent):
         self._next_check = knowledge_question(text) if spoken and result.chat and not self._engine.first_meeting else None
         self._next_outside = False
         return result.note
+
+    async def _briefing_command(self, text: str) -> str | None:
+        """'Was liegt an?' (2.6.0): today's appointments, the unread mail and the weather, exactly as the "Dein Tag"
+        board shows them; then, after a yes to her question, the headlines."""
+        assert self._orch is not None
+        offered, self._press_offered = getattr(self, "_press_offered", None), None
+        if offered is not None and time.time() - offered <= briefing.CONFIRM_SECONDS:
+            if is_yes(text) and self._apps is not None:
+                await self._doing("One liest die Schlagzeilen")
+                return await self._apps.handle("Lies mir die Presse vor")
+            if is_no(text):
+                self._next_say = "Gut, dann lasse ich die Schlagzeilen."
+                return "They do not want the headlines. Say so in a few words, in German."
+        if not briefing.asked(text):
+            return None
+        await self._doing("One stellt deinen Überblick zusammen")
+        await self._orch.local("POST", "tab", json={"tab": "tag"})  # the board shows what she says
+        data = await self._orch.local("GET", "briefing")
+        if data is None or not data.get("ok") or not data.get("spoken"):
+            self._next_say = briefing.UNREACHABLE_SAY
+            return "The overview of the day could not be put together. Say so honestly, in German."
+        self._next_say = str(data["spoken"])
+        if data.get("ask_press"):
+            self._press_offered = time.time()
+        return "You have just told them the overview of their day (appointments, mail, weather), word for word as the program put it together."
 
     async def _backup_command(self, text: str) -> str | None:
         """'Sichere dein Gedächtnis', 'Wann wurde zuletzt gesichert?', 'Stell die letzte Sicherung wieder her' (then: 'Ja')."""
