@@ -730,6 +730,8 @@ try {
       if (!opened.ok) throw new Error(`tab ${tab} was not opened: ${JSON.stringify(opened)}`);
       // "Start" has no button in the bar since 2.5.0; One still opens the page.
       if (tab === "start") await until("the window did not show Start", async () => (await page.locator("main").getAttribute("data-surface")) === "home", 8000);
+      // "Schwarm" has no button in the bar since 2.7.0 (it is opened from Einstellungen); One still opens the page.
+      else if (tab === "schwarm") await until("the window did not show Schwarm", async () => (await page.locator("main").getAttribute("data-surface")) === "swarm", 8000);
       else await until(`the window did not show ${label}`, async () => (await tabButton(label).getAttribute("data-active")) === "true", 8000);
       const read = await (await api("GET", `/osone/local/tab/read?tab=${tab}`)).json();
       if (!read.ok || !read.text) throw new Error(`tab ${tab} could not be read`);
