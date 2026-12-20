@@ -168,7 +168,8 @@ try {
     if (!JSON.stringify(saved).includes(entry)) throw new Error("not in the memory ledger");
   });
   await check("Schwarm: the memory graph is drawn and counts the memories", async () => {
-    await go("Schwarm");
+    // 2.7.0: "Schwarm" is no longer in the bar; it is opened from Einstellungen › Gedächtnis or by One.
+    await (await api("POST", "/osone/local/tab", { tab: "schwarm" })).json();
     await page.locator(".osone-graph canvas").waitFor({ timeout: 8000 });
     const head = await page.locator(".osone-graph header span").textContent();
     if (!/[1-9]\d* Erinnerungen/.test(head ?? "")) throw new Error(`header says: ${head}`);
@@ -190,6 +191,22 @@ try {
     const dates = page.locator('[data-note="termine"]');
     await dates.getByRole("button", { name: "Kalender öffnen" }).click();
     await dates.getByText(/Kalender wird geöffnet|nicht installiert/).waitFor({ timeout: 10_000 });
+  });
+  await check("Dein Tagebuch: the days, the open entry and the way to a new one are there", async () => {
+    await go("Dein Tagebuch");
+    await page.locator(".osone-diary").waitFor({ timeout: 8000 });
+    for (const part of ["eintraege", "neu"]) {
+      if ((await page.locator(`.osone-diary [data-note="${part}"]`).count()) !== 1) throw new Error(`the part "${part}" is missing`);
+    }
+    if ((await page.getByRole("button", { name: "Jetzt erzählen" }).count()) !== 1) throw new Error('the "Jetzt erzählen" button is missing');
+    // A draft waits for the yes: it is shown, and "Verwerfen" leaves no entry.
+    const before = (await (await api("GET", "/osone/local/diary")).json()).entries.length;
+    await api("POST", "/osone/local/diary/draft", { text: "Ein Probeeintrag der Prüfung.", told: "nur zur Probe" });
+    await page.locator('[data-note="entwurf"] textarea').waitFor({ timeout: 10_000 });
+    await page.getByRole("button", { name: "Verwerfen" }).click();
+    await page.locator('[data-note="entwurf"]').waitFor({ state: "detached", timeout: 10_000 });
+    const after = await (await api("GET", "/osone/local/diary")).json();
+    if (after.draft !== null || after.entries.length !== before) throw new Error("the dropped draft left something behind");
   });
   await check("Wetter: current weather and seven days are loaded", async () => {
     await go("Dein Wetter");
@@ -369,7 +386,7 @@ try {
     await go("Reden");
   });
   await check("Tab bar: the order asked for (no Start since 2.5.0), and the bottom is one line: text, bar, Gedächtnis, Einstellungen, microphone", async () => {
-    const want = "Reden|Dein Tag|Dein Wetter|Schwarm|Deine Karten|Post|Deine Photos|Meine Presse-Nachrichten|Meine Lieferungen|Deine Messages|Meine Musik|Deine Spiele|Apps|Office|Browser";
+    const want = "Reden|Dein Tag|Dein Tagebuch|Dein Wetter|Deine Karten|Post|Deine Photos|Meine Presse-Nachrichten|Meine Lieferungen|Deine Messages|Meine Musik|Deine Spiele|Apps|Office|Browser";
     const got = (await page.locator("nav.osone-dock button").allTextContents()).join("|");
     if (got !== want) throw new Error(`order is ${got}`);
     const memory = page.locator("button.osone-memory-button");

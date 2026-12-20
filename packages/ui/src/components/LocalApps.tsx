@@ -1,3 +1,4 @@
+import { DiaryPhoto, type DiaryLookback, SAMPLE_LOOKBACK } from "./Diary";
 import { type FormEvent, type HTMLAttributes, type ReactNode, createElement, useCallback, useEffect, useRef, useState } from "react";
 
 /** Talks to /osone/local/<path> on the orchestrator; null when it cannot be reached. */
@@ -764,12 +765,18 @@ function rainWords(chance: number | null | undefined): string {
  */
 export function DayView({
   api,
+  load,
   onBack,
   onReadAloud,
+  onOpenDiary,
   preview = false,
 }: {
   api: LocalApi;
+  /** Loads a picture of the photo folder (for the note that looks back into the diary). */
+  load?: (path: string) => Promise<string | null>;
   onBack: () => void;
+  /** Opens "Dein Tagebuch" at a day (the note "Heute vor einem Jahr"). */
+  onOpenDiary?: (date: string) => void;
   /** Asks One to say the overview; undefined while no conversation is running. */
   onReadAloud?: () => void;
   preview?: boolean;
@@ -779,29 +786,32 @@ export function DayView({
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => (preview ? new Date("2026-12-03T11:10:00") : new Date()));
   const [opened, setOpened] = useState("");
+  // 2.7.0: the diary entry of a year, a month or a week ago, when there is one.
+  const [past, setPast] = useState<DiaryLookback | null>(preview ? SAMPLE_LOOKBACK : null);
 
-  const load = useCallback(
+  const refresh = useCallback(
     async (fresh = false) => {
       if (preview) return;
       setBusy(true);
-      const r = await api("GET", fresh ? "briefing?refresh=1" : "briefing");
+      const [r, back] = await Promise.all([api("GET", fresh ? "briefing?refresh=1" : "briefing"), api("GET", "diary/lookback")]);
       setBusy(false);
       setFailed(!r || !r.ok);
       if (r && r.ok) setBrief(r as unknown as Briefing);
+      if (back && back.ok) setPast((back.note as DiaryLookback | null) ?? null);
     },
     [api, preview],
   );
 
   useEffect(() => {
-    void load();
+    void refresh();
     if (preview) return;
-    const reload = window.setInterval(() => void load(), 5 * 60_000);
+    const reload = window.setInterval(() => void refresh(), 5 * 60_000);
     const tick = window.setInterval(() => setNow(new Date()), 60_000);
     return () => {
       window.clearInterval(reload);
       window.clearInterval(tick);
     };
-  }, [load, preview]);
+  }, [refresh, preview]);
 
   const openCalendar = async () => {
     if (preview) return;
@@ -831,7 +841,7 @@ export function DayView({
           <h2>{longDay.format(now)}</h2>
         </div>
         <div style={{ display: "flex", gap: 10 }}>
-          <button type="button" className="osone-pill" disabled={busy} onClick={() => void load(true)}>
+          <button type="button" className="osone-pill" disabled={busy} onClick={() => void refresh(true)}>
             {busy ? "Lädt …" : "Aktualisieren"}
           </button>
           <button type="button" className="osone-pill" onClick={onBack}>
@@ -875,6 +885,15 @@ export function DayView({
                 </button>
               </div>
             </section>
+            {past && (
+              <button type="button" className="osone-note osone-note-past tilt-e" data-note="rueckblick" title="Im Tagebuch öffnen" onClick={() => onOpenDiary?.(past.date)}>
+                <span className="osone-note-label">{past.label}</span>
+                <span className="osone-note-past-body">
+                  <DiaryPhoto path={past.photo} load={load} className="osone-note-past-photo" />
+                  <span>{past.text}</span>
+                </span>
+              </button>
+            )}
           </div>
 
           <div className="osone-board-col">

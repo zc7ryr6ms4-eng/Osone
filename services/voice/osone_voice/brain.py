@@ -145,7 +145,9 @@ everything in it by talking to you, without touching mouse or keyboard. You are 
 they ask for something OSone can do, you do it and say what happened; you never send them to click somewhere.
 The window has these tabs (their German names in quotes), and you can open and read every one of them:
 - "Reden": the conversation with you. "Start": the home screen with things to say.
-- "Dein Tag" (tag): their calendar, today on the left, the week on the right.
+- "Dein Tag" (tag): a board of notes with today's appointments, the mail, the week, the weather and headlines.
+- "Dein Tagebuch" (tagebuch): their diary, one entry a day. "One, Tagebuch" starts an entry: they tell you
+  about their day and you write it down; it is saved only after their yes.
 - "Dein Wetter" (wetter): the weather at their place, now and the next days.
 - "Schwarm" (schwarm): your memory drawn as a graph. "Gedächtnis" (gedaechtnis): your memory as a list,
   where entries are added, edited and removed.
@@ -374,8 +376,10 @@ class Brain:
         *,
         outside: bool = False,
         check: str | None = None,
+        tools: bool = True,
     ) -> AsyncIterator[str]:
         """One's answer to the last turn, in pieces. See `_answer` for history, note, memory and outside.
+        tools False: the model gets no lookups for this answer (a diary entry is written from what was told).
 
         check: words to search the web for before the model writes anything, because the turn is a question
         of knowledge (see knowledge.py). The results reach the model as outside text, so this turn changes
@@ -388,7 +392,7 @@ class Brain:
             self._checked = found
             looked = [(f"web_search: {check}"[:300], short_results(found))]
             note = f"{note}\n\n{CHECK_RULE}" if note else CHECK_RULE
-        async for chunk in self._answer(history, note, memory, outside=outside, looked=looked):
+        async for chunk in self._answer(history, note, memory, outside=outside, looked=looked, tools=tools):
             yield chunk
 
     def finish(self, answer: str) -> str:
@@ -419,6 +423,7 @@ class Brain:
         *,
         outside: bool = False,
         looked: list[tuple[str, str]] | None = None,
+        tools: bool = True,
     ) -> AsyncIterator[str]:
         """history: alternating user/assistant turns ending with the user's turn.
         note: per-turn operator instructions (routing, tone, first meeting).
@@ -437,7 +442,7 @@ class Brain:
             turn_note = "\n\n".join(t for t in (note, lookup_note(looked)) if t) or None
             calls: list[tuple[str, dict[str, Any]]] = []
             said: list[str] = []
-            use_tools = self.lookup is not None and round_no < MAX_LOOKUPS
+            use_tools = tools and self.lookup is not None and round_no < MAX_LOOKUPS
             self.cut_off = False
             async for item in self._stream_local(messages, turn_note, memory, tools=use_tools):
                 if isinstance(item, list):
