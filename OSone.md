@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 2.8.0 · 20. Dezember 2026
+Stand: Version 2.8.1 · 20. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch und läuft vollständig mit lokaler KI auf deinem Rechner:
@@ -22,7 +22,7 @@ liegt im GitHub-Repo `zc7ryr6ms4-eng/Osone` (seit 8. Dezember 2026 öffentlich).
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_2.8.0_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_2.8.1_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -562,6 +562,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 
 | Version | Inhalt |
 |---|---|
+| 2.8.1 | **Stimme auf frisch eingerichteten Rechnern.** Seit dem 20. Dezember 2026 ließ sich Jürgen auf einem Rechner, auf dem OSone neu eingerichtet wird, nicht mehr laden: Eine Hilfsbibliothek (`tokenizers` 1.0.0) hatte einen Aufruf entfernt, den Pocket TTS 4 braucht; One antwortete dort nur als Text. Die Einrichtung legt die Bibliothek jetzt auf eine Version davor fest. Rechner, auf denen Jürgen schon lief, waren nicht betroffen, weil ein Update vorhandene Bibliotheken nicht erneuert. Gelingt die Stimme nicht, nennt die Einrichtung jetzt den Grund. Sonst wie 2.8.0. |
 | 2.8.0 | **Webseiten sagen, Deine Notizen, neue untere Zeile.** **Notizen:** neuer Reiter „Deine Notizen" hinter „Dein Tagebuch". „One, notiere: Milch kaufen" heftet einen Zettel an, „Nimm den Zettel Milch ab" nimmt ihn ab, „Lies mir meine Notizen vor" liest sie vor; im Reiter lassen sich Notizen auch tippen und abnehmen. Die Notiz ist Wort für Wort das Gesagte, und was One dazu sagt, setzt das Programm zusammen (kein Sprachmodell). Ablage: `Dokumente/OSone/Notizen.md`, eine Zeile je Notiz, nur auf diesem Rechner. **Untere Zeile:** Die Menüleiste (jetzt 16 Reiter) steht immer in der Mitte des Fensters. Gedächtnis, Einstellungen und Mikrofon stehen rechts unten übereinander statt nebeneinander; das gibt der Leiste mehr Platz. Der Infotext links wird mit „…" gekürzt, wenn die Leiste den Platz braucht; die Versionsnummer steht in der Zeile erst ab 2700 Pixel Fensterbreite (sie steht auch in den Einstellungen). In sehr schmalen Fenstern rollt die Leiste weiter seitlich. **Webseiten:** siehe unten. |
 | 2.8.0 | **(Fortsetzung) Webseiten sagen.** Egal welche Webseite du sagst: One trägt sie im Reiter „Browser" ein und ruft sie ab, sofort und ohne Nachfrage, ohne dass du etwas einstellen musst. Mit Adresse: „Geh auf wetter.com", auch so, wie man sie spricht („spiegel punkt de", „n bindestrich tv punkt de", „w w w punkt dlr punkt de"); mehr Endungen als bisher (unter anderem .fr, .nl, .it, .uk, .app, .shop). Nur mit Namen: „Geh auf Spiegel", „Besuch Wikipedia", „Öffne die Seite vom DLR", „Ruf die Webseite der Tagesschau auf". Dann sucht OSone den Namen im Netz und öffnet die Startseite der Seite, die den Namen in ihrer Adresse trägt; gibt es keine solche, den ersten Treffer, und One sagt das dazu. Findet die Suche nichts, zeigt der Browser die Suche nach dem Namen. „One, öffne Spiegel" startet wie bisher zuerst ein Programm dieses Namens; gibt es keines, öffnet es jetzt die Webseite. „Öffne n-tv" und „Geh auf n-tv" öffnen die Seite; „Lies mir die Nachrichten vor" liest weiter vor. Erkannt wird das vom Programm, nicht vom Sprachmodell; welche Seite zu einem Namen gehört, entscheidet die Websuche und kann danebenliegen. Die Leiste unten ist unverändert wie in 2.7.0. An Stimme und Spracherkennung ist nichts geändert. |
 | 2.7.0 | **Tagebuch, und Schwarm in den Einstellungen.** Neuer Reiter „Dein Tagebuch" hinter „Dein Tag": Du sagst „One, Tagebuch" und erzählst von deinem Tag; One bleibt still, bis du „Fertig" sagst, schreibt daraus einen kurzen Eintrag, liest ihn vor und speichert ihn erst auf dein „Ja" oder auf „Speichern" im Fenster. Bis dahin steht er als Entwurf im Reiter und lässt sich ändern oder verwerfen. Den Eintrag schreibt das Sprachmodell; es bekommt dafür keine Werkzeuge (kein Internet, kein Eintrag ins Gedächtnis), und deine eigenen Worte stehen unter dem Eintrag, weil das Modell etwas falsch zusammenfassen kann. Ablage: eine Textdatei je Tag (`2026-12-19.md`) im Ordner Dokumente/OSone/Tagebuch, lesbar und änderbar ohne OSone; ein zweites Erzählen am selben Tag wird angehängt. Das Foto des Tages (das erste Bild dieses Tages aus deinem Bilderordner) wird nur genannt, nicht kopiert. Auf „Dein Tag" hängt ein Zettel „Heute vor einem Jahr" (sonst „vor einem Monat" oder „vor einer Woche"), wenn es dazu einen Eintrag gibt. One erinnert nicht von selbst ans Tagebuch. Das Tagebuch gehört nicht zum Gedächtnis und nicht zu dessen Sicherung; es sind deine Dateien. **Schwarm:** nicht mehr in der Leiste (weiter 15 Reiter); du öffnest ihn in den Einstellungen unter „Gedächtnis" mit „Schwarm öffnen" oder per Stimme („Zeig den Schwarm"). An Stimme und Spracherkennung ist nichts geändert. |
@@ -638,12 +639,13 @@ von OSone dauert 40 bis 60 Minuten.
 
 ## 14. Was geprüft ist und was nicht
 
-**Stand der Prüfung von 2.8.0:** Als Release `v2.8.0` auf GitHub veröffentlicht. Ein Release entsteht
+**Stand der Prüfung von 2.8.1:** Als Release `v2.8.1` auf GitHub veröffentlicht. Ein Release entsteht
 nur, wenn der vollständige Prüflauf bestanden ist: Einzeltests der Dienste, Typprüfung, Paketbau,
 echte Einrichtung des Pakets auf einem Testrechner, die Prüfungen im Fenster (darunter die neuen zu
 „Dein Tag" als Tafel, „Dein Tagebuch", „Deine Notizen" und der unteren Zeile mit der Leiste in der
-Fenstermitte), der Sprachtest mit Jürgen und die Deinstallation. Zuvor war 2.8.0 nur auf dem kurzen
-Weg geprüft; die Versionen 2.0.1 bis 2.7.0 sind nie vollständig geprüft worden. **Nicht prüfbar
+Fenstermitte), der Sprachtest mit Jürgen und die Deinstallation. 2.8.0 war nur auf dem kurzen Weg
+geprüft, und dabei blieb unbemerkt, dass die Stimme auf dem Testrechner nicht eingerichtet wurde
+(siehe 2.8.1 in Abschnitt 12); die Versionen 2.0.1 bis 2.8.0 sind nie vollständig geprüft worden. **Nicht prüfbar
 ohne deinen Rechner** bleiben: das Gespräch über dein Mikrofon, was die Spracherkennung aus
 gesprochenen Adressen und Notizen macht, was das Sprachmodell `qwen3.5:4b` aus einem erzählten Tag
 schreibt (im Prüflauf läuft das kleinere `qwen3.5:0.8b`), die echte Websuche zu einem Seitennamen,
