@@ -1209,7 +1209,14 @@ export function App({ config }: { config: OsoneConfig }) {
         <ActivityLine text={preview ? "One liest den Reiter Dein Tag" : dockNote || live.activity} onStop={preview ? undefined : () => void live.stopSpeaking()} />
       )}
 
-      {dayOpen && surface !== "startup" && <DayView api={live.localApi} preview={Boolean(preview)} onBack={() => setDayOpen(false)} />}
+      {dayOpen && surface !== "startup" && (
+        <DayView
+          api={live.localApi}
+          preview={Boolean(preview)}
+          onBack={() => setDayOpen(false)}
+          onReadAloud={state.connection === "connected" ? () => void live.say("Was liegt an?") : undefined}
+        />
+      )}
 
       {live.browserUrl && <BrowserPanel url={live.browserUrl} onNavigate={live.setBrowserUrl} onClose={() => live.setBrowserUrl(null)} />}
 

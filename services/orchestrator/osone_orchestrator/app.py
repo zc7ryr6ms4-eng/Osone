@@ -29,7 +29,7 @@ from pydantic import BaseModel, Field
 
 from .bus import StateHub
 from .cards import CanvasPayload, validate_cards
-from . import backup, local_apps, office, press, voice_quality, weather, web
+from . import backup, briefing, local_apps, office, press, voice_quality, weather, web
 from .director import MEMORY_THRESHOLD, Director
 from .pills import match_pill
 from .store import CONNECTOR_POLICIES, DEFAULT_PROFILE, MEMORY_CATEGORIES, OsoneStore
@@ -965,6 +965,44 @@ async def local_weather(place: str = "") -> dict[str, Any]:
     """The weather now and for the next days, for the place of the settings or a named place."""
     async with going_online():
         return await asyncio.to_thread(weather.weather, place_store, place)
+
+
+BRIEFING_PART_SECONDS = 20.0  # one part that hangs must not hold back the others
+
+
+async def _briefing_part(work: Any) -> dict[str, Any] | None:
+    """One part of the overview (mailbox, weather, press), or None when it failed or took too long."""
+    try:
+        got = await asyncio.wait_for(work, BRIEFING_PART_SECONDS)
+    except (asyncio.TimeoutError, OSError, ValueError) as exc:
+        log.info("briefing: a part did not answer: %s", type(exc).__name__)
+        return None
+    return got if isinstance(got, dict) else None
+
+
+BRIEFING_KEEP_SECONDS = 60.0  # the board and One's words within a minute are the same overview
+_briefing_kept: dict[str, Any] = {"at": 0.0, "view": None}
+
+
+@app.get("/osone/local/briefing", dependencies=authed)
+async def local_briefing(refresh: bool = False) -> dict[str, Any]:
+    """Der Tagesüberblick for the "Dein Tag" board and for "Was liegt an?": today's appointments, the unread
+    mail, the weather and the first headlines, with the sentences One says (put together without a model).
+    Reads only; goes online for the mailbox, the weather and the press. Kept for a minute, so what One says
+    is what the board shows; `refresh=1` (the "Aktualisieren" button) reads anew at once."""
+    kept = _briefing_kept["view"]
+    if kept is not None and not refresh and time.time() - _briefing_kept["at"] < BRIEFING_KEEP_SECONDS:
+        return kept
+    calendar = await asyncio.to_thread(local_apps.read_calendar, 7)
+    async with going_online():
+        mail, forecast, news = await asyncio.gather(
+            _briefing_part(asyncio.to_thread(local_apps.fetch_inbox, mail_store.read(), 12)),
+            _briefing_part(asyncio.to_thread(weather.weather, place_store, "")),
+            _briefing_part(asyncio.to_thread(press_desk.refresh, False)),
+        )
+    view = briefing.compose(now=datetime.now(), calendar=calendar, mail=mail, weather=forecast, press=news)
+    _briefing_kept.update(at=time.time(), view=view)
+    return view
 
 
 @app.put("/osone/local/weather/place", dependencies=authed)

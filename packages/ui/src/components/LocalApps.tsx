@@ -697,9 +697,9 @@ export function BrowserPanel({ url, onNavigate, onClose }: { url: string; onNavi
 
 const longDay = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 const SAMPLE_DAY: CalendarItem[] = [
-  { title: "Geburtstag Anna", start: "2026-12-03T00:00:00", end: "2026-12-04T00:00:00", all_day: true, location: "" },
+  { title: "Geburtstag in der Familie", start: "2026-12-03T00:00:00", end: "2026-12-04T00:00:00", all_day: true, location: "" },
   { title: "Zahnarzt", start: "2026-12-03T09:30:00", end: "2026-12-03T10:15:00", all_day: false, location: "Bergheim" },
-  { title: "Mittag mit Jürgen", start: "2026-12-03T12:30:00", end: "2026-12-03T13:30:00", all_day: false, location: "" },
+  { title: "Mittagessen", start: "2026-12-03T12:30:00", end: "2026-12-03T13:30:00", all_day: false, location: "" },
   { title: "Konzert", start: "2026-12-03T20:00:00", end: "2026-12-03T22:30:00", all_day: false, location: "Köln" },
   { title: "Werkstatt", start: "2026-12-04T08:00:00", end: "2026-12-04T09:00:00", all_day: false, location: "" },
   { title: "Kino", start: "2026-12-05T20:15:00", end: "2026-12-05T22:30:00", all_day: false, location: "Köln" },
@@ -708,25 +708,89 @@ const SAMPLE_DAY: CalendarItem[] = [
   { title: "Sport", start: "2026-12-07T18:30:00", end: "2026-12-07T20:00:00", all_day: false, location: "" },
   { title: "Steuerberater", start: "2026-12-09T14:00:00", end: "2026-12-09T15:00:00", all_day: false, location: "Bergheim" },
 ];
-const weekDay = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "numeric" });
+
+interface BriefEvent { title: string; start: string; end: string; all_day: boolean; location: string; past: boolean }
+interface BriefDay { word: string; min: string | null; max: string | null; rain_chance: number | null }
+interface Briefing {
+  ok: boolean;
+  at: string;
+  spoken: string;
+  ask_press: boolean;
+  calendar: { available: boolean; today: BriefEvent[]; items: CalendarItem[] };
+  mail: { ok: boolean; message: string; unread: number; items: { from: string; subject: string; unread: boolean }[] };
+  weather: { ok: boolean; message?: string; place?: string; temperature?: string | null; word?: string; today?: BriefDay | null; tomorrow?: BriefDay | null };
+  press: { ok: boolean; source: string; items: { title: string; link: string }[] };
+}
+const shortDay = new Intl.DateTimeFormat("de-DE", { weekday: "short" });
+const SAMPLE_BRIEFING: Briefing = {
+  ok: true,
+  at: "2026-12-03T11:10",
+  spoken:
+    "Guten Tag. Heute hast du 4 Termine. Als Nächstes um 12:30 Uhr: Mittagessen. In der Post sind 3 ungelesene Nachrichten. In Bergheim sind es 4 Grad, bedeckt. Heute werden es höchstens 6 Grad, es kann regnen. Soll ich dir noch die Schlagzeilen vorlesen?",
+  ask_press: true,
+  calendar: {
+    available: true,
+    today: [
+      { title: "Geburtstag in der Familie", start: "2026-12-03T00:00:00", end: "2026-12-04T00:00:00", all_day: true, location: "", past: false },
+      { title: "Zahnarzt", start: "2026-12-03T09:30:00", end: "2026-12-03T10:15:00", all_day: false, location: "Bergheim", past: true },
+      { title: "Mittagessen", start: "2026-12-03T12:30:00", end: "2026-12-03T13:30:00", all_day: false, location: "", past: false },
+      { title: "Konzert", start: "2026-12-03T20:00:00", end: "2026-12-03T22:30:00", all_day: false, location: "Köln", past: false },
+    ],
+    items: SAMPLE_DAY,
+  },
+  mail: {
+    ok: true,
+    message: "",
+    unread: 3,
+    items: [
+      { from: "Stadtwerke", subject: "Ihre Jahresabrechnung", unread: true },
+      { from: "Sportverein", subject: "Trainingszeiten im Januar", unread: true },
+      { from: "Buchhandlung", subject: "Ihre Bestellung liegt bereit", unread: true },
+    ],
+  },
+  weather: { ok: true, place: "Bergheim", temperature: "4", word: "bedeckt", today: { word: "Regen", min: "2", max: "6", rain_chance: 45 }, tomorrow: { word: "klar", min: "0", max: "5", rain_chance: 5 } },
+  press: { ok: true, source: "Beispielquelle", items: [{ title: "Erste Schlagzeile der Quelle", link: "" }, { title: "Zweite Schlagzeile der Quelle", link: "" }, { title: "Dritte Schlagzeile der Quelle", link: "" }] },
+};
+
+function rainWords(chance: number | null | undefined): string {
+  if (chance === null || chance === undefined) return "";
+  return chance >= 60 ? "mit Regen ist zu rechnen" : chance >= 30 ? "es kann regnen" : "es bleibt wohl trocken";
+}
 
 /**
- * "Dein Tag": the Ubuntu calendar's appointments for today on a time line, with a line for now.
- * Read from this computer; refreshed every few minutes while it is open.
+ * "Dein Tag" (2.6.0): a board with notes. Today's appointments, the unread mail, the week, the weather and the
+ * first headlines, and below what One says when asked "Was liegt an?". Everything is read only; the sentences
+ * come finished from OSone (no model writes them), so the board shows exactly what One says.
  */
-export function DayView({ api, onBack, preview = false }: { api: LocalApi; onBack: () => void; preview?: boolean }) {
-  const [items, setItems] = useState<CalendarItem[] | null>(preview ? SAMPLE_DAY : null);
+export function DayView({
+  api,
+  onBack,
+  onReadAloud,
+  preview = false,
+}: {
+  api: LocalApi;
+  onBack: () => void;
+  /** Asks One to say the overview; undefined while no conversation is running. */
+  onReadAloud?: () => void;
+  preview?: boolean;
+}) {
+  const [brief, setBrief] = useState<Briefing | null>(preview ? SAMPLE_BRIEFING : null);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => (preview ? new Date("2026-12-03T11:10:00") : new Date()));
   const [opened, setOpened] = useState("");
-  const FIRST = 8; // the day is shown from 08:00 to 24:00
-  const LAST = 24;
-  const HOUR = 46; // pixels per hour
 
-  const load = useCallback(async () => {
-    if (preview) return;
-    const r = await api("GET", "calendar?days=7");
-    if (r) setItems((r.items as CalendarItem[]) ?? []);
-  }, [api, preview]);
+  const load = useCallback(
+    async (fresh = false) => {
+      if (preview) return;
+      setBusy(true);
+      const r = await api("GET", fresh ? "briefing?refresh=1" : "briefing");
+      setBusy(false);
+      setFailed(!r || !r.ok);
+      if (r && r.ok) setBrief(r as unknown as Briefing);
+    },
+    [api, preview],
+  );
 
   useEffect(() => {
     void load();
@@ -745,22 +809,17 @@ export function DayView({ api, onBack, preview = false }: { api: LocalApi; onBac
     setOpened(r ? String(r.message ?? "") : "OSone antwortet gerade nicht.");
   };
 
-  const hours = (d: Date) => d.getHours() + d.getMinutes() / 60;
-  const sameDay = (d: Date) => d.toDateString() === now.toDateString();
+  const today = brief?.calendar.today ?? [];
+  const shownToday = today.slice(0, 6);
   const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const dayOffset = (d: Date) => Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - midnight.getTime()) / 86_400_000);
-  // Today: everything that starts today or is still running today.
-  const today = (items ?? []).filter((e) => dayOffset(new Date(e.start)) <= 0 && new Date(e.end).getTime() > midnight.getTime());
-  const allDay = today.filter((e) => e.all_day);
-  const endsBefore = (e: CalendarItem) => sameDay(new Date(e.end)) && hours(new Date(e.end)) <= FIRST;
-  const early = today.filter((e) => !e.all_day && endsBefore(e));
-  const timed = today.filter((e) => !e.all_day && !endsBefore(e));
-  const nowAt = hours(now);
   // The week: the six days after today, each with what is entered.
   const week = Array.from({ length: 6 }, (_, i) => {
     const date = new Date(midnight.getTime() + (i + 1) * 86_400_000);
-    return { date, events: (items ?? []).filter((e) => dayOffset(new Date(e.start)) === i + 1) };
+    return { date, events: (brief?.calendar.items ?? []).filter((e) => dayOffset(new Date(e.start)) === i + 1) };
   });
+  const w = brief?.weather;
+  const stand = brief ? timeFmt.format(new Date(brief.at)) : "";
 
   return (
     <div className="osone-day osone-day-view">
@@ -772,8 +831,8 @@ export function DayView({ api, onBack, preview = false }: { api: LocalApi; onBac
           <h2>{longDay.format(now)}</h2>
         </div>
         <div style={{ display: "flex", gap: 10 }}>
-          <button type="button" className="osone-pill" onClick={() => void load()}>
-            Aktualisieren
+          <button type="button" className="osone-pill" disabled={busy} onClick={() => void load(true)}>
+            {busy ? "Lädt …" : "Aktualisieren"}
           </button>
           <button type="button" className="osone-pill" onClick={onBack}>
             Zurück zum Gespräch
@@ -781,86 +840,146 @@ export function DayView({ api, onBack, preview = false }: { api: LocalApi; onBac
         </div>
       </div>
 
-      <div className="osone-day-columns">
-        {/* Left: today */}
-        <div className="osone-day-card osone-scroll">
-          <div className="osone-day-title">Heute</div>
-          {allDay.length > 0 && (
-            <div className="osone-day-allday">
-              {allDay.map((e, i) => (
-                <span key={`${e.title}-${i}`}>{e.title}</span>
-              ))}
-            </div>
-          )}
-          {early.length > 0 && (
-            <p className="osone-day-empty">
-              Vor 08:00 Uhr: {early.map((e) => `${e.title} (${timeFmt.format(new Date(e.start))} Uhr)`).join(", ")}
-            </p>
-          )}
-          {items !== null && today.length === 0 && <p className="osone-day-empty">Heute steht nichts im Kalender.</p>}
-          <div className="osone-day-grid" style={{ height: (LAST - FIRST) * HOUR }}>
-            {Array.from({ length: LAST - FIRST }, (_, i) => (
-              <div key={i} className="osone-day-hour" style={{ top: i * HOUR, height: HOUR }}>
-                <span>{String(FIRST + i).padStart(2, "0")}:00</span>
+      <div className="osone-board">
+        <div className="osone-board-notes osone-scroll">
+          <div className="osone-board-col">
+            <section className="osone-note tilt-a" data-note="termine">
+              <div className="osone-note-label">Termine</div>
+              {brief === null ? (
+                <div className="osone-note-big">…</div>
+              ) : !brief.calendar.available ? (
+                <>
+                  <div className="osone-note-big">Kein Kalender</div>
+                  <div className="dim">Im Ubuntu-Kalender ist auf diesem Rechner noch nichts gespeichert.</div>
+                </>
+              ) : (
+                <>
+                  <div className="osone-note-big">{today.length === 0 ? "Heute frei" : `${today.length} heute`}</div>
+                  {shownToday.map((e, i) => (
+                    <div key={`${e.start}-${i}`} className={`osone-note-row ${e.past ? "past" : ""} ${e.all_day ? "allday" : ""}`}>
+                      <i>{e.all_day ? "ganztägig" : timeFmt.format(new Date(e.start))}</i>
+                      <span>
+                        <b>{e.title}</b>
+                        {!e.all_day && <small>bis {timeFmt.format(new Date(e.end))} Uhr{e.location ? ` · ${e.location}` : ""}</small>}
+                        {e.all_day && e.location && <small>{e.location}</small>}
+                      </span>
+                    </div>
+                  ))}
+                  {today.length > shownToday.length && <div className="dim">und {today.length - shownToday.length} weitere</div>}
+                </>
+              )}
+              <div className="osone-note-foot">
+                <span className="dim">{opened}</span>
+                <button type="button" className="osone-pill-ink" onClick={() => void openCalendar()}>
+                  Kalender öffnen
+                </button>
               </div>
-            ))}
-            {timed.map((e, i) => {
-              const start = new Date(e.start);
-              const end = new Date(e.end);
-              const from = sameDay(start) ? Math.max(hours(start), FIRST) : FIRST;
-              const to = sameDay(end) ? Math.max(hours(end), from + 0.5) : LAST;
-              return (
-                <div
-                  key={`${e.start}-${i}`}
-                  className={`osone-day-event ${to <= nowAt ? "past" : ""}`}
-                  style={{ top: (from - FIRST) * HOUR, height: Math.max((to - from) * HOUR - 3, 22) }}
-                >
-                  <b>{e.title}</b>
-                  <small>
-                    {timeFmt.format(start)}–{timeFmt.format(end)} Uhr{e.location ? ` · ${e.location}` : ""}
-                  </small>
+            </section>
+          </div>
+
+          <div className="osone-board-col">
+            <section className="osone-note tilt-b" data-note="post">
+              <div className="osone-note-label">Post</div>
+              {brief === null ? (
+                <div className="osone-note-big">…</div>
+              ) : !brief.mail.ok ? (
+                <>
+                  <div className="osone-note-big">Nicht gelesen</div>
+                  <div className="dim">{brief.mail.message}</div>
+                </>
+              ) : (
+                <>
+                  <div className="osone-note-big">{brief.mail.unread === 0 ? "Nichts Neues" : brief.mail.unread === 1 ? "1 neue" : `${brief.mail.unread} neue`}</div>
+                  {brief.mail.items.map((m, i) => (
+                    <div key={`${m.from}-${i}`} className="osone-note-line">
+                      {m.from} · {m.subject}
+                    </div>
+                  ))}
+                </>
+              )}
+            </section>
+            <section className="osone-note tilt-c" data-note="woche">
+              <div className="osone-note-label">Die Woche</div>
+              {week.map(({ date, events }) => (
+                <div key={date.toISOString()} className="osone-note-row">
+                  <i>{shortDay.format(date)}</i>
+                  <span>
+                    {events.length === 0
+                      ? "frei"
+                      : `${events[0].all_day ? "ganztägig" : `${timeFmt.format(new Date(events[0].start))} Uhr`} · ${events[0].title}${events.length > 1 ? ` und ${events.length - 1} mehr` : ""}`}
+                  </span>
                 </div>
-              );
-            })}
-            {nowAt >= FIRST && nowAt <= LAST && (
-              <div className="osone-day-now" style={{ top: (nowAt - FIRST) * HOUR }}>
-                <span>{timeFmt.format(now)}</span>
-              </div>
-            )}
+              ))}
+            </section>
+          </div>
+
+          <div className="osone-board-col">
+            <section className="osone-note tilt-d" data-note="wetter">
+              <div className="osone-note-label">Wetter{w?.ok && w.place ? ` · ${w.place}` : ""}</div>
+              {brief === null || !w ? (
+                <div className="osone-note-big">…</div>
+              ) : !w.ok ? (
+                <>
+                  <div className="osone-note-big">Nicht abgerufen</div>
+                  <div className="dim">{w.message}</div>
+                </>
+              ) : (
+                <>
+                  <div className="osone-note-big">
+                    {w.temperature} Grad{w.word ? `, ${w.word}` : ""}
+                  </div>
+                  {w.today?.max != null && (
+                    <div>
+                      Heute höchstens {w.today.max} Grad{rainWords(w.today.rain_chance) ? `, ${rainWords(w.today.rain_chance)}` : ""}.
+                    </div>
+                  )}
+                  {w.tomorrow?.max != null && (
+                    <div className="dim">
+                      Morgen: {w.tomorrow.max} Grad{w.tomorrow.word ? `, ${w.tomorrow.word}` : ""}
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+            <section className="osone-note tilt-e" data-note="presse">
+              <div className="osone-note-label">Presse{brief?.press.ok ? ` · ${brief.press.source}` : ""}</div>
+              {brief === null ? (
+                <div className="osone-note-big">…</div>
+              ) : !brief.press.ok ? (
+                <div className="dim">Keine Schlagzeilen geladen. Die Quellen stehen in den Einstellungen unter Presse.</div>
+              ) : (
+                <>
+                  {brief.press.items.map((n, i) => (
+                    <div key={`${n.title}-${i}`} className="osone-note-row">
+                      <i className="num">{i + 1}</i>
+                      <span>{n.title}</span>
+                    </div>
+                  ))}
+                  <div className="dim">One liest sie auf Nachfrage vor.</div>
+                </>
+              )}
+            </section>
           </div>
         </div>
 
-        {/* Right: the week, and below it the question */}
-        <div className="osone-day-side">
-          <div className="osone-day-card osone-day-week osone-scroll">
-            <div className="osone-day-title">Die Woche</div>
-            {week.map(({ date, events }) => (
-              <div key={date.toISOString()} className="osone-week-day">
-                <b>{weekDay.format(date)}</b>
-                {events.length === 0 ? (
-                  <span className="free">frei</span>
-                ) : (
-                  events.map((e, i) => (
-                    <span key={`${e.start}-${i}`}>
-                      <i>{e.all_day ? "ganztägig" : `${timeFmt.format(new Date(e.start))} Uhr`}</i>
-                      {e.title}
-                      {e.location ? ` · ${e.location}` : ""}
-                    </span>
-                  ))
-                )}
-              </div>
-            ))}
+        <section className="osone-board-one" data-note="one">
+          <div>
+            <div className="osone-note-label">Das sagt One{stand ? ` · Stand ${stand} Uhr` : ""}</div>
+            <p>{brief ? brief.spoken : failed ? "OSone antwortet gerade nicht." : "Ich stelle deinen Überblick zusammen …"}</p>
           </div>
-          <div className="osone-day-card osone-day-ask">
-            <span>{opened || "Soll ich den Kalender öffnen?"}</span>
-            <button type="button" className="osone-pill-ink primary" onClick={() => void openCalendar()}>
-              Ja, öffnen
-            </button>
-          </div>
-        </div>
+          <button
+            type="button"
+            className="osone-pill-ink primary"
+            disabled={!brief || (!preview && !onReadAloud)}
+            title={!preview && !onReadAloud ? "One ist gerade nicht im Gespräch." : "One liest den Überblick vor. Oder sag: „Was liegt an?“"}
+            onClick={() => onReadAloud?.()}
+          >
+            Vorlesen
+          </button>
+        </section>
       </div>
 
-      <div className="osone-apps-foot">Aus dem Ubuntu-Kalender, heute von 08:00 bis 24:00 Uhr, nur lesend. Wird alle fünf Minuten neu gelesen.</div>
+      <div className="osone-apps-foot">Aus Ubuntu-Kalender, Postfach, Wetterdienst und deinen Pressequellen, nur lesend. Wird alle fünf Minuten neu gelesen.</div>
     </div>
   );
 }
