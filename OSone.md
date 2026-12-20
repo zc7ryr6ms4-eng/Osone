@@ -638,18 +638,16 @@ von OSone dauert 40 bis 60 Minuten.
 
 ## 14. Was geprüft ist und was nicht
 
-**Stand der Prüfung von 2.8.0:** Auf Wunsch nur der kurze Weg: Einzeltests der Dienste (darunter die
-neuen: gesprochene Adressen und Namen, die Wahl der Seite aus Suchtreffern, Programm vor Webseite;
-Notizen anheften, per Wort finden, abnehmen, vorlesen), Typprüfung, Paketbau und der kurze Lauf
-(echte Einrichtung des Pakets auf einem Testrechner und Test des installierten Programms). Die
-untere Zeile und der Reiter „Deine Notizen" sind mit der gebauten Oberfläche aus dem Paket im
-Vorschaumodus gerendert, angesehen und ausgemessen worden (Leiste in der Fenstermitte, 16 Reiter in
-einer Zeile bei 2490 Pixel, die drei Knöpfe übereinander). **Nicht geprüft** sind: das Öffnen im
-Browser-Reiter des echten Programms, die echte Websuche zu einem Namen (im Test standen feste
-Treffer), was die Spracherkennung aus gesprochenen Adressen und Notizen macht, und die untere Zeile
-mit dem echten Wettertext in deinem Fenster. **Nicht gelaufen** ist der vollständige Prüflauf; seine
-Prüfungen sind angepasst, aber noch nie gelaufen. Kein Release auf GitHub; das Paket liegt auf dem
-Zweig `downloads-quick`.
+**Stand der Prüfung von 2.8.0:** Als Release `v2.8.0` auf GitHub veröffentlicht. Ein Release entsteht
+nur, wenn der vollständige Prüflauf bestanden ist: Einzeltests der Dienste, Typprüfung, Paketbau,
+echte Einrichtung des Pakets auf einem Testrechner, die Prüfungen im Fenster (darunter die neuen zu
+„Dein Tag" als Tafel, „Dein Tagebuch", „Deine Notizen" und der unteren Zeile mit der Leiste in der
+Fenstermitte), der Sprachtest mit Jürgen und die Deinstallation. Zuvor war 2.8.0 nur auf dem kurzen
+Weg geprüft; die Versionen 2.0.1 bis 2.7.0 sind nie vollständig geprüft worden. **Nicht prüfbar
+ohne deinen Rechner** bleiben: das Gespräch über dein Mikrofon, was die Spracherkennung aus
+gesprochenen Adressen und Notizen macht, was das Sprachmodell `qwen3.5:4b` aus einem erzählten Tag
+schreibt (im Prüflauf läuft das kleinere `qwen3.5:0.8b`), die echte Websuche zu einem Seitennamen,
+dein Postfach, dein Kalender, dein Bilderordner, Whatsie und Spotify.
 
 **Stand der Prüfung von 2.7.0:** Auf Wunsch nur der kurze Weg: Einzeltests der Dienste (darunter die
 neuen zum Tagebuch: Ablage als Textdatei, Rückblick, Entwurf und Ja, der Ablauf per Stimme mit
