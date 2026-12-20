@@ -814,3 +814,47 @@ input::placeholder { color: var(--on-coral-faint); }
 }
 /* Top: One's state in the middle and "Internet" on the right stand on the same line. */
 .osone-online { top: 10px; right: 24px; height: 30px; }
+
+/* 2.6.0 — "Dein Tag" is a board with notes: appointments, mail, the week, weather, headlines, and below what
+   One says. OSone's own colours only: the coral ground, paper notes, ink text. The notes hang a little askew. */
+.osone-board {
+  min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 22px; padding: 24px 26px;
+  border-radius: 18px; border: 1px solid rgba(255, 253, 249, 0.6); background: rgba(255, 253, 249, 0.1);
+}
+.osone-board-notes { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, 1.1fr); gap: 30px; min-height: 0; overflow: auto; padding: 6px 6px 10px; align-items: start; }
+.osone-board-col { display: grid; gap: 28px; align-content: start; min-width: 0; }
+.osone-note, .osone-board-one { background: rgba(255, 253, 249, 0.92); color: var(--ink); border-radius: 6px; box-shadow: 0 6px 14px rgba(56, 20, 10, 0.16); }
+.osone-note { display: grid; gap: 8px; align-content: start; padding: 16px 18px 18px; font: 400 14px/1.4 var(--font-sans); min-width: 0; }
+.osone-note.tilt-a { transform: rotate(-1deg); }
+.osone-note.tilt-b { transform: rotate(1deg); }
+.osone-note.tilt-c { transform: rotate(-0.5deg); }
+.osone-note.tilt-d { transform: rotate(-0.6deg); }
+.osone-note.tilt-e { transform: rotate(0.8deg); }
+.osone-note-label { font: 500 11px var(--font-sans); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-dim); }
+.osone-note-big { font: 300 30px/1.15 var(--font-sans); }
+.osone-note .dim, .osone-board-one .dim { color: var(--ink-dim); }
+.osone-note-row { display: flex; gap: 12px; }
+.osone-note-row.past { opacity: 0.55; }
+.osone-note-row > i { flex: 0 0 56px; font-style: normal; color: var(--ink-dim); }
+.osone-note-row > i.num { flex-basis: 14px; }
+.osone-note-row.allday > i { flex-basis: auto; }
+.osone-note-row > span { min-width: 0; overflow-wrap: anywhere; }
+.osone-note-row b { display: block; font-weight: 600; }
+.osone-note-row small { display: block; font-size: 13px; color: var(--ink-dim); }
+.osone-note-line { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.osone-note-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; }
+.osone-board-one { display: flex; align-items: center; gap: 24px; padding: 18px 22px; }
+.osone-board-one > div { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.osone-board-one p { margin: 0; font: 300 18px/1.5 var(--font-sans); }
+.osone-board-one .osone-pill-ink { flex: none; min-height: 48px; padding: 0 24px; font-size: 15px; }
+.osone-board-one .osone-pill-ink.primary { background: var(--coral-deep); }
+.osone-board-one .osone-pill-ink:disabled { opacity: 0.55; cursor: default; }
+.osone-day-view .osone-pill:disabled { opacity: 0.6; cursor: default; }
+@media (max-width: 860px) {
+  .osone-board-notes { grid-template-columns: 1fr; }
+  .osone-board-one { flex-direction: column; align-items: stretch; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .osone-note { transition: transform 220ms var(--ease-soft); }
+  .osone-note:hover { transform: rotate(0deg); }
+}
