@@ -328,7 +328,10 @@ if [[ "$LOCAL_AI" == "1" ]]; then
     fi
   fi
   if [[ "$pocket_ok" != 1 ]]; then
-    warn "Die Stimme (Jürgen) ist nicht eingerichtet; One antwortet als Text im Fenster. Protokoll: $LOG_DIR/pocket-install.log bzw. $LOG_DIR/osone-pocket.log"
+    # 2.8.1: say why. His service tells in /health what stopped the voice from loading.
+    pocket_why="$(curl -fsS -m 5 http://127.0.0.1:8004/health 2>/dev/null | python3 -c 'import json, sys; print(str(json.load(sys.stdin).get("error") or "")[:300])' 2>/dev/null || true)"
+    warn "Die Stimme (Jürgen) ist nicht eingerichtet; One antwortet als Text im Fenster. ${pocket_why:+Grund: $pocket_why. }Protokoll: $LOG_DIR/pocket-install.log bzw. $LOG_DIR/osone-pocket.log"
+    journalctl --user -u osone-pocket -n 40 --no-pager 2>/dev/null | tail -n 40 >> "$LOG_DIR/pocket-install.log" || true
     systemctl --user stop osone-pocket.service >/dev/null 2>&1 || true
     rm -f "$UNIT_DIR/osone-pocket.service"
     systemctl --user daemon-reload >/dev/null 2>&1 || true
