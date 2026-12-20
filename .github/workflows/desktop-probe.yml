@@ -28,6 +28,12 @@ jobs:
         env:
           OSONE_LOCAL_LLM_MODEL: qwen3.5:0.8b
         run: bash apps/desktop/dist/osone-installer.run
+      - name: Why the voice was not set up (only when it was not)
+        if: always()
+        run: |
+          tail -n 60 "$HOME/.local/share/osone/logs/pocket-install.log" || true
+          journalctl --user -u osone-pocket -n 60 --no-pager || true
+          "$HOME/.local/share/osone/pocket/.venv/bin/python" -c 'import importlib.metadata as m; print({p: m.version(p) for p in ("pocket-tts", "torch", "numpy", "huggingface-hub", "safetensors")})' || true
       - name: Playwright and a screen
         run: |
           npm install --no-save playwright
