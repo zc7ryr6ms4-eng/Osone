@@ -14,7 +14,7 @@ from typing import Any
 
 from livekit.agents import Agent, ModelSettings, StopResponse, llm
 
-from . import briefing, diary
+from . import briefing, diary, notes
 from .backup_voice import CONFIRM_SECONDS, entries, is_no, is_yes, parse_backup, pick, spoken_when, stand, through_entries, with_entries
 from .brain import BROKEN_OFF, Brain, wrap_outside
 from .bus import Bus, Phase
@@ -123,6 +123,14 @@ class OneAgent(Agent):
                 self._next_note = diary_note
                 self._next_outside = False
                 return diary_note
+        # Deine Notizen: "Notiere: Milch kaufen", "Nimm den Zettel Milch ab", "Lies meine Notizen vor".
+        if spoken and self._orch is not None:
+            notes_note = await self._notes_command(text)
+            if notes_note is not None:
+                self._engine.recent.append(f"user: {text}")
+                self._next_note = notes_note
+                self._next_outside = False
+                return notes_note
         # Memory by voice: back up, restore (only after a spoken yes), remember, correct, forget.
         # Done here, so it works with every model and no text the model reads can set it off.
         if spoken and self._orch is not None:
@@ -201,6 +209,35 @@ class OneAgent(Agent):
         self._next_say = diary.START_SAY
         await self._doing("One hört deinem Tag zu. Sag „Fertig“, wenn du fertig bist.")
         return "They want to tell you about their day for the diary. Ask them to begin." + tell
+
+    async def _notes_command(self, text: str) -> str | None:
+        """Deine Notizen by voice (2.8.0). The note is what they said, word for word; what One says about it is
+        put together by the program and said as it is."""
+        assert self._orch is not None
+        tell = " Say it in German, in one short sentence."
+        if (words := notes.to_add(text)) is not None:
+            put = await self._orch.local("POST", "notes", json={"text": words})
+            if put is None:
+                self._next_say = notes.UNREACHABLE_SAY
+            elif not put.get("ok"):
+                self._next_say = str(put.get("message") or "Die Notiz konnte ich nicht anheften.")
+            else:
+                self._next_say = notes.added_say(str((put.get("note") or {}).get("text") or words))
+            return "They asked you to pin a note; you have just told them whether it worked." + tell
+        if (words := notes.to_take(text)) is not None:
+            took = await self._orch.local("POST", "notes/take", json={"words": words})
+            if took is None:
+                self._next_say = notes.UNREACHABLE_SAY
+            elif took.get("ok"):
+                self._next_say = notes.taken_say(str((took.get("note") or {}).get("text") or words))
+            else:
+                self._next_say = notes.choose_say(list(took.get("found") or []))
+            return "They asked you to take a note off; you have just told them what happened." + tell
+        if notes.to_read(text):
+            got = await self._orch.local("GET", "notes")
+            self._next_say = notes.read_say(list(got.get("notes") or [])) if got is not None and got.get("ok") else notes.UNREACHABLE_SAY
+            return "You have just read their notes to them, word for word." + tell
+        return None
 
     async def _briefing_command(self, text: str) -> str | None:
         """'Was liegt an?' (2.6.0): today's appointments, the unread mail and the weather, exactly as the "Dein Tag"
