@@ -887,3 +887,37 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
   .osone-diary-columns { grid-template-columns: 1fr; overflow: auto; }
   .osone-diary-body { flex-direction: column; }
 }
+
+/* 2.8.0 — "Deine Notizen": the notes hang on the same board as "Dein Tag". */
+.osone-notes-text { font: 300 20px/1.35 var(--font-sans); overflow-wrap: anywhere; }
+.osone-notes-view .osone-board-one input {
+  width: 100%; min-width: 0; height: 44px; padding: 0 12px; border: 1px solid rgba(56, 40, 30, 0.25); border-radius: 8px;
+  background: #fff; color: var(--ink); font: 300 18px var(--font-sans);
+}
+
+/* 2.8.0 — the bottom line again. The bar stands in the middle of the window, always: the line is three columns,
+   two equal ones left and right of the bar, so the bar's middle is the window's middle. The text on the left
+   is cut with "…" when the bar needs the room. Gedächtnis, Einstellungen and the microphone stand one above the
+   other in the corner, which leaves the bar more room (it holds 16 tabs now). The bar still scrolls sideways
+   when the window is too narrow for all of it. */
+.osone-bottom-row {
+  left: 24px; right: 24px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+  column-gap: 14px; align-items: center;
+}
+.osone-bottom-row .osone-info { grid-column: 1; min-width: 0; overflow: hidden; }
+.osone-bottom-row .osone-info-line { overflow: hidden; text-overflow: ellipsis; }
+.osone-bottom-row .osone-dock { grid-column: 2; margin: 0; max-width: calc(100vw - 48px - 2 * 190px); }
+.osone-bottom-row .osone-dock button { padding: 5px 6px; }
+.osone-corner-row { flex-direction: column; align-items: stretch; height: auto; gap: 8px; }
+.osone-corner-row > * { justify-content: center; }
+.osone-settings { bottom: 148px; max-height: calc(100vh - 174px); }
+/* The version stands in Einstellungen as well; in the line only where it cannot push the text into the bar. */
+.osone-version { display: none; }
+@media (min-width: 2701px) {
+  .osone-version { display: inline; }
+}
+@media (max-width: 1900px) {
+  .osone-bottom-row { right: 24px; }
+  .osone-corner-row > .osone-settings-button, .osone-corner-row > .osone-memory-button { position: static; }
+  .osone-settings { bottom: 148px; }
+}

@@ -7,6 +7,7 @@ import { MemoryBackup } from "./components/MemoryBackup";
 import { type PressMode, PressView } from "./components/Press";
 import { DeliveriesSettings, DeliveriesView, GamesView, type Provider } from "./components/Deliveries";
 import { DiaryView } from "./components/Diary";
+import { NotesView } from "./components/Notes";
 import { AccountsSettings } from "./components/SettingsTabs";
 import { AmbientDock, PendingActionModal, RememberedShimmerBadge, SurfaceBoundary, UndoToastBar } from "./components/Modals";
 import { Boot, Conversation, Naming, Preflight, Setup, Waking, presenceFor } from "./screens/Screens";
@@ -62,7 +63,7 @@ function previewFixtures(): { state: OsoneState; bus: OsoneBusState } | null {
   const key = m[1];
   const isSurface = ACTIVE_SURFACES.includes(key as ActiveSurface);
   const naming = key === "naming";
-  const phase = (isSurface || naming || key === "modal_forget" || key === "day" || key === "diary" || key === "office" || key === "weather" ? "active" : key) as OsoneState["phase"];
+  const phase = (isSurface || naming || key === "modal_forget" || key === "day" || key === "diary" || key === "notes" || key === "office" || key === "weather" ? "active" : key) as OsoneState["phase"];
 
   const state: OsoneState = {
     connection: "connected",
@@ -857,10 +858,13 @@ export function App({ config }: { config: OsoneConfig }) {
   // `#preview=diary` shows it with sample data.
   const [diaryOpen, setDiaryOpen] = useState(() => window.location.hash.includes("preview=diary"));
   const [diaryDate, setDiaryDate] = useState<string | undefined>(undefined);
+  // "Deine Notizen" (2.8.0). `#preview=notes` shows it with sample data.
+  const [notesOpen, setNotesOpen] = useState(() => window.location.hash.includes("preview=notes"));
   const closeNewTabs = () => {
     setDeliveriesOpen(null);
     setGamesOpen(false);
     setDiaryOpen(false);
+    setNotesOpen(false);
   };
   // Einstellungen opens on this tab (the gear opens Allgemein; "Quellen einstellen" elsewhere may ask for another).
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("allgemein");
@@ -881,6 +885,7 @@ export function App({ config }: { config: OsoneConfig }) {
     setDeliveriesOpen(tab === "deliveries" ? "amazon" : tab === "deliveries-dhl" ? "dhl" : null);
     setGamesOpen(tab === "games");
     setDiaryOpen(tab === "diary");
+    setNotesOpen(tab === "notes");
     setOfficeOpen(tab === "office");
     live.setBrowserUrl(tab === "browser" ? (live.browserUrl ?? BROWSER_HOME) : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1079,7 +1084,21 @@ export function App({ config }: { config: OsoneConfig }) {
               setPressOpen(null);
               setGamesOpen(false);
               setDiaryOpen(false);
+              setNotesOpen(false);
               setDeliveriesOpen((open) => (open === null ? "amazon" : null));
+            }}
+            notesOpen={notesOpen}
+            onNotes={() => {
+              sound.tap();
+              live.setBrowserUrl(null);
+              setDayOpen(false);
+              setOfficeOpen(false);
+              setWeatherOpen(false);
+              setPressOpen(null);
+              setDeliveriesOpen(null);
+              setGamesOpen(false);
+              setDiaryOpen(false);
+              setNotesOpen((open) => !open);
             }}
             diaryOpen={diaryOpen}
             onDiary={() => {
@@ -1092,6 +1111,7 @@ export function App({ config }: { config: OsoneConfig }) {
               setDeliveriesOpen(null);
               setGamesOpen(false);
               setDiaryDate(undefined);
+              setNotesOpen(false);
               setDiaryOpen((open) => !open);
             }}
             gamesOpen={gamesOpen}
@@ -1104,6 +1124,7 @@ export function App({ config }: { config: OsoneConfig }) {
               setPressOpen(null);
               setDeliveriesOpen(null);
               setDiaryOpen(false);
+              setNotesOpen(false);
               setGamesOpen((open) => !open);
             }}
             onPress={() => {
@@ -1246,6 +1267,8 @@ export function App({ config }: { config: OsoneConfig }) {
         />
       )}
 
+      {notesOpen && surface !== "startup" && <NotesView api={live.localApi} preview={Boolean(preview)} onBack={() => setNotesOpen(false)} />}
+
       {diaryOpen && surface !== "startup" && (
         <DiaryView
           key={diaryDate ?? "newest"}
@@ -1266,7 +1289,7 @@ export function App({ config }: { config: OsoneConfig }) {
           <button
             type="button"
             className="osone-memory-button"
-            data-active={surface === "memory" && !settingsOpen && !dayOpen && !officeOpen && !weatherOpen && pressOpen === null && deliveriesOpen === null && !gamesOpen && !diaryOpen && !live.browserUrl}
+            data-active={surface === "memory" && !settingsOpen && !dayOpen && !officeOpen && !weatherOpen && pressOpen === null && deliveriesOpen === null && !gamesOpen && !diaryOpen && !notesOpen && !live.browserUrl}
             onClick={() => leaveSettingsFor("memory")}
           >
             Gedächtnis
@@ -1339,6 +1362,7 @@ export function App({ config }: { config: OsoneConfig }) {
                   setPressOpen(null);
                   setGamesOpen(false);
                   setDiaryOpen(false);
+                  setNotesOpen(false);
                   setDeliveriesOpen(provider);
                 }}
               />

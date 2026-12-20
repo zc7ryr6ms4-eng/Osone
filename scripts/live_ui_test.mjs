@@ -208,6 +208,18 @@ try {
     const after = await (await api("GET", "/osone/local/diary")).json();
     if (after.draft !== null || after.entries.length !== before) throw new Error("the dropped draft left something behind");
   });
+  await check("Deine Notizen: a note is pinned, shown and taken off", async () => {
+    await go("Deine Notizen");
+    await page.locator(".osone-notes-view").waitFor({ timeout: 8000 });
+    const before = (await (await api("GET", "/osone/local/notes")).json()).notes.length;
+    await page.locator("#osone-new-note").fill("Probezettel der Prüfung");
+    await page.getByRole("button", { name: "Anheften" }).click();
+    const pinned = page.locator('.osone-notes-view [data-note="notiz"]', { hasText: "Probezettel der Prüfung" });
+    await pinned.waitFor({ timeout: 10_000 });
+    await pinned.getByRole("button", { name: "Abnehmen" }).click();
+    await pinned.waitFor({ state: "detached", timeout: 10_000 });
+    if ((await (await api("GET", "/osone/local/notes")).json()).notes.length !== before) throw new Error("the note that was taken off is still there");
+  });
   await check("Wetter: current weather and seven days are loaded", async () => {
     await go("Dein Wetter");
     // The weather service is outside our hands: try again a few times before judging.
@@ -385,29 +397,29 @@ try {
     await page.locator(".osone-press").waitFor({ timeout: 5000 }); // the press tab is still there
     await go("Reden");
   });
-  await check("Tab bar: the order asked for (no Start since 2.5.0), and the bottom is one line: text, bar, Gedächtnis, Einstellungen, microphone", async () => {
-    const want = "Reden|Dein Tag|Dein Tagebuch|Dein Wetter|Deine Karten|Post|Deine Photos|Meine Presse-Nachrichten|Meine Lieferungen|Deine Messages|Meine Musik|Deine Spiele|Apps|Office|Browser";
+  await check("Tab bar: the order asked for, the bar in the middle of the window, and Gedächtnis, Einstellungen, microphone one above the other", async () => {
+    const want = "Reden|Dein Tag|Dein Tagebuch|Deine Notizen|Dein Wetter|Deine Karten|Post|Deine Photos|Meine Presse-Nachrichten|Meine Lieferungen|Deine Messages|Meine Musik|Deine Spiele|Apps|Office|Browser";
     const got = (await page.locator("nav.osone-dock button").allTextContents()).join("|");
     if (got !== want) throw new Error(`order is ${got}`);
     const memory = page.locator("button.osone-memory-button");
     if (((await memory.textContent()) ?? "").trim() !== "Gedächtnis") throw new Error(`the button says ${await memory.textContent()}`);
-    const [m, e] = [await memory.boundingBox(), await page.locator("button.osone-settings-button").boundingBox()];
-    if (!m || !e) throw new Error("a button is not on the screen");
-    // 2.5.0: one line at the bottom. Every part has the same middle height and they follow each other from left to right.
-    // Measured in a wide window: in a narrow one the text on the left gives way to the bar (version, then day and time).
-    await page.setViewportSize({ width: 2400, height: 1000 });
+    // 2.8.0: measured in a wide window. The bar's middle is the window's middle; the text stands left of it on
+    // the same line without touching it; the three buttons stand one above the other in the right corner.
+    await page.setViewportSize({ width: 2490, height: 1000 });
     await page.waitForTimeout(300);
-    const parts = [];
-    for (const sel of [".osone-info", "nav.osone-dock", "button.osone-memory-button", "button.osone-settings-button", "button.osone-mic"]) {
-      const box = await page.locator(sel).boundingBox();
-      if (!box) throw new Error(`${sel} is not on the screen`);
-      parts.push({ sel, left: box.x, right: box.x + box.width, mid: box.y + box.height / 2 });
-    }
-    for (const [i, part] of parts.entries()) {
-      if (Math.abs(part.mid - parts[0].mid) > 2) throw new Error(`${part.sel} is not on the line: ${JSON.stringify(parts)}`);
-      if (i > 0 && part.left < parts[i - 1].right - 1) throw new Error(`${part.sel} overlaps ${parts[i - 1].sel}: ${JSON.stringify(parts)}`);
-    }
-    if (m.x + m.width > e.x) throw new Error(`Gedächtnis ${JSON.stringify(m)} is not left of Einstellungen ${JSON.stringify(e)}`);
+    const box = async (sel) => {
+      const b = await page.locator(sel).boundingBox();
+      if (!b) throw new Error(`${sel} is not on the screen`);
+      return b;
+    };
+    const [info, dock, m, e, mic] = [await box(".osone-info"), await box("nav.osone-dock"), await box("button.osone-memory-button"), await box("button.osone-settings-button"), await box("button.osone-mic")];
+    if (Math.abs(dock.x + dock.width / 2 - 2490 / 2) > 2) throw new Error(`the bar is not in the middle: ${JSON.stringify(dock)}`);
+    if (await page.locator("nav.osone-dock").evaluate((d) => d.scrollWidth > d.clientWidth + 1)) throw new Error("the bar does not hold all its tabs at 2490 px");
+    if (Math.abs(info.y + info.height / 2 - (dock.y + dock.height / 2)) > 2) throw new Error(`the text is not on the bar's line: ${JSON.stringify([info, dock])}`);
+    if (info.x + info.width > dock.x + 1) throw new Error(`the text runs into the bar: ${JSON.stringify([info, dock])}`);
+    if (!(m.y + m.height <= e.y + 1 && e.y + e.height <= mic.y + 1)) throw new Error(`the three buttons are not one above the other: ${JSON.stringify([m, e, mic])}`);
+    if (Math.abs(m.x - e.x) > 1 || Math.abs(m.x + m.width - (mic.x + mic.width)) > 1) throw new Error(`the three buttons are not in one column: ${JSON.stringify([m, e, mic])}`);
+    if (dock.x + dock.width > m.x - 1) throw new Error(`the bar runs under the buttons: ${JSON.stringify([dock, m])}`);
     // The top is one line too: One's state in the middle and "Internet" (when it shows) at the same height.
     const act = await page.locator(".osone-activity").boundingBox();
     const net = await page.locator(".osone-online").boundingBox().catch(() => null);
