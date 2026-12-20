@@ -6,6 +6,7 @@ import { SettingsPanel, type SettingsTab } from "./components/SettingsPanel";
 import { MemoryBackup } from "./components/MemoryBackup";
 import { type PressMode, PressView } from "./components/Press";
 import { DeliveriesSettings, DeliveriesView, GamesView, type Provider } from "./components/Deliveries";
+import { DiaryView } from "./components/Diary";
 import { AccountsSettings } from "./components/SettingsTabs";
 import { AmbientDock, PendingActionModal, RememberedShimmerBadge, SurfaceBoundary, UndoToastBar } from "./components/Modals";
 import { Boot, Conversation, Naming, Preflight, Setup, Waking, presenceFor } from "./screens/Screens";
@@ -61,7 +62,7 @@ function previewFixtures(): { state: OsoneState; bus: OsoneBusState } | null {
   const key = m[1];
   const isSurface = ACTIVE_SURFACES.includes(key as ActiveSurface);
   const naming = key === "naming";
-  const phase = (isSurface || naming || key === "modal_forget" || key === "day" || key === "office" || key === "weather" ? "active" : key) as OsoneState["phase"];
+  const phase = (isSurface || naming || key === "modal_forget" || key === "day" || key === "diary" || key === "office" || key === "weather" ? "active" : key) as OsoneState["phase"];
 
   const state: OsoneState = {
     connection: "connected",
@@ -852,9 +853,14 @@ export function App({ config }: { config: OsoneConfig }) {
   // "Meine Lieferungen" (1.4.0): the provider whose page is shown, or null when closed. "Deine Spiele": open or not.
   const [deliveriesOpen, setDeliveriesOpen] = useState<Provider | null>(null);
   const [gamesOpen, setGamesOpen] = useState(false);
+  // "Dein Tagebuch" (2.7.0): open or not, and the day it opens at (from the note on "Dein Tag").
+  // `#preview=diary` shows it with sample data.
+  const [diaryOpen, setDiaryOpen] = useState(() => window.location.hash.includes("preview=diary"));
+  const [diaryDate, setDiaryDate] = useState<string | undefined>(undefined);
   const closeNewTabs = () => {
     setDeliveriesOpen(null);
     setGamesOpen(false);
+    setDiaryOpen(false);
   };
   // Einstellungen opens on this tab (the gear opens Allgemein; "Quellen einstellen" elsewhere may ask for another).
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("allgemein");
@@ -874,6 +880,7 @@ export function App({ config }: { config: OsoneConfig }) {
     setPressOpen(tab === "press" ? "top" : null);
     setDeliveriesOpen(tab === "deliveries" ? "amazon" : tab === "deliveries-dhl" ? "dhl" : null);
     setGamesOpen(tab === "games");
+    setDiaryOpen(tab === "diary");
     setOfficeOpen(tab === "office");
     live.setBrowserUrl(tab === "browser" ? (live.browserUrl ?? BROWSER_HOME) : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1071,7 +1078,21 @@ export function App({ config }: { config: OsoneConfig }) {
               setWeatherOpen(false);
               setPressOpen(null);
               setGamesOpen(false);
+              setDiaryOpen(false);
               setDeliveriesOpen((open) => (open === null ? "amazon" : null));
+            }}
+            diaryOpen={diaryOpen}
+            onDiary={() => {
+              sound.tap();
+              live.setBrowserUrl(null);
+              setDayOpen(false);
+              setOfficeOpen(false);
+              setWeatherOpen(false);
+              setPressOpen(null);
+              setDeliveriesOpen(null);
+              setGamesOpen(false);
+              setDiaryDate(undefined);
+              setDiaryOpen((open) => !open);
             }}
             gamesOpen={gamesOpen}
             onGames={() => {
@@ -1082,6 +1103,7 @@ export function App({ config }: { config: OsoneConfig }) {
               setWeatherOpen(false);
               setPressOpen(null);
               setDeliveriesOpen(null);
+              setDiaryOpen(false);
               setGamesOpen((open) => !open);
             }}
             onPress={() => {
@@ -1214,7 +1236,25 @@ export function App({ config }: { config: OsoneConfig }) {
           api={live.localApi}
           preview={Boolean(preview)}
           onBack={() => setDayOpen(false)}
+          load={live.localBlob}
           onReadAloud={state.connection === "connected" ? () => void live.say("Was liegt an?") : undefined}
+          onOpenDiary={(date) => {
+            setDayOpen(false);
+            setDiaryDate(date);
+            setDiaryOpen(true);
+          }}
+        />
+      )}
+
+      {diaryOpen && surface !== "startup" && (
+        <DiaryView
+          key={diaryDate ?? "newest"}
+          api={live.localApi}
+          load={live.localBlob}
+          preview={Boolean(preview)}
+          openDate={diaryDate}
+          onBack={() => setDiaryOpen(false)}
+          onTell={state.connection === "connected" ? () => void live.say("Tagebuch") : undefined}
         />
       )}
 
@@ -1226,7 +1266,7 @@ export function App({ config }: { config: OsoneConfig }) {
           <button
             type="button"
             className="osone-memory-button"
-            data-active={surface === "memory" && !settingsOpen && !dayOpen && !officeOpen && !weatherOpen && pressOpen === null && deliveriesOpen === null && !gamesOpen && !live.browserUrl}
+            data-active={surface === "memory" && !settingsOpen && !dayOpen && !officeOpen && !weatherOpen && pressOpen === null && deliveriesOpen === null && !gamesOpen && !diaryOpen && !live.browserUrl}
             onClick={() => leaveSettingsFor("memory")}
           >
             Gedächtnis
@@ -1298,6 +1338,7 @@ export function App({ config }: { config: OsoneConfig }) {
                   setWeatherOpen(false);
                   setPressOpen(null);
                   setGamesOpen(false);
+                  setDiaryOpen(false);
                   setDeliveriesOpen(provider);
                 }}
               />
@@ -1327,6 +1368,16 @@ export function App({ config }: { config: OsoneConfig }) {
             ),
             gedaechtnis: (
               <>
+                {/* 2.7.0: "Schwarm" left the tab bar; it is opened from here (and by voice). */}
+                <div className="osone-settings-section">
+                  <div className="osone-settings-label">Schwarm</div>
+                  <span>Ones Gedächtnis als Netz gezeichnet: jeder Eintrag ein Punkt, Verwandtes ist verbunden.</span>
+                  <div className="osone-settings-hits">
+                    <button type="button" onClick={() => leaveSettingsFor("swarm")}>
+                      Schwarm öffnen
+                    </button>
+                  </div>
+                </div>
                 <Lessons api={live.localApi} preview={Boolean(preview)} />
                 <div className="osone-settings-section">
                   <div className="osone-settings-label">Sicherung</div>

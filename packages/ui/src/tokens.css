@@ -858,3 +858,32 @@ input::placeholder { color: var(--on-coral-faint); }
   .osone-note { transition: transform 220ms var(--ease-soft); }
   .osone-note:hover { transform: rotate(0deg); }
 }
+
+/* 2.7.0 — "Dein Tagebuch": the days on the left, the open entry on the right, on the same board as "Dein Tag";
+   and the note on "Dein Tag" that looks back a year, a month or a week. */
+button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px/1.4 var(--font-sans); }
+.osone-note-past-body { display: flex; gap: 12px; align-items: flex-start; font-size: 13.5px; }
+.osone-note-past-photo { flex: 0 0 104px; width: 104px; height: 84px; object-fit: cover; border-radius: 4px; }
+.osone-diary { grid-template-rows: minmax(0, 1fr) auto; }
+.osone-diary-columns { display: grid; grid-template-columns: minmax(220px, 340px) minmax(0, 1fr); gap: 26px; min-height: 0; padding: 6px; }
+.osone-diary-list { gap: 4px; overflow: auto; min-height: 0; align-content: start; }
+.osone-diary-list button { display: grid; gap: 2px; padding: 9px 10px; border: 0; border-radius: 6px; background: none; color: var(--ink); text-align: left; font: 400 14px/1.35 var(--font-sans); cursor: pointer; min-height: 44px; }
+.osone-diary-list button:hover { background: rgba(56, 40, 30, 0.06); }
+.osone-diary-list button[data-active="true"] { background: rgba(168, 72, 50, 0.14); }
+.osone-diary-list button b { font-weight: 600; }
+.osone-diary-list button span { font-size: 13px; color: var(--ink-dim); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.osone-diary-entry { gap: 14px; padding: 20px 24px; overflow: auto; min-height: 0; transform: rotate(0.3deg); }
+.osone-diary-entry-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.osone-diary-actions { display: flex; gap: 10px; }
+.osone-diary-actions .osone-pill-ink { min-height: 44px; }
+.osone-diary-actions .osone-pill-ink.primary { background: var(--coral-deep); }
+.osone-diary-body { display: flex; gap: 20px; align-items: flex-start; }
+.osone-diary-photo { flex: 0 0 300px; width: 300px; max-width: 40%; height: 200px; object-fit: cover; border-radius: 4px; }
+.osone-diary-text { margin: 0; font: 300 19px/1.5 var(--font-sans); white-space: pre-wrap; }
+.osone-diary-entry textarea { width: 100%; min-width: 0; flex: 1; padding: 10px 12px; border: 1px solid rgba(56, 40, 30, 0.25); border-radius: 8px; background: #fff; color: var(--ink); font: 300 18px/1.5 var(--font-sans); resize: vertical; }
+.osone-diary-told { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid rgba(56, 40, 30, 0.14); }
+.osone-diary-told p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-dim); white-space: pre-wrap; }
+@media (max-width: 860px) {
+  .osone-diary-columns { grid-template-columns: 1fr; overflow: auto; }
+  .osone-diary-body { flex-direction: column; }
+}
