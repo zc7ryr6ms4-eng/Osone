@@ -14,9 +14,9 @@ from typing import Any
 
 from livekit.agents import Agent, ModelSettings, StopResponse, llm
 
-from . import briefing
+from . import briefing, diary
 from .backup_voice import CONFIRM_SECONDS, entries, is_no, is_yes, parse_backup, pick, spoken_when, stand, through_entries, with_entries
-from .brain import Brain, wrap_outside
+from .brain import BROKEN_OFF, Brain, wrap_outside
 from .bus import Bus, Phase
 from .cues import strip_cues_stream
 from .onboarding import load_script
@@ -62,6 +62,11 @@ class OneAgent(Agent):
         self._next_say: str | None = None  # said word for word instead of asking the model
         # One has just asked "Soll ich dir noch die Schlagzeilen vorlesen?": when. A yes right after reads them.
         self._press_offered: float | None = None
+        # Dein Tagebuch (2.7.0). While they tell about their day: (what was told so far, when it began); One is quiet.
+        self._diary_told: tuple[list[str], float] | None = None
+        # What was told, for the answer in which the model writes the entry; then when One asked whether to save it.
+        self._diary_capture: str | None = None
+        self._diary_asked: float | None = None
         self._next_check: str | None = None  # words to check on the web first: the turn is a question of knowledge
         self._orch = orch
         self._user_name = user_name
@@ -107,6 +112,17 @@ class OneAgent(Agent):
         spoken = bool(text)
         if spoken:
             await self._doing(f"One hat zugehört: „{text[:90]}“")
+        # Dein Tagebuch: "One, Tagebuch", then One listens quietly until "Fertig" and writes the entry.
+        # First of all: while they tell about their day, no sentence is a command.
+        if spoken and self._orch is not None:
+            diary_note = await self._diary_command(text)
+            if diary_note == "":
+                return None  # still telling: One says nothing
+            if diary_note is not None:
+                self._engine.recent.append("user: (Tagebuch)")
+                self._next_note = diary_note
+                self._next_outside = False
+                return diary_note
         # Memory by voice: back up, restore (only after a spoken yes), remember, correct, forget.
         # Done here, so it works with every model and no text the model reads can set it off.
         if spoken and self._orch is not None:
@@ -142,6 +158,49 @@ class OneAgent(Agent):
         self._next_check = knowledge_question(text) if spoken and result.chat and not self._engine.first_meeting else None
         self._next_outside = False
         return result.note
+
+    async def _diary_command(self, text: str) -> str | None:
+        """Dein Tagebuch by voice. Returns a note when One answers, "" while she only listens, None when the
+        sentence has nothing to do with the diary."""
+        assert self._orch is not None
+        tell = " Say it in German, in one short sentence."
+        telling, self._diary_told = getattr(self, "_diary_told", None), None
+        if telling is not None and time.time() - telling[1] <= diary.LISTEN_SECONDS:
+            parts, began = telling
+            if diary.is_cancel(text):
+                self._next_say = diary.CANCEL_SAY
+                return "They cancelled the diary entry; nothing was written down." + tell
+            more, done = diary.split_done(text)
+            if more:
+                parts.append(more)
+            if not done:
+                self._diary_told = (parts, began)
+                await self._doing("One hört deinem Tag zu. Sag „Fertig“, wenn du fertig bist.")
+                return ""
+            told = " ".join(parts).strip()
+            if len(told.split()) < diary.MIN_WORDS:
+                self._next_say = diary.NOTHING_SAY
+                return "They ended the diary entry without telling anything; nothing was written down." + tell
+            await self._doing("One schreibt deinen Eintrag")
+            self._diary_capture = told
+            return diary.write_note(told)
+        asked_at, self._diary_asked = getattr(self, "_diary_asked", None), None
+        if asked_at is not None and time.time() - asked_at <= diary.CONFIRM_SECONDS:
+            if is_yes(text):
+                kept = await self._orch.local("POST", "diary/draft/keep", json={})
+                ok = bool(kept and kept.get("ok"))
+                self._next_say = diary.KEPT_SAY if ok else diary.NOT_KEPT_SAY
+                return ("They said yes; the diary entry is saved." if ok else "Saving the diary entry did not work; the draft is still there.") + tell
+            if is_no(text):
+                self._next_say = diary.DROPPED_SAY
+                return "They did not want the entry saved as it is; the draft waits in the diary tab." + tell
+        if not diary.asked(text):
+            return None
+        await self._orch.local("POST", "tab", json={"tab": "tagebuch"})
+        self._diary_told = ([], time.time())
+        self._next_say = diary.START_SAY
+        await self._doing("One hört deinem Tag zu. Sag „Fertig“, wenn du fertig bist.")
+        return "They want to tell you about their day for the diary. Ask them to begin." + tell
 
     async def _briefing_command(self, text: str) -> str | None:
         """'Was liegt an?' (2.6.0): today's appointments, the unread mail and the weather, exactly as the "Dein Tag"
@@ -397,11 +456,16 @@ class OneAgent(Agent):
         # Rule 1: nothing is spoken before the whole answer is there. So the answer is collected first,
         # written for the ear (rule 2), and only then handed to the voice in one piece.
         answer = ""
+        # Dein Tagebuch: this answer is the entry the model writes from what was told. It gets no tools for it.
+        told, self._diary_capture = getattr(self, "_diary_capture", None), None
         if say is None:
-            async for chunk in self._brain.stream(history, note, memory, outside=outside, check=check):
+            no_tools = {"tools": False} if told is not None else {}
+            async for chunk in self._brain.stream(history, note, memory, outside=outside, check=check, **no_tools):
                 answer += chunk
             # Rule 1: whole sentences, also when the model was stopped in the middle; rule 3: the source.
             answer = self._brain.finish(answer)
+            if told is not None:
+                answer = await self._diary_draft(answer, told)
         else:
             answer = say
         if not self._aloud:
@@ -415,6 +479,18 @@ class OneAgent(Agent):
         if spoken:
             await self._doing("One spricht")
             yield spoken
+
+    async def _diary_draft(self, entry: str, told: str) -> str:
+        """The entry the model wrote becomes the draft in the diary tab; One reads it out and asks. Nothing is
+        saved before the yes."""
+        entry = entry.strip()
+        if not entry or entry == BROKEN_OFF or self._orch is None:
+            return diary.FAILED_SAY
+        put = await self._orch.local("POST", "diary/draft", json={"text": entry, "told": told})
+        if not put or not put.get("ok"):
+            return diary.FAILED_SAY
+        self._diary_asked = time.time()
+        return diary.spoken(entry)
 
     async def transcription_node(self, text: AsyncIterable[str], model_settings: ModelSettings) -> AsyncIterable[str]:
         said = ""

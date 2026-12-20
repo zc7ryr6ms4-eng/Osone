@@ -29,7 +29,7 @@ from pydantic import BaseModel, Field
 
 from .bus import StateHub
 from .cards import CanvasPayload, validate_cards
-from . import backup, briefing, local_apps, office, press, voice_quality, weather, web
+from . import backup, briefing, diary, local_apps, office, press, voice_quality, weather, web
 from .director import MEMORY_THRESHOLD, Director
 from .pills import match_pill
 from .store import CONNECTOR_POLICIES, DEFAULT_PROFILE, MEMORY_CATEGORIES, OsoneStore
@@ -761,6 +761,7 @@ TABS: dict[str, tuple[str, str]] = {
     "reden": ("surface", "conversation"),
     "start": ("surface", "home"),
     "tag": ("extra", "day"),
+    "tagebuch": ("extra", "diary"),
     "wetter": ("extra", "weather"),
     "schwarm": ("surface", "swarm"),
     "karten": ("surface", "made_just_now"),
@@ -780,11 +781,12 @@ TABS: dict[str, tuple[str, str]] = {
     "browser": ("extra", "browser"),
 }
 TAB_LABELS = {
-    "reden": "Reden", "start": "Start", "tag": "Dein Tag", "wetter": "Dein Wetter", "schwarm": "Schwarm",
+    "reden": "Reden", "start": "Start", "tag": "Dein Tag", "tagebuch": "Dein Tagebuch", "wetter": "Dein Wetter", "schwarm": "Schwarm",
     "karten": "Deine Karten", "post": "Post", "presse": "Meine Presse-Nachrichten", "lieferungen": "Meine Lieferungen", "lieferungen-dhl": "Meine Lieferungen (DHL)", "spiele": "Deine Spiele", "messages": "Deine Messages", "musik": "Meine Musik", "gedaechtnis": "Gedächtnis", "photos": "Deine Photos", "apps": "Apps",
     "office": "Office", "browser": "Browser",
 }  # fmt: skip
 _TAB_ALIASES = {
+    "dein tagebuch": "tagebuch", "mein tagebuch": "tagebuch", "diary": "tagebuch", "journal": "tagebuch",
     "dein tag": "tag", "kalender": "tag", "kalendar": "tag", "termine": "tag", "day": "tag", "calendar": "tag",
     "dein wetter": "wetter", "weather": "wetter", "deine karten": "karten", "chat": "karten", "posteingang": "post",
     "mail": "post", "e-mail": "post", "email": "post", "mails": "post", "gedächtnis": "gedaechtnis", "memory": "gedaechtnis",
@@ -868,6 +870,12 @@ async def tab_text(key: str) -> str:
             for e in (cal.get("items") or [])[:25]
         ]
         return f"Dein Tag (today is {datetime.now().strftime('%A %d.%m.%Y, %H:%M')}), appointments of the next 7 days:\n" + ("\n".join(lines) or "none")
+    if key == "tagebuch":
+        entries = await asyncio.to_thread(diary_book.entries)
+        if not entries:
+            return 'Dein Tagebuch is empty. They can say "One, Tagebuch" and tell you about their day.'
+        lines = [f"- {e['day']}: {e['first']}" for e in entries[:12]]
+        return f"Dein Tagebuch ({len(entries)} entries, written by you from what they told you), newest first:\n" + "\n".join(lines)
     if key == "wetter":
         async with going_online():
             w = await asyncio.to_thread(weather.weather, place_store, "")
@@ -1003,6 +1011,113 @@ async def local_briefing(refresh: bool = False) -> dict[str, Any]:
     view = briefing.compose(now=datetime.now(), calendar=calendar, mail=mail, weather=forecast, press=news)
     _briefing_kept.update(at=time.time(), view=view)
     return view
+
+
+# ---- Dein Tagebuch (2.7.0): one text file per day in Dokumente/OSone/Tagebuch, saved only after a yes
+
+diary_book = diary.Diary(lambda: office.documents_dir() / "Tagebuch", STATE_DIR)
+
+
+class DiaryEntry(BaseModel):
+    date: str = Field(max_length=10)
+    text: str = Field(max_length=diary.MAX_TEXT)
+
+
+class DiaryDraft(BaseModel):
+    text: str = Field(max_length=diary.MAX_TEXT)
+    told: str = Field(default="", max_length=diary.MAX_TOLD)
+
+
+class DiaryKeep(BaseModel):
+    text: str = Field(default="", max_length=diary.MAX_TEXT)  # the draft as changed in the window; "" keeps it as it is
+
+
+def _diary_day(value: str) -> Any:
+    day = diary.parse_day(value)
+    if day is None:
+        raise HTTPException(400, "Das ist kein Tag.")
+    return day
+
+
+def _photo_of_day(day: Any) -> str:
+    """The picture of that day out of the photo folder (its path there), or "" — the picture is never copied."""
+    found = local_apps.list_photos(photo_store.folder())
+    return diary.photo_of(day, found.get("items") or []) if found.get("ok") else ""
+
+
+@app.get("/osone/local/diary", dependencies=authed)
+async def local_diary() -> dict[str, Any]:
+    """Every entry (newest first, with its beginning) and the draft that waits for a yes."""
+    entries = await asyncio.to_thread(diary_book.entries)
+    return {"ok": True, "folder": str(diary_book.folder()), "today": datetime.now().date().isoformat(), "entries": entries, "draft": diary_book.draft()}
+
+
+@app.get("/osone/local/diary/entry", dependencies=authed)
+async def local_diary_entry(date: str) -> dict[str, Any]:
+    entry = await asyncio.to_thread(diary_book.read, _diary_day(date))
+    if entry is None:
+        return {"ok": False, "message": "Für diesen Tag gibt es keinen Eintrag."}
+    return {"ok": True, "entry": entry}
+
+
+@app.put("/osone/local/diary/entry", dependencies=authed)
+async def local_diary_change(req: DiaryEntry) -> dict[str, Any]:
+    """Change an entry by hand ("Ändern"). What was told and the picture stay."""
+    try:
+        entry = await asyncio.to_thread(diary_book.save, _diary_day(req.date), req.text)
+    except ValueError as exc:
+        return {"ok": False, "message": str(exc)}
+    except OSError as exc:
+        return {"ok": False, "message": f"Der Eintrag konnte nicht gespeichert werden: {str(exc)[:120]}"}
+    return {"ok": True, "entry": entry}
+
+
+@app.delete("/osone/local/diary/entry", dependencies=authed)
+async def local_diary_delete(date: str) -> dict[str, Any]:
+    """Remove one day's entry for good. Only the window's "Löschen" (asked twice there) calls this."""
+    return {"ok": await asyncio.to_thread(diary_book.delete, _diary_day(date))}
+
+
+@app.get("/osone/local/diary/lookback", dependencies=authed)
+async def local_diary_lookback() -> dict[str, Any]:
+    """The note on "Dein Tag": the entry of a year ago, else of a month ago, else of a week ago."""
+    note = await asyncio.to_thread(diary_book.lookback, datetime.now().date())
+    return {"ok": True, "note": note}
+
+
+@app.post("/osone/local/diary/draft", dependencies=authed)
+async def local_diary_draft(req: DiaryDraft) -> dict[str, Any]:
+    """What One wrote from what she was told. It is shown and waits; nothing is saved yet."""
+    try:
+        draft = diary_book.set_draft(datetime.now().date(), req.text, req.told)
+    except ValueError as exc:
+        return {"ok": False, "message": str(exc)}
+    await hub.broadcast({"type": "tab", "tab": "diary"})
+    return {"ok": True, "draft": draft}
+
+
+@app.delete("/osone/local/diary/draft", dependencies=authed)
+def local_diary_draft_drop() -> dict[str, Any]:
+    diary_book.clear_draft()
+    return {"ok": True}
+
+
+@app.post("/osone/local/diary/draft/keep", dependencies=authed)
+async def local_diary_draft_keep(req: DiaryKeep) -> dict[str, Any]:
+    """The yes: the draft becomes the entry of its day (added to what that day already holds)."""
+    draft = diary_book.draft()
+    if draft is None:
+        return {"ok": False, "message": "Es gibt keinen Entwurf."}
+    day = _diary_day(draft["date"])
+    try:
+        photo = await asyncio.to_thread(_photo_of_day, day)
+        entry = await asyncio.to_thread(lambda: diary_book.save(day, req.text.strip() or draft["text"], draft["told"], photo, add=True))
+    except ValueError as exc:
+        return {"ok": False, "message": str(exc)}
+    except OSError as exc:
+        return {"ok": False, "message": f"Der Eintrag konnte nicht gespeichert werden: {str(exc)[:120]}"}
+    diary_book.clear_draft()
+    return {"ok": True, "entry": entry, "folder": str(diary_book.folder())}
 
 
 @app.put("/osone/local/weather/place", dependencies=authed)

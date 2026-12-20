@@ -149,6 +149,7 @@ _NOT_A_PLACE = {"Internet", "Netz", "Web", "Browser", "Deutschland", "Moment", "
 
 # The tabs of the window by the names people say. Longer names first.
 _TAB_NAMES: list[tuple[str, str]] = [
+    (r"(?:dein |mein |das )?tagebuch", "tagebuch"),
     (r"dein(?:en)? tag|meinen tag|tagesansicht|tages(?:plan|übersicht)", "tag"),
     (r"dein wetter|wetter(?:ansicht|seite|reiter)?", "wetter"),
     (r"schwarm", "schwarm"),

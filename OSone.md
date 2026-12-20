@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 2.6.0 · 20. Dezember 2026
+Stand: Version 2.7.0 · 20. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch und läuft vollständig mit lokaler KI auf deinem Rechner:
@@ -22,7 +22,7 @@ liegt im GitHub-Repo `zc7ryr6ms4-eng/Osone` (seit 8. Dezember 2026 öffentlich).
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_2.6.0_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_2.7.0_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -143,6 +143,7 @@ Deine Karten):
 |---|---|
 | „Wie ist das Wetter?", „Wie wird das Wetter morgen in Köln?", „Brauche ich eine Jacke?" | One holt die Werte vom Wetterdienst und sagt sie dir |
 | „Zeig mir Dein Tag", „Öffne den Reiter Gedächtnis", „Geh zu Deine Photos" | Der Reiter öffnet sich, One sagt das Wichtigste daraus |
+| „One, Tagebuch", „Neuer Tagebucheintrag", „Ich möchte Tagebuch schreiben" | Das Tagebuch (seit 2.7.0): „Dein Tagebuch" öffnet sich, du erzählst von deinem Tag, One bleibt still. Auf „Fertig" schreibt One daraus einen kurzen Eintrag, liest ihn vor und fragt „Soll ich das so speichern?". Erst dein „Ja" (oder „Speichern" im Fenster) speichert ihn. „Abbrechen" beendet es ohne Eintrag |
 | „Was liegt an?", „Gib mir meinen Tagesüberblick", „Wie sieht mein Tag aus?" | Der Tagesüberblick (seit 2.6.0): „Dein Tag" öffnet sich, One sagt die Termine von heute, die Zahl der ungelesenen Nachrichten und das Wetter und fragt, ob sie die Schlagzeilen vorlesen soll. Auf „Ja" liest sie sie vor. Die Sätze setzt das Programm aus den Daten zusammen, nicht das Sprachmodell |
 | „Starte Firefox", „Öffne GIMP" | Das Programm startet in seinem eigenen Fenster |
 | „Merk dir, dass …", „Kannst du dir merken, dass …", „Trag ins Gedächtnis ein, dass …" | Neuer Eintrag im Gedächtnis |
@@ -182,9 +183,10 @@ In dieser Reihenfolge stehen sie in der Leiste unten:
 | Nr. | Reiter | Inhalt |
 |---|---|---|
 | 1 | Reden | Das Gespräch mit One. |
-| 2 | Dein Tag | Seit 2.6.0 eine Tafel mit Zetteln: Termine von heute (mit dem Knopf „Kalender öffnen"), Post (Zahl der ungelesenen Nachrichten und die drei neuesten), die Woche (die sechs folgenden Tage), Wetter (jetzt, heute, morgen) und Presse (die ersten drei Schlagzeilen der ersten Quelle). Darunter steht, was One auf „Was liegt an?" sagt, mit dem Knopf „Vorlesen". Alles nur lesend; neu gelesen alle fünf Minuten oder mit „Aktualisieren". Der Zeitstrahl von 08:00 bis 24:00 Uhr ist entfallen. |
+| 2 | Dein Tag | Seit 2.6.0 eine Tafel mit Zetteln: Termine von heute (mit dem Knopf „Kalender öffnen"), Post (Zahl der ungelesenen Nachrichten und die drei neuesten), die Woche (die sechs folgenden Tage), Wetter (jetzt, heute, morgen) und Presse (die ersten drei Schlagzeilen der ersten Quelle). Darunter steht, was One auf „Was liegt an?" sagt, mit dem Knopf „Vorlesen". Alles nur lesend; neu gelesen alle fünf Minuten oder mit „Aktualisieren". Der Zeitstrahl von 08:00 bis 24:00 Uhr ist entfallen. Seit 2.7.0 hängt dort auch ein Zettel „Heute vor einem Jahr" (sonst „vor einem Monat" oder „vor einer Woche"), wenn es zu dem Tag einen Tagebucheintrag gibt; ein Klick öffnet ihn im Tagebuch. |
+| 2a | Dein Tagebuch | Seit 2.7.0. Links die Tage mit Eintrag, rechts der offene Eintrag mit dem Foto des Tages aus deinem Bilderordner, dem Text und darunter deinen eigenen Worten („So hast du es erzählt"). „Ändern" und „Löschen" (fragt nach) je Eintrag. Ein neuer Eintrag steht zuerst als Entwurf da, mit „Speichern" und „Verwerfen". Unten „Neuer Eintrag" mit dem Knopf „Jetzt erzählen". |
 | 3 | Dein Wetter | Aktuelles Wetter mit Stationswerten (Luftdruck mit Trend, Wind mit Windrose und Böen, Luftfeuchte und Taupunkt, Bewölkung und Sichtweite, Niederschlag, UV-Index, Sonnenschein, gefühlte Temperatur), die nächsten 24 Stunden als Kurve mit Regenrisiko und sieben Tage. |
-| 4 | Schwarm | Ones Gedächtnis als Graph: One, KI-Modelle, Bereiche, Erinnerungen und verbindende Wörter. Die Knotengröße ist das Gewicht (Zahl der Verbindungen). |
+| 4 | Schwarm | Ones Gedächtnis als Graph: One, KI-Modelle, Bereiche, Erinnerungen und verbindende Wörter. Die Knotengröße ist das Gewicht (Zahl der Verbindungen). Seit 2.7.0 nicht mehr in der Leiste: zu öffnen in den Einstellungen unter „Gedächtnis" („Schwarm öffnen") oder per Stimme. |
 | 5 | Deine Karten | Das Gespräch als Text, mit der KI, die geantwortet hat, und einem Feld zum Schreiben. |
 | 6 | Post | Posteingang des IONOS-Kontos, ungelesene hervorgehoben. Nur lesend. |
 | 7 | Deine Photos | Bildbibliothek für `/run/media/tuxlux/Volume/bilder 2026` samt Unterordnern: Raster, Lupe mit Filmstreifen, Pfeiltasten. Ein Klick auf den Pfad wählt einen anderen Ordner. |
@@ -456,6 +458,7 @@ bisherigen Ort (Reiter Gedächtnis, Apps, Deine Photos). Oben rechts stehen in j
 | `~/OSone-Sicherung` | Sicherungen des Gedächtnisses (`gedaechtnis-<Datum>_<Uhrzeit>.json`), sofern kein anderer Ordner gewählt ist. Bleibt beim Deinstallieren erhalten. |
 | `~/.cache/osone/thumbs` | Vorschaubilder |
 | `Dokumente/OSone` | deine Office-Dokumente |
+| `Dokumente/OSone/Tagebuch` | dein Tagebuch, eine Textdatei je Tag (seit 2.7.0); bleibt beim Entfernen von OSone erhalten |
 
 Dienste (nur während OSone läuft): `osone-ollama`, `osone-speech`, `osone-pocket` (Jürgen),
 `osone-livekit`, `osone-orchestrator`, `osone-voice`, dazu der Container `osone-office`. Protokoll bei Problemen:
@@ -556,6 +559,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 
 | Version | Inhalt |
 |---|---|
+| 2.7.0 | **Tagebuch, und Schwarm in den Einstellungen.** Neuer Reiter „Dein Tagebuch" hinter „Dein Tag": Du sagst „One, Tagebuch" und erzählst von deinem Tag; One bleibt still, bis du „Fertig" sagst, schreibt daraus einen kurzen Eintrag, liest ihn vor und speichert ihn erst auf dein „Ja" oder auf „Speichern" im Fenster. Bis dahin steht er als Entwurf im Reiter und lässt sich ändern oder verwerfen. Den Eintrag schreibt das Sprachmodell; es bekommt dafür keine Werkzeuge (kein Internet, kein Eintrag ins Gedächtnis), und deine eigenen Worte stehen unter dem Eintrag, weil das Modell etwas falsch zusammenfassen kann. Ablage: eine Textdatei je Tag (`2026-12-19.md`) im Ordner Dokumente/OSone/Tagebuch, lesbar und änderbar ohne OSone; ein zweites Erzählen am selben Tag wird angehängt. Das Foto des Tages (das erste Bild dieses Tages aus deinem Bilderordner) wird nur genannt, nicht kopiert. Auf „Dein Tag" hängt ein Zettel „Heute vor einem Jahr" (sonst „vor einem Monat" oder „vor einer Woche"), wenn es dazu einen Eintrag gibt. One erinnert nicht von selbst ans Tagebuch. Das Tagebuch gehört nicht zum Gedächtnis und nicht zu dessen Sicherung; es sind deine Dateien. **Schwarm:** nicht mehr in der Leiste (weiter 15 Reiter); du öffnest ihn in den Einstellungen unter „Gedächtnis" mit „Schwarm öffnen" oder per Stimme („Zeig den Schwarm"). An Stimme und Spracherkennung ist nichts geändert. |
 | 2.6.0 | **Tagesüberblick.** „Dein Tag" ist jetzt eine Tafel mit Zetteln in den OSone-Farben: Termine, Post, die Woche, Wetter und Presse, darunter der Text, den One spricht, mit dem Knopf „Vorlesen". Neuer Sprachbefehl „Was liegt an?" (auch „Gib mir meinen Tagesüberblick", „Wie sieht mein Tag aus?"): One sagt die Termine von heute, die Zahl der ungelesenen Nachrichten und das Wetter und fragt, ob sie die Schlagzeilen vorlesen soll. Die Sätze setzt das Programm Wort für Wort aus Kalender, Postfach, Wetterdienst und Pressequellen zusammen; das Sprachmodell ist daran nicht beteiligt, es kann also keinen Termin und keine Zahl erfinden. Absender, Betreffzeilen und Schlagzeilen stehen nur auf der Tafel; One spricht von der Post nur die Zahl und liest Schlagzeilen erst auf dein Ja. One meldet sich nicht von selbst, nur auf die Frage oder den Knopf. Die Lieferungen fehlen im Überblick, weil die Seiten von Amazon und DHL nicht ausgelesen werden. Der Zeitstrahl von „Heute" und die Frage „Soll ich den Kalender öffnen?" sind entfallen; der Knopf „Kalender öffnen" steht auf dem Zettel Termine. An Stimme und Spracherkennung ist nichts geändert. |
 | 2.5.1 | **Startkorrektur.** Wer kurz nach dem Öffnen des Programms das Gespräch betrat, konnte bei „Dein OSone wird gestartet" hängen bleiben: One wird beim Anlegen des Gesprächsraums genau einmal gerufen, und war ihr Sprach-Arbeiter da noch nicht angemeldet, kam sie nie. Jetzt prüft das Fenster nach dem Verbinden, ob One da ist. Fehlt sie nach 8 Sekunden, betritt es von selbst einen neuen Raum und ruft sie erneut; nach 90 Sekunden ohne One erscheint auf der ersten Seite eine Meldung mit dem Knopf „Erneut versuchen". Der Knopf der ersten Seite heißt jetzt „Beginnen" (vorher englisch „Begin"). **Einrichtung nach einem Update:** Liegt das Modell der Spracherkennung schon auf dem Rechner, fragt die Einrichtung nicht mehr bei huggingface.co nach (bis 2.5.0 bei jedem Update, ohne Zeitgrenze; alle Schritte danach warteten darauf). Muss das Modell geladen werden, gilt eine Grenze von 15 Minuten, danach geht die Einrichtung weiter. Ein hängender Sprachserver wird nach 10 statt 90 Sekunden beendet. Wird das Einrichtungsfenster geschlossen, statt OSone zu starten, werden die Dienste gestoppt. Das Erkennungsmodell und die Stimme selbst sind unverändert. |
 | 2.5.0 | **Aufgeräumte Ränder.** Unten steht alles in einer Zeile: Version, Tag, Uhrzeit und Wetter links, daneben die Leiste, rechts „Gedächtnis", „Einstellungen" und das Mikrofon (vorher vier Stufen übereinander). Oben stehen Ones Zustand und „Internet" auf einer Höhe; die doppelte Zustandsangabe und die zweite Uhr im Gespräch sind entfallen. Der Tag steht kurz da („Di. 15.12."). „Start" ist nicht mehr in der Leiste (15 statt 16 Reiter); die Seite bleibt und One öffnet sie per Stimme. Version, Tag und Wetter stehen jetzt auch auf den Seiten „Deine Photos" und „Schwarm". |
@@ -628,6 +632,19 @@ von OSone dauert 40 bis 60 Minuten.
 24 Bit sind in der Tonstrecke von OSone nicht möglich.
 
 ## 14. Was geprüft ist und was nicht
+
+**Stand der Prüfung von 2.7.0:** Auf Wunsch nur der kurze Weg: Einzeltests der Dienste (darunter die
+neuen zum Tagebuch: Ablage als Textdatei, Rückblick, Entwurf und Ja, der Ablauf per Stimme mit
+einem Platzhalter statt des Sprachmodells), Typprüfung, Paketbau und der kurze Lauf (echte
+Einrichtung des Pakets auf einem Testrechner und Test des installierten Programms). Die Seite
+„Dein Tagebuch", der Zettel auf „Dein Tag" und die Leiste sind mit der gebauten Oberfläche aus dem
+Paket im Vorschaumodus mit Beispieldaten gerendert und angesehen worden. **Nicht geprüft** sind: was
+das echte Sprachmodell `qwen3.5:4b` aus einem erzählten Tag schreibt (der Vergleich mit dem echten
+Modell ist nicht gelaufen), das Erzählen über das Mikrofon mit seinen Pausen, das Foto aus deinem
+Bilderordner und das Öffnen des Schwarms aus den Einstellungen am echten Programm. **Nicht
+gelaufen** ist der vollständige Prüflauf; die Prüfungen dazu sind in `live_ui_test.mjs`
+eingetragen, aber noch nie gelaufen. Kein Release auf GitHub; das Paket liegt auf dem Zweig
+`downloads-quick`.
 
 **Stand der Prüfung von 2.6.0:** Auf Wunsch nur der kurze Weg: Einzeltests der Dienste (darunter die
 neuen zum Tagesüberblick: die gesprochenen Sätze aus Beispieldaten, der Sprachbefehl, das Ja und
