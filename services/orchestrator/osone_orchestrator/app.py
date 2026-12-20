@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import re
+from urllib.parse import urlsplit
 import secrets
 import time
 import uuid
@@ -1200,6 +1201,36 @@ async def local_browser(req: BrowserRequest) -> dict[str, Any]:
         raise HTTPException(400, "Nur Web-Adressen (http/https) oder Suchbegriffe.")
     await hub.broadcast({"type": "browser", "url": target})
     return {"ok": True, "url": target}
+
+
+class SiteRequest(BaseModel):
+    name: str = Field(max_length=200)
+
+
+@app.post("/osone/local/site", dependencies=authed)
+async def local_site(req: SiteRequest) -> dict[str, Any]:
+    """"One, öffne Spiegel" (2.8.0): put the site with that name into the app's browser, without asking.
+
+    An address ("wetter.com") is opened as it is. A name is looked up with a web search: the front page of the
+    site that carries the name, else the first result. When the search finds nothing, the browser shows the
+    search for the name instead, and the answer says so (`how`: address, site, result or search)."""
+    name = " ".join(req.name.split())
+    if not name:
+        raise HTTPException(400, "Es fehlt der Name der Seite.")
+    how = "address"
+    target = local_apps.browser_target("", name) if re.fullmatch(r"(https?://)?[\w.-]+\.[a-zA-Z]{2,}(/\S*)?", name) else None
+    if target is None:
+        async with going_online():
+            found = await asyncio.to_thread(web.find_site, name)
+        if found.get("ok"):
+            target = local_apps.browser_target("", str(found["url"]))
+            how = "site" if found.get("own") else "result"
+        if target is None:
+            target, how = local_apps.browser_target(name, ""), "search"
+    if target is None:
+        raise HTTPException(400, "Nur Web-Adressen (http/https) oder Namen von Seiten.")
+    await hub.broadcast({"type": "browser", "url": target})
+    return {"ok": True, "url": target, "host": urlsplit(target).hostname or "", "how": how}
 
 
 # ------------------------------------------------------------------ LiveKit / Fish tokens

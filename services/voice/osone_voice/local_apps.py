@@ -29,7 +29,8 @@ class Intent:
 _TRACK = r"(lied|song|titel|stück|track|musikstück)"
 _MUSIC = r"(musik|lied|song|wiedergabe|spotify|player|titel|stück)"
 _MAIL = r"(e-?mails?|mails?|posteingang|postfach)"
-_SITE = r"((?:https?://)?(?:[\w-]+\.)+(?:de|com|org|net|eu|io|info|tv|at|ch)(?:/\S*)?)"
+_TLD = r"(?:de|com|org|net|eu|io|info|tv|at|ch|fr|nl|it|es|uk|us|be|dk|se|pl|app|dev|shop|online|me|ai|blog|berlin|koeln|nrw|gov|edu)"
+_SITE = rf"((?:https?://)?(?:[\w-]+\.)+{_TLD}(?:/\S*)?)"
 
 _RULES: list[tuple[re.Pattern[str], str, str]] = [
     (
@@ -100,7 +101,37 @@ _SEARCH = re.compile(
     r"\b(?:such\w*|google\w*|recherchier\w*|schau\w*|zeig\w*(?: mir)?)\b(?P<a>.*?)\b(?:im|in dem|aus dem) (?:internet|netz|web|browser)\b(?P<b>.*)"
     r"|\bgoogle\w*\b(?P<c>.+)"
 )
-_OPEN_SITE = re.compile(rf"\b(?:öffne|zeig\w*|geh\w* auf|ruf\w*)\b.*?{_SITE}")
+_OPEN_SITE = re.compile(rf"\b(?:öffne|zeig\w*|geh\w* (?:auf|zu)|ruf\w*|besuch\w*|lade|surf\w* (?:auf|zu))\b.*?{_SITE}")
+# 2.8.0: a site by its name, without an address ("Geh auf Spiegel", "Öffne die Seite vom DLR"). The name is
+# looked up on the web and the site is put into the browser at once.
+_PAGE_WORD = r"(?:(?:web|internet)?seite|website|homepage|internetauftritt)"
+_SITE_NAME = re.compile(
+    rf"^(?:one[, ]+)?(?:bitte )?(?:(?:geh\w*|surf\w*) (?:mal |bitte )*(?:auf|zu|zur|zum)|öffne|zeig\w*(?: mir)?|ruf\w*|lade|besuch\w*) (?:mal |bitte |mir )*"
+    rf"(?:die |der |den |das )?{_PAGE_WORD} (?:von |vom |der |des |für )?(?P<a>.{{2,60}}?)(?: auf| an)?(?: bitte)?[.!?]*$"
+    r"|^(?:one[, ]+)?(?:bitte )?(?:(?:geh\w*|surf\w*) (?:mal |bitte )*(?:auf|zu)|besuch\w*) (?:mal |bitte )*(?P<b>.{2,40}?)(?: bitte)?[.!?]*$"
+)
+_GO_TO = re.compile(r"^(?:one[, ]+)?(?:bitte )?(?:öffne|(?:geh\w*|surf\w*) (?:mal |bitte )*(?:auf|zu)|besuch\w*) ")
+_NOT_A_SITE = re.compile(r"^(?:der|die|das|den|dem|des|ein|eine|einen|einem|mein|meine|meinen|meinem|dein|deine|deinen|alle|allen|alles|mich|mir|uns|dich|euch|ihn|sie|es|mal|bitte|hier|da|dort)\b|\b(?:fenster|tür|datei|dateien|ordner|dokument|dokumente|programm|app|reiter|tab|bett)\b")
+_SPOKEN_DOT = re.compile(rf"(?<=[\w-]) ?(?:punkt|dot) ?(?=(?:[\w-]+ ?(?:punkt|dot) ?)*{_TLD}\b)")
+_SPOKEN_DASH = re.compile(r"(?<=\w) (?:bindestrich|minus) (?=\w)")
+_SPOKEN_WWW = re.compile(r"\bw ?w ?w(?=\.)")
+
+
+def spoken_address(said: str) -> str:
+    """An address as it is said and heard, written as an address: "spiegel punkt de" is "spiegel.de",
+    "n bindestrich tv punkt de" is "n-tv.de", "w w w punkt dlr punkt de" is "www.dlr.de"."""
+    if not re.search(r"\b(?:punkt|dot)\b", said):
+        return said
+    out = _SPOKEN_DOT.sub(".", _SPOKEN_DASH.sub("-", said))
+    return _SPOKEN_WWW.sub("www", out)
+
+
+def site_name(name: str) -> str | None:
+    """The name of a site as it was said, or None when the words are plainly not a site ("das Fenster")."""
+    name = name.strip(" .,!?\"'„“")
+    if len(name) < 2 or len(name.split()) > 4 or _NOT_A_SITE.search(name):
+        return None
+    return name
 _OPEN_BROWSER = re.compile(r"\b(öffne|starte|zeig\w*)\b.*\bbrowser\b")
 _LEAD = re.compile(r"^(?:\s*(?:bitte|mal|doch|mir|nach|was|etwas|über|zu|zum|zur|an|für|ob|,|:)\b)+\s*|\s*(?:bitte|an|nach)?\s*[.?!]*$")
 
@@ -177,7 +208,7 @@ _PROGRAM = re.compile(r"^(?:one[, ]+)?(?:bitte )?(?:starte|öffne|start)\s+(?:ma
 
 
 def detect(text: str) -> Intent | None:
-    said = norm(text)
+    said = spoken_address(norm(text))
     if not said or len(said) > 160:
         return None
     if re.search(r"\b(reiter|tab)\b", said) and (m := _TAB.search(said)):
@@ -206,6 +237,8 @@ def detect(text: str) -> Intent | None:
                 continue
             if kind == "news" and (_OWN_MESSAGES.search(said) or "presse" in said):
                 continue  # "Öffne meine Presse-Nachrichten" is the tab, not n-tv read aloud
+            if kind == "news" and _GO_TO.match(said):
+                continue  # 2.8.0: "Öffne n-tv", "Geh auf n-tv" is the website, not the news read aloud
             if kind == "music" and arg in ("play", "pause") and _VOLUME.search(said):
                 continue
             if kind == "calendar":
@@ -215,6 +248,8 @@ def detect(text: str) -> Intent | None:
             return Intent(kind, arg)
     if m := _TAB.search(said):
         return Intent("tab", next(key for name, key in _TAB_NAMES if re.fullmatch(name, m.group(1))))
+    if (m := _SITE_NAME.match(said)) and (name := site_name(m.group("a") or m.group("b") or "")):
+        return Intent("site", name)
     if m := _PROGRAM.match(said):
         return Intent("program", m.group(1).strip())
     return None
@@ -501,6 +536,25 @@ class LocalApps:
             f"({item.get('source')}). Say so in a few words." + TELL
         )
 
+    async def _open_site(self, name: str) -> str:
+        """"Öffne Spiegel": the site with that name goes into the browser inside OSone at once, without asking."""
+        opened = await self._orch.local("POST", "site", json={"name": name})
+        if opened is None:
+            return UNREACHABLE
+        if not opened.get("ok"):
+            return f'You could not open a website called "{name}". Say so honestly, in German, and ask them to say the address.'
+        host = str(opened.get("host") or name)
+        match opened.get("how"):
+            case "search":
+                return f'You found no website called "{name}"; the browser inside OSone now shows the web search for it. Say that in a few words.' + TELL
+            case "result":
+                return (
+                    f'You looked "{name}" up on the web and opened the first result, {host}, in the browser inside OSone; it is on their '
+                    "screen now. Say that in a few words, and that they can say the address if they meant another page." + TELL
+                )
+            case _:
+                return f"You just opened {host} in the browser inside OSone; the page is on their screen now. Say so in a few words." + TELL
+
     async def _run(self, intent: Intent, now: datetime | None) -> str | None:
         now = now or datetime.now().astimezone()
         match intent.kind:
@@ -536,10 +590,15 @@ class LocalApps:
                     f'You just opened the tab "{opened.get("label")}" on their screen.{seen} Say that it is open and, if '
                     "it shows something worth saying, the most important of it in one or two sentences." + TELL
                 )
+            case "site":
+                return await self._open_site(intent.arg)
             case "program":
                 started = await self._orch.local("POST", "programs/start-by-name", json={"tab": intent.arg})
                 if started is None or not started.get("ok"):
-                    return None  # no such program: an ordinary sentence after all, One answers it herself
+                    # 2.8.0: no such program. "Öffne Spiegel" then means the website of that name.
+                    if started is not None and (name := site_name(intent.arg)):
+                        return await self._open_site(name)
+                    return None  # an ordinary sentence after all, One answers it herself
                 return f'You just started the program on their computer: {started.get("message", intent.arg)} Confirm in a few words.' + TELL
             case "press":
                 data = await self._orch.local("GET", "press")
