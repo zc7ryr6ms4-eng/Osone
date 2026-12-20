@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 2.7.0 · 20. Dezember 2026
+Stand: Version 2.8.0 · 20. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch und läuft vollständig mit lokaler KI auf deinem Rechner:
@@ -22,7 +22,7 @@ liegt im GitHub-Repo `zc7ryr6ms4-eng/Osone` (seit 8. Dezember 2026 öffentlich).
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_2.7.0_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_2.8.0_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -242,7 +242,7 @@ sind in den OSone-Farben gehalten. Die Symbole in Apps sind eigene Zeichnungen, 
 | Spotify | öffnen, abspielen, Pause, weiter, zurück, was läuft | „Spiel Musik" · „Nächstes Lied" |
 | Nachrichten | Schlagzeilen immer von n-tv.de, One liest vor | „Lies mir die Nachrichten vor" |
 | Presse-Nachrichten | Schlagzeilen deiner Quellen vorlesen, eine Quelle abfragen, ein Thema suchen, eine Nachricht im Browser öffnen | „Lies mir die Presse vor" · „Was schreibt die Zeit?" · „Öffne die dritte" |
-| Browser | Seite oder Websuche in OSone anzeigen | „Such im Internet nach …" · „Öffne n-tv.de" |
+| Browser | Seite oder Websuche in OSone anzeigen. Seit 2.8.0 jede Seite, die du sagst, mit Adresse oder nur mit Namen; sie geht sofort im Reiter „Browser" auf, ohne Nachfrage | „Such im Internet nach …" · „Öffne n-tv.de" · „Öffne spiegel punkt de" · „Geh auf Spiegel" · „Öffne die Seite vom DLR" · „One, öffne Spiegel" |
 | Dateien | Dateimanager von Ubuntu öffnen | „Zeig mir deinen Computer" |
 | Bilder | Reiter Photos zeigen | „Zeig mir meine Bilder" |
 | Office | Reiter Office öffnen | „Öffne Office" |
@@ -559,6 +559,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 
 | Version | Inhalt |
 |---|---|
+| 2.8.0 | **Webseiten sagen.** Egal welche Webseite du sagst: One trägt sie im Reiter „Browser" ein und ruft sie ab, sofort und ohne Nachfrage, ohne dass du etwas einstellen musst. Mit Adresse: „Geh auf wetter.com", auch so, wie man sie spricht („spiegel punkt de", „n bindestrich tv punkt de", „w w w punkt dlr punkt de"); mehr Endungen als bisher (unter anderem .fr, .nl, .it, .uk, .app, .shop). Nur mit Namen: „Geh auf Spiegel", „Besuch Wikipedia", „Öffne die Seite vom DLR", „Ruf die Webseite der Tagesschau auf". Dann sucht OSone den Namen im Netz und öffnet die Startseite der Seite, die den Namen in ihrer Adresse trägt; gibt es keine solche, den ersten Treffer, und One sagt das dazu. Findet die Suche nichts, zeigt der Browser die Suche nach dem Namen. „One, öffne Spiegel" startet wie bisher zuerst ein Programm dieses Namens; gibt es keines, öffnet es jetzt die Webseite. „Öffne n-tv" und „Geh auf n-tv" öffnen die Seite; „Lies mir die Nachrichten vor" liest weiter vor. Erkannt wird das vom Programm, nicht vom Sprachmodell; welche Seite zu einem Namen gehört, entscheidet die Websuche und kann danebenliegen. Die Leiste unten ist unverändert wie in 2.7.0. An Stimme und Spracherkennung ist nichts geändert. |
 | 2.7.0 | **Tagebuch, und Schwarm in den Einstellungen.** Neuer Reiter „Dein Tagebuch" hinter „Dein Tag": Du sagst „One, Tagebuch" und erzählst von deinem Tag; One bleibt still, bis du „Fertig" sagst, schreibt daraus einen kurzen Eintrag, liest ihn vor und speichert ihn erst auf dein „Ja" oder auf „Speichern" im Fenster. Bis dahin steht er als Entwurf im Reiter und lässt sich ändern oder verwerfen. Den Eintrag schreibt das Sprachmodell; es bekommt dafür keine Werkzeuge (kein Internet, kein Eintrag ins Gedächtnis), und deine eigenen Worte stehen unter dem Eintrag, weil das Modell etwas falsch zusammenfassen kann. Ablage: eine Textdatei je Tag (`2026-12-19.md`) im Ordner Dokumente/OSone/Tagebuch, lesbar und änderbar ohne OSone; ein zweites Erzählen am selben Tag wird angehängt. Das Foto des Tages (das erste Bild dieses Tages aus deinem Bilderordner) wird nur genannt, nicht kopiert. Auf „Dein Tag" hängt ein Zettel „Heute vor einem Jahr" (sonst „vor einem Monat" oder „vor einer Woche"), wenn es dazu einen Eintrag gibt. One erinnert nicht von selbst ans Tagebuch. Das Tagebuch gehört nicht zum Gedächtnis und nicht zu dessen Sicherung; es sind deine Dateien. **Schwarm:** nicht mehr in der Leiste (weiter 15 Reiter); du öffnest ihn in den Einstellungen unter „Gedächtnis" mit „Schwarm öffnen" oder per Stimme („Zeig den Schwarm"). An Stimme und Spracherkennung ist nichts geändert. |
 | 2.6.0 | **Tagesüberblick.** „Dein Tag" ist jetzt eine Tafel mit Zetteln in den OSone-Farben: Termine, Post, die Woche, Wetter und Presse, darunter der Text, den One spricht, mit dem Knopf „Vorlesen". Neuer Sprachbefehl „Was liegt an?" (auch „Gib mir meinen Tagesüberblick", „Wie sieht mein Tag aus?"): One sagt die Termine von heute, die Zahl der ungelesenen Nachrichten und das Wetter und fragt, ob sie die Schlagzeilen vorlesen soll. Die Sätze setzt das Programm Wort für Wort aus Kalender, Postfach, Wetterdienst und Pressequellen zusammen; das Sprachmodell ist daran nicht beteiligt, es kann also keinen Termin und keine Zahl erfinden. Absender, Betreffzeilen und Schlagzeilen stehen nur auf der Tafel; One spricht von der Post nur die Zahl und liest Schlagzeilen erst auf dein Ja. One meldet sich nicht von selbst, nur auf die Frage oder den Knopf. Die Lieferungen fehlen im Überblick, weil die Seiten von Amazon und DHL nicht ausgelesen werden. Der Zeitstrahl von „Heute" und die Frage „Soll ich den Kalender öffnen?" sind entfallen; der Knopf „Kalender öffnen" steht auf dem Zettel Termine. An Stimme und Spracherkennung ist nichts geändert. |
 | 2.5.1 | **Startkorrektur.** Wer kurz nach dem Öffnen des Programms das Gespräch betrat, konnte bei „Dein OSone wird gestartet" hängen bleiben: One wird beim Anlegen des Gesprächsraums genau einmal gerufen, und war ihr Sprach-Arbeiter da noch nicht angemeldet, kam sie nie. Jetzt prüft das Fenster nach dem Verbinden, ob One da ist. Fehlt sie nach 8 Sekunden, betritt es von selbst einen neuen Raum und ruft sie erneut; nach 90 Sekunden ohne One erscheint auf der ersten Seite eine Meldung mit dem Knopf „Erneut versuchen". Der Knopf der ersten Seite heißt jetzt „Beginnen" (vorher englisch „Begin"). **Einrichtung nach einem Update:** Liegt das Modell der Spracherkennung schon auf dem Rechner, fragt die Einrichtung nicht mehr bei huggingface.co nach (bis 2.5.0 bei jedem Update, ohne Zeitgrenze; alle Schritte danach warteten darauf). Muss das Modell geladen werden, gilt eine Grenze von 15 Minuten, danach geht die Einrichtung weiter. Ein hängender Sprachserver wird nach 10 statt 90 Sekunden beendet. Wird das Einrichtungsfenster geschlossen, statt OSone zu starten, werden die Dienste gestoppt. Das Erkennungsmodell und die Stimme selbst sind unverändert. |
@@ -632,6 +633,14 @@ von OSone dauert 40 bis 60 Minuten.
 24 Bit sind in der Tonstrecke von OSone nicht möglich.
 
 ## 14. Was geprüft ist und was nicht
+
+**Stand der Prüfung von 2.8.0:** Auf Wunsch nur der kurze Weg: Einzeltests der Dienste (darunter die
+neuen: gesprochene Adressen und Namen, die Wahl der Seite aus Suchtreffern, Programm vor Webseite),
+Typprüfung, Paketbau und der kurze Lauf (echte Einrichtung des Pakets auf einem Testrechner und
+Test des installierten Programms). **Nicht geprüft** sind: das Öffnen im Browser-Reiter des echten
+Programms, die echte Websuche zu einem Namen (im Test standen feste Treffer) und was die
+Spracherkennung aus gesprochenen Adressen macht. **Nicht gelaufen** ist der vollständige Prüflauf.
+Kein Release auf GitHub; das Paket liegt auf dem Zweig `downloads-quick`.
 
 **Stand der Prüfung von 2.7.0:** Auf Wunsch nur der kurze Weg: Einzeltests der Dienste (darunter die
 neuen zum Tagebuch: Ablage als Textdatei, Rückblick, Entwurf und Ja, der Ablauf per Stimme mit
