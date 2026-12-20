@@ -30,7 +30,7 @@ from pydantic import BaseModel, Field
 
 from .bus import StateHub
 from .cards import CanvasPayload, validate_cards
-from . import backup, briefing, diary, local_apps, office, press, voice_quality, weather, web
+from . import backup, briefing, diary, local_apps, notes, office, press, voice_quality, weather, web
 from .director import MEMORY_THRESHOLD, Director
 from .pills import match_pill
 from .store import CONNECTOR_POLICIES, DEFAULT_PROFILE, MEMORY_CATEGORIES, OsoneStore
@@ -763,6 +763,7 @@ TABS: dict[str, tuple[str, str]] = {
     "start": ("surface", "home"),
     "tag": ("extra", "day"),
     "tagebuch": ("extra", "diary"),
+    "notizen": ("extra", "notes"),
     "wetter": ("extra", "weather"),
     "schwarm": ("surface", "swarm"),
     "karten": ("surface", "made_just_now"),
@@ -782,12 +783,13 @@ TABS: dict[str, tuple[str, str]] = {
     "browser": ("extra", "browser"),
 }
 TAB_LABELS = {
-    "reden": "Reden", "start": "Start", "tag": "Dein Tag", "tagebuch": "Dein Tagebuch", "wetter": "Dein Wetter", "schwarm": "Schwarm",
+    "reden": "Reden", "start": "Start", "tag": "Dein Tag", "tagebuch": "Dein Tagebuch", "notizen": "Deine Notizen", "wetter": "Dein Wetter", "schwarm": "Schwarm",
     "karten": "Deine Karten", "post": "Post", "presse": "Meine Presse-Nachrichten", "lieferungen": "Meine Lieferungen", "lieferungen-dhl": "Meine Lieferungen (DHL)", "spiele": "Deine Spiele", "messages": "Deine Messages", "musik": "Meine Musik", "gedaechtnis": "Gedächtnis", "photos": "Deine Photos", "apps": "Apps",
     "office": "Office", "browser": "Browser",
 }  # fmt: skip
 _TAB_ALIASES = {
     "dein tagebuch": "tagebuch", "mein tagebuch": "tagebuch", "diary": "tagebuch", "journal": "tagebuch",
+    "deine notizen": "notizen", "meine notizen": "notizen", "notizzettel": "notizen", "zettel": "notizen",
     "dein tag": "tag", "kalender": "tag", "kalendar": "tag", "termine": "tag", "day": "tag", "calendar": "tag",
     "dein wetter": "wetter", "weather": "wetter", "deine karten": "karten", "chat": "karten", "posteingang": "post",
     "mail": "post", "e-mail": "post", "email": "post", "mails": "post", "gedächtnis": "gedaechtnis", "memory": "gedaechtnis",
@@ -871,6 +873,11 @@ async def tab_text(key: str) -> str:
             for e in (cal.get("items") or [])[:25]
         ]
         return f"Dein Tag (today is {datetime.now().strftime('%A %d.%m.%Y, %H:%M')}), appointments of the next 7 days:\n" + ("\n".join(lines) or "none")
+    if key == "notizen":
+        hanging = await asyncio.to_thread(notes_book.all)
+        if not hanging:
+            return 'Deine Notizen is empty. They can say "One, notiere: …" to pin a note.'
+        return f"Deine Notizen ({len(hanging)} notes they pinned, newest first):\n" + "\n".join(f"- {n['text']}" for n in hanging[:20])
     if key == "tagebuch":
         entries = await asyncio.to_thread(diary_book.entries)
         if not entries:
@@ -1119,6 +1126,52 @@ async def local_diary_draft_keep(req: DiaryKeep) -> dict[str, Any]:
         return {"ok": False, "message": f"Der Eintrag konnte nicht gespeichert werden: {str(exc)[:120]}"}
     diary_book.clear_draft()
     return {"ok": True, "entry": entry, "folder": str(diary_book.folder())}
+
+
+# ---- Deine Notizen (2.8.0): short notes in Dokumente/OSone/Notizen.md, hanging until they are taken off
+
+notes_book = notes.Notes(lambda: office.documents_dir() / "Notizen.md")
+
+
+class NoteText(BaseModel):
+    text: str = Field(max_length=notes.MAX_TEXT * 2)
+
+
+class NoteWords(BaseModel):
+    words: str = Field(max_length=200)
+
+
+@app.get("/osone/local/notes", dependencies=authed)
+async def local_notes() -> dict[str, Any]:
+    return {"ok": True, "file": str(notes_book.file()), "notes": await asyncio.to_thread(notes_book.all)}
+
+
+@app.post("/osone/local/notes", dependencies=authed)
+async def local_notes_add(req: NoteText) -> dict[str, Any]:
+    try:
+        note = await asyncio.to_thread(notes_book.add, req.text)
+    except ValueError as exc:
+        return {"ok": False, "message": str(exc)}
+    except OSError as exc:
+        return {"ok": False, "message": f"Die Notiz konnte nicht gespeichert werden: {str(exc)[:120]}"}
+    return {"ok": True, "note": note}
+
+
+@app.delete("/osone/local/notes", dependencies=authed)
+async def local_notes_remove(id: str) -> dict[str, Any]:
+    gone = await asyncio.to_thread(notes_book.remove, id[:40])
+    return {"ok": gone is not None, "note": gone}
+
+
+@app.post("/osone/local/notes/take", dependencies=authed)
+async def local_notes_take(req: NoteWords) -> dict[str, Any]:
+    """Take off the note that fits spoken words ("Milch"). When several fit, none is taken off and they are
+    returned, so One can ask which one."""
+    found = await asyncio.to_thread(notes_book.find, req.words)
+    if len(found) != 1:
+        return {"ok": False, "found": found}
+    gone = await asyncio.to_thread(notes_book.remove, found[0]["id"])
+    return {"ok": gone is not None, "note": gone, "found": found}
 
 
 @app.put("/osone/local/weather/place", dependencies=authed)
