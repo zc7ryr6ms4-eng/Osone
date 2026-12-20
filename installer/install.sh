@@ -313,7 +313,9 @@ if [[ "$LOCAL_AI" == "1" ]]; then
   if (
     cd "$POCKET_DIR" &&
     { [[ -x .venv/bin/python ]] || uv venv --python 3.12 .venv; } &&
-    uv pip install --python .venv/bin/python "pocket-tts>=4,<5" "uvicorn>=0.30" "fastapi>=0.110" \
+    # 2.8.1: "tokenizers<1". Version 1.0.0 (December 2026) took away a call Pocket TTS 4 uses; with it the
+    # voice could not be loaded on a freshly set-up computer ("no attribute 'get_vocab_size'").
+    uv pip install --python .venv/bin/python "pocket-tts>=4,<5" "tokenizers>=0.20,<1" "uvicorn>=0.30" "fastapi>=0.110" \
       --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match
   ) > "$LOG_DIR/pocket-install.log" 2>&1; then
     SERVICE_ENV=("HF_HOME=$POCKET_DIR/hf" "OSONE_POCKET_LANGUAGE=german")
