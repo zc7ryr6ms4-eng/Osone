@@ -22,7 +22,7 @@ export function levelGetter(levels: Levels, presence: PresenceState) {
 
 const corner = (pos: "tl" | "tr" | "bl" | "br" | "bc"): React.CSSProperties => ({
   position: "fixed",
-  ...(pos.includes("t") ? { top: 56 } : { bottom: 52 }),
+  ...(pos.includes("t") ? { top: 70 } : { bottom: WAVES_HEIGHT + 22 }),
   ...(pos === "bc" ? { left: 0, right: 0, textAlign: "center" } : pos.includes("l") ? { left: 60 } : { right: 60 }),
   color: "var(--on-coral-dim)",
 });

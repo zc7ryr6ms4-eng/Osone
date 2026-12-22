@@ -1,3 +1,4 @@
+import { PageHead } from "./PageHead";
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { LocalApi } from "./LocalApps";
@@ -249,26 +250,21 @@ export function PressView({
   );
 
   return (
-    <div className="osone-press">
-      <div className="osone-apps-head">
-        <div>
-          <div className="osone-label" style={{ color: "var(--on-coral-dim)" }}>
-            {view?.loaded_at ? `Zuletzt geladen ${clock(view.loaded_at)} Uhr · wird jede Stunde neu geladen` : "Nachrichten deiner Quellen"}
-          </div>
-          <h2>Meine Presse-Nachrichten</h2>
-        </div>
-        <div className="osone-press-top">
-          <form onSubmit={(e) => void search(e)} role="search">
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="In allen Quellen suchen" aria-label="In allen Quellen suchen" />
-          </form>
-          <button type="button" className="osone-pill" disabled={loading} onClick={() => void load(true)}>
-            {loading ? "Lädt …" : "Aktualisieren"}
-          </button>
-          <button type="button" className="osone-pill" onClick={onBack}>
-            Zurück zum Gespräch
-          </button>
-        </div>
-      </div>
+    <div className="osone-sheet osone-press">
+      <PageHead
+        title="Meine Presse-Nachrichten"
+        sub={`${view?.loaded_at ? `Zuletzt geladen ${clock(view.loaded_at)} Uhr, jede Stunde neu.` : "Nachrichten deiner Quellen."} Sag „Lies mir die Presse vor“ oder „Öffne die dritte“.`}
+      >
+        <form onSubmit={(e) => void search(e)} role="search">
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="In allen Quellen suchen" aria-label="In allen Quellen suchen" />
+        </form>
+        <button type="button" className="osone-pill" disabled={loading} onClick={() => void load(true)}>
+          {loading ? "Lädt …" : "Aktualisieren"}
+        </button>
+        <button type="button" className="osone-pill" onClick={onBack}>
+          Zurück zum Gespräch
+        </button>
+      </PageHead>
 
       <div className="osone-press-modes" role="tablist" aria-label="Ansichten der Presse-Nachrichten">
         {MODES.map(([key, label]) => (

@@ -930,7 +930,7 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 .osone-sky { position: fixed; inset: 0; overflow: hidden; animation: osone-sky-in 900ms var(--ease-soft) both; }
 @keyframes osone-sky-in { from { opacity: 0; } }
 .osone-sky > svg { position: absolute; inset: 0; }
-.osone-sky-glow, .osone-sky-one { position: absolute; transform: translate(-50%, -50%); pointer-events: none; }
+.osone-sky-glow, .osone-sky-one { position: absolute; transform: translate(-50%, -50%); pointer-events: none; transition: left 900ms var(--ease-soft), top 900ms var(--ease-soft); }
 .osone-sky-glow { border-radius: 50%; }
 .osone-sun { position: relative; display: grid; place-items: center; }
 .osone-sun > * { position: absolute; }
@@ -990,12 +990,262 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 .osone-wave-extra .osone-mic-level { height: 14px; gap: 1px; }
 .osone-wave-extra .osone-mic-level i { width: 2.4px; }
 
-/* Until step two puts the pages on their sheet: they keep the coral ground and end above the waves. */
-.osone-day, .osone-office, .osone-press, .osone-deliveries, .osone-games, .osone-apps, .osone-chat { padding-top: 60px; padding-bottom: 142px; }
-.osone-photos, .osone-graph { bottom: 132px; }
-.osone-browser { inset: 56px 24px 136px; }
-.osone-settings { bottom: 140px; max-height: calc(100vh - 200px); }
-@media (max-width: 1900px) { .osone-settings { bottom: 140px; } }
 @media (prefers-reduced-motion: reduce) {
   .osone-hill, .osone-sky, .osone-background-work i { animation: none; }
 }
+
+/* 3.0.0, the pages: each one is a white sheet that rises behind the waves. Dark letters on paper, thin lines
+   instead of cards. `--f` is the size of running text; everything else is a multiple of it. */
+.osone-coral[data-sky="true"] .osone-surface { animation: none; }
+.osone-sheet.osone-sheet {
+  --on-coral: var(--ink); --on-coral-dim: rgba(56, 40, 30, 0.8); --on-coral-faint: rgba(56, 40, 30, 0.35); --ink-dim: rgba(56, 40, 30, 0.78);
+  --rule: rgba(56, 40, 30, 0.13); --tint: #f8ecdd;
+  --f: clamp(15px, 0.84vw, 21px);
+  --side: clamp(24px, calc((100vw - 1200px) * 0.194), 250px);
+  --pad: clamp(26px, 3.4vw, 90px);
+  position: fixed; left: var(--side); right: var(--side); top: clamp(58px, calc((100vh - 600px) * 0.214), 150px); bottom: 0;
+  width: auto; max-width: none; max-height: none; margin: 0; z-index: 6; overflow: hidden;
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); gap: clamp(14px, 1.3vw, 30px); align-content: stretch; align-items: stretch;
+  padding: clamp(22px, 1.9vw, 48px) var(--pad) 140px;
+  background: var(--paper); color: var(--ink); border: 0; border-radius: clamp(20px, 1.4vw, 34px) clamp(20px, 1.4vw, 34px) 0 0;
+  box-shadow: 0 -10px 90px rgba(56, 16, 8, 0.24); backdrop-filter: none; -webkit-backdrop-filter: none;
+  font: 400 var(--f)/1.5 var(--font-sans); text-align: left;
+  animation: osone-sheet-rise 620ms var(--ease-soft) backwards;
+}
+@keyframes osone-sheet-rise { from { transform: translateY(90px); opacity: 0; } }
+.osone-sheet > * { width: auto; max-width: none; margin: 0; min-width: 0; min-height: 0; }
+.osone-sheet .osone-scroll { scrollbar-color: rgba(168, 72, 50, 0.4) transparent; }
+.osone-sheet button:focus-visible, .osone-sheet input:focus-visible, .osone-sheet select:focus-visible, .osone-sheet textarea:focus-visible { outline: 2px solid var(--coral-deep); outline-offset: 2px; }
+
+.osone-page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 30px; }
+.osone-sheet .osone-page-head h2, .osone-settings-head h2 { margin: 0; font: 200 clamp(36px, 3.05vw, 76px)/1.08 var(--font-sans); letter-spacing: -0.03em; }
+.osone-page-head p, .osone-settings-head p { margin: 0.3em 0 0; font-weight: 300; font-size: clamp(17px, 1.08vw, 27px); line-height: 1.35; }
+.osone-page-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 12px; padding-top: 0.6em; flex: 0 1 auto; }
+.osone-page-tools input { width: 15em; padding: 0.42em 1.1em; border-radius: 999px; border: 1.5px solid rgba(56, 40, 30, 0.35); background: none; color: var(--ink); font: 400 var(--f) var(--font-sans); }
+
+/* Buttons: a line in dark coral, the main one filled. */
+.osone-sheet .osone-pill, .osone-sheet .osone-pill-ink, .osone-sheet .osone-photos-tools button, .osone-sheet .osone-photos-title button, .osone-sheet .osone-settings-pane button, .osone-sheet .osone-settings-head button,
+.osone-sheet .osone-graph header button {
+  min-height: 0; padding: 0.42em 1.15em; border: 1.5px solid var(--coral-deep); border-radius: 999px; background: none; color: var(--coral-deep);
+  font: 400 calc(var(--f) * 0.95)/1.35 var(--font-sans); white-space: nowrap; cursor: pointer;
+}
+.osone-sheet .osone-pill:hover:not(:disabled), .osone-sheet .osone-pill-ink:hover:not(:disabled), .osone-sheet .osone-photos-tools button:hover:not(:disabled), .osone-sheet .osone-settings-pane button:hover:not(:disabled), .osone-sheet .osone-settings-head button:hover { background: rgba(168, 72, 50, 0.1); border-color: var(--coral-deep); }
+.osone-sheet .osone-pill[data-active="true"], .osone-sheet .osone-pill-ink[data-active="true"], .osone-sheet .osone-pill-ink.primary, .osone-sheet .osone-pill-ink.primary:hover:not(:disabled), .osone-sheet .osone-photos-tools button.on,
+.osone-sheet .osone-settings-pane button.primary { background: var(--coral-deep); color: var(--paper); border-color: var(--coral-deep); }
+.osone-sheet .osone-pill-ink.danger { background: var(--crimson); border-color: var(--crimson); color: var(--paper); }
+.osone-sheet button:disabled { opacity: 0.45; cursor: default; }
+
+/* Tabs inside a page */
+.osone-sheet-tabs, .osone-sheet .osone-press-modes, .osone-sheet .osone-deliveries-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.osone-sheet .osone-sheet-tabs button, .osone-sheet .osone-press-modes button, .osone-sheet .osone-deliveries-tabs button {
+  min-height: 0; padding: 0.42em 1.15em; border: 0; border-radius: 999px; background: rgba(237, 215, 189, 0.5); color: var(--ink); font: 400 var(--f)/1.35 var(--font-sans); cursor: pointer;
+}
+.osone-sheet .osone-sheet-tabs button[data-active="true"], .osone-sheet .osone-press-modes button[data-active="true"], .osone-sheet .osone-deliveries-tabs button[data-active="true"] { background: var(--coral-deep); color: var(--paper); font-weight: 400; }
+.osone-sheet .osone-press-modes > span { color: var(--ink-dim); font-size: 0.9em; }
+
+/* What used to be a card lies flat on the paper. */
+.osone-sheet .osone-note, .osone-sheet .osone-board, .osone-sheet .osone-board-one, .osone-sheet .osone-day-card, .osone-sheet .osone-office-card, .osone-sheet .osone-chat-lines, .osone-sheet .osone-press-card,
+.osone-sheet .osone-photos-bar, .osone-sheet .osone-photos-grid, .osone-sheet .osone-photos-info, .osone-sheet .osone-photos-strip, .osone-sheet .osone-paper-card, .osone-sheet .osone-studio-card, .osone-sheet .osone-glass {
+  background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; transform: none; color: var(--ink); font-size: 1em;
+}
+.osone-sheet .osone-apps-foot, .osone-sheet .osone-photos-foot { margin: 0; padding: 0; text-align: left; color: var(--ink-dim); font-size: max(14px, 0.86em); }
+.osone-sheet .osone-label, .osone-sheet .osone-note-label, .osone-sheet .osone-day-title, .osone-sheet .osone-settings-label, .osone-sheet .osone-backup-label, .osone-sheet .osone-mono {
+  font: 500 0.95em/1.4 var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--coral-deep);
+}
+.osone-sheet small, .osone-sheet .osone-settings-note, .osone-sheet .osone-app-note { font-size: max(13.5px, 0.86em); color: var(--ink-dim); }
+.osone-sheet .dim { color: var(--ink-dim); }
+.osone-empty { max-width: 34em; } .osone-empty b { font: 300 2em/1.2 var(--font-sans); }
+.osone-sheet input::placeholder { color: rgba(56, 40, 30, 0.62); opacity: 1; }
+
+/* Dein Tag: the day as a line, four columns below, then what One says */
+.osone-day-view .osone-board { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: clamp(14px, 1.2vw, 28px); }
+.osone-day-view .osone-board-notes { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(20px, 2.2vw, 56px); align-content: start; padding: 0; overflow: auto; }
+.osone-timeline-box { gap: 0; }
+.osone-timeline-allday { font-weight: 300; font-size: 1.15em; }
+.osone-timeline { --stem: clamp(88px, 6vw, 150px); position: relative; height: calc(var(--stem) * (0.35 + 0.72 * var(--lanes)) + 56px); min-height: calc(var(--stem) + 56px); }
+.osone-timeline .line { position: absolute; left: 0; right: 0; bottom: 44px; height: 2px; background: rgba(205, 79, 51, 0.33); }
+.osone-timeline .tick { position: absolute; bottom: 4px; transform: translateX(-50%); font-size: 0.86em; color: var(--ink-dim); white-space: nowrap; }
+.osone-timeline .tick:nth-of-type(1) { transform: none; }
+.osone-timeline .now { position: absolute; bottom: 45px; width: 1.4em; height: 1.4em; margin: 0 0 -0.7em -0.7em; border-radius: 50%; background: var(--coral-glow); box-shadow: 0 0 0 0.55em rgba(224, 106, 76, 0.2); }
+.osone-timeline .event { position: absolute; bottom: 46px; height: calc(var(--stem) * (0.98 + 0.72 * var(--lane))); padding-left: 0.9em; border-left: 2px solid var(--coral); display: flex; flex-direction: column; max-width: 24%; white-space: nowrap; pointer-events: none; }
+.osone-timeline .event b { font: 200 clamp(30px, 2.25vw, 56px)/1 var(--font-sans); letter-spacing: -0.02em; color: var(--coral-deep); }
+.osone-timeline .event em { font-style: normal; font-size: 1.15em; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; }
+.osone-timeline .event small { overflow: hidden; text-overflow: ellipsis; }
+.osone-timeline .event[data-past="true"] { opacity: 0.6; }
+.osone-day-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: clamp(20px, 2.2vw, 56px); align-items: start; }
+.osone-day-cols .osone-note { gap: 5px; line-height: 1.5; }
+.osone-sheet .osone-note-big { font: 300 1.55em/1.25 var(--font-sans); }
+.osone-sheet .osone-note-row > i { flex-basis: 2.4em; color: var(--ink-dim); } .osone-sheet .osone-note-row > i.num { flex-basis: 1.1em; }
+.osone-sheet button.osone-note { font: 400 1em/1.5 var(--font-sans); }
+.osone-sheet .osone-note-past-body { font-size: 1em; }
+.osone-sheet .osone-board-one { padding-top: clamp(12px, 1vw, 22px); border-top: 1px solid var(--rule); }
+.osone-sheet .osone-board-one p { font: 300 1.12em/1.45 var(--font-sans); }
+
+/* Dein Tagebuch */
+.osone-sheet .osone-diary { grid-template-rows: minmax(0, 1fr) auto; display: grid; gap: 24px; }
+.osone-sheet .osone-diary-columns { grid-template-columns: minmax(220px, 21%) minmax(0, 1fr); gap: clamp(24px, 3vw, 70px); padding: 0; }
+.osone-sheet .osone-diary-list button { padding: 0.65em 0.9em; border-radius: 12px; border-bottom: 0; font: 400 1em/1.35 var(--font-sans); }
+.osone-sheet .osone-diary-list button[data-active="true"] { background: var(--tint); }
+.osone-sheet .osone-diary-list button b { font-weight: 500; } .osone-sheet .osone-diary-list button span { font-size: 0.92em; }
+.osone-sheet .osone-diary-body { flex-direction: row-reverse; gap: clamp(24px, 3vw, 60px); justify-content: space-between; }
+.osone-sheet .osone-diary-photo { flex: 0 0 32%; width: 32%; max-width: 480px; height: auto; aspect-ratio: 3 / 2; border-radius: 12px; }
+.osone-sheet .osone-diary-text { font: 300 1.32em/1.6 var(--font-sans); max-width: 44em; }
+.osone-sheet .osone-diary-told { border-color: var(--rule); } .osone-sheet .osone-diary-told p { font-size: 1em; max-width: 60em; }
+.osone-sheet textarea { font-size: 1.1em; }
+
+/* Deine Notizen: the field first, the notes below it on warm paper */
+.osone-sheet .osone-notes-view .osone-board, .osone-notes-view .osone-board { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: clamp(20px, 1.8vw, 44px); }
+.osone-notes-view .osone-board-one { order: -1; padding: 0; border: 0; }
+.osone-sheet.osone-notes-view .osone-board-one { padding: 0; border: 0; align-items: flex-end; }
+.osone-sheet.osone-notes-view .osone-board-one input { height: auto; padding: 0.55em 1.4em; border-radius: 999px; border: 1.5px solid rgba(56, 40, 30, 0.35); background: none; font: 300 1.12em var(--font-sans); }
+.osone-sheet.osone-notes-view .osone-board-one .osone-pill-ink { padding: 0.62em 1.5em; }
+.osone-notes-view .osone-board-notes { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(230px, 17vw, 420px), 1fr)); gap: clamp(16px, 1.3vw, 32px); align-content: start; padding: 0; overflow: auto; }
+.osone-sheet.osone-notes-view .osone-note { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-height: clamp(180px, 11vw, 270px); padding: clamp(18px, 1.25vw, 30px); border-radius: 18px; background: #fbe3c4; }
+.osone-sheet.osone-notes-view .osone-note:nth-child(4n + 2) { background: #f8d3ab; } .osone-sheet.osone-notes-view .osone-note:nth-child(4n + 3) { background: #f6d9cc; } .osone-sheet.osone-notes-view .osone-note:nth-child(4n + 4) { background: #f3e4c0; }
+.osone-sheet .osone-notes-text { font: 300 1.45em/1.35 var(--font-sans); }
+.osone-sheet.osone-notes-view .osone-note .osone-note-label { margin-bottom: auto; color: var(--ink-dim); font-weight: 400; }
+
+/* Dein Wetter */
+.osone-sheet .osone-wx-now strong { font: 200 clamp(80px, 6.8vw, 170px)/1 var(--font-sans); letter-spacing: -0.05em; color: var(--coral-deep); }
+.osone-sheet .osone-wx-now b { font: 300 1.4em var(--font-sans); }
+.osone-sheet .osone-wx-top { gap: clamp(24px, 4vw, 90px); }
+.osone-sheet .osone-wx-station { gap: 0 clamp(20px, 2vw, 44px); }
+.osone-sheet .osone-wx-tile { padding: 0.6em 0; border-radius: 0; background: none; border-bottom: 1px solid var(--rule); }
+.osone-sheet .osone-wx-tile small { font: 500 0.92em var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--coral-deep); }
+.osone-sheet .osone-wx-tile strong { font: 300 1.65em/1.15 var(--font-sans); } .osone-sheet .osone-wx-tile strong span, .osone-sheet .osone-wx-tile em { font-size: max(13.5px, 0.86em); font-weight: 400; }
+.osone-sheet .osone-wx-tile strong span { font: 400 0.55em var(--font-sans); }
+.osone-sheet .osone-wx-chart { aspect-ratio: 960 / 165; }
+.osone-sheet .osone-wx-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(12px, 1.4vw, 32px); }
+.osone-sheet .osone-wx-days > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; padding: 0; border: 0; }
+.osone-sheet .osone-wx-days b { font: 300 1.2em var(--font-sans); color: var(--coral-deep); }
+
+/* Meine Presse-Nachrichten */
+.osone-sheet.osone-press { grid-template-rows: auto auto minmax(0, 1fr); }
+.osone-sheet .osone-press-columns { gap: clamp(24px, 2.6vw, 60px); }
+.osone-sheet .osone-press-grid { grid-template-columns: repeat(auto-fill, minmax(clamp(290px, 18vw, 430px), 1fr)); gap: clamp(26px, 2.4vw, 56px); }
+.osone-sheet .osone-press-side { gap: 30px; }
+.osone-sheet .osone-press-card { font: 400 1em/1.5 var(--font-sans); color: var(--ink); }
+.osone-sheet .osone-press-card > header strong { font: 300 1.45em/1.25 var(--font-sans); } .osone-sheet .osone-press-card > b { font: 300 1.3em/1.3 var(--font-sans); }
+.osone-sheet .osone-press-card > header small, .osone-sheet .osone-press-card .dim, .osone-sheet .osone-press-note { font-size: max(13.5px, 0.88em); color: var(--ink-dim); }
+.osone-sheet .osone-press-link { font: 400 1em/1.4 var(--font-sans); } .osone-sheet .osone-press-articles .osone-press-link { font: 400 1.15em/1.35 var(--font-sans); }
+.osone-sheet .osone-press-list li { border: 0; border-bottom: 1px solid var(--rule); padding: 0.5em 0; }
+.osone-sheet .osone-press-list .nr { width: 1.4em; font: 400 1em var(--font-sans); color: var(--coral-deep); }
+.osone-sheet .osone-press-list .age, .osone-sheet .osone-press-articles .age, .osone-sheet .osone-press-list .src { font-size: max(13px, 0.82em); }
+.osone-sheet .osone-press-more { font-size: 0.95em; }
+.osone-sheet .osone-press-actions input { background: none; font-size: 1em; }
+
+/* Meine Lieferungen, Deine Spiele */
+.osone-sheet.osone-deliveries { grid-template-rows: auto auto minmax(0, 1fr); padding-bottom: 128px; }
+.osone-sheet .osone-deliveries-frame { box-shadow: none; border: 1px solid var(--rule); }
+.osone-sheet .osone-deliveries-empty { background: var(--tint); }
+.osone-sheet.osone-games { grid-template-rows: auto minmax(0, 1fr); }
+.osone-sheet .osone-games-grid { grid-template-columns: repeat(auto-fill, minmax(clamp(260px, 18vw, 440px), clamp(280px, 22vw, 560px))); }
+.osone-sheet .osone-games-tile { padding: clamp(18px, 1.25vw, 30px); border-radius: 18px; background: #f8d3ab; box-shadow: none; }
+.osone-sheet .osone-games-sign { background: rgba(255, 253, 249, 0.6); color: var(--coral-deep); }
+.osone-sheet .osone-games-tile b { font: 300 1.75em var(--font-sans); } .osone-sheet .osone-games-play { background: var(--coral-deep); font-size: 1em; }
+
+/* Deine Photos */
+.osone-sheet.osone-photos { color: var(--ink); grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.osone-sheet .osone-photos-title input, .osone-sheet .osone-photos select { padding: 0.42em 1em; border: 1.5px solid rgba(56, 40, 30, 0.35); border-radius: 999px; background: none; font: 400 0.95em var(--font-sans); color: var(--ink); }
+.osone-sheet .osone-photos-title .osone-photos-folder { border-color: transparent; padding-left: 0; color: var(--ink-dim); }
+.osone-sheet .osone-photos-title .osone-photos-folder::after { content: " · ändern"; color: var(--coral-deep); }
+.osone-sheet .osone-photos-grid > button, .osone-sheet .osone-photos-strip > button { padding: 0; border: 3px solid transparent; border-radius: 14px; background: none; }
+.osone-sheet .osone-photos-grid > button.selected, .osone-sheet .osone-photos-strip > button.selected { border-color: var(--coral-deep); background: none; }
+.osone-sheet .osone-photo-thumb { border-radius: 10px; } .osone-sheet .osone-photos-grid .osone-photo-thumb img { width: 100%; height: 100%; object-fit: cover; border-radius: 10px; box-shadow: none; }
+.osone-sheet .osone-photos-empty { place-content: start; text-align: left; padding: 0; color: var(--ink); }
+.osone-sheet .osone-photos-stage { background: #2b1a14; border: 0; }
+
+/* Dein Chat */
+.osone-sheet .osone-chat-lines { gap: 14px; }
+.osone-sheet .osone-chat-line { max-width: min(62%, 52em); padding: 0.55em 1.2em; border-radius: 26px; background: #f7eadb; font: 400 1.12em/1.5 var(--font-sans); }
+.osone-sheet .osone-chat-line.user { background: var(--coral-deep); color: var(--paper); } .osone-sheet .osone-chat-line.user small { color: rgba(255, 253, 249, 0.86); }
+.osone-sheet .osone-chat-line small { opacity: 1; font-size: max(12.5px, 0.72em); }
+.osone-sheet .osone-chat-empty { margin: 0; }
+.osone-sheet .osone-chat-form, .osone-sheet .osone-memory-add { display: flex; gap: 12px; align-items: center; padding: 0.4em 0.5em 0.4em 1.4em; border: 1.5px solid rgba(56, 40, 30, 0.35); border-radius: 999px; }
+.osone-sheet .osone-chat-form input, .osone-sheet .osone-memory-add input { flex: 1; min-width: 0; padding: 0.35em 0; border: 0; outline: none; background: none; backdrop-filter: none; color: var(--ink); font: 400 1.05em var(--font-sans); }
+.osone-sheet .osone-chat-form:focus-within, .osone-sheet .osone-memory-add:focus-within { border-color: var(--coral-deep); }
+.osone-sheet .osone-chat-form .osone-pill, .osone-sheet .osone-memory-add .osone-pill { background: var(--coral-deep); color: var(--paper); }
+
+/* Post */
+.osone-inbox-body { display: grid; grid-template-columns: minmax(280px, 34%) minmax(0, 1fr); gap: clamp(24px, 3vw, 60px); min-height: 0; }
+.osone-inbox-list { display: grid; align-content: start; gap: 4px; }
+.osone-inbox-list button { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 14px; padding: 0.75em 1em 0.75em 1.6em; border: 0; border-radius: 14px; background: none; color: var(--ink); text-align: left; font: 400 1.05em/1.45 var(--font-sans); cursor: pointer; }
+.osone-inbox-list button:hover { background: rgba(56, 40, 30, 0.05); } .osone-inbox-list button[data-active="true"] { background: #f7eadb; }
+.osone-inbox-list b { font-weight: 400; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .osone-inbox-list [data-unread="true"] b { font-weight: 500; }
+.osone-inbox-list [data-unread="true"]::before { content: ""; position: absolute; left: 0.55em; top: 1.25em; width: 10px; height: 10px; border-radius: 50%; background: var(--coral); }
+.osone-inbox-list span { grid-column: 1 / -1; grid-row: 2; font-size: 0.94em; color: var(--ink-dim); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.osone-inbox-list small { grid-column: 2; grid-row: 1; }
+.osone-inbox-open { border-left: 1px solid var(--rule); padding-left: clamp(24px, 2.4vw, 60px); }
+.osone-inbox-open h3 { margin: 0 0 0.3em; font: 300 clamp(26px, 1.8vw, 44px)/1.2 var(--font-sans); letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.osone-inbox-text { font: 300 1.3em/1.6 var(--font-sans); } .osone-inbox-actions { display: flex; gap: 12px; margin-top: 2em; }
+
+/* Apps */
+.osone-sheet .osone-apps-grid { grid-template-columns: repeat(auto-fit, minmax(clamp(270px, 17vw, 420px), 1fr)); gap: clamp(16px, 1.2vw, 28px); }
+.osone-sheet .osone-app-card { background: var(--tint); border: 0; border-radius: 18px; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: clamp(16px, 1.1vw, 26px); font: 400 0.95em/1.45 var(--font-sans); }
+.osone-sheet .osone-app-card header strong { font: 300 1.4em/1.2 var(--font-sans); } .osone-sheet .osone-app-card header span:last-child { font-size: max(12.5px, 0.8em); letter-spacing: 0; text-transform: none; }
+.osone-sheet .osone-app-icon { background: var(--coral-deep); }
+.osone-sheet .osone-app-card input { font-size: 1em; }
+.osone-sheet .osone-app-link { font: 400 1em/1.4 var(--font-sans); } .osone-sheet .osone-app-list li { border-color: var(--rule); }
+.osone-sheet .osone-installed-rule { font: 300 1.45em/1.2 var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--ink); } .osone-sheet .osone-installed-rule::before { display: none; } .osone-sheet .osone-installed-rule::after { background: var(--rule); }
+.osone-sheet .osone-installed-note { color: var(--coral-deep); text-align: left; font-size: 1em; }
+.osone-sheet .osone-installed-group { grid-template-columns: clamp(150px, 11vw, 230px) 1fr; color: var(--ink); border-top: 0; border-bottom: 1px solid var(--rule); padding: 0.7em 0; }
+.osone-sheet .osone-installed-group h3 { font: 500 0.95em/1.3 var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--coral-deep); }
+.osone-sheet .osone-installed-tile { width: clamp(100px, 7vw, 150px); font: 400 0.9em/1.25 var(--font-sans); }
+.osone-sheet .osone-installed-badge { width: clamp(52px, 2.8vw, 64px); height: clamp(52px, 2.8vw, 64px); border-radius: 18px; background: #f8d3ab; color: var(--coral-deep); backdrop-filter: none; box-shadow: none; }
+
+/* Office: the list of documents */
+.osone-sheet .osone-office-files { max-height: none; gap: 0; } .osone-sheet .osone-office-files li { border: 0; border-bottom: 1px solid var(--rule); padding: 0.75em 0; }
+.osone-sheet .osone-office-files .osone-app-link { font: 300 1.25em/1.35 var(--font-sans); }
+
+/* Gedächtnis */
+.osone-sheet.osone-memory { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.osone-sheet .osone-memory-body > .osone-scroll { grid-template-columns: repeat(auto-fill, minmax(clamp(290px, 20vw, 480px), 1fr)) !important; gap: 0 clamp(24px, 2.4vw, 56px) !important; }
+.osone-sheet .osone-memory-card { display: grid; gap: 8px; align-content: start; padding: 1em 0; border-bottom: 1px solid var(--rule); }
+.osone-sheet .osone-memory-card .osone-mono { font-size: max(13px, 0.82em) !important; }
+.osone-memory-text { font-size: 1.12em; line-height: 1.4; }
+.osone-sheet .osone-memory-card .osone-pill-ink { padding: 0.2em 0.9em; font-size: max(13px, 0.82em); }
+.osone-sheet .osone-memory-add select { border: 0; background: none; color: var(--coral-deep); font: 400 1em var(--font-sans); }
+.osone-sheet .osone-backup { padding: 0 0 0 clamp(20px, 1.8vw, 44px); border-left: 1px solid var(--rule); } .osone-sheet .osone-backup h3 { font: 300 1.4em/1.3 var(--font-sans); }
+.osone-sheet .osone-backup-note, .osone-sheet .osone-backup-dim, .osone-sheet .osone-backup-row, .osone-sheet .osone-backup-list li { font-size: 0.95em; }
+.osone-sheet .osone-backup-ask > .osone-paper-card { padding: 30px; border-radius: 20px; background: var(--paper); box-shadow: 0 24px 64px rgba(56, 20, 10, 0.3); }
+
+/* Mein Ubuntu, Start */
+.osone-sheet.osone-ubuntu .osone-studio-card { padding-left: clamp(20px, 2vw, 50px) !important; border-left: 1px solid var(--rule); } .osone-sheet.osone-ubuntu .osone-paper-card { padding: 0 !important; }
+.osone-sheet.osone-home > div:last-child { justify-self: center; align-content: center; } .osone-sheet.osone-home .osone-glass { background: var(--tint); padding: 16px 22px; }
+
+/* Schwarm: the night sheet, where the points glow */
+.osone-sheet.osone-dusk { display: block; padding: 0; background: linear-gradient(#241423, #532735 70%, #7b3a40); color: var(--paper); }
+.osone-sheet.osone-dusk canvas { inset: 0 0 118px; height: calc(100% - 118px); }
+.osone-sheet.osone-dusk header { padding: clamp(22px, 1.9vw, 48px) var(--pad) 0; } .osone-sheet.osone-dusk header strong { font: 200 clamp(36px, 3.05vw, 76px)/1.08 var(--font-sans); letter-spacing: -0.03em; text-transform: none; } .osone-sheet.osone-dusk header span { color: rgba(255, 253, 249, 0.85); font-size: 1em; }
+.osone-sheet.osone-dusk header button { border: 1.5px solid var(--paper); background: none; color: var(--paper); font-size: 0.95em; }
+.osone-sheet.osone-dusk aside { left: var(--pad); bottom: 146px; background: rgba(255, 253, 249, 0.94); backdrop-filter: none; -webkit-backdrop-filter: none; font-size: 0.9em; }
+
+/* Einstellungen: a sheet over whatever is open, the areas on the left */
+.osone-sheet.osone-settings { z-index: 29; grid-template-columns: clamp(210px, 17vw, 400px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 0; }
+.osone-sheet .osone-settings-head { align-items: flex-start; font-size: 1em; }
+.osone-sheet .osone-settings-tabs { padding: 0 6px 0 0; background: none; border-radius: 0; gap: 2px; overflow: auto; }
+.osone-sheet.osone-settings .osone-settings-tabs button { padding: 0.5em 1.1em; border: 0; border-radius: 14px; background: none; color: var(--ink); white-space: normal; }
+.osone-sheet.osone-settings .osone-settings-tabs button:hover { background: rgba(56, 40, 30, 0.05); }
+.osone-sheet.osone-settings .osone-settings-tabs button[data-active="true"] { background: var(--coral-deep); color: var(--paper); }
+.osone-sheet .osone-settings-tabs button b { font: 300 1.15em/1.3 var(--font-sans); } .osone-sheet .osone-settings-tabs button small { font-size: max(13px, 0.78em); } .osone-sheet .osone-settings-tabs button[data-active="true"] small { color: rgba(255, 253, 249, 0.9); }
+.osone-sheet .osone-settings-pane { gap: 20px; overflow: auto; padding-left: clamp(24px, 2.8vw, 70px); margin-left: clamp(10px, 1vw, 24px); border-left: 1px solid var(--rule); }
+.osone-sheet .osone-settings-pane > * { max-width: 1150px; }
+.osone-sheet .osone-settings-section { gap: 10px; padding-top: 18px; border-color: var(--rule); }
+.osone-sheet .osone-settings-row { grid-template-columns: 14px clamp(100px, 9vw, 200px) 1fr; padding: 0.4em 0; border-bottom: 1px solid var(--rule); }
+.osone-sheet .osone-settings-brain { border: 0; padding: 0; } .osone-sheet.osone-settings input:not([type="checkbox"]):not([type="range"]) { font-size: 1em; padding: 0.4em 0.9em; border-radius: 10px; }
+.osone-sheet .osone-settings-credit, .osone-sheet .osone-speak-switch, .osone-sheet .osone-lesson-row { font-size: 1em; }
+.osone-sheet .osone-settings-pane .osone-backup { padding: 0; border: 0; }
+.osone-sheet .osone-voice-row { padding: 0.4em 0; border-bottom: 1px solid var(--rule); }
+
+/* Browser: flat and wide, the page itself ends where the waves begin */
+.osone-sheet.osone-flat { --side: clamp(12px, 1.77vw, 44px); top: clamp(54px, 6.3vh, 82px); z-index: 28; padding: 0 0 118px; gap: 0; grid-template-rows: auto minmax(0, 1fr); border-radius: 24px 24px 0 0; background: #fff; }
+.osone-sheet .osone-browser-bar { background: var(--studio); border: 0; padding: 10px 20px; gap: 10px; }
+.osone-sheet .osone-browser-bar input { border: 0; border-radius: 999px; padding: 0.4em 1.2em; font-size: 0.95em; background: var(--paper); }
+.osone-sheet .osone-browser-bar button { border: 0; border-radius: 999px; background: none; font: 400 0.95em var(--font-sans); } .osone-sheet .osone-browser-bar button:hover { background: rgba(255, 253, 249, 0.6); }
+
+@media (max-width: 1100px) {
+  .osone-sheet .osone-page-head { flex-direction: column; gap: 6px; } .osone-page-tools { justify-content: flex-start; padding-top: 0; }
+  .osone-sheet .osone-wx-days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-height: 760px) { .osone-day-view > .osone-apps-foot, .osone-diary-view > .osone-apps-foot { display: none; } }
+@media (prefers-reduced-motion: reduce) { .osone-sheet.osone-sheet { animation: none; } .osone-sky-glow, .osone-sky-one { transition: none; } }

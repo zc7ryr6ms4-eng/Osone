@@ -1,3 +1,4 @@
+import { PageHead } from "./PageHead";
 import { useCallback, useEffect, useState } from "react";
 import type { LocalApi } from "./LocalApps";
 
@@ -164,23 +165,17 @@ export function DiaryView({
 
   const count = entries.length;
   return (
-    <div className="osone-day osone-day-view osone-diary-view">
-      <div className="osone-apps-head">
-        <div>
-          <div className="osone-label" style={{ color: "var(--on-coral-dim)" }}>
-            Dein Tagebuch
-          </div>
-          <h2>{list === null ? "…" : count === 0 ? "Noch kein Eintrag" : count === 1 ? "1 Eintrag" : `${count} Einträge`}</h2>
-        </div>
+    <div className="osone-sheet osone-diary-view">
+      <PageHead title="Dein Tagebuch" sub="Sag „One, Tagebuch“ und erzähl von deinem Tag. Wenn du fertig bist, sag „Fertig“.">
         <button type="button" className="osone-pill" onClick={onBack}>
           Zurück zum Gespräch
         </button>
-      </div>
+      </PageHead>
 
       <div className="osone-board osone-diary">
         <div className="osone-diary-columns">
-          <section className="osone-note tilt-c osone-diary-list osone-scroll" data-note="eintraege">
-            <div className="osone-note-label">Einträge</div>
+          <section className="osone-note osone-diary-list osone-scroll" data-note="eintraege">
+            <div className="osone-note-label">{count === 0 ? "Noch kein Eintrag" : count === 1 ? "1 Eintrag" : `${count} Einträge`}</div>
             {count === 0 && <div className="dim">{failed ? "OSone antwortet gerade nicht." : "Hier steht jeder Tag, von dem du One erzählt hast."}</div>}
             {entries.map((e) => (
               <button key={e.date} type="button" data-active={e.date === shown && !draft} onClick={() => setChosen(e.date)}>

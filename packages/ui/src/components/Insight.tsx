@@ -1,3 +1,4 @@
+import { PageHead } from "./PageHead";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { MemoryCategory, MemoryItem } from "../types";
 import type { SystemStatus } from "./SettingsPanel";
@@ -57,23 +58,15 @@ export function ChatSurface({
   };
 
   return (
-    <div className="osone-chat">
-      <div className="osone-apps-head">
-        <div>
-          <div className="osone-label" style={{ color: "var(--on-coral-dim)" }}>
-            12 · Gespräch als Text
-          </div>
-          <h2>Was gesagt wurde</h2>
-        </div>
-        <div style={{ display: "flex", gap: 10 }}>
-          <button type="button" className="osone-pill" onClick={onClear}>
-            Verlauf leeren
-          </button>
-          <button type="button" className="osone-pill" onClick={onBack}>
-            Zurück zum Gespräch
-          </button>
-        </div>
-      </div>
+    <div className="osone-sheet osone-chat">
+      <PageHead title="Dein Chat" sub={`Euer Gespräch zum Mitlesen. Du kannst ${assistantName} hier auch schreiben.`}>
+        <button type="button" className="osone-pill" onClick={onClear}>
+          Verlauf leeren
+        </button>
+        <button type="button" className="osone-pill" onClick={onBack}>
+          Zurück zum Gespräch
+        </button>
+      </PageHead>
 
       <div className="osone-chat-lines osone-scroll" ref={list}>
         {shown.length === 0 && <p className="osone-chat-empty">Noch nichts gesagt. Sprich mit {assistantName} oder schreib unten.</p>}
@@ -120,7 +113,7 @@ const STOP = new Set(
 const GRAPH_COLOURS = {
   core: "#fffdf9",
   model: "#ffe0a3",
-  category: "#5e2114",
+  category: "#e06a4c",
   memory: "rgba(255, 253, 249, 0.86)",
   word: "rgba(255, 253, 249, 0.48)",
 } as const;
@@ -420,7 +413,7 @@ export function MemoryGraph({
   }, [graph]);
 
   return (
-    <div className="osone-graph">
+    <div className="osone-sheet osone-dusk osone-graph">
       <canvas ref={canvas} />
       <header>
         <div>

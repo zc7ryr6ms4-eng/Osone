@@ -89,7 +89,8 @@ export const WAVES_HEIGHT = 132;
 const FIRST_HOUR = 6;
 const LAST_HOUR = 22;
 
-export function useHorizon(fixedHour?: number): Horizon {
+/** `open`: a page lies on its sheet; the sun climbs a little higher and is smaller, so it looks over the edge. */
+export function useHorizon(fixedHour?: number, open = false): Horizon {
   const [size, setSize] = useState(() => ({ W: window.innerWidth, H: window.innerHeight }));
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -108,16 +109,16 @@ export function useHorizon(fixedHour?: number): Horizon {
     const { W, H } = size;
     const k = Math.min(1.4, Math.max(0.6, Math.min(W / 2490, H / 1300)));
     const kx = W / 2490;
-    const ground = H - 140;
-    const top = 150 * (H / 1300);
+    const ground = open ? H * 0.77 : H - 140;
+    const top = (open ? 60 : 150) * (H / 1300);
     const at = (h: number) => {
       const u = Math.min(1, Math.max(0, (h - FIRST_HOUR) / (LAST_HOUR - FIRST_HOUR)));
       return { x: 130 * kx + u * (W - 260 * kx), y: ground - Math.sin(Math.PI * u) * (ground - top) };
     };
     const night = hour < FIRST_HOUR || hour >= 20.75;
-    const place = night ? { x: 2060 * kx, y: 330 * (H / 1300) } : at(hour);
-    return { W, H, k, hour, night, palette: paletteAt(hour), ink: hour >= 7 && hour < 10.75 ? INK : PAPER, inkBelow: readableOn(paletteAt(hour).sky[2] ?? INK), sun: { ...place, r: 84 * k }, at };
-  }, [size, hour]);
+    const place = night ? { x: 2060 * kx, y: (open ? 96 : 330) * (H / 1300) } : at(hour);
+    return { W, H, k, hour, night, palette: paletteAt(hour), ink: hour >= 7 && hour < 10.75 ? INK : PAPER, inkBelow: readableOn(paletteAt(hour).sky[2] ?? INK), sun: { ...place, r: (open ? 70 : 84) * k }, at };
+  }, [size, hour, open]);
 }
 
 /* ------------------------------------------------------------------ One: the sun, at night the moon */
@@ -142,6 +143,7 @@ export function OneSun({
   night = false,
   name = "One",
   colour = "#fff6e4",
+  ring = PAPER,
 }: {
   state: PresenceState;
   getLevel: () => number;
@@ -150,6 +152,8 @@ export function OneSun({
   night?: boolean;
   name?: string;
   colour?: string;
+  /** Colour of the rings. */
+  ring?: string;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const levelRef = useRef(getLevel);
@@ -182,7 +186,7 @@ export function OneSun({
       const speed = s === "thinking" ? 1.6 : s === "speaking" ? 0.9 : 0.35;
       const swing = (s === "asleep" ? 0.15 : 0.55) + smooth * 1.9;
       ctx.clearRect(0, 0, size, size);
-      ctx.strokeStyle = PAPER;
+      ctx.strokeStyle = ring;
       ctx.lineWidth = 2.5 * Math.max(0.7, unit);
       for (let i = 1; i <= RINGS; i++) {
         const base = (86 + i * (27 + smooth * 5)) * unit;
@@ -211,7 +215,7 @@ export function OneSun({
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [size, r]);
+  }, [size, r, ring]);
 
   return (
     <div className="osone-sun" data-night={night} role="img" aria-label={`${name} ${STATE_WORD[state]}`} style={{ width: size, height: size, color: colour }}>
@@ -280,7 +284,13 @@ const STARS = (() => {
   return Array.from({ length: 230 }, () => ({ y: next() * next() * 0.6, x: next(), r: 0.8 + next() * 1.9, o: 0.25 + next() * 0.7 }));
 })();
 
-export function HorizonSky({ horizon: z, events, children }: { horizon: Horizon; events: SkyEvent[]; children?: ReactNode }) {
+export function HorizonSky({ horizon: z, events, plain = false, children }: {
+  horizon: Horizon;
+  events: SkyEvent[];
+  /** Only the sky and its light: a page is open, or the conversation has not begun. */
+  plain?: boolean;
+  children?: ReactNode;
+}) {
   const big = Math.max(19, 32 * z.k);
   const small = Math.max(14, 22 * z.k);
   const arc = useMemo(() => {
@@ -299,9 +309,9 @@ export function HorizonSky({ horizon: z, events, children }: { horizon: Horizon;
     <div className="osone-sky" data-night={z.night} style={{ background: `linear-gradient(${z.palette.sky[0]} 0%, ${z.palette.sky[1]} 45%, ${z.palette.sky[2]} 78%)` }}>
       <svg width={z.W} height={z.H} aria-hidden="true">
         {z.night && STARS.map((s, i) => <circle key={i} cx={s.x * z.W} cy={s.y * z.H} r={s.r * Math.max(0.7, z.k)} fill="#fff3df" opacity={s.o} />)}
-        <path d={arc} fill="none" stroke={z.ink} strokeOpacity="0.34" strokeWidth="2" strokeDasharray="2 12" strokeLinecap="round" />
+        {!plain && <path d={arc} fill="none" stroke={z.ink} strokeOpacity="0.34" strokeWidth="2" strokeDasharray="2 12" strokeLinecap="round" />}
       </svg>
-      <div
+      {children && <div
         className="osone-sky-glow"
         style={{
           left: z.sun.x,
@@ -310,11 +320,11 @@ export function HorizonSky({ horizon: z, events, children }: { horizon: Horizon;
           height: z.sun.r * 10.2,
           background: `radial-gradient(circle closest-side, rgba(${glow}, ${strength}) 0%, rgba(${glow}, ${strength / 2}) 25%, rgba(${glow}, 0) 100%)`,
         }}
-      />
+      />}
       <div className="osone-sky-one" style={{ left: z.sun.x, top: z.sun.y }}>
         {children}
       </div>
-      <ul className="osone-sky-events" aria-label="Termine heute" style={{ color: z.ink }}>
+      {!plain && <ul className="osone-sky-events" aria-label="Termine heute" style={{ color: z.ink }}>
         {labels.map((l, i) => (
           <li key={`${l.event.hour}-${l.event.title}-${i}`} data-past={l.past} title={`${clock(l.event.hour)} Uhr · ${l.event.title}`}>
             {Math.hypot(l.x - z.sun.x, l.y - z.sun.y) > z.sun.r + 10 && <i style={{ left: l.x, top: l.y }} />}
@@ -324,7 +334,7 @@ export function HorizonSky({ horizon: z, events, children }: { horizon: Horizon;
             </span>
           </li>
         ))}
-      </ul>
+      </ul>}
     </div>
   );
 }

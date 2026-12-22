@@ -1,3 +1,4 @@
+import { PageHead } from "../components/PageHead";
 import type { CuaState } from "../types";
 
 /**
@@ -13,47 +14,15 @@ export function YourComputerSurface({
   onBack: () => void;
 }) {
   return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        padding: "60px 56px 142px",
-        display: "grid",
-        gridTemplateRows: "auto 1fr auto",
-        gap: 24,
-        maxWidth: 1120,
-        margin: "0 auto",
-      }}
-    >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 16 }}>
-        <div>
-          <div className="osone-label" style={{ color: "var(--on-coral-dim)" }}>
-            09 · Dein Computer · Cua-Treiber begrenzt
-          </div>
-          <h2 style={{ margin: "6px 0 0", font: "200 40px/1.1 var(--font-sans)" }}>Was ich auf deinem Ubuntu mache</h2>
-        </div>
-        <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-          <button
-            type="button"
-            onClick={onRevoke}
-            style={{
-              padding: "11px 22px",
-              borderRadius: 999,
-              border: "none",
-              background: "var(--crimson)",
-              color: "var(--paper)",
-              font: "500 14px var(--font-sans)",
-              cursor: "pointer",
-              boxShadow: "0 10px 28px rgba(168, 39, 60, 0.35)",
-            }}
-          >
-            “Ich übernehme” · Alles entziehen
-          </button>
-          <button type="button" className="osone-pill" onClick={onBack}>
-            Zurück zum Gespräch
-          </button>
-        </div>
-      </div>
+    <div className="osone-sheet osone-ubuntu">
+      <PageHead title="Mein Ubuntu" sub="Was One auf deinem Rechner tun darf. Jede Aktion braucht dein gesprochenes OK.">
+        <button type="button" className="osone-pill-ink danger" onClick={onRevoke}>
+          „Ich übernehme“ · Alles entziehen
+        </button>
+        <button type="button" className="osone-pill" onClick={onBack}>
+          Zurück zum Gespräch
+        </button>
+      </PageHead>
 
       <div style={{ display: "grid", gridTemplateColumns: "1.35fr 1fr", gap: 20, minHeight: 0 }}>
         {/* Live activity stream */}
@@ -109,7 +78,7 @@ export function YourComputerSurface({
         {/* Bounded v3 capability manifest */}
         <div className="osone-studio-card osone-scroll" style={{ padding: 24, display: "grid", gap: 16, alignContent: "start" }}>
           <div className="osone-label" style={{ color: "var(--ink-dim)" }}>
-            Bounded safety fence · v{cua.manifest.version}
+            Grenzen · Fassung {cua.manifest.version}
           </div>
           <div>
             <div className="osone-mono" style={{ fontSize: 11, color: "var(--teal)", marginBottom: 6 }}>
@@ -144,7 +113,7 @@ export function YourComputerSurface({
               Immer gesperrt
             </div>
             <div style={{ font: "300 13px/1.6 var(--font-sans)", color: "var(--ink-dim)" }}>
-              {cua.manifest.blockedApps.join(", ")} · Raw display capture off · Telemetry off
+              {cua.manifest.blockedApps.join(", ")} · kein Mitschneiden des Bildschirms · keine Telemetrie
             </div>
           </div>
           <div className="osone-mono" style={{ fontSize: 11, color: "var(--ink-dim)" }}>

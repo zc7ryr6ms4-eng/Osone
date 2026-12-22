@@ -1,5 +1,6 @@
+import { PageHead } from "./PageHead";
 import { DiaryPhoto, type DiaryLookback, SAMPLE_LOOKBACK } from "./Diary";
-import { type FormEvent, type HTMLAttributes, type ReactNode, createElement, useCallback, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type FormEvent, type HTMLAttributes, type ReactNode, createElement, useCallback, useEffect, useRef, useState } from "react";
 
 /** Talks to /osone/local/<path> on the orchestrator; null when it cannot be reached. */
 export type LocalApi = (method: string, path: string, body?: unknown) => Promise<Record<string, unknown> | null>;
@@ -237,18 +238,12 @@ export function AppsSurface({
   const playing = player ? [player.artist, player.title].filter(Boolean).join(" – ") : "";
 
   return (
-    <div className="osone-apps">
-      <div className="osone-apps-head">
-        <div>
-          <div className="osone-label" style={{ color: "var(--on-coral-dim)" }}>
-            13 · Apps auf diesem Rechner
-          </div>
-          <h2>Was sie erreichen kann</h2>
-        </div>
+    <div className="osone-sheet osone-apps">
+      <PageHead title="Apps" sub="Was One auf diesem Rechner erreicht, und alle Programme nach Gruppen.">
         <button type="button" className="osone-pill" onClick={onBack}>
           Zurück zum Gespräch
         </button>
-      </div>
+      </PageHead>
 
       <div className="osone-apps-grid osone-scroll">
         <Card title="E-Mail" icon="mail" sub="IONOS · nur lesen">
@@ -651,7 +646,7 @@ export function BrowserPanel({ url, onNavigate, onClose }: { url: string; onNavi
   }, [desktop]);
 
   return (
-    <div className="osone-browser" role="dialog" aria-label="Browser">
+    <div className="osone-sheet osone-flat osone-browser" role="dialog" aria-label="Browser">
       <form
         className="osone-browser-bar"
         onSubmit={(e) => {
@@ -831,73 +826,74 @@ export function DayView({
   const w = brief?.weather;
   const stand = brief ? timeFmt.format(new Date(brief.at)) : "";
 
+  // The day as a line from morning to evening; it grows when something lies earlier or later.
+  const timed = shownToday.filter((e) => !e.all_day).map((e) => ({ ...e, hour: hourOf(e.start) }));
+  const allDay = today.filter((e) => e.all_day);
+  const from = Math.min(8, ...timed.map((e) => Math.floor(e.hour)));
+  const to = Math.max(20, ...timed.map((e) => Math.ceil(e.hour)));
+  const at = (hour: number) => 1 + ((hour - from) / (to - from)) * 88;
+  const nowHour = now.getHours() + now.getMinutes() / 60;
+  // Appointments close to each other stand on stems of different height.
+  const lanes: number[] = [];
+  const placed = timed.map((e) => {
+    const x = at(e.hour);
+    let lane = lanes.findIndex((end) => x >= end);
+    if (lane < 0) lane = lanes.length;
+    lanes[lane] = x + 17;
+    return { e, x, lane };
+  });
+  const next = timed.find((e) => !e.past);
+  const ticks = Array.from({ length: Math.floor((to - from) / 2) + 1 }, (_, i) => from + i * 2);
+
   return (
-    <div className="osone-day osone-day-view">
-      <div className="osone-apps-head">
-        <div>
-          <div className="osone-label" style={{ color: "var(--on-coral-dim)" }}>
-            Dein Tag
-          </div>
-          <h2>{longDay.format(now)}</h2>
-        </div>
-        <div style={{ display: "flex", gap: 10 }}>
-          <button type="button" className="osone-pill" disabled={busy} onClick={() => void refresh(true)}>
-            {busy ? "Lädt …" : "Aktualisieren"}
-          </button>
-          <button type="button" className="osone-pill" onClick={onBack}>
-            Zurück zum Gespräch
-          </button>
-        </div>
-      </div>
+    <div className="osone-sheet osone-day osone-day-view">
+      <PageHead title="Dein Tag" sub={`${longDay.format(now)}${next ? ` · als Nächstes um ${timeFmt.format(new Date(next.start))} Uhr: ${next.title}` : ""}`}>
+        <button type="button" className="osone-pill" disabled={busy} onClick={() => void refresh(true)}>
+          {busy ? "Lädt …" : "Aktualisieren"}
+        </button>
+        <button type="button" className="osone-pill" onClick={onBack}>
+          Zurück zum Gespräch
+        </button>
+      </PageHead>
 
       <div className="osone-board">
         <div className="osone-board-notes osone-scroll">
-          <div className="osone-board-col">
-            <section className="osone-note tilt-a" data-note="termine">
-              <div className="osone-note-label">Termine</div>
-              {brief === null ? (
-                <div className="osone-note-big">…</div>
-              ) : !brief.calendar.available ? (
-                <>
-                  <div className="osone-note-big">Kein Kalender</div>
-                  <div className="dim">Im Ubuntu-Kalender ist auf diesem Rechner noch nichts gespeichert.</div>
-                </>
-              ) : (
-                <>
-                  <div className="osone-note-big">{today.length === 0 ? "Heute frei" : `${today.length} heute`}</div>
-                  {shownToday.map((e, i) => (
-                    <div key={`${e.start}-${i}`} className={`osone-note-row ${e.past ? "past" : ""} ${e.all_day ? "allday" : ""}`}>
-                      <i>{e.all_day ? "ganztägig" : timeFmt.format(new Date(e.start))}</i>
-                      <span>
-                        <b>{e.title}</b>
-                        {!e.all_day && <small>bis {timeFmt.format(new Date(e.end))} Uhr{e.location ? ` · ${e.location}` : ""}</small>}
-                        {e.all_day && e.location && <small>{e.location}</small>}
-                      </span>
-                    </div>
-                  ))}
-                  {today.length > shownToday.length && <div className="dim">und {today.length - shownToday.length} weitere</div>}
-                </>
-              )}
-              <div className="osone-note-foot">
-                <span className="dim">{opened}</span>
-                <button type="button" className="osone-pill-ink" onClick={() => void openCalendar()}>
-                  Kalender öffnen
-                </button>
-              </div>
-            </section>
-            {past && (
-              <button type="button" className="osone-note osone-note-past tilt-e" data-note="rueckblick" title="Im Tagebuch öffnen" onClick={() => onOpenDiary?.(past.date)}>
-                <span className="osone-note-label">{past.label}</span>
-                <span className="osone-note-past-body">
-                  <DiaryPhoto path={past.photo} load={load} className="osone-note-past-photo" />
-                  <span>{past.text}</span>
-                </span>
-              </button>
+          <section className="osone-note osone-timeline-box" data-note="termine">
+            {brief !== null && !brief.calendar.available ? (
+              <div className="dim">Im Ubuntu-Kalender ist auf diesem Rechner noch nichts gespeichert.</div>
+            ) : (
+              <>
+                {brief !== null && today.length === 0 && <div className="osone-note-big">Heute frei</div>}
+                {allDay.length > 0 && <div className="osone-timeline-allday">Ganztägig: {allDay.map((e) => e.title).join(", ")}</div>}
+              </>
             )}
-          </div>
-
-          <div className="osone-board-col">
-            <section className="osone-note tilt-b" data-note="post">
+            <div className="osone-timeline" style={{ "--lanes": Math.max(1, lanes.length) } as CSSProperties}>
+              <i className="line" />
+              {ticks.map((h) => (
+                <span key={h} className="tick" style={{ left: `${at(h)}%` }}>
+                  {h} Uhr
+                </span>
+              ))}
+              {nowHour >= from && nowHour <= to && <i className="now" style={{ left: `${at(nowHour)}%` }} title="Jetzt" />}
+              {placed.map(({ e, x, lane }, i) => (
+                <div key={`${e.start}-${i}`} className="event" data-past={e.past} style={{ left: `${x}%`, "--lane": lane } as CSSProperties}>
+                  <b>{timeFmt.format(new Date(e.start))}</b>
+                  <em>{e.title}</em>
+                  <small>
+                    bis {timeFmt.format(new Date(e.end))} Uhr{e.location ? ` · ${e.location}` : ""}
+                  </small>
+                </div>
+              ))}
+            </div>
+            <div className="osone-note-foot">
+              <span className="dim">{opened || (today.length > shownToday.length ? `und ${today.length - shownToday.length} weitere Termine` : "")}</span>
+              <button type="button" className="osone-pill-ink" onClick={() => void openCalendar()}>
+                Kalender öffnen
+              </button>
+            </div>
+          </section>
+          <div className="osone-day-cols">
+            <section className="osone-note" data-note="post">
               <div className="osone-note-label">Post</div>
               {brief === null ? (
                 <div className="osone-note-big">…</div>
@@ -917,23 +913,7 @@ export function DayView({
                 </>
               )}
             </section>
-            <section className="osone-note tilt-c" data-note="woche">
-              <div className="osone-note-label">Die Woche</div>
-              {week.map(({ date, events }) => (
-                <div key={date.toISOString()} className="osone-note-row">
-                  <i>{shortDay.format(date)}</i>
-                  <span>
-                    {events.length === 0
-                      ? "frei"
-                      : `${events[0].all_day ? "ganztägig" : `${timeFmt.format(new Date(events[0].start))} Uhr`} · ${events[0].title}${events.length > 1 ? ` und ${events.length - 1} mehr` : ""}`}
-                  </span>
-                </div>
-              ))}
-            </section>
-          </div>
-
-          <div className="osone-board-col">
-            <section className="osone-note tilt-d" data-note="wetter">
+            <section className="osone-note" data-note="wetter">
               <div className="osone-note-label">Wetter{w?.ok && w.place ? ` · ${w.place}` : ""}</div>
               {brief === null || !w ? (
                 <div className="osone-note-big">…</div>
@@ -960,7 +940,20 @@ export function DayView({
                 </>
               )}
             </section>
-            <section className="osone-note tilt-e" data-note="presse">
+            <section className="osone-note" data-note="woche">
+              <div className="osone-note-label">Die Woche</div>
+              {week.map(({ date, events }) => (
+                <div key={date.toISOString()} className="osone-note-row">
+                  <i>{shortDay.format(date)}</i>
+                  <span>
+                    {events.length === 0
+                      ? "frei"
+                      : `${events[0].all_day ? "ganztägig" : `${timeFmt.format(new Date(events[0].start))} Uhr`} · ${events[0].title}${events.length > 1 ? ` und ${events.length - 1} mehr` : ""}`}
+                  </span>
+                </div>
+              ))}
+            </section>
+            <section className="osone-note" data-note="presse">
               <div className="osone-note-label">Presse{brief?.press.ok ? ` · ${brief.press.source}` : ""}</div>
               {brief === null ? (
                 <div className="osone-note-big">…</div>
@@ -978,6 +971,15 @@ export function DayView({
                 </>
               )}
             </section>
+            {past && (
+              <button type="button" className="osone-note osone-note-past" data-note="rueckblick" title="Im Tagebuch öffnen" onClick={() => onOpenDiary?.(past.date)}>
+                <span className="osone-note-label">{past.label}</span>
+                <span className="osone-note-past-body">
+                  <DiaryPhoto path={past.photo} load={load} className="osone-note-past-photo" />
+                  <span>{past.text}</span>
+                </span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -1002,6 +1004,11 @@ export function DayView({
     </div>
   );
 }
+
+const hourOf = (iso: string) => {
+  const d = new Date(iso);
+  return d.getHours() + d.getMinutes() / 60;
+};
 
 interface OfficeStatus { podman: boolean; image: boolean; running: boolean; ready: boolean; busy: string; message: string; folder: string }
 interface OfficeFile { path: string; name: string; folder: string; type: "word" | "cell" | "slide" | "pdf"; modified: string; size: number }
@@ -1077,18 +1084,12 @@ export function OfficeView({ api, onBack, preview = false }: { api: LocalApi; on
               : "Euro-Office ist angehalten.";
 
   return (
-    <div className="osone-office">
-      <div className="osone-apps-head">
-        <div>
-          <div className="osone-label" style={{ color: "var(--on-coral-dim)" }}>
-            Office · Euro-Office
-          </div>
-          <h2>Deine Dokumente</h2>
-        </div>
+    <div className="osone-sheet osone-office">
+      <PageHead title="Office" sub="Deine Dokumente mit Euro-Office.">
         <button type="button" className="osone-pill" onClick={onBack}>
           Zurück zum Gespräch
         </button>
-      </div>
+      </PageHead>
 
       <div className="osone-office-card osone-scroll">
         <div className="osone-office-state">

@@ -75,9 +75,12 @@ export function SettingsPanel({
   }, [refresh]);
 
   return (
-    <div className="osone-settings" role="dialog" aria-label="Einstellungen">
+    <div className="osone-sheet osone-settings" role="dialog" aria-label="Einstellungen">
       <div className="osone-settings-head">
-        <strong>Einstellungen</strong>
+        <div>
+          <h2>Einstellungen</h2>
+          <p>Alles an einem Ort, in neun Bereichen.</p>
+        </div>
         <span style={{ display: "flex", gap: 8 }}>
           <button type="button" title="Beendet OSone und die KI-Dienste (auch Strg+Q). Vollbild an/aus: F11" onClick={() => window.close()}>
             OSone beenden
