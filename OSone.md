@@ -232,6 +232,14 @@ Klick öffnet „Dein Wetter". Die Version steht in den Einstellungen unter Allg
 und fast über die ganze Breite. Auch die Einstellungen sind jetzt eine Seite; wählst du einen Reiter,
 schließen sie sich. Der Schwarm hat ein dunkles Blatt, damit seine Punkte leuchten.
 
+**Lautstärke (seit 3.0.1):** rechts über dem Menü sitzt ein Drehregler aus Metall für Ones Stimme, von 0 bis
+100 in 20 Rasten. Drehen mit der Maus, mit dem Mausrad oder mit den Pfeiltasten; die Einstellung bleibt nach
+einem Neustart. Er ändert nur, wie laut One zu hören ist, nicht ihre Stimme. Neben einer offenen Seite steht er
+ab 1900 Pixel Fensterbreite, sonst nur unter „Reden"; im Browser und in Office ist er nicht zu sehen.
+
+**Klicks (seit 3.0.1):** Jeder Knopf, Reiter und Schalter klickt leise. Ausschalten in den Einstellungen unter
+„Stimme". Klicks in fremden Webseiten und Programmen klingen nicht.
+
 **Mikrofon:** ganz rechts in der vierten Reihe, mit „an" oder „aus" und acht Balken, die dem folgen, was das
 Mikrofon hört. Ein Klick schaltet es aus und an.
 

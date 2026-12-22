@@ -1,3 +1,4 @@
+import { gainOf, readVolume } from "../volume";
 import { PageHead } from "./PageHead";
 import { DiaryPhoto, type DiaryLookback, SAMPLE_LOOKBACK } from "./Diary";
 import { type CSSProperties, type FormEvent, type HTMLAttributes, type ReactNode, createElement, useCallback, useEffect, useRef, useState } from "react";
@@ -455,6 +456,7 @@ export function VoiceQuality({
     if (sampleUrl.current) URL.revokeObjectURL(sampleUrl.current); // the sample before this one is not needed any more
     sampleUrl.current = url;
     player.current = new Audio(url);
+    player.current.volume = gainOf(readVolume());
     void player.current.play().catch(() => setNote("Die Probe konnte nicht abgespielt werden."));
   };
 

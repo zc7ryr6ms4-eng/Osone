@@ -1,6 +1,7 @@
 import { type CSSProperties, type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { ChatSurface, MemoryGraph } from "./components/Insight";
 import { ActivityLine, AppsSurface, BrowserPanel, DayView, Lessons, OfficeView, OnlineIndicator, VoiceQuality, browserAddress } from "./components/LocalApps";
+import { VolumeDial } from "./components/VolumeDial";
 import { PhotoLibrary } from "./components/PhotoLibrary";
 import { SettingsPanel, type SettingsTab } from "./components/SettingsPanel";
 import { MemoryBackup } from "./components/MemoryBackup";
@@ -23,6 +24,30 @@ import type { ActiveSurface, OsoneBusState, OsoneConfig, OsoneState, Surface } f
 import { INITIAL_BUS, useOsone } from "./useOsone";
 
 export type { Surface };
+
+/** Einstellungen › Stimme: the sounds of clicking, on or off. */
+function ClickSounds() {
+  const [on, setOn] = useState(sound.clicks);
+  return (
+    <div className="osone-settings-section">
+      <div className="osone-settings-label">Klicks</div>
+      <span>Jeder Knopf, Reiter und Schalter klickt leise, und der Regler für die Lautstärke rastet hörbar.</span>
+      <div className="osone-settings-hits">
+        <button
+          type="button"
+          aria-pressed={on}
+          onClick={() => {
+            sound.clicks = !on;
+            setOn(!on);
+            if (!on) sound.click("on");
+          }}
+        >
+          {on ? "Klicks ausschalten" : "Klicks einschalten"}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 /** What the Browser tab shows first. */
 const BROWSER_HOME = "https://duckduckgo.com/";
@@ -978,6 +1003,22 @@ export function App({ config }: { config: OsoneConfig }) {
   // 3.0.0 "Horizont": the sky is there while One is talked to; an open page lies over it.
   const pageOpen =
     dayOpen || officeOpen || weatherOpen || pressOpen !== null || deliveriesOpen !== null || gamesOpen || diaryOpen || notesOpen || Boolean(live.browserUrl);
+  // Every click has a sound (3.0.1): one place for all buttons, tabs and switches, the ones to come included.
+  useEffect(() => {
+    const heard = (e: MouseEvent) => {
+      const el = e.target instanceof Element ? e.target.closest<HTMLElement>('button, a[href], summary, select, label, [role="button"], [role="switch"], input[type="checkbox"], input[type="radio"]') : null;
+      if (!el || el.matches(":disabled, [aria-disabled='true']")) return;
+      // A label passes its click on to its field; that second click is the one to hear.
+      if (el.tagName === "LABEL") return;
+      const box = el instanceof HTMLInputElement ? el : null;
+      const flips = el.getAttribute("role") === "switch";
+      if (box || flips) sound.click((box ? box.checked : el.getAttribute("aria-checked") !== "true") ? "on" : "off");
+      else sound.click(el.closest("nav, [role='tablist'], .osone-sheet-tabs, .osone-corner-row") ? "tab" : "button");
+    };
+    document.addEventListener("click", heard, true);
+    return () => document.removeEventListener("click", heard, true);
+  }, []);
+
   const skyOpen = surface === "conversation" && !pageOpen;
   // `#preview=conversation&t=13.5` shows the sky at that hour.
   const previewHour = preview ? Number(/[&#]t=([\d.]+)/.exec(window.location.hash)?.[1] ?? 9.17) : undefined;
@@ -1156,6 +1197,7 @@ export function App({ config }: { config: OsoneConfig }) {
         />
       )}
         {surface !== "startup" && !isPostOnboarding && <WaveMenu horizon={horizon} rows={[]} corner={[]} />}
+        {isPostOnboarding && !live.browserUrl && !officeOpen && <VolumeDial value={live.volume} onChange={live.setVolume} beside={covered} night={horizon.night} />}
         {isPostOnboarding && (
           <AmbientDock
             horizon={horizon}
@@ -1416,7 +1458,12 @@ export function App({ config }: { config: OsoneConfig }) {
             setSettingsTab("allgemein");
           }}
           tabs={{
-            stimme: <VoiceQuality api={live.localApi} load={live.localBlob} preview={Boolean(preview)} />,
+            stimme: (
+              <>
+                <VoiceQuality api={live.localApi} load={live.localBlob} preview={Boolean(preview)} />
+                <ClickSounds />
+              </>
+            ),
             wetter: <PlacePicker />,
             lieferungen: (
               <DeliveriesSettings

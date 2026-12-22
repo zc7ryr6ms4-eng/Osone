@@ -1259,3 +1259,33 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 [role="dialog"] > .osone-paper-card { background: var(--paper); backdrop-filter: none; -webkit-backdrop-filter: none; }
 .osone-sheet .osone-fade > button:first-of-type { background: var(--coral-deep) !important; color: var(--paper) !important; }
 .osone-day-cols .osone-note { grid-template-columns: minmax(0, 1fr); } .osone-day-cols .osone-note-row { min-width: 0; }
+
+/* 3.0.1, One's volume: a dial of brushed metal above the menu, at the right edge of the sky. */
+.osone-dial {
+  --d: clamp(112px, 6.4vw, 166px); --edge: clamp(24px, calc((100vw - 1200px) * 0.194), 250px);
+  position: fixed; z-index: 29; right: max(26px, calc((var(--edge) - var(--d)) / 2)); bottom: 150px; width: var(--d); text-align: center; color: var(--ink);
+}
+.osone-dial[data-night="true"] { color: var(--paper); }
+.osone-dial-name { display: block; margin-bottom: 0.45em; font: 400 clamp(14px, 0.8vw, 20px)/1.2 var(--font-sans); }
+.osone-dial-face { position: relative; aspect-ratio: 1; border-radius: 50%; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.osone-dial[data-held="true"] .osone-dial-face { cursor: grabbing; }
+.osone-dial-face:focus { outline: none; } .osone-dial-face:focus-visible { outline: 2px solid var(--paper); outline-offset: 4px; }
+.osone-dial-face > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.osone-dial-face > i { position: absolute; border-radius: 50%; }
+.osone-dial-tick { stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; opacity: 0.42; } .osone-dial-tick[data-on="true"] { opacity: 1; stroke-width: 2.4; }
+.osone-dial-plate { inset: 9%; background: linear-gradient(#fffdf9, #f3dcc6); box-shadow: 0 5px 12px rgba(56, 16, 8, 0.38), 0 1px 0 rgba(56, 16, 8, 0.25), inset 0 1.5px 0 #fff, inset 0 -1.5px 1px rgba(168, 92, 50, 0.35); }
+.osone-dial-groove, .osone-dial-arc, .osone-dial-shine { fill: none; stroke-linecap: round; }
+.osone-dial-groove { stroke: #dcc3ab; stroke-width: 6; } .osone-dial-arc { stroke: var(--coral); stroke-width: 6; } .osone-dial-shine { stroke: #f2ad86; stroke-width: 1.8; }
+.osone-dial-knurl { inset: 18.5%; background: repeating-conic-gradient(#f4efe9 0 1.6deg, #6e6760 2.4deg 3.6deg, #f4efe9 4deg); box-shadow: 0 2px 5px rgba(56, 16, 8, 0.45); transform: rotate(var(--turn)); }
+.osone-dial-metal {
+  inset: 21.5%;
+  background:
+    repeating-radial-gradient(circle, rgba(255, 255, 255, 0.10) 0 0.5px, rgba(40, 30, 24, 0.08) 1px 1.6px),
+    conic-gradient(from 20deg, #8d8781, #d9d4ce 9%, #f8f5f1 14%, #bdb7b0 21%, #7c766f 32%, #a7a19a 41%, #ece8e3 51%, #fbf9f6 55%, #b5afa8 64%, #77716a 77%, #9d9790 88%, #8d8781);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.65), inset 0 0 0 2px rgba(56, 40, 30, 0.22);
+}
+.osone-dial-mark { inset: 21.5%; transform: rotate(var(--turn)); } .osone-dial-mark::before { content: ""; position: absolute; left: 50%; top: 5%; width: 5.5%; height: 13%; margin-left: -2.75%; border-radius: 9px; background: var(--coral); box-shadow: 0 0 0 0.5px rgba(56, 16, 8, 0.35); }
+.osone-dial-face b { position: absolute; inset: 33%; display: grid; place-items: center; border-radius: 50%; background: linear-gradient(#f0dccb, #fffdf9 62%); box-shadow: inset 0 3px 6px rgba(56, 16, 8, 0.32), inset 0 -1px 0 #fff; color: var(--ink); font: 400 calc(var(--d) * 0.155)/1 var(--font-sans); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+/* Beside an open page there is room only in a wide window. */
+@media (max-width: 1899px) { .osone-dial[data-beside="true"] { display: none; } }
+@media (max-height: 620px) { .osone-dial { display: none; } }
