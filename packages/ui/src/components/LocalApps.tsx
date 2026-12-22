@@ -859,14 +859,25 @@ export function DayView({
       <div className="osone-board">
         <div className="osone-board-notes osone-scroll">
           <section className="osone-note osone-timeline-box" data-note="termine">
-            {brief !== null && !brief.calendar.available ? (
-              <div className="dim">Im Ubuntu-Kalender ist auf diesem Rechner noch nichts gespeichert.</div>
-            ) : (
-              <>
-                {brief !== null && today.length === 0 && <div className="osone-note-big">Heute frei</div>}
-                {allDay.length > 0 && <div className="osone-timeline-allday">Ganztägig: {allDay.map((e) => e.title).join(", ")}</div>}
-              </>
-            )}
+            <div className="osone-note-foot">
+              <span>
+                {opened ||
+                  (brief === null
+                    ? "…"
+                    : !brief.calendar.available
+                      ? "Im Ubuntu-Kalender ist auf diesem Rechner noch nichts gespeichert."
+                      : [
+                          today.length === 0 ? "Heute frei." : "",
+                          allDay.length > 0 ? `Ganztägig: ${allDay.map((e) => e.title).join(", ")}` : "",
+                          today.length > shownToday.length ? `und ${today.length - shownToday.length} weitere Termine` : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" · "))}
+              </span>
+              <button type="button" className="osone-pill-ink" onClick={() => void openCalendar()}>
+                Kalender öffnen
+              </button>
+            </div>
             <div className="osone-timeline" style={{ "--lanes": Math.max(1, lanes.length) } as CSSProperties}>
               <i className="line" />
               {ticks.map((h) => (
@@ -884,12 +895,6 @@ export function DayView({
                   </small>
                 </div>
               ))}
-            </div>
-            <div className="osone-note-foot">
-              <span className="dim">{opened || (today.length > shownToday.length ? `und ${today.length - shownToday.length} weitere Termine` : "")}</span>
-              <button type="button" className="osone-pill-ink" onClick={() => void openCalendar()}>
-                Kalender öffnen
-              </button>
             </div>
           </section>
           <div className="osone-day-cols">

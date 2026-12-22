@@ -455,7 +455,7 @@ const uvWord = (uv: number) => (uv < 3 ? "niedrig" : uv < 6 ? "mäßig" : uv < 8
 
 /** The next 24 hours as a curve: temperature as a line, the chance of rain as bars behind it. */
 function HoursChart({ hours }: { hours: Forecast["hours"] }) {
-  const W = 960;
+  const W = 1500;
   const H = 190;
   const pad = { left: 34, right: 12, top: 22, bottom: 30 };
   const temps = hours.map((h) => h.temperature);
@@ -1040,7 +1040,7 @@ export function App({ config }: { config: OsoneConfig }) {
       data-surface={surface}
       data-phase={state.phase}
       data-sky={surface !== "startup"}
-      style={{ "--sky-ink": horizon.ink, "--sky-size": `${Math.max(15, 21 * horizon.k)}px` } as CSSProperties}
+      style={{ "--sky-ink": horizon.ink, "--sky-pill": horizon.ink === "#fffdf9" ? "rgba(96, 34, 20, 0.62)" : "rgba(255, 253, 249, 0.55)", "--sky-size": `${Math.max(15, 21 * horizon.k)}px` } as CSSProperties}
     >
       {surface !== "startup" && (
         <HorizonSky horizon={horizon} events={skyEvents ?? []} plain={covered || !isPostOnboarding}>
