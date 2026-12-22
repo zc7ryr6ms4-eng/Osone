@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 2.8.1 · 20. Dezember 2026
+Stand: Version 2.8.2 · 22. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch und läuft vollständig mit lokaler KI auf deinem Rechner:
@@ -22,7 +22,7 @@ liegt im GitHub-Repo `zc7ryr6ms4-eng/Osone` (seit 8. Dezember 2026 öffentlich).
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_2.8.1_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_2.8.2_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -53,7 +53,7 @@ Weckwort ist nicht nötig.
 | | |
 |---|---|
 | Sprechen | Einfach reden; eine kurze Pause beendet deinen Satz. |
-| Schreiben | Im Reiter Karten kannst du One auch schreiben. |
+| Schreiben | Im Reiter „Dein Chat" kannst du One auch schreiben. |
 | Gute Nacht | „Gute Nacht" verabschiedet One; von sich aus verabschiedet sie sich nicht. |
 | Mikro-Schalter | Unten rechts; schaltet das Mikrofon ab, wenn One nicht zuhören soll. |
 
@@ -64,7 +64,7 @@ Fernseher. Dafür ist der Mikro-Schalter da.
 
 One spricht ihre Antworten (seit 0.9.9 wieder die Voreinstellung). Wer nur Spracheingabe möchte:
 Einstellungen → „Sprachausgabe" → Haken bei „One spricht ihre Antworten" entfernen. Dann hört One
-über das Mikrofon zu und antwortet als **Text im Fenster** (Reiter Reden und Deine Karten). Das
+über das Mikrofon zu und antwortet als **Text im Fenster** (Reiter Reden und Dein Chat). Das
 gilt ab dem nächsten Gespräch (Mikro aus und wieder an).
 
 ### Die drei festen Sprechregeln (seit 0.9.2)
@@ -91,7 +91,7 @@ Sie sind im Programm verankert, nicht nur dem Modell aufgetragen.
    oder ihre eigene Stimme aus den Lautsprechern hält sie nicht mehr an und unterbricht sie nicht
    mehr; was das Mikrofon hört, während sie spricht, wird verworfen. **Du** hältst sie an mit dem
    Knopf **„Stopp"** in der Laufzeile oben (er erscheint, solange sie spricht), indem du ihr in
-   „Deine Karten" schreibst. Dazwischenreden hält sie nicht mehr an. Wer das
+   „Dein Chat" schreibst. Dazwischenreden hält sie nicht mehr an. Wer das
    zurückhaben will: `OSONE_INTERRUPT=voice` in der `.env`.
 3. **Wissensfragen werden im Internet geprüft, mit Quelle.** Erkennt OSone eine Wissensfrage
    („Wie hoch ist der Kölner Dom?", „Wer hat … erfunden?", „Erklär mir …"), sucht das Programm
@@ -137,7 +137,7 @@ ansehen, was es findet, dann ohne Zusatz starten und mit `ja` bestätigen.
 
 Der Sinn von OSone ist, dass du alles im Programm mit der Stimme steuerst. Diese Sätze führt das
 Programm selbst aus, unabhängig vom Sprachmodell (sie funktionieren genauso getippt im Reiter
-Deine Karten):
+Dein Chat):
 
 | Du sagst | Es passiert |
 |---|---|
@@ -189,7 +189,7 @@ In dieser Reihenfolge stehen sie in der Leiste unten:
 | 2b | Deine Notizen | Seit 2.8.0. Kurze Notizen als Zettel auf einer Tafel, die neueste zuerst, jede mit „Abnehmen". Unten ein Feld „Neue Notiz" mit „Anheften". Per Stimme: „One, notiere: …". Ablage: eine Textdatei `Dokumente/OSone/Notizen.md`, eine Zeile je Notiz. |
 | 3 | Dein Wetter | Aktuelles Wetter mit Stationswerten (Luftdruck mit Trend, Wind mit Windrose und Böen, Luftfeuchte und Taupunkt, Bewölkung und Sichtweite, Niederschlag, UV-Index, Sonnenschein, gefühlte Temperatur), die nächsten 24 Stunden als Kurve mit Regenrisiko und sieben Tage. |
 | 4 | Schwarm | Ones Gedächtnis als Graph: One, KI-Modelle, Bereiche, Erinnerungen und verbindende Wörter. Die Knotengröße ist das Gewicht (Zahl der Verbindungen). Seit 2.7.0 nicht mehr in der Leiste: zu öffnen in den Einstellungen unter „Gedächtnis" („Schwarm öffnen") oder per Stimme. |
-| 5 | Deine Karten | Das Gespräch als Text, mit der KI, die geantwortet hat, und einem Feld zum Schreiben. |
+| 5 | Dein Chat | Das Gespräch als Text, mit der KI, die geantwortet hat, und einem Feld zum Schreiben. |
 | 6 | Post | Posteingang des IONOS-Kontos, ungelesene hervorgehoben. Nur lesend. |
 | 7 | Deine Photos | Bildbibliothek für `/run/media/tuxlux/Volume/bilder 2026` samt Unterordnern: Raster, Lupe mit Filmstreifen, Pfeiltasten. Ein Klick auf den Pfad wählt einen anderen Ordner. |
 | 8 | Meine Presse-Nachrichten | Die Top 10 Schlagzeilen von bis zu zehn Quellen, die du selbst einträgst; „Die Quelle" zeigt alle Nachrichten einer Quelle; „Themen im Vergleich" und „Blinder Fleck" stellen die Quellen nebeneinander. Ein Klick auf eine Schlagzeile öffnet den Artikel im Browser von OSone. Wird jede Stunde neu geladen, sofort mit „Aktualisieren" (siehe Abschnitt 5a). |
@@ -562,6 +562,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 
 | Version | Inhalt |
 |---|---|
+| 2.8.2 | **„Dein Chat" statt „Deine Karten".** Der Reiter zeigt schon lange das Gespräch mit One als Text; jetzt heißt er auch so, in der Leiste, in Ones Antworten und in dieser Anleitung. Per Stimme geht „Öffne den Chat", „Zeig meinen Chat" und weiter „Öffne die Karten". Sonst wie 2.8.1. |
 | 2.8.1 | **Stimme auf frisch eingerichteten Rechnern.** Seit dem 20. Dezember 2026 ließ sich Jürgen auf einem Rechner, auf dem OSone neu eingerichtet wird, nicht mehr laden: Eine Hilfsbibliothek (`tokenizers` 1.0.0) hatte einen Aufruf entfernt, den Pocket TTS 4 braucht; One antwortete dort nur als Text. Die Einrichtung legt die Bibliothek jetzt auf eine Version davor fest. Rechner, auf denen Jürgen schon lief, waren nicht betroffen, weil ein Update vorhandene Bibliotheken nicht erneuert. Gelingt die Stimme nicht, nennt die Einrichtung jetzt den Grund. Sonst wie 2.8.0. |
 | 2.8.0 | **Webseiten sagen, Deine Notizen, neue untere Zeile.** **Notizen:** neuer Reiter „Deine Notizen" hinter „Dein Tagebuch". „One, notiere: Milch kaufen" heftet einen Zettel an, „Nimm den Zettel Milch ab" nimmt ihn ab, „Lies mir meine Notizen vor" liest sie vor; im Reiter lassen sich Notizen auch tippen und abnehmen. Die Notiz ist Wort für Wort das Gesagte, und was One dazu sagt, setzt das Programm zusammen (kein Sprachmodell). Ablage: `Dokumente/OSone/Notizen.md`, eine Zeile je Notiz, nur auf diesem Rechner. **Untere Zeile:** Die Menüleiste (jetzt 16 Reiter) steht immer in der Mitte des Fensters. Gedächtnis, Einstellungen und Mikrofon stehen rechts unten übereinander statt nebeneinander; das gibt der Leiste mehr Platz. Der Infotext links wird mit „…" gekürzt, wenn die Leiste den Platz braucht; die Versionsnummer steht in der Zeile erst ab 2700 Pixel Fensterbreite (sie steht auch in den Einstellungen). In sehr schmalen Fenstern rollt die Leiste weiter seitlich. **Webseiten:** siehe unten. |
 | 2.8.0 | **(Fortsetzung) Webseiten sagen.** Egal welche Webseite du sagst: One trägt sie im Reiter „Browser" ein und ruft sie ab, sofort und ohne Nachfrage, ohne dass du etwas einstellen musst. Mit Adresse: „Geh auf wetter.com", auch so, wie man sie spricht („spiegel punkt de", „n bindestrich tv punkt de", „w w w punkt wikipedia punkt org"); mehr Endungen als bisher (unter anderem .fr, .nl, .it, .uk, .app, .shop). Nur mit Namen: „Geh auf Spiegel", „Besuch Wikipedia", „Öffne die Seite von Wikipedia", „Ruf die Webseite der Tagesschau auf". Dann sucht OSone den Namen im Netz und öffnet die Startseite der Seite, die den Namen in ihrer Adresse trägt; gibt es keine solche, den ersten Treffer, und One sagt das dazu. Findet die Suche nichts, zeigt der Browser die Suche nach dem Namen. „One, öffne Spiegel" startet wie bisher zuerst ein Programm dieses Namens; gibt es keines, öffnet es jetzt die Webseite. „Öffne n-tv" und „Geh auf n-tv" öffnen die Seite; „Lies mir die Nachrichten vor" liest weiter vor. Erkannt wird das vom Programm, nicht vom Sprachmodell; welche Seite zu einem Namen gehört, entscheidet die Websuche und kann danebenliegen. Die Leiste unten ist unverändert wie in 2.7.0. An Stimme und Spracherkennung ist nichts geändert. |
@@ -639,6 +640,9 @@ von OSone dauert 40 bis 60 Minuten.
 
 ## 14. Was geprüft ist und was nicht
 
+**Stand der Prüfung von 2.8.2:** Nur im Schnellverfahren geprüft (Einzeltests der Dienste, Typprüfung, Paketbau); geändert wurde nur
+der Name eines Reiters. Der vollständige Prüflauf ist für 2.8.2 nicht gelaufen.
+
 **Stand der Prüfung von 2.8.1:** Als Release `v2.8.1` auf GitHub veröffentlicht. Ein Release entsteht
 nur, wenn der vollständige Prüflauf bestanden ist: Einzeltests der Dienste, Typprüfung, Paketbau,
 echte Einrichtung des Pakets auf einem Testrechner, die Prüfungen im Fenster (darunter die neuen zu
@@ -707,7 +711,7 @@ der Sprachtest mit Jürgen, die 42 Prüfungen im Fenster und die Deinstallation.
   Photos, Gedächtnis (anlegen, per Stimme ändern und löschen, im Fenster bearbeiten, sichern und
   wiederherstellen im Fenster und per Stimme mit gesprochenem Ja), Dein Tag,
   Dein Wetter, Office-Status, Einstellungen, Jürgen als einzige Stimme, Mikrofon-Anzeige,
-  Chat in Deine Karten, Nachrichten ohne Rückfrage, Meine Presse-Nachrichten (Top 10, alle Nachrichten einer Quelle, Öffnen im Browser per Klick und per Satz), die neun Reiter der Einstellungen, Websuche und Seite lesen, Wetter per Satz,
+  Schreiben in Dein Chat, Nachrichten ohne Rückfrage, Meine Presse-Nachrichten (Top 10, alle Nachrichten einer Quelle, Öffnen im Browser per Klick und per Satz), die neun Reiter der Einstellungen, Websuche und Seite lesen, Wetter per Satz,
   Reiter öffnen und lesen, Laufzeile, Lernen.
 - Das installierte Programm selbst (seit 1.4.0), zweimal gestartet. Seit 2.0.0: Das installierte Programm kennt nur eine KI; es gibt keine Brücke und keinen Dienst mehr für Muse oder ein anderes Modell, und der Status nennt das Modell auf dem Rechner. Dazu wie bisher: Amazons und DHLs Seiten laden in
   OSones eigenem Fenster und im eigenen Speicher der Lieferungen; die Seiten erfahren nicht, dass
