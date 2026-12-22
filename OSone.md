@@ -181,7 +181,7 @@ steht in den Einstellungen unter „Was One gelernt hat" und lässt sich dort en
 
 Seit 3.0.0 stehen sie im **Wellenmenü** am unteren Rand, in vier Reihen von hinten nach vorn:
 
-1. Wetter, Presse, Lieferungen
+1. Wetter, Presse, Lieferungen, Schwarm
 2. Reden, Chat, Tag, Tagebuch, Notizen
 3. Post, Messages, Photos, Musik, Spiele
 4. Apps, Office, Browser, Gedächtnis, Einstellungen, Mikrofon
@@ -198,7 +198,7 @@ ungelesene Post (mit einem kleinen Licht davor) und ob das Mikrofon an ist.
 | 2a | Dein Tagebuch | Seit 2.7.0. Links die Tage mit Eintrag, rechts der offene Eintrag mit dem Foto des Tages aus deinem Bilderordner, dem Text und darunter deinen eigenen Worten („So hast du es erzählt"). „Ändern" und „Löschen" (fragt nach) je Eintrag. Ein neuer Eintrag steht zuerst als Entwurf da, mit „Speichern" und „Verwerfen". Unten „Neuer Eintrag" mit dem Knopf „Jetzt erzählen". |
 | 2b | Deine Notizen | Seit 2.8.0. Kurze Notizen als farbige Zettel, die neueste zuerst, jede mit „Abnehmen". Oben ein Feld „Neue Notiz" mit „Anheften". Per Stimme: „One, notiere: …". Ablage: eine Textdatei `Dokumente/OSone/Notizen.md`, eine Zeile je Notiz. |
 | 3 | Dein Wetter | Aktuelles Wetter mit Stationswerten (Luftdruck mit Trend, Wind mit Windrose und Böen, Luftfeuchte und Taupunkt, Bewölkung und Sichtweite, Niederschlag, UV-Index, Sonnenschein, gefühlte Temperatur), die nächsten 24 Stunden als Kurve mit Regenrisiko und sieben Tage. |
-| 4 | Schwarm | Ones Gedächtnis als Graph: One, KI-Modelle, Bereiche, Erinnerungen und verbindende Wörter. Die Knotengröße ist das Gewicht (Zahl der Verbindungen). Seit 2.7.0 nicht mehr in der Leiste: zu öffnen in den Einstellungen unter „Gedächtnis" („Schwarm öffnen") oder per Stimme. |
+| 4 | Schwarm | Ones Gedächtnis als Graph: One, KI-Modelle, Bereiche, Erinnerungen und verbindende Wörter. Die Knotengröße ist das Gewicht (Zahl der Verbindungen). Im Menü in der ersten Reihe, dazu in den Einstellungen unter „Gedächtnis" („Schwarm öffnen") und per Stimme. |
 | 5 | Dein Chat | Das Gespräch als Text, mit der KI, die geantwortet hat, und einem Feld zum Schreiben. |
 | 6 | Post | Posteingang des IONOS-Kontos: links die Liste, ungelesene mit einem Punkt, rechts die gewählte Nachricht mit Absender, Betreff und Datum. Nur lesend; den Text der Nachricht holt OSone nicht. |
 | 7 | Deine Photos | Bildbibliothek für `/run/media/tuxlux/Volume/bilder 2026` samt Unterordnern: Raster, Lupe mit Filmstreifen, Pfeiltasten. Ein Klick auf den Pfad wählt einen anderen Ordner. |

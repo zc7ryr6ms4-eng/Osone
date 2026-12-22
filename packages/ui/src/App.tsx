@@ -1460,7 +1460,7 @@ export function App({ config }: { config: OsoneConfig }) {
             ),
             gedaechtnis: (
               <>
-                {/* 2.7.0: "Schwarm" left the tab bar; it is opened from here (and by voice). */}
+                {/* Schwarm is also in the menu since 3.0.1. */}
                 <div className="osone-settings-section">
                   <div className="osone-settings-label">Schwarm</div>
                   <span>Ones Gedächtnis als Netz gezeichnet: jeder Eintrag ein Punkt, Verwandtes ist verbunden.</span>
