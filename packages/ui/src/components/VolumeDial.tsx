@@ -13,7 +13,7 @@ const arc = (from: number, to: number, r: number) => {
 };
 
 /**
- * One's volume as a dial of brushed metal above the menu (3.0.1). It turns by hand, by wheel and by key, and clicks
+ * One's volume as a dial of brushed metal above the menu (3.1.0). It turns by hand, by wheel and by key, and clicks
  * into twenty steps. `beside` says a page is open: then the dial shows only where the sky beside the page is wide enough.
  */
 export function VolumeDial({ value, onChange, beside = false, night = false }: { value: number; onChange: (v: number) => void; beside?: boolean; night?: boolean }) {
