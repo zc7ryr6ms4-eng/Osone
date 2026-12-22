@@ -947,8 +947,12 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 .osone-words .osone-spoken { font-weight: 200; line-height: 1.14; letter-spacing: -0.03em; min-height: 0; max-width: 100%; overflow-wrap: break-word; user-select: text; }
 .osone-words .osone-heard { color: inherit; }
 .osone-words > :not(.osone-spoken) { flex: none; max-width: 100%; }
-.osone-background-work { position: fixed; display: flex; align-items: center; gap: 10px; color: var(--sky-ink); font: 400 var(--sky-size) var(--font-sans); }
-.osone-background-work i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--on-coral-faint); border-top-color: var(--sky-ink); animation: osone-online-turn 1.4s linear infinite; }
+/* Light letters stand on a sky that grows paler towards the ground: a soft shade behind them keeps them readable. */
+.osone-words[data-light="true"] { text-shadow: 0 1px 3px rgba(96, 30, 14, 0.28), 0 0 26px rgba(120, 40, 18, 0.5); }
+.osone-words[data-light="true"] button { text-shadow: none; }
+.osone-words[data-light="true"] button:not(:nth-of-type(1)) { background: rgba(110, 36, 20, 0.62) !important; }
+.osone-background-work { position: fixed; display: flex; align-items: center; gap: 10px; font: 400 var(--sky-size) var(--font-sans); }
+.osone-background-work i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; animation: osone-online-turn 1.4s linear infinite; }
 
 /* The line at the top */
 .osone-info {

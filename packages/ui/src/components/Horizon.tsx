@@ -77,6 +77,8 @@ export interface Horizon {
   palette: Palette;
   /** The colour of letters on the sky. */
   ink: string;
+  /** The colour of letters low in the sky, just above the waves. */
+  inkBelow: string;
   sun: { x: number; y: number; r: number };
   /** Where an hour of the day lies on the arc. */
   at: (hour: number) => { x: number; y: number };
@@ -114,7 +116,7 @@ export function useHorizon(fixedHour?: number): Horizon {
     };
     const night = hour < FIRST_HOUR || hour >= 20.75;
     const place = night ? { x: 2060 * kx, y: 330 * (H / 1300) } : at(hour);
-    return { W, H, k, hour, night, palette: paletteAt(hour), ink: hour >= 7 && hour < 10.75 ? INK : PAPER, sun: { ...place, r: 84 * k }, at };
+    return { W, H, k, hour, night, palette: paletteAt(hour), ink: hour >= 7 && hour < 10.75 ? INK : PAPER, inkBelow: readableOn(paletteAt(hour).sky[2] ?? INK), sun: { ...place, r: 84 * k }, at };
   }, [size, hour]);
 }
 
@@ -250,10 +252,13 @@ function placeLabels(events: SkyEvent[], z: Horizon, big: number, small: number)
     const w = Math.max(big * 2.7, short(event.title).length * small * 0.54);
     const h = big + small * 1.25;
     const gap = 24 * z.k;
+    // Outside the arc, so the dotted line does not run through the letters: higher where the arc is flat.
+    const above = y - h + h * 0.4 * Math.min(1, Math.abs(x - z.W / 2) / (z.W * 0.2));
+    const right = { x: x + gap, y: above };
+    const left = { x: x - w - gap, y: above };
     const free = [
-      { x: x + gap, y: y - big * 1.25 },
+      ...(x < z.W * 0.49 ? [left, right] : [right, left]),
       { x: x - w / 2, y: y + gap },
-      { x: x - w - gap, y: y - big * 1.25 },
       { x: x - w / 2, y: y - gap - h },
       { x: x + z.sun.r + gap * 1.6, y: y - h / 2 },
     ].find((c) => {
@@ -286,7 +291,8 @@ export function HorizonSky({ horizon: z, events, children }: { horizon: Horizon;
     }
     return d;
   }, [z]);
-  const labels = useMemo(() => placeLabels(events, z, big, small), [events, z, big, small]);
+  // At night the past day has left the sky; what is still to come stays.
+  const labels = useMemo(() => placeLabels(z.night ? events.filter((e) => e.hour >= z.hour) : events, z, big, small), [events, z, big, small]);
   const glow = z.night ? "255, 243, 223" : "255, 246, 228";
   const strength = z.night ? 0.5 : 0.95;
   return (
@@ -311,7 +317,7 @@ export function HorizonSky({ horizon: z, events, children }: { horizon: Horizon;
       <ul className="osone-sky-events" aria-label="Termine heute" style={{ color: z.ink }}>
         {labels.map((l, i) => (
           <li key={`${l.event.hour}-${l.event.title}-${i}`} data-past={l.past} title={`${clock(l.event.hour)} Uhr · ${l.event.title}`}>
-            <i style={{ left: l.x, top: l.y }} />
+            {Math.hypot(l.x - z.sun.x, l.y - z.sun.y) > z.sun.r + 10 && <i style={{ left: l.x, top: l.y }} />}
             <span className={l.words ? undefined : "osone-unseen"} style={l.words ? { left: l.tx, top: l.ty } : undefined}>
               <b style={{ fontSize: big }}>{clock(l.event.hour)}</b>
               <em style={{ fontSize: small }}>{short(l.event.title)}</em>
@@ -396,7 +402,7 @@ export function WaveMenu({ horizon: z, rows, corner }: { horizon: Horizon; rows:
   });
 
   const button = ({ tab, x, y, w, row, extra }: (typeof placed)[number]) => {
-    const width = Math.min(wave - 6, Math.max(64, w + 40));
+    const width = Math.min(wave - 6, Math.max(44, w + Math.min(40, Math.max(8, (wave - 260) * 0.3))));
     return (
       <button
         key={tab.key}
