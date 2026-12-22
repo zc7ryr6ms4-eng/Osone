@@ -17,7 +17,7 @@ export function YourComputerSurface({
       style={{
         position: "fixed",
         inset: 0,
-        padding: "52px 56px 96px",
+        padding: "60px 56px 142px",
         display: "grid",
         gridTemplateRows: "auto 1fr auto",
         gap: 24,

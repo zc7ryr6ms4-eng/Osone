@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { InfinityLoader } from "../components/InfinityLoader";
-import { Presence, type PresenceState } from "../components/Presence";
+import { type Horizon, OneSun, WAVES_HEIGHT } from "../components/Horizon";
+import type { PresenceState } from "../components/Presence";
 import { SayChips } from "../components/SayChips";
 import { sound } from "../sound";
 import type { AgentState, OsoneState, WorkItem } from "../useOsone";
@@ -15,7 +16,7 @@ export function presenceFor(agent: AgentState, phase: OsoneState["phase"], work:
   return "listening";
 }
 
-function levelGetter(levels: Levels, presence: PresenceState) {
+export function levelGetter(levels: Levels, presence: PresenceState) {
   return () => (presence === "speaking" ? levels.current.agent : levels.current.user);
 }
 
@@ -109,7 +110,7 @@ export function Boot({ levels, version }: { levels: Levels; version?: string }) 
         Sprachkern in Echtzeit
       </div>
       <div style={{ display: "grid", justifyItems: "center", gap: 40 }} className="osone-fade">
-        <Presence state="listening" getLevel={() => levels.current.agent * 0.4} size={360} />
+        <OneSun state="listening" getLevel={() => levels.current.agent * 0.4} r={52} />
         <Progress fraction={0.05} animate seconds={14} />
         <span className="osone-label" style={{ fontSize: 11 }}>
           Dein OSone wird gestartet
@@ -181,7 +182,7 @@ export function Setup({ state, levels, onSay }: { state: OsoneState; levels: Lev
         </span>
       </div>
       <div style={{ display: "grid", justifyItems: "center", gap: 28, maxWidth: 900, textAlign: "center" }}>
-        <Presence state={presence} getLevel={levelGetter(levels, presence)} size={320} />
+        <OneSun state={presence} getLevel={levelGetter(levels, presence)} r={48} />
         <div key={state.agentLine} className="osone-spoken osone-fade" style={{ minHeight: 116 }}>
           {state.agentLine}
         </div>
@@ -224,7 +225,7 @@ export function Waking({ levels }: { levels: Levels }) {
   return (
     <div style={{ display: "grid", justifyItems: "center", gap: 36 }} className="osone-fade">
       {webglFailed ? (
-        <Presence state="thinking" getLevel={() => levels.current.agent} size={380} />
+        <OneSun state="thinking" getLevel={() => levels.current.agent} r={54} />
       ) : (
         <canvas
           ref={canvasRef}
@@ -250,14 +251,37 @@ export function Waking({ levels }: { levels: Levels }) {
 
 /* ------------------------------------------------------------------ 04 conversation */
 
+/** What stands in the sky before One has said something. */
+function greeting(horizon: Horizon, today: number | null): { lines: string[]; note: string } {
+  const { hour, night } = horizon;
+  if (hour < 5) return { lines: ["Es ist noch Nacht.", "Kann ich etwas für dich tun?"], note: "" };
+  if (night && hour > 12) return { lines: ["Der Tag ist geschafft.", "Magst du mir davon erzählen?"], note: "Sag „One, Tagebuch“, dann höre ich dir zu." };
+  const words = ["", "ein", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn"];
+  const note =
+    today === null
+      ? ""
+      : today === 0
+        ? "Heute steht kein Termin am Himmel."
+        : today === 1
+          ? "Heute steht ein Termin am Himmel."
+          : `Heute stehen ${words[today] ?? today} Termine am Himmel.`;
+  if (hour < 11) return { lines: ["Guten Morgen.", "Was machen wir heute?"], note };
+  if (hour < 18) return { lines: ["Guten Tag.", "Was machen wir jetzt?"], note };
+  return { lines: ["Guten Abend.", "Was machen wir noch?"], note };
+}
+
+/** "Reden": One is the sun in the sky (drawn by HorizonSky); here stand her words, beside or below her. */
 export function Conversation({
   state,
-  levels,
+  horizon,
+  today,
   onSay,
   assistantName = "One",
 }: {
   state: OsoneState;
-  levels: Levels;
+  horizon: Horizon;
+  /** How many appointments lie on the arc today; null while the calendar has not been read. */
+  today: number | null;
   onSay: (p: string) => void;
   assistantName?: string;
 }) {
@@ -266,36 +290,44 @@ export function Conversation({
   const statusWord = { asleep: "Schläft", listening: "Hört zu", thinking: "Denkt nach", speaking: "Spricht", working: "Arbeitet" }[
     presence
   ];
+  const { W, H, k, sun } = horizon;
+  // Her words stand inside the arc: below her while she is high, else on the side the sky leaves free.
+  const inner = 640 * (W / 2490);
+  const reach = 300 * k;
+  const high = sun.y < H * 0.24;
+  const width = Math.min(1100 * k, W - 2 * inner);
+  const left = high ? (W - width) / 2 : sun.x < W / 2 ? Math.max(inner, sun.x + reach) : inner;
+  const room = high ? width : sun.x < W / 2 ? W - inner - left : sun.x - reach - left;
+  const top = H * 0.4;
+
+  const said = state.agentLine.trim();
+  const hello = greeting(horizon, today);
+  const size = Math.max(22, (!said || said.length < 50 ? 84 : said.length < 130 ? 60 : said.length < 260 ? 44 : 34) * k);
   return (
     <>
-      {/* 2.5.0: the top is one line (One's state in the middle, "Internet" on the right). The corner labels that stood
-          lower (her state once more, and the clock that the bottom line shows anyway) are gone. */}
+      {/* The words grow with what One says; a long answer scrolls inside its own place. */}
       <div
         role="group"
         aria-label={`${assistantName}: ${statusWord}`}
-        style={{ display: "grid", justifyItems: "center", gap: 30, maxWidth: 1000, textAlign: "center" }}
+        className="osone-words"
+        data-centred={high}
+        style={{ left, top, width: Math.min(width, room), maxHeight: H - top - WAVES_HEIGHT - 24, gap: 22 * k }}
       >
-        <Presence state={presence} getLevel={levelGetter(levels, presence)} size={460} />
-        <div className="osone-heard" style={{ minHeight: 26 }}>
-          {state.userLine && `You — “${state.userLine}”`}
+        {said && state.userLine && (
+          <div className="osone-heard" style={{ fontSize: Math.max(16, 24 * k) }}>
+            Du: „{state.userLine}“
+          </div>
+        )}
+        <div key={said.slice(0, 24)} className="osone-spoken osone-scroll osone-fade" style={{ fontSize: size }}>
+          {said || hello.lines.map((line) => <div key={line}>{line}</div>)}
         </div>
-        <div key={state.agentLine.slice(0, 24)} className="osone-spoken osone-fade" style={{ minHeight: 120 }}>
-          {state.agentLine}
-        </div>
+        {!said && hello.note && <div style={{ fontWeight: 300, fontSize: Math.max(17, 28 * k) }}>{hello.note}</div>}
         <SayChips chips={state.chips} onSay={onSay} />
       </div>
       {running > 0 && (
-        <div className="osone-label" style={{ ...corner("bl"), display: "flex", gap: 12, alignItems: "center" }}>
-          <span
-            style={{
-              width: 16,
-              height: 16,
-              borderRadius: "50%",
-              border: "1.5px solid var(--on-coral-faint)",
-              borderTopColor: "var(--paper)",
-            }}
-          />
-          {running} {running === 1 ? "thing" : "things"} in the background
+        <div className="osone-background-work" style={{ left: Math.max(16, 44 * k), bottom: WAVES_HEIGHT + 10 }}>
+          <i />
+          {running === 1 ? "Eine Aufgabe" : `${running} Aufgaben`} im Hintergrund
         </div>
       )}
     </>
