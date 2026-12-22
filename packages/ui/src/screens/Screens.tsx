@@ -311,6 +311,7 @@ export function Conversation({
         aria-label={`${assistantName}: ${statusWord}`}
         className="osone-words"
         data-centred={high}
+        data-light={horizon.ink !== "#38281e"}
         style={{ left, top, width: Math.min(width, room), maxHeight: H - top - WAVES_HEIGHT - 24, gap: 22 * k }}
       >
         {said && state.userLine && (
@@ -321,11 +322,11 @@ export function Conversation({
         <div key={said.slice(0, 24)} className="osone-spoken osone-scroll osone-fade" style={{ fontSize: size }}>
           {said || hello.lines.map((line) => <div key={line}>{line}</div>)}
         </div>
-        {!said && hello.note && <div style={{ fontWeight: 300, fontSize: Math.max(17, 28 * k) }}>{hello.note}</div>}
+        {!said && hello.note && <div style={{ fontWeight: 400, fontSize: Math.max(17, 28 * k) }}>{hello.note}</div>}
         <SayChips chips={state.chips} onSay={onSay} />
       </div>
       {running > 0 && (
-        <div className="osone-background-work" style={{ left: Math.max(16, 44 * k), bottom: WAVES_HEIGHT + 10 }}>
+        <div className="osone-background-work" style={{ left: Math.max(16, 44 * k), bottom: WAVES_HEIGHT + 10, color: horizon.inkBelow }}>
           <i />
           {running === 1 ? "Eine Aufgabe" : `${running} Aufgaben`} im Hintergrund
         </div>
