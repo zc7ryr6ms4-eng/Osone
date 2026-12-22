@@ -967,7 +967,7 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 .osone-info .osone-online { position: static; height: auto; color: inherit; font: inherit; letter-spacing: 0; text-transform: none; text-shadow: none; }
 .osone-info .osone-online i { border-color: var(--on-coral-faint); border-top-color: currentColor; }
 .osone-info-weather:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
-.osone-activity { top: 9px; min-height: 34px; color: var(--sky-ink); }
+.osone-activity { top: 9px; min-height: 34px; color: var(--sky-ink); background: var(--sky-pill); }
 .osone-coral[data-sky="true"] .osone-activity i { background: var(--sky-ink); }
 
 /* The waves. The hills sway by a hair; names and buttons stay where they are. */
@@ -1061,7 +1061,7 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 .osone-day-view .osone-board { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: clamp(14px, 1.2vw, 28px); }
 .osone-day-view .osone-board-notes { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(20px, 2.2vw, 56px); align-content: start; padding: 0; overflow: auto; }
 .osone-timeline-box { gap: 0; }
-.osone-timeline-allday { font-weight: 300; font-size: 1.15em; }
+.osone-timeline-box .osone-note-foot { margin: 0; font-weight: 300; font-size: 1.1em; } .osone-timeline-box .osone-pill-ink { font-size: calc(var(--f) * 0.95); }
 .osone-timeline { --stem: clamp(88px, 6vw, 150px); position: relative; height: calc(var(--stem) * (0.35 + 0.72 * var(--lanes)) + 56px); min-height: calc(var(--stem) + 56px); }
 .osone-timeline .line { position: absolute; left: 0; right: 0; bottom: 44px; height: 2px; background: rgba(205, 79, 51, 0.33); }
 .osone-timeline .tick { position: absolute; bottom: 4px; transform: translateX(-50%); font-size: 0.86em; color: var(--ink-dim); white-space: nowrap; }
@@ -1087,7 +1087,7 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 .osone-sheet .osone-diary-list button { padding: 0.65em 0.9em; border-radius: 12px; border-bottom: 0; font: 400 1em/1.35 var(--font-sans); }
 .osone-sheet .osone-diary-list button[data-active="true"] { background: var(--tint); }
 .osone-sheet .osone-diary-list button b { font-weight: 500; } .osone-sheet .osone-diary-list button span { font-size: 0.92em; }
-.osone-sheet .osone-diary-body { flex-direction: row-reverse; gap: clamp(24px, 3vw, 60px); justify-content: space-between; }
+.osone-sheet .osone-diary-body { flex-direction: row-reverse; gap: clamp(24px, 3vw, 60px); justify-content: flex-end; } .osone-sheet .osone-diary-photo { margin-left: auto; }
 .osone-sheet .osone-diary-photo { flex: 0 0 32%; width: 32%; max-width: 480px; height: auto; aspect-ratio: 3 / 2; border-radius: 12px; }
 .osone-sheet .osone-diary-text { font: 300 1.32em/1.6 var(--font-sans); max-width: 44em; }
 .osone-sheet .osone-diary-told { border-color: var(--rule); } .osone-sheet .osone-diary-told p { font-size: 1em; max-width: 60em; }
@@ -1114,7 +1114,7 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 .osone-sheet .osone-wx-tile small { font: 500 0.92em var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--coral-deep); }
 .osone-sheet .osone-wx-tile strong { font: 300 1.65em/1.15 var(--font-sans); } .osone-sheet .osone-wx-tile strong span, .osone-sheet .osone-wx-tile em { font-size: max(13.5px, 0.86em); font-weight: 400; }
 .osone-sheet .osone-wx-tile strong span { font: 400 0.55em var(--font-sans); }
-.osone-sheet .osone-wx-chart { aspect-ratio: 960 / 165; }
+.osone-sheet .osone-wx-chart { aspect-ratio: 1500 / 190; min-height: 0; } .osone-sheet .osone-wx-chart text { font-size: 14px; }
 .osone-sheet .osone-wx-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(12px, 1.4vw, 32px); }
 .osone-sheet .osone-wx-days > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; padding: 0; border: 0; }
 .osone-sheet .osone-wx-days b { font: 300 1.2em var(--font-sans); color: var(--coral-deep); }
@@ -1137,16 +1137,16 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 /* Meine Lieferungen, Deine Spiele */
 .osone-sheet.osone-deliveries { grid-template-rows: auto auto minmax(0, 1fr); padding-bottom: 128px; }
 .osone-sheet .osone-deliveries-frame { box-shadow: none; border: 1px solid var(--rule); }
-.osone-sheet .osone-deliveries-empty { background: var(--tint); }
+.osone-sheet .osone-deliveries-empty { background: var(--tint); } .osone-sheet .osone-deliveries-empty b { font: 300 1.5em var(--font-sans); } .osone-sheet .osone-deliveries-empty span { font-size: 1em; max-width: 40em; } .osone-sheet .osone-deliveries-address { font: 400 0.95em var(--font-sans); }
 .osone-sheet.osone-games { grid-template-rows: auto minmax(0, 1fr); }
 .osone-sheet .osone-games-grid { grid-template-columns: repeat(auto-fill, minmax(clamp(260px, 18vw, 440px), clamp(280px, 22vw, 560px))); }
 .osone-sheet .osone-games-tile { padding: clamp(18px, 1.25vw, 30px); border-radius: 18px; background: #f8d3ab; box-shadow: none; }
 .osone-sheet .osone-games-sign { background: rgba(255, 253, 249, 0.6); color: var(--coral-deep); }
-.osone-sheet .osone-games-tile b { font: 300 1.75em var(--font-sans); } .osone-sheet .osone-games-play { background: var(--coral-deep); font-size: 1em; }
+.osone-sheet .osone-games-tile { font-size: var(--f); gap: 0.6em; } .osone-sheet .osone-games-tile b { font: 300 1.75em var(--font-sans); } .osone-sheet .osone-games-play { background: var(--coral-deep); font-size: 1em; }
 
 /* Deine Photos */
 .osone-sheet.osone-photos { color: var(--ink); grid-template-rows: auto auto minmax(0, 1fr) auto; }
-.osone-sheet .osone-photos-title input, .osone-sheet .osone-photos select { padding: 0.42em 1em; border: 1.5px solid rgba(56, 40, 30, 0.35); border-radius: 999px; background: none; font: 400 0.95em var(--font-sans); color: var(--ink); }
+.osone-sheet .osone-photos-title input, .osone-sheet .osone-photos select { padding: 0.42em 1em; border: 1.5px solid rgba(56, 40, 30, 0.35); border-radius: 999px; background: none; font: 400 calc(var(--f) * 0.95) var(--font-sans); color: var(--ink); }
 .osone-sheet .osone-photos-title .osone-photos-folder { border-color: transparent; padding-left: 0; color: var(--ink-dim); }
 .osone-sheet .osone-photos-title .osone-photos-folder::after { content: " · ändern"; color: var(--coral-deep); }
 .osone-sheet .osone-photos-grid > button, .osone-sheet .osone-photos-strip > button { padding: 0; border: 3px solid transparent; border-radius: 14px; background: none; }
@@ -1169,7 +1169,7 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 /* Post */
 .osone-inbox-body { display: grid; grid-template-columns: minmax(280px, 34%) minmax(0, 1fr); gap: clamp(24px, 3vw, 60px); min-height: 0; }
 .osone-inbox-list { display: grid; align-content: start; gap: 4px; }
-.osone-inbox-list button { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 14px; padding: 0.75em 1em 0.75em 1.6em; border: 0; border-radius: 14px; background: none; color: var(--ink); text-align: left; font: 400 1.05em/1.45 var(--font-sans); cursor: pointer; }
+.osone-inbox-list button { font-size: calc(var(--f) * 1.05) !important; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 14px; padding: 0.75em 1em 0.75em 1.6em; border: 0; border-radius: 14px; background: none; color: var(--ink); text-align: left; font: 400 1.05em/1.45 var(--font-sans); cursor: pointer; }
 .osone-inbox-list button:hover { background: rgba(56, 40, 30, 0.05); } .osone-inbox-list button[data-active="true"] { background: #f7eadb; }
 .osone-inbox-list b { font-weight: 400; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .osone-inbox-list [data-unread="true"] b { font-weight: 500; }
 .osone-inbox-list [data-unread="true"]::before { content: ""; position: absolute; left: 0.55em; top: 1.25em; width: 10px; height: 10px; border-radius: 50%; background: var(--coral); }
@@ -1180,7 +1180,7 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 .osone-inbox-text { font: 300 1.3em/1.6 var(--font-sans); } .osone-inbox-actions { display: flex; gap: 12px; margin-top: 2em; }
 
 /* Apps */
-.osone-sheet .osone-apps-grid { grid-template-columns: repeat(auto-fit, minmax(clamp(270px, 17vw, 420px), 1fr)); gap: clamp(16px, 1.2vw, 28px); }
+.osone-sheet .osone-apps-grid { grid-template-columns: repeat(auto-fit, minmax(clamp(270px, 12.5vw, 420px), 1fr)); gap: clamp(16px, 1.2vw, 28px); }
 .osone-sheet .osone-app-card { background: var(--tint); border: 0; border-radius: 18px; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: clamp(16px, 1.1vw, 26px); font: 400 0.95em/1.45 var(--font-sans); }
 .osone-sheet .osone-app-card header strong { font: 300 1.4em/1.2 var(--font-sans); } .osone-sheet .osone-app-card header span:last-child { font-size: max(12.5px, 0.8em); letter-spacing: 0; text-transform: none; }
 .osone-sheet .osone-app-icon { background: var(--coral-deep); }
@@ -1202,7 +1202,7 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 .osone-sheet .osone-memory-body > .osone-scroll { grid-template-columns: repeat(auto-fill, minmax(clamp(290px, 20vw, 480px), 1fr)) !important; gap: 0 clamp(24px, 2.4vw, 56px) !important; }
 .osone-sheet .osone-memory-card { display: grid; gap: 8px; align-content: start; padding: 1em 0; border-bottom: 1px solid var(--rule); }
 .osone-sheet .osone-memory-card .osone-mono { font-size: max(13px, 0.82em) !important; }
-.osone-memory-text { font-size: 1.12em; line-height: 1.4; }
+.osone-memory-text { font-size: 1.12em; line-height: 1.4; } .osone-sheet .osone-memory-card > div:nth-of-type(3) { font-size: max(13.5px, 0.88em) !important; }
 .osone-sheet .osone-memory-card .osone-pill-ink { padding: 0.2em 0.9em; font-size: max(13px, 0.82em); }
 .osone-sheet .osone-memory-add select { border: 0; background: none; color: var(--coral-deep); font: 400 1em var(--font-sans); }
 .osone-sheet .osone-backup { padding: 0 0 0 clamp(20px, 1.8vw, 44px); border-left: 1px solid var(--rule); } .osone-sheet .osone-backup h3 { font: 300 1.4em/1.3 var(--font-sans); }
@@ -1227,7 +1227,7 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 .osone-sheet.osone-settings .osone-settings-tabs button { padding: 0.5em 1.1em; border: 0; border-radius: 14px; background: none; color: var(--ink); white-space: normal; }
 .osone-sheet.osone-settings .osone-settings-tabs button:hover { background: rgba(56, 40, 30, 0.05); }
 .osone-sheet.osone-settings .osone-settings-tabs button[data-active="true"] { background: var(--coral-deep); color: var(--paper); }
-.osone-sheet .osone-settings-tabs button b { font: 300 1.15em/1.3 var(--font-sans); } .osone-sheet .osone-settings-tabs button small { font-size: max(13px, 0.78em); } .osone-sheet .osone-settings-tabs button[data-active="true"] small { color: rgba(255, 253, 249, 0.9); }
+.osone-sheet.osone-settings .osone-settings-tabs button { font: 400 var(--f)/1.35 var(--font-sans); } .osone-sheet .osone-settings-tabs button b { font: 300 1.15em/1.3 var(--font-sans); } .osone-sheet .osone-settings-tabs button small { font-size: max(13px, 0.78em); } .osone-sheet .osone-settings-tabs button[data-active="true"] small { color: rgba(255, 253, 249, 0.9); }
 .osone-sheet .osone-settings-pane { gap: 20px; overflow: auto; padding-left: clamp(24px, 2.8vw, 70px); margin-left: clamp(10px, 1vw, 24px); border-left: 1px solid var(--rule); }
 .osone-sheet .osone-settings-pane > * { max-width: 1150px; }
 .osone-sheet .osone-settings-section { gap: 10px; padding-top: 18px; border-color: var(--rule); }

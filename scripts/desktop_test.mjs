@@ -120,7 +120,7 @@ if (phase === "first") {
     if (!status.model?.name) throw new Error("the status names no model on this computer");
   });
   await check("Meine Lieferungen: Amazon's own page loads in OSone's web view, in the deliveries' own store", async () => {
-    await dock("Meine Lieferungen").click();
+    await dock("Lieferungen").click();
     const view = page.locator('.osone-deliveries[data-provider="amazon"] webview');
     await view.waitFor({ timeout: 10_000 });
     if ((await view.getAttribute("partition")) !== "persist:osone-lieferungen") throw new Error("the web view uses another store");
@@ -161,7 +161,7 @@ if (phase === "first") {
     await panel.getByRole("button", { name: "Schließen" }).first().click().catch(() => page.keyboard.press("Escape"));
   });
   await check("Deine Spiele: the tile opens the game in OSone's browser and the game page loads", async () => {
-    await dock("Deine Spiele").click();
+    await dock("Spiele").click();
     await page.locator(".osone-games-tile").first().click();
     await page.locator(".osone-browser webview").waitFor({ timeout: 10_000 });
     await until("the game page did not load", async () => (await guestUrl()).startsWith("https://pacmanonline.org/"));
@@ -181,7 +181,7 @@ if (phase === "first") {
     const now = await stored();
     console.log("   stored after the restart:", JSON.stringify(now));
     if (!(now.amazon > 0)) throw new Error("nothing is stored for Amazon any more: a sign-in would not survive a restart");
-    await dock("Meine Lieferungen").click();
+    await dock("Lieferungen").click();
     await page.locator('.osone-deliveries[data-provider="amazon"] webview').waitFor({ timeout: 10_000 });
     await until("Amazon's page did not load", async () => /(^|\.)amazon\.de$/.test(new URL(await guestUrl()).hostname));
     await page.waitForTimeout(3000);
