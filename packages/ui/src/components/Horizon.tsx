@@ -483,10 +483,15 @@ export function WaveMenu({ horizon: z, rows, corner }: { horizon: Horizon; rows:
           );
         })}
       </svg>
-      <nav className="osone-dock" aria-label="OSone-Oberflächen">
-        {placed.filter((p) => !p.inCorner).map(button)}
-      </nav>
-      <div className="osone-corner-row">{placed.filter((p) => p.inCorner).map(button)}</div>
+      {/* Before the conversation there are only the hills: no menu, not even an empty one. */}
+      {rows.length > 0 && (
+        <>
+          <nav className="osone-dock" aria-label="OSone-Oberflächen">
+            {placed.filter((p) => !p.inCorner).map(button)}
+          </nav>
+          <div className="osone-corner-row">{placed.filter((p) => p.inCorner).map(button)}</div>
+        </>
+      )}
     </div>
   );
 }

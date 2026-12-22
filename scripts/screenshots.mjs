@@ -110,7 +110,8 @@ for (const [width, height] of [[1024, 640], [1280, 720], [1440, 810], [1920, 108
     const centre = (b) => b.x + b.width / 2;
     const centred = Math.abs(centre(above) - width / 2) <= 2 && Math.abs(centre(below) - width / 2) <= 2 && Math.abs(centre(line) - width / 2) <= 2;
     const inside = below.x >= 0 && below.x + below.width <= width && above.x >= 0 && above.x + above.width <= width;
-    const fullWidth = Math.abs(line.width - width) <= 2;
+    // Since 3.0.0 "Start" stands on a sheet: the line is as wide as the block it belongs to, not as the window.
+    const fullWidth = line.width >= Math.min(700, width * 0.8);
     // All suggestions stand in one row.
     const tops = await page.locator('[data-home="below"] button').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
     const oneRow = tops.length > 1 && tops.every((t) => Math.abs(t - tops[0]) <= 1);
@@ -118,7 +119,7 @@ for (const [width, height] of [[1024, 640], [1280, 720], [1440, 810], [1920, 108
     console.log(
       `${name}: above ends ${Math.round(above.y + above.height)}, line ${Math.round(line.y)}, below starts ${Math.round(below.y)} -> ` +
         `${between ? "between" : "NOT between"}, ${centred ? "centred" : `NOT centred (rows at ${Math.round(centre(above))}/${Math.round(centre(below))}, window centre ${width / 2})`}, ` +
-        `${inside ? "inside the window" : "NOT inside the window"}, ${fullWidth ? "line spans the window" : `line is ${Math.round(line.width)} wide`}, ` +
+        `${inside ? "inside the window" : "NOT inside the window"}, ${fullWidth ? `line spans its block (${Math.round(line.width)})` : `line is only ${Math.round(line.width)} wide`}, ` +
         `${oneRow ? `${tops.length} suggestions in one row` : `suggestions NOT in one row (${tops.join("/")})`}`,
     );
     if (!good) failed.push(name);
