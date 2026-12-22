@@ -1249,3 +1249,13 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 }
 @media (max-height: 760px) { .osone-day-view > .osone-apps-foot, .osone-diary-view > .osone-apps-foot { display: none; } }
 @media (prefers-reduced-motion: reduce) { .osone-sheet.osone-sheet { animation: none; } .osone-sky-glow, .osone-sky-one { transition: none; } }
+
+/* 3.0.0, last touches */
+.osone-sheet .osone-backup > * { flex: none; }
+.osone-sheet.osone-weather-view .osone-day-card { gap: clamp(8px, 0.55vw, 14px); }
+.osone-sheet .osone-wx-days > div { line-height: 1.32; gap: 0; }
+.osone-sheet .osone-wx-tile { padding: 0.35em 0; }
+.osone-day-cols [data-note="woche"] .osone-note-row > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+[role="dialog"] > .osone-paper-card { background: var(--paper); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.osone-sheet .osone-fade > button:first-of-type { background: var(--coral-deep) !important; color: var(--paper) !important; }
+.osone-day-cols .osone-note { grid-template-columns: minmax(0, 1fr); } .osone-day-cols .osone-note-row { min-width: 0; }
