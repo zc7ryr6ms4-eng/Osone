@@ -1,3 +1,4 @@
+import { PageHead } from "./PageHead";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import type { LocalApi } from "./LocalApps";
 
@@ -11,7 +12,6 @@ const SAMPLE_NOTES: Note[] = [
   { id: "c", text: "Reifen wechseln lassen. Termin in der Werkstatt ausmachen", at: "2026-11-30T09:05" },
   { id: "d", text: "Steuerunterlagen: Belege bis Ende Januar zusammensuchen", at: "2026-11-28T14:40" },
 ];
-const TILTS = ["tilt-a", "tilt-b", "tilt-d", "tilt-e", "tilt-c"];
 
 function when(at: string, today: Date): string {
   if (!at) return "Notiz";
@@ -68,44 +68,33 @@ export function NotesView({ api, onBack, preview = false }: { api: LocalApi; onB
   };
 
   const list = notes ?? [];
-  const columns = [0, 1, 2].map((c) => list.filter((_, i) => i % 3 === c));
   return (
-    <div className="osone-day osone-day-view osone-notes-view">
-      <div className="osone-apps-head">
-        <div>
-          <div className="osone-label" style={{ color: "var(--on-coral-dim)" }}>
-            Deine Notizen
-          </div>
-          <h2>{notes === null ? "…" : list.length === 0 ? "Keine Notiz" : list.length === 1 ? "1 Notiz" : `${list.length} Notizen`}</h2>
-        </div>
+    <div className="osone-sheet osone-notes-view">
+      <PageHead
+        title="Deine Notizen"
+        sub={`${notes === null ? "…" : list.length === 0 ? "Keine Notiz" : list.length === 1 ? "1 Notiz" : `${list.length} Notizen`}. Sag „One, notiere: …“ oder schreib sie hier.`}
+      >
         <button type="button" className="osone-pill" onClick={onBack}>
           Zurück zum Gespräch
         </button>
-      </div>
+      </PageHead>
 
       <div className="osone-board">
         <div className="osone-board-notes osone-scroll" data-notes={list.length}>
           {list.length === 0 ? (
-            <section className="osone-note tilt-a" data-note="leer">
+            <section className="osone-note" data-note="leer">
               <div className="osone-note-label">Noch nichts hier</div>
               <div>{failed ? "OSone antwortet gerade nicht." : "Sag „One, notiere: Milch kaufen“, oder schreib unten eine Notiz."}</div>
             </section>
           ) : (
-            columns.map((col, c) => (
-              <div key={c} className="osone-board-col">
-                {col.map((n, i) => (
-                  <section key={n.id} className={`osone-note ${TILTS[(c * 2 + i) % TILTS.length]}`} data-note="notiz">
-                    <div className="osone-note-label">{when(n.at, today)}</div>
-                    <div className="osone-notes-text">{n.text}</div>
-                    <div className="osone-note-foot">
-                      <span />
-                      <button type="button" className="osone-pill-ink" onClick={() => void take(n.id)}>
-                        Abnehmen
-                      </button>
-                    </div>
-                  </section>
-                ))}
-              </div>
+            list.map((n) => (
+              <section key={n.id} className="osone-note" data-note="notiz">
+                <div className="osone-notes-text">{n.text}</div>
+                <div className="osone-note-label">{when(n.at, today)}</div>
+                <button type="button" className="osone-pill-ink" onClick={() => void take(n.id)}>
+                  Abnehmen
+                </button>
+              </section>
             ))
           )}
         </div>

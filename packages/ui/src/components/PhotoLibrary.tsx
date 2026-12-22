@@ -1,3 +1,4 @@
+import { PageHead } from "./PageHead";
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LocalApi } from "./LocalApps";
 
@@ -139,10 +140,14 @@ export function PhotoLibrary({ api, load, onBack, preview = false }: { api: Loca
   };
 
   return (
-    <div className="osone-photos">
+    <div className="osone-sheet osone-photos">
+      <PageHead title="Deine Photos" sub={`${photos.length === 1 ? "1 Bild" : `${photos.length} Bilder`}, neueste zuerst.`}>
+        <button type="button" className="osone-pill" onClick={onBack}>
+          Zurück zum Gespräch
+        </button>
+      </PageHead>
       <header className="osone-photos-bar">
         <div className="osone-photos-title">
-          <strong>Bibliothek</strong>
           {folderDraft === null ? (
             <button type="button" className="osone-photos-folder" title="Ordner ändern" onClick={() => setFolderDraft(listing?.folder ?? "")}>
               {listing?.folder ?? "…"}
@@ -168,7 +173,6 @@ export function PhotoLibrary({ api, load, onBack, preview = false }: { api: Loca
               ))}
             </select>
           )}
-          <span>{photos.length} Bilder</span>
           <button type="button" className={loupe ? "" : "on"} onClick={() => setLoupe(false)}>
             Raster
           </button>
@@ -178,9 +182,6 @@ export function PhotoLibrary({ api, load, onBack, preview = false }: { api: Loca
           {!loupe && <input type="range" aria-label="Größe der Vorschaubilder" min={110} max={320} value={size} onChange={(e) => setSize(Number(e.target.value))} />}
           <button type="button" onClick={() => void refresh()}>
             Neu laden
-          </button>
-          <button type="button" onClick={onBack}>
-            Zurück zum Gespräch
           </button>
         </div>
       </header>
