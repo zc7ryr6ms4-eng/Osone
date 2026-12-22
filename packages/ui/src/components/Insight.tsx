@@ -365,6 +365,9 @@ export function MemoryGraph({
       });
       if (most < 0) return;
       heard = most;
+      // Another page may lie over the graph while it still settles: what is not seen is not heard.
+      const r = el.getBoundingClientRect();
+      if (document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) !== el) return;
       sound.swarm(nodes.length > 1 ? most / (nodes.length - 1) : 0.5, speed, (nodes[most].x * view.k * 2) / Math.max(1, width));
     };
 
