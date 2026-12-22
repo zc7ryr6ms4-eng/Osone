@@ -1,3 +1,4 @@
+import { PageHead } from "./PageHead";
 import { createElement, useCallback, useEffect, useRef, useState } from "react";
 import type { HTMLAttributes } from "react";
 
@@ -136,23 +137,15 @@ export function DeliveriesView({
   })();
 
   return (
-    <div className="osone-deliveries" data-provider={provider}>
-      <div className="osone-apps-head">
-        <div>
-          <div className="osone-label" style={{ color: "var(--on-coral-dim)" }}>
-            Die echten Seiten von Amazon und DHL · OSone zeigt sie an und liest sie nicht aus
-          </div>
-          <h2>Meine Lieferungen</h2>
-        </div>
-        <div className="osone-press-top">
-          <button type="button" className="osone-pill" onClick={onSettings}>
-            Anmeldung in den Einstellungen
-          </button>
-          <button type="button" className="osone-pill" onClick={onBack}>
-            Schließen
-          </button>
-        </div>
-      </div>
+    <div className="osone-sheet osone-deliveries" data-provider={provider}>
+      <PageHead title="Meine Lieferungen" sub="Die echten Seiten von Amazon und DHL, mit deiner Anmeldung. OSone liest sie nicht aus.">
+        <button type="button" className="osone-pill" onClick={onSettings}>
+          Anmeldung in den Einstellungen
+        </button>
+        <button type="button" className="osone-pill" onClick={onBack}>
+          Schließen
+        </button>
+      </PageHead>
       <div className="osone-deliveries-tabs" role="tablist" aria-label="Anbieter">
         {ORDER.map((key) => (
           <button type="button" role="tab" key={key} aria-selected={provider === key} data-active={provider === key} onClick={() => setProvider(key)}>
@@ -310,20 +303,12 @@ function Controller() {
 
 export function GamesView({ onBack, onOpen }: { onBack: () => void; onOpen: (url: string) => void }) {
   return (
-    <div className="osone-games">
-      <div className="osone-apps-head">
-        <div>
-          <div className="osone-label" style={{ color: "var(--on-coral-dim)" }}>
-            Ein Klick öffnet das Spiel im Browser von OSone
-          </div>
-          <h2>Deine Spiele</h2>
-        </div>
-        <div className="osone-press-top">
-          <button type="button" className="osone-pill" onClick={onBack}>
-            Schließen
-          </button>
-        </div>
-      </div>
+    <div className="osone-sheet osone-games">
+      <PageHead title="Deine Spiele" sub="Sag „Öffne das Spiel“ oder klick auf die Kachel. Es öffnet sich im Browser von OSone.">
+        <button type="button" className="osone-pill" onClick={onBack}>
+          Schließen
+        </button>
+      </PageHead>
       <div className="osone-games-grid">
         {GAMES.map((game) => (
           <button type="button" className="osone-games-tile" key={game.url} onClick={() => onOpen(game.url)}>

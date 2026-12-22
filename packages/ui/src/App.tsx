@@ -6,10 +6,11 @@ import { SettingsPanel, type SettingsTab } from "./components/SettingsPanel";
 import { MemoryBackup } from "./components/MemoryBackup";
 import { type PressMode, PressView } from "./components/Press";
 import { DeliveriesSettings, DeliveriesView, GamesView, type Provider } from "./components/Deliveries";
+import { PageHead } from "./components/PageHead";
 import { DiaryView } from "./components/Diary";
 import { NotesView } from "./components/Notes";
 import { AccountsSettings } from "./components/SettingsTabs";
-import { HorizonSky, OneSun, type SkyEvent, type WaveTab, useHorizon } from "./components/Horizon";
+import { HorizonSky, OneSun, type SkyEvent, WaveMenu, type WaveTab, useHorizon } from "./components/Horizon";
 import { AmbientDock, type DockHints, PendingActionModal, RememberedShimmerBadge, SurfaceBoundary, UndoToastBar } from "./components/Modals";
 import { Boot, Conversation, Naming, Preflight, Setup, Waking, levelGetter, presenceFor } from "./screens/Screens";
 import { StartupSequence } from "./screens/StartupSequence";
@@ -557,26 +558,15 @@ function WeatherView({ onBack, preview }: { onBack: () => void; preview: boolean
   const trend = n ? (n.pressureTrend > 1 ? "steigt" : n.pressureTrend < -1 ? "fällt" : "gleichbleibend") : "";
 
   return (
-    <div className="osone-day osone-weather-view">
-      <div className="osone-apps-head">
-        <div>
-          <div className="osone-label" style={{ color: "var(--on-coral-dim)" }}>
-            Dein Wetter
-          </div>
-          <h2>
-            {place.name}
-            {place.country ? `, ${place.country}` : ""}
-          </h2>
-        </div>
-        <div style={{ display: "flex", gap: 10 }}>
-          <button type="button" className="osone-pill" onClick={() => void load(place)}>
-            Aktualisieren
-          </button>
-          <button type="button" className="osone-pill" onClick={onBack}>
-            Zurück zum Gespräch
-          </button>
-        </div>
-      </div>
+    <div className="osone-sheet osone-weather-view">
+      <PageHead title="Dein Wetter" sub={`${place.name}${place.country ? `, ${place.country}` : ""}${n ? `: ${weatherWord(n.code)}, ${deg(n.temperature)}` : ""}`}>
+        <button type="button" className="osone-pill" onClick={() => void load(place)}>
+          Aktualisieren
+        </button>
+        <button type="button" className="osone-pill" onClick={onBack}>
+          Zurück zum Gespräch
+        </button>
+      </PageHead>
 
       <div className="osone-day-card osone-scroll">
         {state === "loading" && <p>Wetter wird geladen …</p>}
@@ -900,6 +890,7 @@ export function App({ config }: { config: OsoneConfig }) {
   useEffect(() => {
     if (live.tabAsked.n === 0) return;
     const tab = live.tabAsked.tab;
+    setSettingsOpen(false); // they lie over every page
     setDayOpen(tab === "day");
     setWeatherOpen(tab === "weather");
     setPressOpen(tab === "press" ? "top" : null);
@@ -943,6 +934,14 @@ export function App({ config }: { config: OsoneConfig }) {
   const activeBusSurface = previewSurface ?? bus.activeSurface;
   const surface: Surface = booted ? surfaceFor(state, activeBusSurface) : "startup";
 
+  // One goes to another page by voice while Einstellungen lie over it: they make room.
+  const lastSurface = useRef(activeBusSurface);
+  useEffect(() => {
+    if (lastSurface.current === activeBusSurface) return;
+    lastSurface.current = activeBusSurface;
+    setSettingsOpen(false);
+  }, [activeBusSurface]);
+
   const onSelectSurface = (next: ActiveSurface) => {
     sound.tap();
     if (preview) setPreviewSurface(next);
@@ -982,7 +981,9 @@ export function App({ config }: { config: OsoneConfig }) {
   const skyOpen = surface === "conversation" && !pageOpen;
   // `#preview=conversation&t=13.5` shows the sky at that hour.
   const previewHour = preview ? Number(/[&#]t=([\d.]+)/.exec(window.location.hash)?.[1] ?? 9.17) : undefined;
-  const horizon = useHorizon(previewHour);
+  const covered = isPostOnboarding && (!skyOpen || settingsOpen);
+  // Before the conversation it is not day yet: a dark sky with the first light at the bottom.
+  const horizon = useHorizon(isPostOnboarding ? previewHour : 5.6, covered);
   const liveWeather = useSkyWeather(Boolean(preview) || surface === "startup" || surface === "preflight");
   const weather = preview ? PREVIEW_WEATHER : liveWeather;
   const skyData = useSkyData(live.localApi, !preview && isPostOnboarding, skyOpen);
@@ -1038,12 +1039,14 @@ export function App({ config }: { config: OsoneConfig }) {
       className="osone-coral"
       data-surface={surface}
       data-phase={state.phase}
-      data-sky={skyOpen}
-      style={skyOpen ? ({ "--sky-ink": horizon.ink, "--sky-size": `${Math.max(15, 21 * horizon.k)}px` } as CSSProperties) : ({ "--sky-size": `${Math.max(15, 21 * horizon.k)}px` } as CSSProperties)}
+      data-sky={surface !== "startup"}
+      style={{ "--sky-ink": horizon.ink, "--sky-size": `${Math.max(15, 21 * horizon.k)}px` } as CSSProperties}
     >
-      {skyOpen && (
-        <HorizonSky horizon={horizon} events={skyEvents ?? []}>
-          <OneSun state={presence} getLevel={levelGetter(levels, presence)} r={horizon.sun.r} night={horizon.night} name={live.assistantName} />
+      {surface !== "startup" && (
+        <HorizonSky horizon={horizon} events={skyEvents ?? []} plain={covered || !isPostOnboarding}>
+          {isPostOnboarding && (
+            <OneSun state={presence} getLevel={levelGetter(levels, presence)} r={horizon.sun.r} night={horizon.night} name={live.assistantName} />
+          )}
         </HorizonSky>
       )}
       {surface === "startup" && <StartupSequence onDone={() => setBooted(true)} />}
@@ -1059,7 +1062,7 @@ export function App({ config }: { config: OsoneConfig }) {
           {surface === "waking" && <Waking levels={levels} />}
           {surface === "naming" && <Naming state={state} onSay={onSay} />}
 
-          {skyOpen && (
+          {skyOpen && !settingsOpen && (
             <Conversation state={{ ...state, work: mergedRuns }} horizon={horizon} today={skyEvents ? skyEvents.length : null} onSay={onSay} assistantName={live.assistantName} />
           )}
           {surface === "home" && (
@@ -1152,11 +1155,14 @@ export function App({ config }: { config: OsoneConfig }) {
           }}
         />
       )}
+        {surface !== "startup" && !isPostOnboarding && <WaveMenu horizon={horizon} rows={[]} corner={[]} />}
         {isPostOnboarding && (
           <AmbientDock
             horizon={horizon}
             hints={hints}
             corner={corner}
+            covered={settingsOpen}
+            onUncover={() => setSettingsOpen(false)}
             active={surface as ActiveSurface}
             onSelect={(next) => {
               live.setBrowserUrl(null);

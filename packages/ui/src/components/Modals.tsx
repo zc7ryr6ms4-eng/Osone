@@ -201,6 +201,8 @@ export function AmbientDock({
   horizon,
   hints = {},
   corner,
+  covered = false,
+  onUncover,
   active,
   onSelect,
   browserOpen = false,
@@ -227,6 +229,9 @@ export function AmbientDock({
   hints?: DockHints;
   /** Gedächtnis, Einstellungen, Mikrofon. */
   corner: WaveTab[];
+  /** Einstellungen lie over the page: no other tab is shown as open, and choosing one closes them. */
+  covered?: boolean;
+  onUncover?: () => void;
   active: ActiveSurface;
   onSelect: (s: ActiveSurface) => void;
   browserOpen?: boolean;
@@ -264,11 +269,15 @@ export function AmbientDock({
   const rows = DOCK.map((row) =>
     row.map((entry): WaveTab => {
       const base = { key: entry.label.toLowerCase(), label: entry.label, hint: hints[entry.label]?.text, light: hints[entry.label]?.light };
-      if ("surface" in entry) return { ...base, active: active === entry.surface && !anyExtra, onSelect: () => onSelect(entry.surface) };
+      if ("surface" in entry) return { ...base, active: active === entry.surface && !anyExtra && !covered, onSelect: () => { onUncover?.(); onSelect(entry.surface); } };
       // Starts a program of its own (Whatsie, Spotify); no page of the window belongs to it.
       if ("program" in entry) return { ...base, active: false, onSelect: () => onProgram?.(entry.program) };
       const extra = extras[entry.extra];
-      return { ...base, active: extra.open, onSelect: () => extra.toggle?.() };
+      return { ...base, active: extra.open && !covered, onSelect: () => {
+        onUncover?.();
+        // The page under the settings is already the chosen one: uncovering it is enough.
+        if (!(covered && extra.open)) extra.toggle?.();
+      } };
     }),
   );
   return <WaveMenu horizon={horizon} rows={rows} corner={corner} />;
