@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { ChatSurface, MemoryGraph } from "./components/Insight";
 import { ActivityLine, AppsSurface, BrowserPanel, DayView, Lessons, OfficeView, OnlineIndicator, VoiceQuality, browserAddress } from "./components/LocalApps";
 import { PhotoLibrary } from "./components/PhotoLibrary";
@@ -9,8 +9,9 @@ import { DeliveriesSettings, DeliveriesView, GamesView, type Provider } from "./
 import { DiaryView } from "./components/Diary";
 import { NotesView } from "./components/Notes";
 import { AccountsSettings } from "./components/SettingsTabs";
-import { AmbientDock, PendingActionModal, RememberedShimmerBadge, SurfaceBoundary, UndoToastBar } from "./components/Modals";
-import { Boot, Conversation, Naming, Preflight, Setup, Waking, presenceFor } from "./screens/Screens";
+import { HorizonSky, OneSun, type SkyEvent, type WaveTab, useHorizon } from "./components/Horizon";
+import { AmbientDock, type DockHints, PendingActionModal, RememberedShimmerBadge, SurfaceBoundary, UndoToastBar } from "./components/Modals";
+import { Boot, Conversation, Naming, Preflight, Setup, Waking, levelGetter, presenceFor } from "./screens/Screens";
 import { StartupSequence } from "./screens/StartupSequence";
 import { sound } from "./sound";
 import { YourComputerSurface } from "./surfaces/ComputerSurfaces";
@@ -82,7 +83,9 @@ function previewFixtures(): { state: OsoneState; bus: OsoneBusState } | null {
           { id: "run_103", label: "Wetter in SF prüfen", status: "done" },
         ],
     voice: "voice_1_warm",
-    agentLine: naming
+    agentLine: window.location.hash.includes("calm")
+      ? ""
+      : naming
       ? "One. Hab ich mir gerade ausgesucht. Gefällt er dir?"
       : phase === "operator_q2"
         ? "Die nächste. Welche Stimme soll deins haben: weiblich oder männlich?"
@@ -692,26 +695,6 @@ function PlacePicker() {
   );
 }
 
-/** A small studio broadcast microphone (own drawing): a barrel on a yoke, with a windscreen. */
-function MicSymbol() {
-  return (
-    <svg className="osone-mic-symbol" viewBox="0 0 40 28" width="34" height="24" aria-hidden="true">
-      <g fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-        {/* yoke and its mount */}
-        <path d="M13 6v-2.5h14V6M20 3.5V1" />
-        <path d="M13 6v9M27 6v9" />
-        {/* barrel */}
-        <rect x="6" y="9" width="24" height="10" rx="5" fill="currentColor" fillOpacity="0.18" />
-        {/* windscreen */}
-        <path d="M30 9.6c3.6 0 6 2 6 4.4s-2.4 4.4-6 4.4" fill="currentColor" fillOpacity="0.4" />
-        <path className="osone-mic-grille" d="M10 12v4M13.5 11.5v5M17 11.5v5" />
-        {/* cable */}
-        <path d="M6 14H3.5c-1.4 0-2 1-2 2.2V27" />
-      </g>
-    </svg>
-  );
-}
-
 /** The signal strength of the microphone: eight bars that follow what the microphone hears. */
 function MicLevel({ levels, on }: { levels: { current: { agent: number; user: number } }; on: boolean }) {
   const bars = useRef<HTMLSpanElement | null>(null);
@@ -732,7 +715,7 @@ function MicLevel({ levels, on }: { levels: { current: { agent: number; user: nu
   return (
     <span className="osone-mic-level" ref={bars} aria-hidden="true">
       {Array.from({ length: 8 }, (_, i) => (
-        <i key={i} style={{ height: 5 + i * 1.6 }} />
+        <i key={i} style={{ height: 4 + i * 1.3 }} />
       ))}
     </span>
   );
@@ -742,31 +725,16 @@ type Weather =
   | { status: "idle" | "loading" | "error" }
   | { status: "ok"; temperature: number; word: string; wind: number; at: string };
 
-/**
- * Date and time plus the weather for Bergheim, bottom left. The weather goes out to the internet
- * (Open-Meteo), so it is only fetched when the user taps it: never on its own, never on a timer.
- */
-/** How often the corner fetches the weather by itself (the user asked for it to be shown automatically). */
+/** How often the weather in the sky is fetched by itself (the user asked for it to be shown automatically). */
 const WEATHER_EVERY_MS = 30 * 60_000;
 
-function InfoCorner({ showDate, version, onOpenWeather }: { showDate: boolean; version?: string; onOpenWeather: () => void }) {
-  const [now, setNow] = useState(() => new Date());
+/** The weather for the chosen place (Open-Meteo): loaded when the app opens, when the place changes, then every half hour. */
+function useSkyWeather(off: boolean): Weather {
   const [weather, setWeather] = useState<Weather>({ status: "idle" });
   const place = usePlace();
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 15_000);
-    return () => clearInterval(id);
-  }, []);
-  const date = now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  // 2.5.0: the line at the bottom holds everything, so the day is written short ("Di. 15.12."); the long form is the tooltip.
-  const shortDate =
-    `${now.toLocaleDateString("de-DE", { weekday: "short" }).replace(/\.$/, "")}. ` +
-    `${String(now.getDate()).padStart(2, "0")}.${String(now.getMonth() + 1).padStart(2, "0")}.`;
-  const time = now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-
-  // Loaded when the app opens, when the place changes, and then every half hour.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the place decides
   useEffect(() => {
+    if (off) return;
     let alive = true;
     const load = async () => {
       try {
@@ -796,28 +764,38 @@ function InfoCorner({ showDate, version, onOpenWeather }: { showDate: boolean; v
       alive = false;
       clearInterval(id);
     };
-  }, [place.latitude, place.longitude]);
+  }, [place.latitude, place.longitude, off]);
+  return weather;
+}
 
+/** The line at the top of the sky: day and time on the left, "Internet" and the weather on the right. */
+function SkyLine({ weather, date, online, onOpenWeather }: { weather: Weather; date?: Date; online: boolean; onOpenWeather: () => void }) {
+  const [now, setNow] = useState(() => date ?? new Date());
+  const place = usePlace();
+  useEffect(() => {
+    if (date) return;
+    const id = setInterval(() => setNow(new Date()), 15_000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const long = now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const day =
+    `${now.toLocaleDateString("de-DE", { weekday: "short" }).replace(/\.$/, "")}. ` +
+    `${String(now.getDate()).padStart(2, "0")}.${String(now.getMonth() + 1).padStart(2, "0")}.`;
+  const time = now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
   const words =
-    weather.status === "ok"
-      ? `${place.name} ${weather.temperature} °C · ${weather.word}`
-      : weather.status === "error"
-        ? `${place.name}: Wetter nicht erreichbar`
-        : `${place.name} …`;
-
+    weather.status === "ok" ? `${weather.temperature}° ${weather.word}` : weather.status === "error" ? "Wetter nicht erreichbar" : "Wetter …";
   return (
     <div className="osone-info">
-      <div className="osone-info-line">
-        {version && <span className="osone-version">OSone {version} ·</span>}
-        {showDate && (
-          <span className="osone-info-date" title={date}>
-            {shortDate} · {time} ·
-          </span>
-        )}
+      <span className="osone-info-date" title={long}>
+        {day} · {time}
+      </span>
+      <span className="osone-info-right">
+        <OnlineIndicator active={online} />
         <button
           type="button"
           className="osone-info-weather"
-          title={weather.status === "ok" ? `Wind ${weather.wind} km/h · Stand ${weather.at} · öffnet „Dein Wetter“` : "Öffnet „Dein Wetter“"}
+          title={weather.status === "ok" ? `${place.name} · Wind ${weather.wind} km/h · Stand ${weather.at} · öffnet das Wetter` : `${place.name} · öffnet das Wetter`}
           onClick={() => {
             sound.tap();
             onOpenWeather();
@@ -825,10 +803,53 @@ function InfoCorner({ showDate, version, onOpenWeather }: { showDate: boolean; v
         >
           {words}
         </button>
-      </div>
+      </span>
     </div>
   );
 }
+
+/** The user's rule: the calendar is read when the program starts and every four hours. */
+const CALENDAR_EVERY_MS = 4 * 60 * 60_000;
+
+/** Today's appointments for the arc and the number of notes. Read again when the person comes back to the sky. */
+function useSkyData(api: ReturnType<typeof useOsone>["localApi"], ready: boolean, sky: boolean): { events: SkyEvent[] | null; notes: number } {
+  const [events, setEvents] = useState<SkyEvent[] | null>(null);
+  const [notes, setNotes] = useState(0);
+  useEffect(() => {
+    if (!ready || !sky) return;
+    let alive = true;
+    const load = async () => {
+      const [cal, pinned] = await Promise.all([api("GET", "calendar?days=1"), api("GET", "notes")]);
+      if (!alive) return;
+      if (cal?.ok && cal.available) {
+        const today = new Date().toDateString();
+        const items = (cal.items as { title: string; start: string; all_day: boolean }[]) ?? [];
+        setEvents(
+          items
+            .map((i) => ({ title: i.title, start: new Date(i.start), allDay: i.all_day }))
+            .filter((i) => !i.allDay && i.start.toDateString() === today)
+            .map((i) => ({ title: i.title, hour: i.start.getHours() + i.start.getMinutes() / 60 }))
+            // The arc goes from 6 to 22 o'clock.
+            .filter((i) => i.hour >= 6 && i.hour <= 22),
+        );
+      }
+      if (pinned?.ok && Array.isArray(pinned.notes)) setNotes(pinned.notes.length);
+    };
+    void load();
+    const id = window.setInterval(() => void load(), CALENDAR_EVERY_MS);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+    };
+  }, [api, ready, sky]);
+  return { events, notes };
+}
+
+const PREVIEW_EVENTS: SkyEvent[] = [
+  { title: "Zahnarzt", hour: 14 },
+  { title: "Essen mit Anna", hour: 18.5 },
+];
+const PREVIEW_WEATHER: Weather = { status: "ok", temperature: 6, word: "bewölkt", wind: 11, at: "09:00" };
 
 export function App({ config }: { config: OsoneConfig }) {
   const live = useOsone(config);
@@ -955,8 +976,76 @@ export function App({ config }: { config: OsoneConfig }) {
   const presence = presenceFor(state.agentState, state.phase, mergedRuns);
   const isPostOnboarding = ACTIVE_SURFACES.includes(surface as ActiveSurface);
 
+  // 3.0.0 "Horizont": the sky is there while One is talked to; an open page lies over it.
+  const pageOpen =
+    dayOpen || officeOpen || weatherOpen || pressOpen !== null || deliveriesOpen !== null || gamesOpen || diaryOpen || notesOpen || Boolean(live.browserUrl);
+  const skyOpen = surface === "conversation" && !pageOpen;
+  // `#preview=conversation&t=13.5` shows the sky at that hour.
+  const previewHour = preview ? Number(/[&#]t=([\d.]+)/.exec(window.location.hash)?.[1] ?? 9.17) : undefined;
+  const horizon = useHorizon(previewHour);
+  const liveWeather = useSkyWeather(Boolean(preview) || surface === "startup" || surface === "preflight");
+  const weather = preview ? PREVIEW_WEATHER : liveWeather;
+  const skyData = useSkyData(live.localApi, !preview && isPostOnboarding, skyOpen);
+  const skyEvents = preview ? PREVIEW_EVENTS : skyData.events;
+  const nextEvent = skyEvents?.find((e) => e.hour >= horizon.hour);
+  const unread = preview ? 3 : bus.inbox.filter((m) => m.category === "ungelesen").length;
+  const notesCount = preview ? 4 : skyData.notes;
+  const hints: DockHints = {
+    Wetter: weather.status === "ok" ? { text: `${weather.temperature}°` } : undefined,
+    Tag: nextEvent ? { text: `${String(Math.floor(nextEvent.hour)).padStart(2, "0")}:${String(Math.round((nextEvent.hour % 1) * 60)).padStart(2, "0")}` } : undefined,
+    Notizen: notesCount > 0 ? { text: String(notesCount) } : undefined,
+    Post: unread > 0 ? { text: `${unread} neue`, light: true } : undefined,
+  };
+  const corner: WaveTab[] = [
+    {
+      key: "gedaechtnis",
+      label: "Gedächtnis",
+      className: "osone-memory-button",
+      active: surface === "memory" && !settingsOpen && !pageOpen,
+      onSelect: () => leaveSettingsFor("memory"),
+    },
+    {
+      key: "einstellungen",
+      label: "Einstellungen",
+      className: "osone-settings-button",
+      active: settingsOpen,
+      expanded: settingsOpen,
+      onSelect: () => {
+        sound.tap();
+        setSettingsOpen((v) => !v);
+      },
+    },
+    {
+      key: "mikrofon",
+      label: "Mikrofon",
+      hint: live.micOn || preview ? "an" : "aus",
+      className: `osone-mic ${live.micOn ? "on" : "off"}`,
+      active: false,
+      switchOn: live.micOn,
+      title: live.micOn ? "Mikrofon ist an – antippen schaltet es aus" : "Mikrofon ist aus – antippen schaltet es an",
+      extra: <MicLevel levels={levels} on={live.micOn} />,
+      onSelect: () => {
+        sound.tap();
+        const next = !live.micOn;
+        void live.setMic(next);
+        showToast(next ? "Mikrofon an" : "Mikrofon aus");
+      },
+    },
+  ];
+
   return (
-    <main className="osone-coral" data-surface={surface} data-phase={state.phase}>
+    <main
+      className="osone-coral"
+      data-surface={surface}
+      data-phase={state.phase}
+      data-sky={skyOpen}
+      style={skyOpen ? ({ "--sky-ink": horizon.ink, "--sky-size": `${Math.max(15, 21 * horizon.k)}px` } as CSSProperties) : ({ "--sky-size": `${Math.max(15, 21 * horizon.k)}px` } as CSSProperties)}
+    >
+      {skyOpen && (
+        <HorizonSky horizon={horizon} events={skyEvents ?? []}>
+          <OneSun state={presence} getLevel={levelGetter(levels, presence)} r={horizon.sun.r} night={horizon.night} name={live.assistantName} />
+        </HorizonSky>
+      )}
       {surface === "startup" && <StartupSequence onDone={() => setBooted(true)} />}
 
       {surface !== "startup" && (
@@ -970,7 +1059,9 @@ export function App({ config }: { config: OsoneConfig }) {
           {surface === "waking" && <Waking levels={levels} />}
           {surface === "naming" && <Naming state={state} onSay={onSay} />}
 
-          {surface === "conversation" && <Conversation state={{ ...state, work: mergedRuns }} levels={levels} onSay={onSay} assistantName={live.assistantName} />}
+          {skyOpen && (
+            <Conversation state={{ ...state, work: mergedRuns }} horizon={horizon} today={skyEvents ? skyEvents.length : null} onSay={onSay} assistantName={live.assistantName} />
+          )}
           {surface === "home" && (
             <HomeSurface
               runs={mergedRuns}
@@ -1045,22 +1136,27 @@ export function App({ config }: { config: OsoneConfig }) {
         </div>
       )}
 
-      {/* 2.5.0: everything at the bottom stands on one line. Left: version, day, time, weather; then the bar. */}
-      <div className="osone-bottom-row">
-        {surface !== "startup" && surface !== "preflight" && (
-          <InfoCorner
-            showDate
-            version={config.version}
-            onOpenWeather={() => {
-              live.setBrowserUrl(null);
-              setDayOpen(false);
-              setOfficeOpen(false);
-              setWeatherOpen(true);
-            }}
-          />
-        )}
+      {/* 3.0.0: day and time, "Internet" and the weather stand at the top of the sky; the menu is the waves below. */}
+      {surface !== "startup" && surface !== "preflight" && (
+        <SkyLine
+          weather={weather}
+          date={preview ? new Date(2026, 11, 22, Math.floor(horizon.hour), Math.round((horizon.hour % 1) * 60)) : undefined}
+          online={live.online || window.location.hash.includes("preview=office")}
+          onOpenWeather={() => {
+            live.setBrowserUrl(null);
+            setDayOpen(false);
+            setOfficeOpen(false);
+            setPressOpen(null);
+            closeNewTabs();
+            setWeatherOpen(true);
+          }}
+        />
+      )}
         {isPostOnboarding && (
           <AmbientDock
+            horizon={horizon}
+            hints={hints}
+            corner={corner}
             active={surface as ActiveSurface}
             onSelect={(next) => {
               live.setBrowserUrl(null);
@@ -1181,7 +1277,6 @@ export function App({ config }: { config: OsoneConfig }) {
             }}
           />
         )}
-      </div>
 
       {bus.pendingAction && (
         <PendingActionModal
@@ -1247,9 +1342,8 @@ export function App({ config }: { config: OsoneConfig }) {
 
       {officeOpen && surface !== "startup" && <OfficeView api={live.officeApi} preview={Boolean(preview)} onBack={() => setOfficeOpen(false)} />}
 
-      <OnlineIndicator active={live.online || window.location.hash.includes("preview=office")} />
       {surface !== "startup" && (
-        <ActivityLine text={preview ? "One liest den Reiter Dein Tag" : dockNote || live.activity} onStop={preview ? undefined : () => void live.stopSpeaking()} />
+        <ActivityLine text={preview ? (skyOpen ? "One hört zu" : "One liest den Reiter Dein Tag") : dockNote || live.activity} onStop={preview ? undefined : () => void live.stopSpeaking()} />
       )}
 
       {dayOpen && surface !== "startup" && (
@@ -1283,58 +1377,26 @@ export function App({ config }: { config: OsoneConfig }) {
 
       {live.browserUrl && <BrowserPanel url={live.browserUrl} onNavigate={live.setBrowserUrl} onClose={() => live.setBrowserUrl(null)} />}
 
-      {/* 2.5.0: the right end of the same line: Gedächtnis, Einstellungen, Mikrofon. */}
-      <div className="osone-corner-row">
-        {surface !== "startup" && (
-          <button
-            type="button"
-            className="osone-memory-button"
-            data-active={surface === "memory" && !settingsOpen && !dayOpen && !officeOpen && !weatherOpen && pressOpen === null && deliveriesOpen === null && !gamesOpen && !diaryOpen && !notesOpen && !live.browserUrl}
-            onClick={() => leaveSettingsFor("memory")}
-          >
-            Gedächtnis
-          </button>
-        )}
-        {surface !== "startup" && (
-          <button
-            type="button"
-            className="osone-settings-button"
-            aria-expanded={settingsOpen}
-            onClick={() => {
-              sound.tap();
-              setSettingsOpen((v) => !v);
-            }}
-          >
-            <svg className="osone-gear" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-              <path
-                fill="currentColor"
-                d="M10.3 2h3.4l.5 2.6 1.7.7 2.2-1.5 2.4 2.4-1.5 2.2.7 1.7 2.6.5v3.4l-2.6.5-.7 1.7 1.5 2.2-2.4 2.4-2.2-1.5-1.7.7-.5 2.6h-3.4l-.5-2.6-1.7-.7-2.2 1.5-2.4-2.4 1.5-2.2-.7-1.7L2 13.7v-3.4l2.6-.5.7-1.7-1.5-2.2 2.4-2.4 2.2 1.5 1.7-.7L10.3 2Zm1.7 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"
-              />
-            </svg>
-            Einstellungen
-          </button>
-        )}
-        {surface !== "startup" && surface !== "preflight" && (
-          <button
-            type="button"
-            role="switch"
-            aria-checked={live.micOn}
-            aria-label="Mikrofon"
-            title={live.micOn ? "Mikrofon ist an – antippen schaltet es aus" : "Mikrofon ist aus – antippen schaltet es an"}
-            className={`osone-mic ${live.micOn ? "on" : "off"}`}
-            onClick={() => {
-              sound.tap();
-              const next = !live.micOn;
-              void live.setMic(next);
-              showToast(next ? "Mikrofon an" : "Mikrofon aus");
-            }}
-          >
-            <MicSymbol />
-            <MicLevel levels={levels} on={live.micOn} />
-            <span className="osone-mic-word">{live.micOn ? "an" : "aus"}</span>
-          </button>
-        )}
-      </div>
+      {/* Before the conversation there are no waves: there the settings keep a button of their own. */}
+      {surface !== "startup" && !isPostOnboarding && (
+        <button
+          type="button"
+          className="osone-settings-button"
+          aria-expanded={settingsOpen}
+          onClick={() => {
+            sound.tap();
+            setSettingsOpen((v) => !v);
+          }}
+        >
+          Einstellungen
+        </button>
+      )}
+      {surface !== "startup" && surface !== "preflight" && !isPostOnboarding && (
+        <button type="button" role="switch" aria-checked={live.micOn} aria-label="Mikrofon" className={`osone-mic ${live.micOn ? "on" : "off"}`} onClick={corner[2]?.onSelect}>
+          <MicLevel levels={levels} on={live.micOn} />
+          <span className="osone-mic-word">{live.micOn ? "an" : "aus"}</span>
+        </button>
+      )}
       {settingsOpen && (
         <SettingsPanel
           key={settingsTab}
