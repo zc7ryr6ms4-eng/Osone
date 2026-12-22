@@ -630,7 +630,7 @@ export function useOsone(config: OsoneConfig) {
     volumeNow.current = v;
     setVolumeState(v);
     keepVolume(v);
-    room.current?.remoteParticipants.forEach((p) => p.setVolume(gainOf(v)));
+    room.current?.remoteParticipants.forEach((p) => p.audioTrackPublications.forEach((pub) => (pub.track as RemoteAudioTrack | undefined)?.setVolume(gainOf(v))));
   }, []);
 
   /** Turns the microphone on or off. Off means no audio leaves the app until it is switched on again. */

@@ -407,6 +407,20 @@ try {
     await page.locator(".osone-press").waitFor({ timeout: 5000 }); // the press tab is still there
     await go("Reden");
   });
+  await check("Volume: the dial above the menu turns by key, keeps its place and turns One down", async () => {
+    await go("Reden");
+    const dial = page.getByRole("slider", { name: "Lautstärke von One" });
+    await dial.focus();
+    await page.keyboard.press("Home");
+    if ((await dial.getAttribute("aria-valuenow")) !== "0") throw new Error("Home did not turn it to 0");
+    await page.keyboard.press("PageUp");
+    if ((await dial.getAttribute("aria-valuenow")) !== "20") throw new Error("four steps are not 20");
+    if ((await page.evaluate(() => localStorage.getItem("osone.voice.volume"))) !== "0.2") throw new Error("the volume was not kept");
+    const loud = await page.evaluate(() => [...document.querySelectorAll("audio")].map((a) => a.volume));
+    if (loud.some((v) => v > 0.1)) throw new Error(`One still plays at ${loud.join(", ")}`);
+    await page.keyboard.press("End");
+    if ((await dial.getAttribute("aria-valuenow")) !== "100") throw new Error("End did not turn it to 100");
+  });
   await check("Menu: four rows on the waves in the order asked for, every name in the window and reachable, at three widths", async () => {
     const want = "Wetter|Presse|Lieferungen|Schwarm|Reden|Chat|Tag|Tagebuch|Notizen|Post|Messages|Photos|Musik|Spiele|Apps|Office|Browser";
     const got = (await page.locator("nav.osone-dock button").allTextContents()).join("|");

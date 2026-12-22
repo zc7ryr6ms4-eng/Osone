@@ -30,8 +30,8 @@ function ClickSounds() {
   const [on, setOn] = useState(sound.clicks);
   return (
     <div className="osone-settings-section">
-      <div className="osone-settings-label">Klicks</div>
-      <span>Jeder Knopf, Reiter und Schalter klickt leise, und der Regler für die Lautstärke rastet hörbar.</span>
+      <div className="osone-settings-label">Klicks und Schwarm</div>
+      <span>Jeder Knopf, Reiter und Schalter klickt leise, der Regler für die Lautstärke rastet hörbar, und der Schwarm klingt, wenn er sich bewegt.</span>
       <div className="osone-settings-hits">
         <button
           type="button"
@@ -42,7 +42,7 @@ function ClickSounds() {
             if (!on) sound.click("on");
           }}
         >
-          {on ? "Klicks ausschalten" : "Klicks einschalten"}
+          {on ? "Klänge ausschalten" : "Klänge einschalten"}
         </button>
       </div>
     </div>
@@ -1003,7 +1003,7 @@ export function App({ config }: { config: OsoneConfig }) {
   // 3.0.0 "Horizont": the sky is there while One is talked to; an open page lies over it.
   const pageOpen =
     dayOpen || officeOpen || weatherOpen || pressOpen !== null || deliveriesOpen !== null || gamesOpen || diaryOpen || notesOpen || Boolean(live.browserUrl);
-  // Every click has a sound (3.0.1): one place for all buttons, tabs and switches, the ones to come included.
+  // Every click has a sound (3.1.0): one place for all buttons, tabs and switches, the ones to come included.
   useEffect(() => {
     const heard = (e: MouseEvent) => {
       const el = e.target instanceof Element ? e.target.closest<HTMLElement>('button, a[href], summary, select, label, [role="button"], [role="switch"], input[type="checkbox"], input[type="radio"]') : null;
@@ -1507,7 +1507,7 @@ export function App({ config }: { config: OsoneConfig }) {
             ),
             gedaechtnis: (
               <>
-                {/* Schwarm is also in the menu since 3.0.1. */}
+                {/* Schwarm is also in the menu since 3.1.0. */}
                 <div className="osone-settings-section">
                   <div className="osone-settings-label">Schwarm</div>
                   <span>Ones Gedächtnis als Netz gezeichnet: jeder Eintrag ein Punkt, Verwandtes ist verbunden.</span>

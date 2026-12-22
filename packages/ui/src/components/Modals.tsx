@@ -164,7 +164,7 @@ type DockEntry =
   | { label: string; program: "messages" | "musik" };
 
 /** The menu in four rows, from the back to the front (3.0.0, the order the user chose). Gedächtnis, Einstellungen
- * and the microphone stand at the end of the last row. "Schwarm" is back in the first row since 3.0.1. "Start" is
+ * and the microphone stand at the end of the last row. "Schwarm" is back in the first row since 3.1.0. "Start" is
  * not in the menu; One opens it by voice. */
 const DOCK: DockEntry[][] = [
   [

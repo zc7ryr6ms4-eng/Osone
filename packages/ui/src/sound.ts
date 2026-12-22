@@ -243,7 +243,7 @@ export class OsoneSound {
     this.bell(hz(1, 5), t + 0.16, 1.8, 0.028, 0.3);
   }
 
-  // ------------------------------------------------------------------ clicks (3.0.1)
+  // ------------------------------------------------------------------ clicks (3.1.0)
 
   /** One short struck tone: a quick knock with a little drop in pitch. */
   private knock(f: number, length: number, level: number, wait = 0): void {
@@ -301,6 +301,22 @@ export class OsoneSound {
     if (!this.clicks || !this.live()) return;
     this.knock(299, 0.022, 0.2);
     this.knock(2000 + 500 * turned, 0.016, 0.12);
+  }
+
+  private swarmAt = -1000;
+
+  /**
+   * The memory graph in motion: every point has a note of its own on a five-tone scale, so whatever moves together
+   * sounds well together. `place` picks the note (0 low to 1 high), `speed` how loud and how close the notes follow.
+   */
+  swarm(place: number, speed: number, pan = 0): void {
+    const now = performance.now();
+    const strong = Math.min(1, speed / 7);
+    if (!this.clicks || now - this.swarmAt < 170 - 100 * strong || !this.live()) return;
+    this.swarmAt = now;
+    const notes = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3];
+    const step = Math.round(Math.min(1, Math.max(0, place)) * 14);
+    this.bell(hz(notes[step % 5], 2 + Math.floor(step / 5)), this.ctx!.currentTime + 0.004, 0.7 + 0.5 * strong, 0.012 + 0.03 * strong, Math.min(0.8, Math.max(-0.8, pan)));
   }
 
   tap(): void {
