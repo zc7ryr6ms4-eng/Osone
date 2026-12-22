@@ -3,12 +3,14 @@ import type { ChatLine } from "./components/Insight";
 import {
   ConnectionState,
   type Participant,
+  type RemoteAudioTrack,
   type RemoteParticipant,
   type RemoteTrack,
   Room,
   RoomEvent,
   Track,
 } from "livekit-client";
+import { gainOf, keepVolume, readVolume } from "./volume";
 import type {
   ActiveSurface,
   AgentState,
@@ -101,6 +103,8 @@ export function useOsone(config: OsoneConfig) {
   // Microphone switch: the choice is remembered and applied to every connection.
   const [micOn, setMicOn] = useState<boolean>(() => readMicChoice());
   const micWanted = useRef(micOn);
+  const [volume, setVolumeState] = useState(readVolume);
+  const volumeNow = useRef(volume);
   // The conversation as text ("Dein Chat"): spoken and typed lines, kept for this user in this app.
   const [chat, setChat] = useState<ChatLine[]>(() => {
     try {
@@ -298,7 +302,9 @@ export function useOsone(config: OsoneConfig) {
         });
         r.on(RoomEvent.ParticipantConnected, (p: RemoteParticipant) => readAgent(p));
         r.on(RoomEvent.TrackSubscribed, (track: RemoteTrack) => {
-          if (track.kind === Track.Kind.Audio) document.body.appendChild(track.attach());
+          if (track.kind !== Track.Kind.Audio) return;
+          (track as RemoteAudioTrack).setVolume(gainOf(volumeNow.current));
+          document.body.appendChild(track.attach());
         });
         r.on(RoomEvent.ConnectionStateChanged, (cs) => {
           // A room the window left on purpose (to call One again) must not send it back to the first page.
@@ -619,6 +625,14 @@ export function useOsone(config: OsoneConfig) {
     };
   }, []);
 
+  /** How loud One is played in this window, 0 to 1. */
+  const setVolume = useCallback((v: number) => {
+    volumeNow.current = v;
+    setVolumeState(v);
+    keepVolume(v);
+    room.current?.remoteParticipants.forEach((p) => p.setVolume(gainOf(v)));
+  }, []);
+
   /** Turns the microphone on or off. Off means no audio leaves the app until it is switched on again. */
   const setMic = useCallback(async (on: boolean) => {
     micWanted.current = on;
@@ -641,6 +655,8 @@ export function useOsone(config: OsoneConfig) {
     levels,
     micOn,
     setMic,
+    volume,
+    setVolume,
     assistantName,
     saveAssistantName,
     fetchSystemStatus,
