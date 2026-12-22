@@ -101,7 +101,7 @@ export function useOsone(config: OsoneConfig) {
   // Microphone switch: the choice is remembered and applied to every connection.
   const [micOn, setMicOn] = useState<boolean>(() => readMicChoice());
   const micWanted = useRef(micOn);
-  // The conversation as text (Karten tab): spoken and typed lines, kept for this user in this app.
+  // The conversation as text ("Dein Chat"): spoken and typed lines, kept for this user in this app.
   const [chat, setChat] = useState<ChatLine[]>(() => {
     try {
       return (JSON.parse(window.localStorage.getItem("osone.chat") ?? "[]") as ChatLine[]).slice(-300);

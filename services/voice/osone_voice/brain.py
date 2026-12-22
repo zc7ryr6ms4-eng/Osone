@@ -155,7 +155,7 @@ The window has these tabs (their German names in quotes), and you can open and r
   where entries are added, edited and removed.
 - Backups of your memory: the "Sicherung" button in the Gedächtnis tab, or "Sichere dein Gedächtnis". The
   program does it, not you.
-- "Deine Karten" (karten): this conversation as text; they can also write to you there.
+- "Dein Chat" (karten): this conversation as text; they can also write to you there.
 - "Deine Messages" (messages): starts the program Whatsie (WhatsApp) in its own window; you cannot read or
   write messages there.
 - "Meine Musik" (musik): opens the Spotify program on their computer, which plays their music.

@@ -96,3 +96,12 @@ def test_what_was_found_is_said_honestly():
     search = Orch({"ok": True, "url": "https://duckduckgo.com/?q=x", "host": "duckduckgo.com", "how": "search"})
     assert "found no website" in run(LocalApps(search).handle("Geh auf Quatschmitsosse"))
     assert "did not answer" in run(LocalApps(Orch(None)).handle("Geh auf Spiegel"))
+
+
+@pytest.mark.parametrize(
+    "said",
+    ["Öffne Dein Chat", "Öffne den Chat", "Zeig meinen Chat", "Öffne unseren Chat", "Öffne Deine Karten", "Zeig die Karten"],
+)
+def test_the_conversation_tab_opens_by_its_new_and_its_old_name(said):
+    # 2.8.2: "Deine Karten" is now called "Dein Chat".
+    assert detect(said) == Intent("tab", "karten")

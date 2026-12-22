@@ -172,7 +172,7 @@ const DOCK: DockEntry[] = [
   { label: "Dein Tagebuch", extra: "diary" },
   { label: "Deine Notizen", extra: "notes" }, // 2.8.0
   { label: "Dein Wetter", extra: "weather" },
-  { label: "Deine Karten", surface: "made_just_now" },
+  { label: "Dein Chat", surface: "made_just_now" },
   { label: "Post", surface: "inbox_cascade" },
   { label: "Deine Photos", surface: "her_computer" },
   { label: "Meine Presse-Nachrichten", extra: "press" },

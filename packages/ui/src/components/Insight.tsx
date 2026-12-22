@@ -21,7 +21,7 @@ const SAMPLE_CHAT: ChatLine[] = [
 ];
 
 /**
- * Karten tab: the conversation as text. Everything said or typed, with the AI that answered
+ * "Dein Chat": the conversation as text. Everything said or typed, with the AI that answered
  * (the model on this computer), and a field to write instead of speaking.
  */
 export function ChatSurface({

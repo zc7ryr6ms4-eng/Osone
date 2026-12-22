@@ -78,7 +78,7 @@ try {
     if (tab === "Browser") await tabButton("Browser").click(); // close it again
   }
   // Leaving Karten has to work, in both directions and repeatedly.
-  for (const tab of ["Deine Karten", "Post", "Deine Karten", "Apps", "Deine Karten", "Reden"]) {
+  for (const tab of ["Dein Chat", "Post", "Dein Chat", "Apps", "Dein Chat", "Reden"]) {
     await go(tab).catch((e) => fail(`leaving/entering via ${tab}: ${String(e).slice(0, 200)}`));
   }
 
@@ -398,7 +398,7 @@ try {
     await go("Reden");
   });
   await check("Tab bar: the order asked for, the bar in the middle of the window, and Gedächtnis, Einstellungen, microphone one above the other", async () => {
-    const want = "Reden|Dein Tag|Dein Tagebuch|Deine Notizen|Dein Wetter|Deine Karten|Post|Deine Photos|Meine Presse-Nachrichten|Meine Lieferungen|Deine Messages|Meine Musik|Deine Spiele|Apps|Office|Browser";
+    const want = "Reden|Dein Tag|Dein Tagebuch|Deine Notizen|Dein Wetter|Dein Chat|Post|Deine Photos|Meine Presse-Nachrichten|Meine Lieferungen|Deine Messages|Meine Musik|Deine Spiele|Apps|Office|Browser";
     const got = (await page.locator("nav.osone-dock button").allTextContents()).join("|");
     if (got !== want) throw new Error(`order is ${got}`);
     const memory = page.locator("button.osone-memory-button");
@@ -548,7 +548,7 @@ try {
   }
 
   // Karten: write to One, her answer has to appear as text.
-  await page.locator("nav.osone-dock button", { hasText: /^Deine Karten$/ }).click();
+  await page.locator("nav.osone-dock button", { hasText: /^Dein Chat$/ }).click();
   const field = page.getByPlaceholder(/Nachricht an .* schreiben/);
   await field.waitFor({ timeout: 15_000 });
   await field.fill("Hallo, sag bitte kurz Guten Tag.");
@@ -665,10 +665,10 @@ try {
     const search = await (await api("GET", "/osone/local/search?q=" + encodeURIComponent("Wie hoch ist der Kölner Dom"))).json();
     console.log(`   web search from this machine: ok=${search.ok} ${search.ok ? `${search.items.length} results via ${search.source}` : search.message}`);
     // A plain question is conversation: the window may go back to "Reden" while One answers (it did in the
-    // first runs of this check). Her answer is read in "Deine Karten", where the conversation stands as text.
+    // first runs of this check). Her answer is read in "Dein Chat", where the conversation stands as text.
     const karten = async () => {
       if (await field.isVisible().catch(() => false)) return;
-      await page.locator("nav.osone-dock button", { hasText: /^Deine Karten$/ }).click();
+      await page.locator("nav.osone-dock button", { hasText: /^Dein Chat$/ }).click();
       await field.waitFor({ timeout: 15_000 });
     };
     const ask = async (sentence) => {
@@ -725,7 +725,7 @@ try {
     const answer = await tell("Zeig mir Dein Tag");
     await page.locator(".osone-board").waitFor({ timeout: 20_000 });
     await answer().catch(() => undefined);
-    for (const [tab, label] of [["wetter", "Dein Wetter"], ["office", "Office"], ["gedaechtnis", "Gedächtnis"], ["photos", "Deine Photos"], ["apps", "Apps"], ["schwarm", "Schwarm"], ["post", "Post"], ["start", "Start"], ["karten", "Deine Karten"]]) {
+    for (const [tab, label] of [["wetter", "Dein Wetter"], ["office", "Office"], ["gedaechtnis", "Gedächtnis"], ["photos", "Deine Photos"], ["apps", "Apps"], ["schwarm", "Schwarm"], ["post", "Post"], ["start", "Start"], ["karten", "Dein Chat"]]) {
       const opened = await (await api("POST", "/osone/local/tab", { tab })).json();
       if (!opened.ok) throw new Error(`tab ${tab} was not opened: ${JSON.stringify(opened)}`);
       // "Start" has no button in the bar since 2.5.0; One still opens the page.
@@ -809,12 +809,12 @@ try {
     await page.locator(".osone-lessons").getByText(/zwei Sätzen/).waitFor({ timeout: 8000 });
     await page.locator(".osone-settings").getByRole("button", { name: "Schließen" }).click();
   });
-  await go("Deine Karten");
+  await go("Dein Chat");
 
   // After a written exchange: leaving Karten still works, and the lines are there on return.
   await go("Post");
   await go("Gedächtnis");
-  await go("Deine Karten");
+  await go("Dein Chat");
   if ((await page.locator(".osone-chat-line").count()) < 2) fail("the chat history was lost when switching tabs");
   await page.getByRole("button", { name: "Zurück zum Gespräch" }).click();
   await page.waitForTimeout(1000);
