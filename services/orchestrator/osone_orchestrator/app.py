@@ -784,14 +784,14 @@ TABS: dict[str, tuple[str, str]] = {
 }
 TAB_LABELS = {
     "reden": "Reden", "start": "Start", "tag": "Dein Tag", "tagebuch": "Dein Tagebuch", "notizen": "Deine Notizen", "wetter": "Dein Wetter", "schwarm": "Schwarm",
-    "karten": "Deine Karten", "post": "Post", "presse": "Meine Presse-Nachrichten", "lieferungen": "Meine Lieferungen", "lieferungen-dhl": "Meine Lieferungen (DHL)", "spiele": "Deine Spiele", "messages": "Deine Messages", "musik": "Meine Musik", "gedaechtnis": "Gedächtnis", "photos": "Deine Photos", "apps": "Apps",
+    "karten": "Dein Chat", "post": "Post", "presse": "Meine Presse-Nachrichten", "lieferungen": "Meine Lieferungen", "lieferungen-dhl": "Meine Lieferungen (DHL)", "spiele": "Deine Spiele", "messages": "Deine Messages", "musik": "Meine Musik", "gedaechtnis": "Gedächtnis", "photos": "Deine Photos", "apps": "Apps",
     "office": "Office", "browser": "Browser",
 }  # fmt: skip
 _TAB_ALIASES = {
     "dein tagebuch": "tagebuch", "mein tagebuch": "tagebuch", "diary": "tagebuch", "journal": "tagebuch",
     "deine notizen": "notizen", "meine notizen": "notizen", "notizzettel": "notizen", "zettel": "notizen",
     "dein tag": "tag", "kalender": "tag", "kalendar": "tag", "termine": "tag", "day": "tag", "calendar": "tag",
-    "dein wetter": "wetter", "weather": "wetter", "deine karten": "karten", "chat": "karten", "posteingang": "post",
+    "dein wetter": "wetter", "weather": "wetter", "deine karten": "karten", "chat": "karten", "dein chat": "karten", "mein chat": "karten", "posteingang": "post",
     "mail": "post", "e-mail": "post", "email": "post", "mails": "post", "gedächtnis": "gedaechtnis", "memory": "gedaechtnis",
     "deine photos": "photos", "fotos": "photos", "bilder": "photos", "deine fotos": "photos", "programme": "apps",
     "dokumente": "office", "euro-office": "office", "internet": "browser", "gespräch": "reden", "home": "start",
@@ -938,7 +938,7 @@ async def tab_text(key: str) -> str:
         lines = [f"- {d.get('name')} ({d.get('type')}, changed {str(d.get('modified', ''))[:10]})" for d in docs[:40]]
         return f"Office, documents in {office_store.folder()}:\n" + ("\n".join(lines) or "none yet")
     if key == "karten":
-        return "Deine Karten shows this very conversation as text."
+        return "Dein Chat shows this very conversation as text."
     if key == "browser":
         return "Browser: you cannot see the page that is open there; use read_page with an address to read a page."
     if key == "musik":
@@ -1463,7 +1463,7 @@ SURFACE_NAMES_DE = {
     "her_computer": "deine Bilder",
     "your_computer": "dein Ubuntu",
     "swarm": "alles, was läuft",
-    "made_just_now": "die Karten",
+    "made_just_now": "deinen Chat",
     "connectors": "die Apps",
     "memory": "das Gedächtnis",
 }

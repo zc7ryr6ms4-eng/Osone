@@ -127,7 +127,7 @@ jede Erinnerung und Wörter, die Erinnerungen verbinden. Die Größe eines Knote
 (Zahl der Verbindungen). Ziehen, zoomen, anklicken. Die inneren Gewichte des Sprachmodells selbst
 lassen sich nicht sinnvoll darstellen und werden nicht gezeigt.
 
-**Reiter Karten:** das Gespräch als Text, mit dem Namen des lokalen Modells, das geantwortet hat,
+**Reiter Dein Chat:** das Gespräch als Text, mit dem Namen des lokalen Modells, das geantwortet hat,
 und einem Feld zum Schreiben statt Sprechen. Der Verlauf bleibt auf diesem Rechner.
 
 **Reiter Dein Tag:** die Termine von heute aus dem Ubuntu-Kalender auf einer Zeitleiste, mit

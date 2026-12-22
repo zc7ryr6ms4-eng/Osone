@@ -185,7 +185,7 @@ _TAB_NAMES: list[tuple[str, str]] = [
     (r"dein(?:en)? tag|meinen tag|tagesansicht|tages(?:plan|übersicht)", "tag"),
     (r"dein wetter|wetter(?:ansicht|seite|reiter)?", "wetter"),
     (r"schwarm", "schwarm"),
-    (r"(?:deine |meine )?karten|chat(?:verlauf)?", "karten"),
+    (r"(?:deine |meine )?karten|(?:(?:dein|mein)(?:en)? |unser(?:en)? )?chat(?:verlauf)?", "karten"),
     (r"(?:dein |mein )?gedächtnis", "gedaechtnis"),
     (r"(?:deine |meine )?(?:photos|fotos|bilder)", "photos"),
     (r"apps|programme|programmliste", "apps"),
