@@ -71,14 +71,14 @@ try {
     if (broken) fail(`tab ${tab}: ${await page.locator("code").first().textContent()}`);
   };
   // "Deine Messages" and "Meine Musik" start a program instead of showing a view; they have checks of their own below.
-  const PROGRAM_TABS = ["Deine Messages", "Meine Musik"];
+  const PROGRAM_TABS = ["Messages", "Musik"];
   for (const tab of tabs) {
     if (PROGRAM_TABS.includes(tab)) continue;
     await go(tab).catch((e) => fail(`tab ${tab}: ${String(e).slice(0, 200)}`));
     if (tab === "Browser") await tabButton("Browser").click(); // close it again
   }
   // Leaving Karten has to work, in both directions and repeatedly.
-  for (const tab of ["Dein Chat", "Post", "Dein Chat", "Apps", "Dein Chat", "Reden"]) {
+  for (const tab of ["Chat", "Post", "Chat", "Apps", "Chat", "Reden"]) {
     await go(tab).catch((e) => fail(`leaving/entering via ${tab}: ${String(e).slice(0, 200)}`));
   }
 
@@ -150,7 +150,7 @@ try {
   await check("Photos: the pictures of the chosen folder are shown with thumbnails", async () => {
     const r = await api("PUT", "/osone/local/photos/folder", { folder: process.env.TEST_PHOTO_FOLDER });
     if (!r.ok) throw new Error(`folder: ${r.status}`);
-    await go("Deine Photos");
+    await go("Photos");
     await page.locator(".osone-photo-thumb img").first().waitFor({ timeout: 30_000 });
     const count = await page.locator(".osone-photos-grid > button").count();
     if (count !== 3) throw new Error(`expected 3 pictures, saw ${count}`);
@@ -175,7 +175,7 @@ try {
     if (!/[1-9]\d* Erinnerungen/.test(head ?? "")) throw new Error(`header says: ${head}`);
   });
   await check("Dein Tag: the board with its notes and what One says is there", async () => {
-    await go("Dein Tag");
+    await go("Tag");
     await page.locator(".osone-board").waitFor({ timeout: 8000 });
     // 2.6.0: five notes (appointments, mail, the week, weather, headlines) and below them what One says.
     for (const note of ["termine", "post", "woche", "wetter", "presse", "one"]) {
@@ -193,7 +193,7 @@ try {
     await dates.getByText(/Kalender wird geöffnet|nicht installiert/).waitFor({ timeout: 10_000 });
   });
   await check("Dein Tagebuch: the days, the open entry and the way to a new one are there", async () => {
-    await go("Dein Tagebuch");
+    await go("Tagebuch");
     await page.locator(".osone-diary").waitFor({ timeout: 8000 });
     for (const part of ["eintraege", "neu"]) {
       if ((await page.locator(`.osone-diary [data-note="${part}"]`).count()) !== 1) throw new Error(`the part "${part}" is missing`);
@@ -209,7 +209,7 @@ try {
     if (after.draft !== null || after.entries.length !== before) throw new Error("the dropped draft left something behind");
   });
   await check("Deine Notizen: a note is pinned, shown and taken off", async () => {
-    await go("Deine Notizen");
+    await go("Notizen");
     await page.locator(".osone-notes-view").waitFor({ timeout: 8000 });
     const before = (await (await api("GET", "/osone/local/notes")).json()).notes.length;
     await page.locator("#osone-new-note").fill("Probezettel der Prüfung");
@@ -221,7 +221,7 @@ try {
     if ((await (await api("GET", "/osone/local/notes")).json()).notes.length !== before) throw new Error("the note that was taken off is still there");
   });
   await check("Wetter: current weather and seven days are loaded", async () => {
-    await go("Dein Wetter");
+    await go("Wetter");
     // The weather service is outside our hands: try again a few times before judging.
     for (let attempt = 1; attempt <= 4; attempt++) {
       const loaded = await page.locator(".osone-wx-now strong").waitFor({ timeout: 20_000 }).then(() => true, () => false);
@@ -284,10 +284,21 @@ try {
     if (await page.locator(".osone-settings").count()) throw new Error("Einstellungen did not close");
     await go("Reden");
   });
+  await check("Horizont: One is in the sky, and settings make room when a tab is chosen", async () => {
+    await go("Reden");
+    await page.locator(".osone-sky .osone-sun canvas").waitFor({ timeout: 8000 });
+    await page.locator(".osone-words").waitFor({ timeout: 8000 });
+    await page.getByRole("button", { name: "Einstellungen" }).click();
+    await page.locator(".osone-settings").waitFor({ timeout: 5000 });
+    await go("Wetter");
+    if (await page.locator(".osone-settings").count()) throw new Error("the settings stayed over the page");
+    await go("Reden");
+    if (await page.locator(".osone-sheet").count()) throw new Error("a page stayed open over the sky");
+  });
   await check("Meine Lieferungen: the tab, its two providers, and the sign-in is reached from Einstellungen", async () => {
     // This test runs in a plain browser window, where shops do not let their pages be embedded: the real pages
     // in OSone's own web view are checked against the installed program (scripts/desktop_test.mjs).
-    await go("Meine Lieferungen");
+    await go("Lieferungen");
     const view = page.locator(".osone-deliveries");
     await view.waitFor({ timeout: 8000 });
     const tabsShown = (await view.locator(".osone-deliveries-tabs button").allTextContents()).join("|");
@@ -343,7 +354,7 @@ try {
     await go("Reden");
   });
   await check("Deine Spiele: one tile, and it opens the game in the browser of OSone", async () => {
-    await go("Deine Spiele");
+    await go("Spiele");
     const view = page.locator(".osone-games");
     await view.waitFor({ timeout: 8000 });
     const tiles = view.locator(".osone-games-tile");
@@ -363,7 +374,7 @@ try {
     await go("Reden");
   });
   await check("Presse: the top ten of a source, all its news, and a headline opens in the browser", async () => {
-    await go("Meine Presse-Nachrichten");
+    await go("Presse");
     const card = page.locator('.osone-press-card[data-source="n-tv.de"]');
     await card.waitFor({ timeout: 30_000 });
     let loaded = false;
@@ -397,29 +408,29 @@ try {
     await page.locator(".osone-press").waitFor({ timeout: 5000 }); // the press tab is still there
     await go("Reden");
   });
-  await check("Tab bar: the order asked for, the bar in the middle of the window, and Gedächtnis, Einstellungen, microphone one above the other", async () => {
-    const want = "Reden|Dein Tag|Dein Tagebuch|Deine Notizen|Dein Wetter|Dein Chat|Post|Deine Photos|Meine Presse-Nachrichten|Meine Lieferungen|Deine Messages|Meine Musik|Deine Spiele|Apps|Office|Browser";
+  await check("Menu: four rows on the waves in the order asked for, every name in the window and reachable, at three widths", async () => {
+    const want = "Wetter|Presse|Lieferungen|Reden|Chat|Tag|Tagebuch|Notizen|Post|Messages|Photos|Musik|Spiele|Apps|Office|Browser";
     const got = (await page.locator("nav.osone-dock button").allTextContents()).join("|");
     if (got !== want) throw new Error(`order is ${got}`);
     const memory = page.locator("button.osone-memory-button");
     if (((await memory.textContent()) ?? "").trim() !== "Gedächtnis") throw new Error(`the button says ${await memory.textContent()}`);
-    // 2.8.0: measured in a wide window. The bar's middle is the window's middle; the text stands left of it on
-    // the same line without touching it; the three buttons stand one above the other in the right corner.
-    await page.setViewportSize({ width: 2490, height: 1000 });
-    await page.waitForTimeout(300);
-    const box = async (sel) => {
-      const b = await page.locator(sel).boundingBox();
-      if (!b) throw new Error(`${sel} is not on the screen`);
-      return b;
-    };
-    const [info, dock, m, e, mic] = [await box(".osone-info"), await box("nav.osone-dock"), await box("button.osone-memory-button"), await box("button.osone-settings-button"), await box("button.osone-mic")];
-    if (Math.abs(dock.x + dock.width / 2 - 2490 / 2) > 2) throw new Error(`the bar is not in the middle: ${JSON.stringify(dock)}`);
-    if (await page.locator("nav.osone-dock").evaluate((d) => d.scrollWidth > d.clientWidth + 1)) throw new Error("the bar does not hold all its tabs at 2490 px");
-    if (Math.abs(info.y + info.height / 2 - (dock.y + dock.height / 2)) > 2) throw new Error(`the text is not on the bar's line: ${JSON.stringify([info, dock])}`);
-    if (info.x + info.width > dock.x + 1) throw new Error(`the text runs into the bar: ${JSON.stringify([info, dock])}`);
-    if (!(m.y + m.height <= e.y + 1 && e.y + e.height <= mic.y + 1)) throw new Error(`the three buttons are not one above the other: ${JSON.stringify([m, e, mic])}`);
-    if (Math.abs(m.x - e.x) > 1 || Math.abs(m.x + m.width - (mic.x + mic.width)) > 1) throw new Error(`the three buttons are not in one column: ${JSON.stringify([m, e, mic])}`);
-    if (dock.x + dock.width > m.x - 1) throw new Error(`the bar runs under the buttons: ${JSON.stringify([dock, m])}`);
+    for (const width of [2490, 1920, 1440]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await page.waitForTimeout(300);
+      const bad = await page.evaluate(() =>
+        [...document.querySelectorAll(".osone-waves button")]
+          .filter((b) => {
+            const r = b.getBoundingClientRect();
+            const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+            return r.left < 0 || r.right > innerWidth || r.top + r.height / 2 > innerHeight || top?.closest("button") !== b;
+          })
+          .map((b) => b.textContent),
+      );
+      if (bad.length) throw new Error(`at ${width} px these cannot be reached: ${bad.join(", ")}`);
+      // Row 4 ends with Gedächtnis, Einstellungen, microphone, from left to right.
+      const xs = await page.evaluate(() => [".osone-memory-button", ".osone-settings-button", ".osone-mic"].map((c) => document.querySelector(`.osone-waves ${c}`)?.getBoundingClientRect().x ?? -1));
+      if (!(xs[0] > 0 && xs[0] < xs[1] && xs[1] < xs[2])) throw new Error(`order at the end of row four: ${xs.join(", ")}`);
+    }
     // The top is one line too: One's state in the middle and "Internet" (when it shows) at the same height.
     const act = await page.locator(".osone-activity").boundingBox();
     const net = await page.locator(".osone-online").boundingBox().catch(() => null);
@@ -431,13 +442,13 @@ try {
   });
   await check("Deine Messages: the tab asks for Whatsie and says plainly when it is not installed", async () => {
     // Whatsie is not on the test computer: the tab has to say so (and how to install it) instead of doing nothing.
-    await page.locator("nav.osone-dock").getByRole("button", { name: "Deine Messages", exact: true }).click();
+    await page.locator("nav.osone-dock").getByRole("button", { name: "Messages", exact: true }).click();
     await page.locator(".osone-activity", { hasText: /Whatsie ist auf diesem Rechner nicht installiert/ }).waitFor({ timeout: 8000 });
     const asked = await (await api("POST", "/osone/local/tab", { tab: "WhatsApp" })).json();
     if (asked.ok !== false || asked.tab !== "messages" || !/snap install whatsie/.test(asked.message)) throw new Error(JSON.stringify(asked));
   });
   await check("Meine Musik: the tab asks for Spotify and says plainly when it is not installed", async () => {
-    await page.locator("nav.osone-dock").getByRole("button", { name: "Meine Musik", exact: true }).click();
+    await page.locator("nav.osone-dock").getByRole("button", { name: "Musik", exact: true }).click();
     await page.locator(".osone-activity", { hasText: /Spotify ist auf diesem Rechner nicht installiert/ }).waitFor({ timeout: 15_000 });
     const asked = await (await api("POST", "/osone/local/tab", { tab: "Meine Musik" })).json();
     if (asked.ok !== false || asked.tab !== "musik") throw new Error(JSON.stringify(asked));
@@ -446,13 +457,13 @@ try {
   });
   await check("Corner: day, time and the weather stand together and the weather loads by itself", async () => {
     await go("Reden");
-    await page.setViewportSize({ width: 2400, height: 1000 }); // day and time show from 1900 px on
-    const line = page.locator(".osone-info-line");
+    const line = page.locator(".osone-info");
     await line.waitFor({ timeout: 8000 });
+    await line.getByText(/°|Wetter nicht erreichbar/).waitFor({ timeout: 20_000 });
     const text = await line.innerText();
-    await page.setViewportSize({ width: 1440, height: 900 });
-    if (!/\d{2}\.\d{2}\. · \d{2}:\d{2}/.test(text) || !/Bergheim/i.test(text)) throw new Error(`corner says: ${text}`);
-    console.log("   corner:", text.replace(/\n/g, " "));
+    const place = await page.locator(".osone-info-weather").getAttribute("title");
+    if (!/\d{2}\.\d{2}\. · \d{2}:\d{2}/.test(text) || !/Bergheim/i.test(place ?? "")) throw new Error(`the line says: ${text} (${place})`);
+    console.log("   top line:", text.replace(/\n/g, " "));
     if ((await page.getByText(/Ort ändern/i).count()) > 0) throw new Error("the place button is still in the corner");
   });
   await check("Einstellungen: place for the weather, Mein Ubuntu and Stimme are there", async () => {
@@ -466,7 +477,7 @@ try {
     if (found) {
       await panel.locator(".osone-settings-hits button", { hasText: /Köln/ }).first().click();
       await panel.getByText(/Jetzt: Köln/).waitFor({ timeout: 5000 });
-      await page.locator(".osone-info-weather", { hasText: /Köln/i }).waitFor({ timeout: 5000 });
+      await page.locator('.osone-info-weather[title*="Köln"]').waitFor({ timeout: 5000 });
     } else {
       if (!(await panel.getByText(/nicht erreichbar|Nichts gefunden/).count())) throw new Error("no result and no message");
       console.log("   NOTE: the place search (Open-Meteo) did not answer from this test machine.");
@@ -519,8 +530,8 @@ try {
     if (view.voices.length !== 1 || view.voices[0].id !== "juergen" || view.openai || view.local) throw new Error(JSON.stringify(view));
     await page.locator(".osone-settings").getByRole("button", { name: "Schließen" }).click();
   });
-  await check("Mikrofon: the symbol shows the signal strength (a test tone is fed into the microphone)", async () => {
-    await page.locator(".osone-mic-symbol").waitFor({ timeout: 5000 });
+  await check("Mikrofon: the bars show the signal strength (a test tone is fed into the microphone)", async () => {
+    await page.locator(".osone-mic-level").waitFor({ timeout: 5000 });
     if ((await page.locator(".osone-mic-level i").count()) !== 8) throw new Error("level bars missing");
     let top = 0;
     for (let i = 0; i < 40; i++) {
@@ -548,7 +559,7 @@ try {
   }
 
   // Karten: write to One, her answer has to appear as text.
-  await page.locator("nav.osone-dock button", { hasText: /^Dein Chat$/ }).click();
+  await page.locator("nav.osone-dock button", { hasText: /^Chat$/ }).click();
   const field = page.getByPlaceholder(/Nachricht an .* schreiben/);
   await field.waitFor({ timeout: 15_000 });
   await field.fill("Hallo, sag bitte kurz Guten Tag.");
@@ -668,7 +679,7 @@ try {
     // first runs of this check). Her answer is read in "Dein Chat", where the conversation stands as text.
     const karten = async () => {
       if (await field.isVisible().catch(() => false)) return;
-      await page.locator("nav.osone-dock button", { hasText: /^Dein Chat$/ }).click();
+      await page.locator("nav.osone-dock button", { hasText: /^Chat$/ }).click();
       await field.waitFor({ timeout: 15_000 });
     };
     const ask = async (sentence) => {
@@ -725,7 +736,7 @@ try {
     const answer = await tell("Zeig mir Dein Tag");
     await page.locator(".osone-board").waitFor({ timeout: 20_000 });
     await answer().catch(() => undefined);
-    for (const [tab, label] of [["wetter", "Dein Wetter"], ["office", "Office"], ["gedaechtnis", "Gedächtnis"], ["photos", "Deine Photos"], ["apps", "Apps"], ["schwarm", "Schwarm"], ["post", "Post"], ["start", "Start"], ["karten", "Dein Chat"]]) {
+    for (const [tab, label] of [["wetter", "Wetter"], ["office", "Office"], ["gedaechtnis", "Gedächtnis"], ["photos", "Photos"], ["apps", "Apps"], ["schwarm", "Schwarm"], ["post", "Post"], ["start", "Start"], ["karten", "Chat"]]) {
       const opened = await (await api("POST", "/osone/local/tab", { tab })).json();
       if (!opened.ok) throw new Error(`tab ${tab} was not opened: ${JSON.stringify(opened)}`);
       // "Start" has no button in the bar since 2.5.0; One still opens the page.
@@ -809,12 +820,12 @@ try {
     await page.locator(".osone-lessons").getByText(/zwei Sätzen/).waitFor({ timeout: 8000 });
     await page.locator(".osone-settings").getByRole("button", { name: "Schließen" }).click();
   });
-  await go("Dein Chat");
+  await go("Chat");
 
   // After a written exchange: leaving Karten still works, and the lines are there on return.
   await go("Post");
   await go("Gedächtnis");
-  await go("Dein Chat");
+  await go("Chat");
   if ((await page.locator(".osone-chat-line").count()) < 2) fail("the chat history was lost when switching tabs");
   await page.getByRole("button", { name: "Zurück zum Gespräch" }).click();
   await page.waitForTimeout(1000);

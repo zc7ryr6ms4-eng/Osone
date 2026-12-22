@@ -63,7 +63,7 @@ Ohne lokale KI: `OSONE_LOCAL_AI=0`.
 ## Zuhören
 
 One hört zu, sobald das Mikrofon an ist, und antwortet auf alles, was du sagst; ein Name oder
-Weckwort ist nicht nötig. Der Schalter „Mikro" unten rechts schaltet das Mikrofon ab. Die
+Weckwort ist nicht nötig. Der Schalter „Mikrofon" ganz rechts im Menü schaltet das Mikrofon ab. Die
 Namen-Regel sowie „Mute" und „Computer" aus 0.4.0 gibt es seit 0.5.1 nicht mehr.
 
 **Fenster:** OSone startet als maximiertes Fenster: Es füllt den Bildschirm, behält aber
@@ -72,18 +72,17 @@ Vollbild und zurück. Strg+Q oder „OSone beenden" in den Einstellungen beendet
 
 ## Mikrofon, Datum, Wetter
 
-- **Einstellungen** unten rechts: Name der KI ändern (One nennt sich ab dem nächsten Satz so, und
-  die Anzeige oben links zeigt ihn) und den Zustand sehen: Ollama (läuft, Version, eigenes oder
+- **Einstellungen** in der untersten Reihe des Menüs: Name der KI ändern (One nennt sich ab dem nächsten
+  Satz so, und die Sonne trägt ihn) und den Zustand sehen: Ollama (läuft, Version, eigenes oder
   vorhandenes), KI-Modell (installiert, geladen), Sprache und Audio-Server. Die Anzeige fragt nur
   Dienste auf diesem Rechner ab und aktualisiert sich alle paar Sekunden.
 - **Eine KI:** In Einstellungen → KI steht das Modell auf diesem Rechner und sein Zustand. Zu wählen
   gibt es nichts, und es gibt kein Feld für einen Schlüssel: Kein Satz und kein Eintrag aus dem
   Gedächtnis geht an einen KI-Dienst im Internet. Spracherkennung und Stimme sind ebenfalls lokal.
-- **Mikrofon-Schalter** unten rechts: „Mikro aus" heißt, dass kein Ton die App verlässt.
-- **Datum und Uhrzeit** stehen unten links (im Gespräch oben rechts).
-- **Wetter** unten links, voreingestellt für Bergheim: Es wird nur geladen, wenn du es antippst,
-  weil die Abfrage ins Internet geht (Open-Meteo). Von selbst oder nach Zeitplan lädt es nicht.
-  Über „Ort ändern" wählst du Stadt und Land frei; die Wahl bleibt gespeichert.
+- **Mikrofon-Schalter** ganz rechts im Menü: „aus" heißt, dass kein Ton die App verlässt.
+- **Datum und Uhrzeit** stehen oben links.
+- **Wetter** oben rechts, voreingestellt für Bergheim (Open-Meteo): Es lädt beim Start und alle 30 Minuten.
+  Den Ort wählst du in Einstellungen → Wetter; die Wahl bleibt gespeichert.
 
 ## Gedächtnis
 

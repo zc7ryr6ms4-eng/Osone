@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 2.8.2 · 22. Dezember 2026
+Stand: Version 3.0.0 · 22. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch und läuft vollständig mit lokaler KI auf deinem Rechner:
@@ -22,7 +22,7 @@ liegt im GitHub-Repo `zc7ryr6ms4-eng/Osone` (seit 8. Dezember 2026 öffentlich).
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_2.8.2_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_3.0.0_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -179,18 +179,28 @@ steht in den Einstellungen unter „Was One gelernt hat" und lässt sich dort en
 
 ## 4. Die Reiter
 
-In dieser Reihenfolge stehen sie in der Leiste unten:
+Seit 3.0.0 stehen sie im **Wellenmenü** am unteren Rand, in vier Reihen von hinten nach vorn:
+
+1. Wetter, Presse, Lieferungen
+2. Reden, Chat, Tag, Tagebuch, Notizen
+3. Post, Messages, Photos, Musik, Spiele
+4. Apps, Office, Browser, Gedächtnis, Einstellungen, Mikrofon
+
+Im Menü stehen die kurzen Namen; One und die Seiten selbst sagen weiter „Dein Tag", „Meine Lieferungen"
+und so fort, und alle Sprachbefehle gelten wie bisher. Der offene Reiter ist weiß hinterlegt. Hinter
+manchen Namen steht eine kleine Angabe: die Temperatur, dein nächster Termin, die Zahl der Notizen,
+ungelesene Post (mit einem kleinen Licht davor) und ob das Mikrofon an ist.
 
 | Nr. | Reiter | Inhalt |
 |---|---|---|
 | 1 | Reden | Das Gespräch mit One. |
-| 2 | Dein Tag | Seit 2.6.0 eine Tafel mit Zetteln: Termine von heute (mit dem Knopf „Kalender öffnen"), Post (Zahl der ungelesenen Nachrichten und die drei neuesten), die Woche (die sechs folgenden Tage), Wetter (jetzt, heute, morgen) und Presse (die ersten drei Schlagzeilen der ersten Quelle). Darunter steht, was One auf „Was liegt an?" sagt, mit dem Knopf „Vorlesen". Alles nur lesend; neu gelesen alle fünf Minuten oder mit „Aktualisieren". Der Zeitstrahl von 08:00 bis 24:00 Uhr ist entfallen. Seit 2.7.0 hängt dort auch ein Zettel „Heute vor einem Jahr" (sonst „vor einem Monat" oder „vor einer Woche"), wenn es zu dem Tag einen Tagebucheintrag gibt; ein Klick öffnet ihn im Tagebuch. |
+| 2 | Dein Tag | Seit 3.0.0 der Tag als Linie vom Morgen bis zum Abend: Jeder Termin steht an seiner Stunde, ein Punkt zeigt, wie spät es ist, Vergangenes ist blasser; dazu der Knopf „Kalender öffnen". Darunter in Spalten: Post (Zahl der ungelesenen Nachrichten und die drei neuesten), die Woche (die sechs folgenden Tage), Wetter (jetzt, heute, morgen) und Presse (die ersten drei Schlagzeilen der ersten Quelle). Darunter steht, was One auf „Was liegt an?" sagt, mit dem Knopf „Vorlesen". Alles nur lesend; neu gelesen alle fünf Minuten oder mit „Aktualisieren". Seit 2.7.0 steht dort auch „Heute vor einem Jahr" (sonst „vor einem Monat" oder „vor einer Woche"), wenn es zu dem Tag einen Tagebucheintrag gibt; ein Klick öffnet ihn im Tagebuch. |
 | 2a | Dein Tagebuch | Seit 2.7.0. Links die Tage mit Eintrag, rechts der offene Eintrag mit dem Foto des Tages aus deinem Bilderordner, dem Text und darunter deinen eigenen Worten („So hast du es erzählt"). „Ändern" und „Löschen" (fragt nach) je Eintrag. Ein neuer Eintrag steht zuerst als Entwurf da, mit „Speichern" und „Verwerfen". Unten „Neuer Eintrag" mit dem Knopf „Jetzt erzählen". |
-| 2b | Deine Notizen | Seit 2.8.0. Kurze Notizen als Zettel auf einer Tafel, die neueste zuerst, jede mit „Abnehmen". Unten ein Feld „Neue Notiz" mit „Anheften". Per Stimme: „One, notiere: …". Ablage: eine Textdatei `Dokumente/OSone/Notizen.md`, eine Zeile je Notiz. |
+| 2b | Deine Notizen | Seit 2.8.0. Kurze Notizen als farbige Zettel, die neueste zuerst, jede mit „Abnehmen". Oben ein Feld „Neue Notiz" mit „Anheften". Per Stimme: „One, notiere: …". Ablage: eine Textdatei `Dokumente/OSone/Notizen.md`, eine Zeile je Notiz. |
 | 3 | Dein Wetter | Aktuelles Wetter mit Stationswerten (Luftdruck mit Trend, Wind mit Windrose und Böen, Luftfeuchte und Taupunkt, Bewölkung und Sichtweite, Niederschlag, UV-Index, Sonnenschein, gefühlte Temperatur), die nächsten 24 Stunden als Kurve mit Regenrisiko und sieben Tage. |
 | 4 | Schwarm | Ones Gedächtnis als Graph: One, KI-Modelle, Bereiche, Erinnerungen und verbindende Wörter. Die Knotengröße ist das Gewicht (Zahl der Verbindungen). Seit 2.7.0 nicht mehr in der Leiste: zu öffnen in den Einstellungen unter „Gedächtnis" („Schwarm öffnen") oder per Stimme. |
 | 5 | Dein Chat | Das Gespräch als Text, mit der KI, die geantwortet hat, und einem Feld zum Schreiben. |
-| 6 | Post | Posteingang des IONOS-Kontos, ungelesene hervorgehoben. Nur lesend. |
+| 6 | Post | Posteingang des IONOS-Kontos: links die Liste, ungelesene mit einem Punkt, rechts die gewählte Nachricht mit Absender, Betreff und Datum. Nur lesend; den Text der Nachricht holt OSone nicht. |
 | 7 | Deine Photos | Bildbibliothek für `/run/media/tuxlux/Volume/bilder 2026` samt Unterordnern: Raster, Lupe mit Filmstreifen, Pfeiltasten. Ein Klick auf den Pfad wählt einen anderen Ordner. |
 | 8 | Meine Presse-Nachrichten | Die Top 10 Schlagzeilen von bis zu zehn Quellen, die du selbst einträgst; „Die Quelle" zeigt alle Nachrichten einer Quelle; „Themen im Vergleich" und „Blinder Fleck" stellen die Quellen nebeneinander. Ein Klick auf eine Schlagzeile öffnet den Artikel im Browser von OSone. Wird jede Stunde neu geladen, sofort mit „Aktualisieren" (siehe Abschnitt 5a). |
 | 9 | Meine Lieferungen | Deine eigenen Seiten bei Amazon („Meine Bestellungen") und DHL („Meine Sendungen"), in OSone geöffnet. Anmeldung über Einstellungen → Lieferungen (Abschnitt 5b). Auch per Stimme: „Öffne meine Lieferungen". |
@@ -203,33 +213,31 @@ In dieser Reihenfolge stehen sie in der Leiste unten:
 | – | Start (nur per Stimme) | Übersicht und Vorschläge. Seit 2.5.0 nicht mehr in der Leiste; One öffnet die Seite weiter mit „Zeig den Start". |
 | – | Gedächtnis (eigener Knopf) | Was One sich merkt; Einträge hinzufügen, bearbeiten und löschen. Das Modell bekommt sie bei jeder Antwort mit. Der Knopf „Sicherung" öffnet die Sicherungen des Gedächtnisses. |
 
-**Unten steht seit 2.5.0 alles in einer Zeile**, von links nach rechts:
-- **Version, Tag, Uhrzeit und das Wetter** für deinen Ort (zum Beispiel „OSone 2.5.0 · Di. 15.12. ·
-  20:47 · Bergheim 10 °C · bedeckt"). Der Tag steht kurz da; das ganze Datum zeigt sich, wenn die
-  Maus darauf ruht. Das Wetter wird beim Start und danach alle 30 Minuten von selbst geladen; ein
-  Klick darauf öffnet „Dein Wetter".
-- **Die Leiste** mit den 15 Reitern.
-- **Gedächtnis** (eigener Knopf seit 1.3.0; per Stimme: „Öffne den Reiter Gedächtnis").
-- **Einstellungen**, mit einem kleinen Zahnrad, das sich dreht. „Mein Ubuntu" erreichst du über die
-  Einstellungen (Reiter „Mein Ubuntu").
-- **Mikrofon:** ein Symbol eines Studio-Sprechermikrofons, dahinter die Signalstärke als acht
-  Balken, die dem folgen, was das Mikrofon hört. Ein Klick schaltet das Mikrofon aus und an.
+**Der Himmel (seit 3.0.0).** Unter „Reden" ist OSone eine Landschaft, die mit dem Tag mitgeht:
+- **One ist die Sonne.** Sie wandert von 6 bis 22 Uhr auf einem Bogen; ab 20:45 Uhr und bis zum Morgen
+  ist sie der Mond, mit Sternen. Die Ringe um sie folgen ihrer Stimme und, wenn sie zuhört, deiner.
+- **Der Himmel wechselt die Farbe** mit der Uhrzeit: Morgen, Mittag, Nachmittag, Sonnenuntergang, Nacht.
+- **Deine Termine von heute** liegen als Punkte auf dem Bogen, vergangene blasser. Der Kalender wird beim
+  Start gelesen, alle vier Stunden und immer, wenn du zum Himmel zurückkehrst.
+- **Ones Worte** stehen im Himmel, kurze groß, lange kleiner. Solange noch nichts gesagt ist, begrüßt sie dich
+  passend zur Uhrzeit.
 
-Die Zeile ist für ein breites Fenster gemacht (ab etwa 2400 Pixeln steht alles da). Zwischen 1900
-und 2380 Pixeln entfällt nur die Version links (sie steht auch in den Einstellungen) und die Reiter
-rücken enger. Bis 1900 Pixel passt nicht alles in eine Zeile: Dann behält die Leiste mit dem
-Mikrofon die untere Zeile, und der Text (links) sowie „Gedächtnis" und „Einstellungen" (rechts)
-stehen gemeinsam eine Zeile darüber, also zwei Zeilen statt früher vier. Reicht der Platz auch dann
-nicht, lässt sich die Leiste seitlich schieben.
+**Oben eine Zeile:** links Tag und Uhrzeit (das ganze Datum zeigt sich, wenn die Maus darauf ruht), in der
+Mitte die Laufzeile mit Ones Zustand („One hört zu", „One spricht …" mit dem Knopf „Stopp"), rechts
+„Internet" mit einem kleinen rotierenden Kreis, solange OSone online ist, und das Wetter. Das Wetter wird
+beim Start und danach alle 30 Minuten von selbst geladen; der Ort steht da, wenn die Maus darauf ruht, ein
+Klick öffnet „Dein Wetter". Die Version steht in den Einstellungen unter Allgemein.
 
-**Oben steht ebenfalls alles in einer Zeile:** in der Mitte die Laufzeile mit Ones Zustand („One
-hört zu", „One spricht …" mit dem Knopf „Stopp"), rechts „Internet" mit einem kleinen rotierenden
-weißen Kreis, solange OSone online ist (Mail, Nachrichten, Websuche, Wetter, Browser, Download von
-Euro-Office). Die beiden Angaben, die im Gespräch früher eine Stufe tiefer standen (Ones Zustand
-noch einmal links, Datum und Uhrzeit rechts), sind seit 2.5.0 entfallen.
+**Die Seiten** steigen als weißes Blatt hinter dem Menü auf, mit dunkler Schrift. Der Browser liegt flach
+und fast über die ganze Breite. Auch die Einstellungen sind jetzt eine Seite; wählst du einen Reiter,
+schließen sie sich. Der Schwarm hat ein dunkles Blatt, damit seine Punkte leuchten.
 
-**Gestaltung:** Alle Karten sind Milchglas, zu 20 % durchscheinend. „Deine Photos" und der Schwarm
-sind in den OSone-Farben gehalten. Die Symbole in Apps sind eigene Zeichnungen, keine Markenlogos.
+**Mikrofon:** ganz rechts in der vierten Reihe, mit „an" oder „aus" und acht Balken, die dem folgen, was das
+Mikrofon hört. Ein Klick schaltet es aus und an.
+
+**Fensterbreite:** Das Menü passt sich an; bei jeder Breite ab 960 Pixeln sind alle Namen zu sehen.
+**Bewegung:** Die Wellen wiegen sich um wenige Pixel, die Namen bleiben stehen. Wer in Ubuntu unter
+Barrierefreiheit die Animationen abschaltet, sieht ein ruhiges Bild.
 
 **Start:** Alle Vorschläge stehen in einer Zeile und werden bei schmalem Fenster kleiner. Die dünne Linie liegt immer zwischen der oberen Zeile (laufende Arbeit oder der Satz
 „Alles ist ruhig") und den Vorschlägen darunter, bei jeder Fenstergröße.
@@ -437,7 +445,7 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
 
 ## 8. Einstellungen
 
-Seit 1.1.0 sind die Einstellungen in Reiter geordnet (seit 1.4.0 neun, neu: Lieferungen), links die Bereiche, rechts der Inhalt.
+Seit 3.0.0 sind die Einstellungen eine eigene Seite (vorher ein Kasten unten rechts). Seit 1.1.0 sind sie in Reiter geordnet (seit 1.4.0 neun, neu: Lieferungen), links die Bereiche, rechts der Inhalt.
 Weggefallen ist nichts; Sicherung, E-Mail-Zugang und Bildordner bleiben außerdem an ihrem
 bisherigen Ort (Reiter Gedächtnis, Apps, Deine Photos). Oben rechts stehen in jedem Reiter
 **OSone beenden** und **Schließen**.
@@ -562,6 +570,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 
 | Version | Inhalt |
 |---|---|
+| 3.0.0 | **„Horizont": das neue Gesicht von OSone.** One ist die Sonne auf ihrem Weg über den Himmel, nachts der Mond; der Himmel wechselt die Farbe mit der Uhrzeit, und deine Termine von heute liegen auf dem Bogen. Das Menü sind vier Wellen am unteren Rand mit kurzen Namen, der offene Reiter weiß. Alle Seiten sind weiße Blätter mit dunkler Schrift, die hinter dem Menü aufsteigen. „Dein Tag" zeigt den Tag als Linie, „Post" eine Liste mit der gewählten Nachricht daneben, die Einstellungen sind eine eigene Seite. „Dein Chat" (bisher „Deine Karten", 2.8.2) ist mit dabei. Stimme, Zuhören und alle Sprachbefehle sind unverändert. |
 | 2.8.2 | **„Dein Chat" statt „Deine Karten".** Der Reiter zeigt schon lange das Gespräch mit One als Text; jetzt heißt er auch so, in der Leiste, in Ones Antworten und in dieser Anleitung. Per Stimme geht „Öffne den Chat", „Zeig meinen Chat" und weiter „Öffne die Karten". Sonst wie 2.8.1. |
 | 2.8.1 | **Stimme auf frisch eingerichteten Rechnern.** Seit dem 20. Dezember 2026 ließ sich Jürgen auf einem Rechner, auf dem OSone neu eingerichtet wird, nicht mehr laden: Eine Hilfsbibliothek (`tokenizers` 1.0.0) hatte einen Aufruf entfernt, den Pocket TTS 4 braucht; One antwortete dort nur als Text. Die Einrichtung legt die Bibliothek jetzt auf eine Version davor fest. Rechner, auf denen Jürgen schon lief, waren nicht betroffen, weil ein Update vorhandene Bibliotheken nicht erneuert. Gelingt die Stimme nicht, nennt die Einrichtung jetzt den Grund. Sonst wie 2.8.0. |
 | 2.8.0 | **Webseiten sagen, Deine Notizen, neue untere Zeile.** **Notizen:** neuer Reiter „Deine Notizen" hinter „Dein Tagebuch". „One, notiere: Milch kaufen" heftet einen Zettel an, „Nimm den Zettel Milch ab" nimmt ihn ab, „Lies mir meine Notizen vor" liest sie vor; im Reiter lassen sich Notizen auch tippen und abnehmen. Die Notiz ist Wort für Wort das Gesagte, und was One dazu sagt, setzt das Programm zusammen (kein Sprachmodell). Ablage: `Dokumente/OSone/Notizen.md`, eine Zeile je Notiz, nur auf diesem Rechner. **Untere Zeile:** Die Menüleiste (jetzt 16 Reiter) steht immer in der Mitte des Fensters. Gedächtnis, Einstellungen und Mikrofon stehen rechts unten übereinander statt nebeneinander; das gibt der Leiste mehr Platz. Der Infotext links wird mit „…" gekürzt, wenn die Leiste den Platz braucht; die Versionsnummer steht in der Zeile erst ab 2700 Pixel Fensterbreite (sie steht auch in den Einstellungen). In sehr schmalen Fenstern rollt die Leiste weiter seitlich. **Webseiten:** siehe unten. |
@@ -639,6 +648,13 @@ von OSone dauert 40 bis 60 Minuten.
 24 Bit sind in der Tonstrecke von OSone nicht möglich.
 
 ## 14. Was geprüft ist und was nicht
+
+**Stand der Prüfung von 3.0.0:** Ein Release auf GitHub entsteht nur, wenn der vollständige Prüflauf bestanden
+ist: Einzeltests der Dienste, Typprüfung, Paketbau, echte Einrichtung auf einem Testrechner, die Prüfungen im
+Fenster (an das neue Menü und die neuen Seiten angepasst), der Sprachtest mit Jürgen und die Deinstallation.
+Dazu wurden alle Seiten aus dem gebauten Paket gerendert und angesehen (2490, 1920, 1440 und 960 Pixel breit).
+Nicht geprüft: echte Termine auf dem Bogen, echte Post, Whatsie und Spotify, das Gespräch über dein Mikrofon und
+die Rechenlast der Bewegung auf deinem Rechner.
 
 **Stand der Prüfung von 2.8.2:** Nur im Schnellverfahren geprüft (Einzeltests der Dienste, Typprüfung, Paketbau); geändert wurde nur
 der Name eines Reiters. Der vollständige Prüflauf ist für 2.8.2 nicht gelaufen.
