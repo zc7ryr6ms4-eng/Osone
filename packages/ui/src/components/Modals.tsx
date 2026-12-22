@@ -1,4 +1,5 @@
 import { Component, type ReactNode, useEffect, useState } from "react";
+import { type Horizon, type WaveTab, WaveMenu } from "./Horizon";
 import type { ActiveSurface, PendingAction, RememberedShimmer, UndoToast } from "../types";
 
 /**
@@ -110,7 +111,7 @@ export function UndoToastBar({ toast, onUndo }: { toast: UndoToast; onUndo: (id:
       className="osone-fade"
       style={{
         position: "fixed",
-        bottom: 72,
+        bottom: 146, // above the waves
         left: "50%",
         transform: "translateX(-50%)",
         display: "flex",
@@ -156,37 +157,50 @@ export function RememberedShimmerBadge({ shimmer }: { shimmer: RememberedShimmer
   );
 }
 
+type ExtraTab = "day" | "diary" | "notes" | "weather" | "office" | "browser" | "press" | "deliveries" | "games";
 type DockEntry =
   | { label: string; surface: ActiveSurface }
-  | { label: string; extra: "day" | "diary" | "notes" | "weather" | "office" | "browser" | "press" | "deliveries" | "games" }
+  | { label: string; extra: ExtraTab }
   | { label: string; program: "messages" | "musik" };
 
-/** The tab bar, in the order the user asked for. "Mein Ubuntu" and "Stimme" are reached from Einstellungen;
- * "Gedächtnis" has its own button above the Einstellungen button (1.3.0), and "Deine Photos" follows "Post". */
-const DOCK: DockEntry[] = [
-  { label: "Reden", surface: "conversation" },
-  // 2.5.0: "Start" is no longer in the bar; the page itself stays and One still opens it ("Zeig den Start").
-  { label: "Dein Tag", extra: "day" },
-  // 2.7.0: "Dein Tagebuch" follows "Dein Tag". "Schwarm" is no longer in the bar: it is opened from
-  // Einstellungen › Gedächtnis, and One still opens it ("Zeig den Schwarm").
-  { label: "Dein Tagebuch", extra: "diary" },
-  { label: "Deine Notizen", extra: "notes" }, // 2.8.0
-  { label: "Dein Wetter", extra: "weather" },
-  { label: "Dein Chat", surface: "made_just_now" },
-  { label: "Post", surface: "inbox_cascade" },
-  { label: "Deine Photos", surface: "her_computer" },
-  { label: "Meine Presse-Nachrichten", extra: "press" },
-  { label: "Meine Lieferungen", extra: "deliveries" },
-  { label: "Deine Messages", program: "messages" },
-  { label: "Meine Musik", program: "musik" },
-  { label: "Deine Spiele", extra: "games" },
-  { label: "Apps", surface: "connectors" },
-  { label: "Office", extra: "office" },
-  { label: "Browser", extra: "browser" },
+/** The menu in four rows, from the back to the front (3.0.0, the order the user chose). Gedächtnis, Einstellungen
+ * and the microphone stand at the end of the last row. "Start" and "Schwarm" are not in the menu; One opens them
+ * by voice, and Schwarm also from Einstellungen › Gedächtnis. */
+const DOCK: DockEntry[][] = [
+  [
+    { label: "Wetter", extra: "weather" },
+    { label: "Presse", extra: "press" },
+    { label: "Lieferungen", extra: "deliveries" },
+  ],
+  [
+    { label: "Reden", surface: "conversation" },
+    { label: "Chat", surface: "made_just_now" },
+    { label: "Tag", extra: "day" },
+    { label: "Tagebuch", extra: "diary" },
+    { label: "Notizen", extra: "notes" },
+  ],
+  [
+    { label: "Post", surface: "inbox_cascade" },
+    { label: "Messages", program: "messages" },
+    { label: "Photos", surface: "her_computer" },
+    { label: "Musik", program: "musik" },
+    { label: "Spiele", extra: "games" },
+  ],
+  [
+    { label: "Apps", surface: "connectors" },
+    { label: "Office", extra: "office" },
+    { label: "Browser", extra: "browser" },
+  ],
 ];
 
-/** Quiet bottom whisper dock so every Paper surface is reachable by voice OR pointer. */
+/** What stands small behind a name; `light` marks something new. */
+export type DockHints = Record<string, { text: string; light?: boolean } | undefined>;
+
+/** The menu on the waves, so every page is reachable by voice OR pointer. */
 export function AmbientDock({
+  horizon,
+  hints = {},
+  corner,
   active,
   onSelect,
   browserOpen = false,
@@ -209,6 +223,10 @@ export function AmbientDock({
   onNotes,
   onProgram,
 }: {
+  horizon: Horizon;
+  hints?: DockHints;
+  /** Gedächtnis, Einstellungen, Mikrofon. */
+  corner: WaveTab[];
   active: ActiveSurface;
   onSelect: (s: ActiveSurface) => void;
   browserOpen?: boolean;
@@ -243,34 +261,17 @@ export function AmbientDock({
     notes: { open: notesOpen, toggle: onNotes },
   };
   const anyExtra = dayOpen || weatherOpen || officeOpen || browserOpen || pressOpen || deliveriesOpen || gamesOpen || diaryOpen || notesOpen;
-  return (
-    <nav className="osone-dock" aria-label="OSone-Oberflächen">
-      {DOCK.map((entry) => {
-        if ("surface" in entry) {
-          return (
-            <button key={entry.label} type="button" data-active={active === entry.surface && !anyExtra} onClick={() => onSelect(entry.surface)}>
-              {entry.label}
-            </button>
-          );
-        }
-        if ("program" in entry) {
-          // Starts a program of its own (Whatsie, Spotify); no surface of the window belongs to it.
-          return onProgram ? (
-            <button key={entry.label} type="button" data-active={false} onClick={() => onProgram(entry.program)}>
-              {entry.label}
-            </button>
-          ) : null;
-        }
-        const extra = extras[entry.extra];
-        if (!extra.toggle) return null;
-        return (
-          <button key={entry.label} type="button" data-active={extra.open} onClick={extra.toggle}>
-            {entry.label}
-          </button>
-        );
-      })}
-    </nav>
+  const rows = DOCK.map((row) =>
+    row.map((entry): WaveTab => {
+      const base = { key: entry.label.toLowerCase(), label: entry.label, hint: hints[entry.label]?.text, light: hints[entry.label]?.light };
+      if ("surface" in entry) return { ...base, active: active === entry.surface && !anyExtra, onSelect: () => onSelect(entry.surface) };
+      // Starts a program of its own (Whatsie, Spotify); no page of the window belongs to it.
+      if ("program" in entry) return { ...base, active: false, onSelect: () => onProgram?.(entry.program) };
+      const extra = extras[entry.extra];
+      return { ...base, active: extra.open, onSelect: () => extra.toggle?.() };
+    }),
   );
+  return <WaveMenu horizon={horizon} rows={rows} corner={corner} />;
 }
 
 

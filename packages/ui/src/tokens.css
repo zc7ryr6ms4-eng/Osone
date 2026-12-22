@@ -921,3 +921,75 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
   .osone-corner-row > .osone-settings-button, .osone-corner-row > .osone-memory-button { position: static; }
   .osone-settings { bottom: 148px; }
 }
+
+/* 3.0.0 "Horizont": the sky, One as the sun, and the menu on four waves. Colours and curves come from
+   components/Horizon.tsx (they change by the hour); here stand place, letters and motion. */
+.osone-coral { --sky-ink: var(--paper); --sky-size: 18px; }
+.osone-coral[data-sky="true"] { --on-coral: var(--sky-ink); --on-coral-dim: var(--sky-ink); --on-coral-faint: color-mix(in srgb, var(--sky-ink) 45%, transparent); }
+.osone-unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.osone-sky { position: fixed; inset: 0; overflow: hidden; animation: osone-sky-in 900ms var(--ease-soft) both; }
+@keyframes osone-sky-in { from { opacity: 0; } }
+.osone-sky > svg { position: absolute; inset: 0; }
+.osone-sky-glow, .osone-sky-one { position: absolute; transform: translate(-50%, -50%); pointer-events: none; }
+.osone-sky-glow { border-radius: 50%; }
+.osone-sun { position: relative; display: grid; place-items: center; }
+.osone-sun > * { position: absolute; }
+.osone-sun text { font-family: var(--font-sans); }
+.osone-sky-events { margin: 0; padding: 0; list-style: none; }
+.osone-sky-events i { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--paper); border: 3px solid var(--coral-deep); }
+.osone-sky-events span:not(.osone-unseen) { position: absolute; display: grid; white-space: nowrap; }
+.osone-sky-events b { font-weight: 300; line-height: 1.05; }
+.osone-sky-events em { font-style: normal; line-height: 1.25; }
+.osone-sky-events li[data-past="true"] { opacity: 0.55; }
+
+.osone-words { position: fixed; display: flex; flex-direction: column; align-items: flex-start; text-align: left; color: var(--sky-ink); }
+.osone-words[data-centred="true"] { align-items: center; text-align: center; }
+.osone-words .osone-spoken { font-weight: 200; line-height: 1.14; letter-spacing: -0.03em; min-height: 0; max-width: 100%; overflow-wrap: break-word; user-select: text; }
+.osone-words .osone-heard { color: inherit; }
+.osone-words > :not(.osone-spoken) { flex: none; max-width: 100%; }
+.osone-background-work { position: fixed; display: flex; align-items: center; gap: 10px; color: var(--sky-ink); font: 400 var(--sky-size) var(--font-sans); }
+.osone-background-work i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--on-coral-faint); border-top-color: var(--sky-ink); animation: osone-online-turn 1.4s linear infinite; }
+
+/* The line at the top */
+.osone-info {
+  position: fixed; left: 0; right: 0; top: 0; bottom: auto; height: 52px; z-index: 55; padding: 0 clamp(18px, 1.77vw, 44px);
+  display: flex; align-items: center; justify-content: space-between; pointer-events: none; opacity: 1;
+  color: var(--sky-ink); font: 400 var(--sky-size) var(--font-sans); letter-spacing: 0; text-transform: none;
+}
+.osone-info > * { pointer-events: auto; }
+.osone-info-right { display: flex; align-items: center; gap: 22px; }
+.osone-info .osone-online { position: static; height: auto; color: inherit; font: inherit; letter-spacing: 0; text-transform: none; text-shadow: none; }
+.osone-info .osone-online i { border-color: var(--on-coral-faint); border-top-color: currentColor; }
+.osone-info-weather:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+.osone-activity { top: 9px; min-height: 34px; color: var(--sky-ink); }
+.osone-coral[data-sky="true"] .osone-activity i { background: var(--sky-ink); }
+
+/* The waves. The hills sway by a hair; names and buttons stay where they are. */
+.osone-waves { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; pointer-events: none; }
+.osone-waves > svg { position: absolute; left: 0; top: 0; display: block; }
+.osone-hill { animation: osone-hill-sway 9s ease-in-out infinite alternate; will-change: transform; }
+@keyframes osone-hill-sway { from { transform: translateY(-1.5px); } to { transform: translateY(2px); } }
+.osone-wave-names { font-family: var(--font-sans); }
+.osone-waves .osone-dock, .osone-waves .osone-corner-row {
+  position: absolute; inset: 0; display: block; width: auto; height: auto; max-width: none; margin: 0; padding: 0; transform: none;
+  background: none; border: 0; border-radius: 0; opacity: 1; backdrop-filter: none; overflow: visible; pointer-events: none; z-index: auto;
+}
+.osone-waves button, .osone-waves button.osone-mic, .osone-waves button.osone-memory-button, .osone-waves button.osone-settings-button {
+  position: absolute; right: auto; bottom: auto; display: block; min-width: 0; padding: 0; margin: 0; border: 0; border-radius: 999px;
+  background: none; backdrop-filter: none; opacity: 1; cursor: pointer; pointer-events: auto; transition: background 160ms ease;
+}
+.osone-waves button:not([data-active="true"]):hover { background: rgba(255, 253, 249, 0.16); }
+.osone-waves button:focus-visible { outline: 2px solid var(--paper); outline-offset: -1px; }
+.osone-wave-extra { position: absolute; top: 50%; transform: translateY(-50%); line-height: 0; }
+.osone-wave-extra .osone-mic-level { height: 14px; gap: 1px; }
+.osone-wave-extra .osone-mic-level i { width: 2.4px; }
+
+/* Until step two puts the pages on their sheet: they keep the coral ground and end above the waves. */
+.osone-day, .osone-office, .osone-press, .osone-deliveries, .osone-games, .osone-apps, .osone-chat { padding-top: 60px; padding-bottom: 142px; }
+.osone-photos, .osone-graph { bottom: 132px; }
+.osone-browser { inset: 56px 24px 136px; }
+.osone-settings { bottom: 140px; max-height: calc(100vh - 200px); }
+@media (max-width: 1900px) { .osone-settings { bottom: 140px; } }
+@media (prefers-reduced-motion: reduce) {
+  .osone-hill, .osone-sky, .osone-background-work i { animation: none; }
+}
