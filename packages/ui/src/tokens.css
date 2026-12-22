@@ -1260,7 +1260,7 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 .osone-sheet .osone-fade > button:first-of-type { background: var(--coral-deep) !important; color: var(--paper) !important; }
 .osone-day-cols .osone-note { grid-template-columns: minmax(0, 1fr); } .osone-day-cols .osone-note-row { min-width: 0; }
 
-/* 3.0.1, One's volume: a dial of brushed metal above the menu, at the right edge of the sky. */
+/* 3.1.0, One's volume: a dial of brushed metal above the menu, at the right edge of the sky. */
 .osone-dial {
   --d: clamp(112px, 6.4vw, 166px); --edge: clamp(24px, calc((100vw - 1200px) * 0.194), 250px);
   position: fixed; z-index: 29; right: max(26px, calc((var(--edge) - var(--d)) / 2)); bottom: 150px; width: var(--d); text-align: center; color: var(--ink);

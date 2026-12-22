@@ -1,3 +1,4 @@
+import { sound } from "../sound";
 import { PageHead } from "./PageHead";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { MemoryCategory, MemoryItem } from "../types";
@@ -234,6 +235,7 @@ export function MemoryGraph({
     let drag = -1;
     let frame = 0;
     let energy = 1;
+    let heard = -1;
     let width = 0;
     let height = 0;
     const view = { x: 0, y: 0, k: 1 };
@@ -351,12 +353,30 @@ export function MemoryGraph({
       ctx.restore();
     };
 
+    // The point that moves most gives the next note; the one just heard lets another go first (3.1.0).
+    const sing = () => {
+      let most = -1;
+      let speed = 0.45;
+      nodes.forEach((n, i) => {
+        const v = Math.hypot(n.vx, n.vy);
+        if (i === heard || v <= speed) return;
+        most = i;
+        speed = v;
+      });
+      if (most < 0) return;
+      heard = most;
+      sound.swarm(nodes.length > 1 ? most / (nodes.length - 1) : 0.5, speed, (nodes[most].x * view.k * 2) / Math.max(1, width));
+    };
+
     const loop = () => {
-      if (energy > 0.05 || drag >= 0) step();
+      if (energy > 0.05 || drag >= 0) {
+        step();
+        sing();
+      }
       draw();
       frame = requestAnimationFrame(loop);
     };
-    for (let i = 0; i < 160; i++) step(); // settle before the first picture
+    for (let i = 0; i < 24; i++) step(); // the rest unfolds before the eye, and can be heard
     energy = 1;
     frame = requestAnimationFrame(loop);
 
@@ -376,12 +396,14 @@ export function MemoryGraph({
       const p = pos(e);
       if (drag >= 0) {
         const w = toWorld(p.x, p.y);
+        sound.swarm(drag / Math.max(1, nodes.length - 1), Math.hypot(w.x - nodes[drag].x, w.y - nodes[drag].y) / 2, (w.x * view.k * 2) / Math.max(1, width));
         nodes[drag].x = w.x;
         nodes[drag].y = w.y;
         nodes[drag].vx = 0;
         nodes[drag].vy = 0;
         energy = 1;
       } else if (pan) {
+        sound.swarm(0.5 - (e.clientY - pan.y) / Math.max(1, height), Math.hypot(e.clientX - pan.x - view.x, e.clientY - pan.y - view.y) / 5, (e.clientX - pan.x) / Math.max(1, width));
         view.x = e.clientX - pan.x;
         view.y = e.clientY - pan.y;
       } else {
@@ -396,6 +418,7 @@ export function MemoryGraph({
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
       view.k = Math.min(4, Math.max(0.35, view.k * (e.deltaY < 0 ? 1.1 : 0.9)));
+      sound.swarm((view.k - 0.35) / 3.65, 2);
     };
     el.addEventListener("pointerdown", down);
     el.addEventListener("pointermove", move);

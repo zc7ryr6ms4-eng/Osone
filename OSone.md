@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 3.0.0 · 22. Dezember 2026
+Stand: Version 3.1.0 · 22. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch und läuft vollständig mit lokaler KI auf deinem Rechner:
@@ -232,13 +232,17 @@ Klick öffnet „Dein Wetter". Die Version steht in den Einstellungen unter Allg
 und fast über die ganze Breite. Auch die Einstellungen sind jetzt eine Seite; wählst du einen Reiter,
 schließen sie sich. Der Schwarm hat ein dunkles Blatt, damit seine Punkte leuchten.
 
-**Lautstärke (seit 3.0.1):** rechts über dem Menü sitzt ein Drehregler aus Metall für Ones Stimme, von 0 bis
+**Lautstärke (seit 3.1.0):** rechts über dem Menü sitzt ein Drehregler aus Metall für Ones Stimme, von 0 bis
 100 in 20 Rasten. Drehen mit der Maus, mit dem Mausrad oder mit den Pfeiltasten; die Einstellung bleibt nach
 einem Neustart. Er ändert nur, wie laut One zu hören ist, nicht ihre Stimme. Neben einer offenen Seite steht er
 ab 1900 Pixel Fensterbreite, sonst nur unter „Reden"; im Browser und in Office ist er nicht zu sehen.
 
-**Klicks (seit 3.0.1):** Jeder Knopf, Reiter und Schalter klickt leise. Ausschalten in den Einstellungen unter
+**Klicks (seit 3.1.0):** Jeder Knopf, Reiter und Schalter klickt leise. Ausschalten in den Einstellungen unter
 „Stimme". Klicks in fremden Webseiten und Programmen klingen nicht.
+
+**Der Schwarm klingt (seit 3.1.0):** Jeder Punkt hat einen eigenen Ton. Bewegt sich das Netz, beim Öffnen, beim
+Ziehen, Verschieben oder Zoomen, sind die Töne zu hören: schneller heißt lauter und dichter, links und rechts
+wie im Bild. Steht es still, ist es still. Derselbe Schalter wie für die Klicks stellt es ab.
 
 **Mikrofon:** ganz rechts in der vierten Reihe, mit „an" oder „aus" und acht Balken, die dem folgen, was das
 Mikrofon hört. Ein Klick schaltet es aus und an.
@@ -578,6 +582,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 
 | Version | Inhalt |
 |---|---|
+| 3.1.0 | **Lautstärke, Klänge, Schwarm im Menü.** Über dem Menü sitzt rechts ein Drehregler aus Metall für Ones Lautstärke (Maus, Mausrad, Pfeiltasten, 20 Rasten; die Einstellung bleibt). Jeder Knopf, Reiter und Schalter klickt leise. „Schwarm" steht wieder im Menü, in der ersten Reihe, und klingt, wenn er sich bewegt; beim Öffnen entfaltet er sich sichtbar. Alle Klänge lassen sich in den Einstellungen unter „Stimme" ausschalten. |
 | 3.0.0 | **„Horizont": das neue Gesicht von OSone.** One ist die Sonne auf ihrem Weg über den Himmel, nachts der Mond; der Himmel wechselt die Farbe mit der Uhrzeit, und deine Termine von heute liegen auf dem Bogen. Das Menü sind vier Wellen am unteren Rand mit kurzen Namen, der offene Reiter weiß. Alle Seiten sind weiße Blätter mit dunkler Schrift, die hinter dem Menü aufsteigen. „Dein Tag" zeigt den Tag als Linie, „Post" eine Liste mit der gewählten Nachricht daneben, die Einstellungen sind eine eigene Seite. „Dein Chat" (bisher „Deine Karten", 2.8.2) ist mit dabei. Stimme, Zuhören und alle Sprachbefehle sind unverändert. |
 | 2.8.2 | **„Dein Chat" statt „Deine Karten".** Der Reiter zeigt schon lange das Gespräch mit One als Text; jetzt heißt er auch so, in der Leiste, in Ones Antworten und in dieser Anleitung. Per Stimme geht „Öffne den Chat", „Zeig meinen Chat" und weiter „Öffne die Karten". Sonst wie 2.8.1. |
 | 2.8.1 | **Stimme auf frisch eingerichteten Rechnern.** Seit dem 20. Dezember 2026 ließ sich Jürgen auf einem Rechner, auf dem OSone neu eingerichtet wird, nicht mehr laden: Eine Hilfsbibliothek (`tokenizers` 1.0.0) hatte einen Aufruf entfernt, den Pocket TTS 4 braucht; One antwortete dort nur als Text. Die Einrichtung legt die Bibliothek jetzt auf eine Version davor fest. Rechner, auf denen Jürgen schon lief, waren nicht betroffen, weil ein Update vorhandene Bibliotheken nicht erneuert. Gelingt die Stimme nicht, nennt die Einrichtung jetzt den Grund. Sonst wie 2.8.0. |
