@@ -402,7 +402,9 @@ export function WaveMenu({ horizon: z, rows, corner }: { horizon: Horizon; rows:
   const placed = rows.flatMap((tabs, row) => {
     const all = row === last ? [...tabs, ...corner] : tabs;
     return all.map((tab, i) => {
-      const x = row === last ? (i + 0.5) * wave : all.length === 3 ? (1 + i * 2) * wave : (i + 1) * wave;
+      // Four names leave the middle valley free, so the row stays even on both sides.
+      const valley = all.length === 3 ? 1 + i * 2 : all.length === 4 && i > 1 ? i + 2 : i + 1;
+      const x = (row === last ? i + 0.5 : valley) * wave;
       const name = widthOf(tab.label, px);
       const hint = tab.hint ? widthOf(tab.hint, px * 0.8) + 10 : 0;
       const extra = tab.extra ? 36 : 0;

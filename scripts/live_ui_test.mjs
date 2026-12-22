@@ -168,7 +168,6 @@ try {
     if (!JSON.stringify(saved).includes(entry)) throw new Error("not in the memory ledger");
   });
   await check("Schwarm: the memory graph is drawn and counts the memories", async () => {
-    // 2.7.0: "Schwarm" is no longer in the bar; it is opened from Einstellungen › Gedächtnis or by One.
     await (await api("POST", "/osone/local/tab", { tab: "schwarm" })).json();
     await page.locator(".osone-graph canvas").waitFor({ timeout: 8000 });
     const head = await page.locator(".osone-graph header span").textContent();
@@ -409,7 +408,7 @@ try {
     await go("Reden");
   });
   await check("Menu: four rows on the waves in the order asked for, every name in the window and reachable, at three widths", async () => {
-    const want = "Wetter|Presse|Lieferungen|Reden|Chat|Tag|Tagebuch|Notizen|Post|Messages|Photos|Musik|Spiele|Apps|Office|Browser";
+    const want = "Wetter|Presse|Lieferungen|Schwarm|Reden|Chat|Tag|Tagebuch|Notizen|Post|Messages|Photos|Musik|Spiele|Apps|Office|Browser";
     const got = (await page.locator("nav.osone-dock button").allTextContents()).join("|");
     if (got !== want) throw new Error(`order is ${got}`);
     const memory = page.locator("button.osone-memory-button");
@@ -741,8 +740,6 @@ try {
       if (!opened.ok) throw new Error(`tab ${tab} was not opened: ${JSON.stringify(opened)}`);
       // "Start" has no button in the bar since 2.5.0; One still opens the page.
       if (tab === "start") await until("the window did not show Start", async () => (await page.locator("main").getAttribute("data-surface")) === "home", 8000);
-      // "Schwarm" has no button in the bar since 2.7.0 (it is opened from Einstellungen); One still opens the page.
-      else if (tab === "schwarm") await until("the window did not show Schwarm", async () => (await page.locator("main").getAttribute("data-surface")) === "swarm", 8000);
       else await until(`the window did not show ${label}`, async () => (await tabButton(label).getAttribute("data-active")) === "true", 8000);
       const read = await (await api("GET", `/osone/local/tab/read?tab=${tab}`)).json();
       if (!read.ok || !read.text) throw new Error(`tab ${tab} could not be read`);
