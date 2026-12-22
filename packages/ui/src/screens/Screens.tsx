@@ -302,7 +302,9 @@ export function Conversation({
 
   const said = state.agentLine.trim();
   const hello = greeting(horizon, today);
-  const size = Math.max(22, (!said || said.length < 50 ? 84 : said.length < 130 ? 60 : said.length < 260 ? 44 : 34) * k);
+  // The greeting has two lines and keeps them, also in the smallest window.
+  const fits = said ? Number.POSITIVE_INFINITY : Math.min(width, room) / 11.6;
+  const size = Math.min(fits, Math.max(22, (!said || said.length < 50 ? 84 : said.length < 130 ? 60 : said.length < 260 ? 44 : 34) * k));
   return (
     <>
       {/* The words grow with what One says; a long answer scrolls inside its own place. */}
