@@ -19,6 +19,7 @@ const D2 = 73.42;
 const hz = (ratio: number, octave = 0) => D2 * ratio * 2 ** octave;
 
 const MUTE_KEY = "osone.sound.muted";
+const CLICK_KEY = "osone.sound.clicks";
 
 export class OsoneSound {
   private ctx: Ctx | null = null;
@@ -242,7 +243,69 @@ export class OsoneSound {
     this.bell(hz(1, 5), t + 0.16, 1.8, 0.028, 0.3);
   }
 
+  // ------------------------------------------------------------------ clicks (3.0.1)
+
+  /** One short struck tone: a quick knock with a little drop in pitch. */
+  private knock(f: number, length: number, level: number, wait = 0): void {
+    const ctx = this.ctx!;
+    const t = ctx.currentTime + 0.002 + wait;
+    const osc = ctx.createOscillator();
+    osc.frequency.setValueAtTime(f * 1.18, t);
+    osc.frequency.exponentialRampToValueAtTime(f, t + 0.006);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(level, t + 0.0012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + length);
+    osc.connect(g).connect(this.out!);
+    osc.start(t);
+    osc.stop(t + length + 0.01);
+  }
+
+  private clickedAt = -1000;
+
+  get clicks(): boolean {
+    try {
+      return localStorage.getItem(CLICK_KEY) !== "0";
+    } catch {
+      return true;
+    }
+  }
+
+  set clicks(on: boolean) {
+    try {
+      localStorage.setItem(CLICK_KEY, on ? "1" : "0");
+    } catch {
+      /* per-viewer convenience only */
+    }
+  }
+
+  /** The sound of a click: a button, a tab of the menu, a switch going on or off. */
+  click(kind: "button" | "tab" | "on" | "off" = "button"): void {
+    if (!this.clicks || !this.live()) return;
+    this.clickedAt = performance.now();
+    if (kind === "tab") {
+      this.knock(262, 0.038, 0.3);
+      this.knock(1355, 0.026, 0.13);
+    } else if (kind === "button") {
+      this.knock(178, 0.04, 0.38);
+      this.knock(900, 0.02, 0.09);
+    } else {
+      this.knock(792, 0.026, 0.16);
+      this.knock(kind === "on" ? 218 : 172, 0.055, 0.38, 0.045);
+      this.knock(kind === "on" ? 550 : 430, 0.045, 0.2, 0.045);
+    }
+  }
+
+  /** One step of a dial; a little higher the further it is turned. */
+  detent(turned: number): void {
+    if (!this.clicks || !this.live()) return;
+    this.knock(299, 0.022, 0.2);
+    this.knock(2000 + 500 * turned, 0.016, 0.12);
+  }
+
   tap(): void {
+    // The click that led here has just been heard.
+    if (performance.now() - this.clickedAt < 250) return;
     if (!this.live()) return;
     this.bell(hz(5 / 4, 5), this.ctx!.currentTime + 0.005, 0.25, 0.014, 0);
   }
