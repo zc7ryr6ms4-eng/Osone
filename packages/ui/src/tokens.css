@@ -945,6 +945,8 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 .osone-words { position: fixed; display: flex; flex-direction: column; align-items: flex-start; text-align: left; color: var(--sky-ink); }
 .osone-words[data-centred="true"] { align-items: center; text-align: center; }
 .osone-words .osone-spoken { font-weight: 200; line-height: 1.14; letter-spacing: -0.03em; min-height: 0; max-width: 100%; overflow-wrap: break-word; user-select: text; }
+/* Room for the shade behind the letters: a scrolling box cuts off what reaches beyond it. */
+.osone-words .osone-spoken { margin: -30px -40px; padding: 30px 40px; max-width: calc(100% + 80px); }
 .osone-words .osone-heard { color: inherit; }
 .osone-words > :not(.osone-spoken) { flex: none; max-width: 100%; }
 /* Light letters stand on a sky that grows paler towards the ground: a soft shade behind them keeps them readable. */
