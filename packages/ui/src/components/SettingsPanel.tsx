@@ -9,7 +9,7 @@ export interface SystemStatus {
   livekit: { url: string; reachable: boolean };
 }
 
-export type SettingsTab = "allgemein" | "ki" | "stimme" | "wetter" | "presse" | "lieferungen" | "gedaechtnis" | "konten" | "ubuntu";
+export type SettingsTab = "allgemein" | "ki" | "stimme" | "wetter" | "presse" | "musik" | "mail1" | "lieferungen" | "gedaechtnis" | "konten" | "ubuntu";
 
 /** The tabs of Einstellungen, in their order: key, name, what is in it. */
 export const SETTINGS_TABS: [SettingsTab, string, string][] = [
@@ -18,6 +18,8 @@ export const SETTINGS_TABS: [SettingsTab, string, string][] = [
   ["stimme", "Stimme", "Sprachausgabe, Jürgen, Hörprobe"],
   ["wetter", "Wetter", "Ort"],
   ["presse", "Presse", "10 Quellen, stündlich neu"],
+  ["musik", "Musik", "MMP-1, Ordner, CD-Import"],
+  ["mail1", "MAIL-1", "Postfächer, Server, Signatur"],
   ["lieferungen", "Lieferungen", "Anmeldung bei Amazon und DHL"],
   ["gedaechtnis", "Gedächtnis", "Gelerntes, Sicherung"],
   ["konten", "Konten und Apps", "E-Mail, Bildordner, Programme"],
@@ -79,7 +81,7 @@ export function SettingsPanel({
       <div className="osone-settings-head">
         <div>
           <h2>Einstellungen</h2>
-          <p>Alles an einem Ort, in neun Bereichen.</p>
+          <p>Alles an einem Ort, in elf Bereichen.</p>
         </div>
         <span style={{ display: "flex", gap: 8 }}>
           <button type="button" title="Beendet OSone und die KI-Dienste (auch Strg+Q). Vollbild an/aus: F11" onClick={() => window.close()}>

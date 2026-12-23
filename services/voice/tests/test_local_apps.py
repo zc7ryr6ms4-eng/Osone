@@ -289,3 +289,28 @@ def test_muse_is_gone_and_a_sentence_about_it_is_ordinary_talk():
     for said in ("Öffne Muse", "Frag Muse: Wie spät ist es?", "Zeig mir den Reiter Muse"):
         intent = detect(said)
         assert intent is None or intent.kind == "program", said  # "Öffne Muse" may only look for a program of that name
+
+
+def test_two_players_and_two_places_for_mail():
+    for said, wanted in [
+        ("Öffne MAIL-1", Intent("tab", "mail1")),
+        ("Zeig mir Mail eins", Intent("tab", "mail1")),
+        ("Öffne den MMP-1", Intent("tab", "musik")),
+        ("Zeig mir die Musik", Intent("tab", "musik")),
+        ("Öffne Spotify", Intent("music", "open")),
+        ("Spiel Musik auf Spotify", Intent("music", "play:spotify")),
+        ("Hab ich neue Mails?", Intent("mail", "")),
+    ]:
+        assert detect(said) == wanted, said
+    assert detect("Schreib eine Mail an Mail-1") is None or detect("Schreib eine Mail an Mail-1").kind != "tab"
+    orch = FakeOrch()
+    seen = []
+
+    async def local(method, path, *, json=None, params=None):
+        seen.append((path, json))
+        return {"ok": True, "player": "MMP-1", "artist": "Band", "title": "Lied"}
+
+    orch.local = local
+    assert "MMP-1" in run(LocalApps(orch).handle("Spiel Musik", NOW))
+    run(LocalApps(orch).handle("Öffne Spotify", NOW))
+    assert seen == [("music", {"action": "play", "player": ""}), ("music", {"action": "open", "player": "spotify"})]

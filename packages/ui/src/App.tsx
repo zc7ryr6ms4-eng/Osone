@@ -11,7 +11,11 @@ import { PageHead } from "./components/PageHead";
 import { DiaryView } from "./components/Diary";
 import { NotesView } from "./components/Notes";
 import { AccountsSettings } from "./components/SettingsTabs";
-import { HorizonSky, OneSun, type SkyEvent, WaveMenu, type WaveTab, useHorizon } from "./components/Horizon";
+import { HorizonSky, OneSun, type SkyEvent, type WaveTab, useHorizon } from "./components/Horizon";
+import { DialMenu } from "./components/DialMenu";
+import { MailSettings, MusicSettings } from "./components/DeviceSettings";
+import { Mail1View, MiniMail } from "./components/Mail1";
+import { MiniPlayer, MusicView } from "./components/Music";
 import { AmbientDock, type DockHints, PendingActionModal, RememberedShimmerBadge, SurfaceBoundary, UndoToastBar } from "./components/Modals";
 import { Boot, Conversation, Naming, Preflight, Setup, Waking, levelGetter, presenceFor } from "./screens/Screens";
 import { StartupSequence } from "./screens/StartupSequence";
@@ -736,6 +740,9 @@ function MicLevel({ levels, on }: { levels: { current: { agent: number; user: nu
   );
 }
 
+const NO_TABS: WaveTab[][] = [];
+const PREVIEW_COUNT = { unread: 3, total: 8, newest: "Lena Hartmann – Farbmuster für die Gerätefront", checked: "2026-12-23T08:52:00+01:00" };
+
 type Weather =
   | { status: "idle" | "loading" | "error" }
   | { status: "ok"; temperature: number; word: string; wind: number; at: string };
@@ -896,7 +903,14 @@ export function App({ config }: { config: OsoneConfig }) {
   const [diaryDate, setDiaryDate] = useState<string | undefined>(undefined);
   // "Deine Notizen" (2.8.0). `#preview=notes` shows it with sample data.
   const [notesOpen, setNotesOpen] = useState(() => window.location.hash.includes("preview=notes"));
+  // 4.0.0: "Musik" with the MMP-1 and "MAIL-1". `#preview=music` and `#preview=mail1` show them with sample data.
+  const [musicOpen, setMusicOpen] = useState(() => window.location.hash.includes("preview=music"));
+  const [mail1Open, setMail1Open] = useState(() => window.location.hash.includes("preview=mail1"));
+  const [musicPrefs, setMusicPrefs] = useState({ mini: true, duck: false });
+  const [mailPrefs, setMailPrefs] = useState({ mini: true, configured: Boolean(preview) });
   const closeNewTabs = () => {
+    setMusicOpen(false);
+    setMail1Open(false);
     setDeliveriesOpen(null);
     setGamesOpen(false);
     setDiaryOpen(false);
@@ -904,7 +918,7 @@ export function App({ config }: { config: OsoneConfig }) {
   };
   // Einstellungen opens on this tab (the gear opens Allgemein; "Quellen einstellen" elsewhere may ask for another).
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("allgemein");
-  // "Deine Messages" starts Whatsie and "Meine Musik" Spotify; what happened is shown in the running line for a few seconds.
+  // "Messages" starts Whatsie and "Spotify" Spotify; what happened is shown in the running line for a few seconds.
   const [dockNote, setDockNote] = useState("");
   useEffect(() => {
     if (!dockNote) return;
@@ -923,6 +937,8 @@ export function App({ config }: { config: OsoneConfig }) {
     setGamesOpen(tab === "games");
     setDiaryOpen(tab === "diary");
     setNotesOpen(tab === "notes");
+    setMusicOpen(tab === "music");
+    setMail1Open(tab === "mail1");
     setOfficeOpen(tab === "office");
     live.setBrowserUrl(tab === "browser" ? (live.browserUrl ?? BROWSER_HOME) : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1002,7 +1018,7 @@ export function App({ config }: { config: OsoneConfig }) {
 
   // 3.0.0 "Horizont": the sky is there while One is talked to; an open page lies over it.
   const pageOpen =
-    dayOpen || officeOpen || weatherOpen || pressOpen !== null || deliveriesOpen !== null || gamesOpen || diaryOpen || notesOpen || Boolean(live.browserUrl);
+    dayOpen || officeOpen || weatherOpen || pressOpen !== null || deliveriesOpen !== null || gamesOpen || diaryOpen || notesOpen || musicOpen || mail1Open || Boolean(live.browserUrl);
   // Every click has a sound (3.1.0): one place for all buttons, tabs and switches, the ones to come included.
   useEffect(() => {
     const heard = (e: MouseEvent) => {
@@ -1020,6 +1036,37 @@ export function App({ config }: { config: OsoneConfig }) {
   }, []);
 
   const skyOpen = surface === "conversation" && !pageOpen;
+  /** Opens (or closes) "Musik" or "MAIL-1" in place of whatever page is there. */
+  const openDevice = (which: "music" | "mail1", on = true) => {
+    setSettingsOpen(false);
+    live.setBrowserUrl(null);
+    setDayOpen(false);
+    setOfficeOpen(false);
+    setWeatherOpen(false);
+    setPressOpen(null);
+    closeNewTabs();
+    if (which === "music") setMusicOpen(on);
+    else setMail1Open(on);
+  };
+  const openSettings = (tab: SettingsTab) => {
+    setSettingsTab(tab);
+    setSettingsOpen(true);
+  };
+  useEffect(() => {
+    if (preview || !isPostOnboarding) return;
+    void live.localApi("GET", "mmp1/settings").then((r) => r?.prefs && setMusicPrefs(r.prefs as { mini: boolean; duck: boolean }));
+    void live.localApi("GET", "mail1/settings").then((r) => r?.prefs && setMailPrefs({ mini: (r.prefs as { mini: boolean }).mini, configured: (r.accounts as unknown[]).length > 0 }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPostOnboarding, live.localApi]);
+  // "Musik leiser, wenn One spricht": off unless chosen in the settings.
+  const speaks = presence === "speaking";
+  useEffect(() => {
+    if (preview || !musicPrefs.duck || !speaks) return;
+    void live.localApi("POST", "mmp1/duck", { on: true });
+    return () => void live.localApi("POST", "mmp1/duck", { on: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [speaks, musicPrefs.duck, live.localApi]);
+  const mailCount = preview ? PREVIEW_COUNT : live.mail1;
   // `#preview=conversation&t=13.5` shows the sky at that hour.
   const previewHour = preview ? Number(/[&#]t=([\d.]+)/.exec(window.location.hash)?.[1] ?? 9.17) : undefined;
   const covered = isPostOnboarding && (!skyOpen || settingsOpen);
@@ -1036,6 +1083,7 @@ export function App({ config }: { config: OsoneConfig }) {
     Wetter: weather.status === "ok" ? { text: `${weather.temperature}°` } : undefined,
     Tag: nextEvent ? { text: `${String(Math.floor(nextEvent.hour)).padStart(2, "0")}:${String(Math.round((nextEvent.hour % 1) * 60)).padStart(2, "0")}` } : undefined,
     Notizen: notesCount > 0 ? { text: String(notesCount) } : undefined,
+    "MAIL-1": mailCount && mailCount.unread > 0 ? { text: `${mailCount.unread} neue`, light: true } : undefined,
     Post: unread > 0 ? { text: `${unread} neue`, light: true } : undefined,
   };
   const corner: WaveTab[] = [
@@ -1196,7 +1244,7 @@ export function App({ config }: { config: OsoneConfig }) {
           }}
         />
       )}
-        {surface !== "startup" && !isPostOnboarding && <WaveMenu horizon={horizon} rows={[]} corner={[]} />}
+        {surface !== "startup" && !isPostOnboarding && <DialMenu horizon={horizon} rows={NO_TABS} corner={NO_TABS[0] ?? []} />}
         {isPostOnboarding && !live.browserUrl && !officeOpen && <VolumeDial value={live.volume} onChange={live.setVolume} beside={covered} night={horizon.night} />}
         {isPostOnboarding && (
           <AmbientDock
@@ -1226,10 +1274,18 @@ export function App({ config }: { config: OsoneConfig }) {
               setOfficeOpen(false);
               setWeatherOpen(false);
               setPressOpen(null);
-              setGamesOpen(false);
-              setDiaryOpen(false);
-              setNotesOpen(false);
+              closeNewTabs();
               setDeliveriesOpen((open) => (open === null ? "amazon" : null));
+            }}
+            musicOpen={musicOpen}
+            onMusic={() => {
+              sound.tap();
+              openDevice("music", !musicOpen);
+            }}
+            mail1Open={mail1Open}
+            onMail1={() => {
+              sound.tap();
+              openDevice("mail1", !mail1Open);
             }}
             notesOpen={notesOpen}
             onNotes={() => {
@@ -1239,9 +1295,7 @@ export function App({ config }: { config: OsoneConfig }) {
               setOfficeOpen(false);
               setWeatherOpen(false);
               setPressOpen(null);
-              setDeliveriesOpen(null);
-              setGamesOpen(false);
-              setDiaryOpen(false);
+              closeNewTabs();
               setNotesOpen((open) => !open);
             }}
             diaryOpen={diaryOpen}
@@ -1252,10 +1306,8 @@ export function App({ config }: { config: OsoneConfig }) {
               setOfficeOpen(false);
               setWeatherOpen(false);
               setPressOpen(null);
-              setDeliveriesOpen(null);
-              setGamesOpen(false);
+              closeNewTabs();
               setDiaryDate(undefined);
-              setNotesOpen(false);
               setDiaryOpen((open) => !open);
             }}
             gamesOpen={gamesOpen}
@@ -1266,9 +1318,7 @@ export function App({ config }: { config: OsoneConfig }) {
               setOfficeOpen(false);
               setWeatherOpen(false);
               setPressOpen(null);
-              setDeliveriesOpen(null);
-              setDiaryOpen(false);
-              setNotesOpen(false);
+              closeNewTabs();
               setGamesOpen((open) => !open);
             }}
             onPress={() => {
@@ -1282,7 +1332,7 @@ export function App({ config }: { config: OsoneConfig }) {
             }}
             onProgram={(tab) => {
               sound.tap();
-              setDockNote(tab === "musik" ? "Spotify wird geöffnet …" : "Whatsie wird geöffnet …");
+              setDockNote(tab === "spotify" ? "Spotify wird geöffnet …" : "Whatsie wird geöffnet …");
               void live.localApi("POST", "tab", { tab }).then((r) => setDockNote(r ? String(r.message ?? "") : "OSone antwortet gerade nicht."));
             }}
             onWeather={() => {
@@ -1423,6 +1473,29 @@ export function App({ config }: { config: OsoneConfig }) {
         />
       )}
 
+      {musicOpen && surface !== "startup" && <MusicView api={live.localApi} load={live.localBlob} preview={Boolean(preview)} onSettings={() => openSettings("musik")} />}
+
+      {mail1Open && surface !== "startup" && (
+        <Mail1View
+          api={live.localApi}
+          count={mailCount}
+          preview={Boolean(preview)}
+          onSettings={() => openSettings("mail1")}
+          onLink={(url) => {
+            // A link in a mail opens in the browser inside OSone; closing the browser brings the mail back.
+            sound.tap();
+            live.setBrowserUrl(url);
+          }}
+        />
+      )}
+
+      {skyOpen && !settingsOpen && isPostOnboarding && (
+        <div className="osone-minis">
+          {mailPrefs.mini && mailPrefs.configured && mailCount && <MiniMail count={mailCount} onOpen={() => openDevice("mail1")} onCheck={() => live.localApi("GET", "mail1/list?limit=40")} />}
+          {musicPrefs.mini && <MiniPlayer api={live.localApi} preview={Boolean(preview)} onOpen={() => openDevice("music")} />}
+        </div>
+      )}
+
       {live.browserUrl && <BrowserPanel url={live.browserUrl} onNavigate={live.setBrowserUrl} onClose={() => live.setBrowserUrl(null)} />}
 
       {/* Before the conversation there are no waves: there the settings keep a button of their own. */}
@@ -1458,6 +1531,8 @@ export function App({ config }: { config: OsoneConfig }) {
             setSettingsTab("allgemein");
           }}
           tabs={{
+            musik: <MusicSettings api={live.localApi} preview={Boolean(preview)} onPrefs={setMusicPrefs} />,
+            mail1: <MailSettings api={live.localApi} preview={Boolean(preview)} onPrefs={setMailPrefs} />,
             stimme: (
               <>
                 <VoiceQuality api={live.localApi} load={live.localBlob} preview={Boolean(preview)} />
@@ -1475,9 +1550,7 @@ export function App({ config }: { config: OsoneConfig }) {
                   setOfficeOpen(false);
                   setWeatherOpen(false);
                   setPressOpen(null);
-                  setGamesOpen(false);
-                  setDiaryOpen(false);
-                  setNotesOpen(false);
+                  closeNewTabs();
                   setDeliveriesOpen(provider);
                 }}
               />

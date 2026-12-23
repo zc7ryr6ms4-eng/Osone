@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 3.1.0 · 22. Dezember 2026
+Stand: Version 4.0.0 · 23. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch und läuft vollständig mit lokaler KI auf deinem Rechner:
@@ -179,12 +179,18 @@ steht in den Einstellungen unter „Was One gelernt hat" und lässt sich dort en
 
 ## 4. Die Reiter
 
-Seit 3.0.0 stehen sie im **Wellenmenü** am unteren Rand, in vier Reihen von hinten nach vorn:
+Seit 4.0.0 stehen sie um **vier Drehschalter** aus Metall am unteren Rand (vorher vier Wellen):
 
-1. Wetter, Presse, Lieferungen, Schwarm
+1. Wetter, Presse, Lieferungen, Schwarm, Photos
 2. Reden, Chat, Tag, Tagebuch, Notizen
-3. Post, Messages, Photos, Musik, Spiele
+3. Post, MAIL-1, Messages, Musik, Spotify, Spiele
 4. Apps, Office, Browser, Gedächtnis, Einstellungen, Mikrofon
+
+**So bedienst du sie:** Ein Klick auf einen Namen öffnet ihn. Oder du drehst den Schalter: mit der Maus gezogen
+öffnet er beim Loslassen, mit Mausrad oder Pfeiltasten nach einem kurzen Stehenbleiben (Eingabetaste: sofort). Er
+rastet bei jedem Namen mit einem Klick ein. Der kleine Strich oben in der Mitte ist **null**: Nur der Schalter der
+offenen Seite zeigt auf einen Namen und leuchtet, die anderen stehen auf null. Drehst du ihn auf null, schließt sich
+die Seite und „Reden" ist da. Das Mikrofon ist ein Schalter für sich und liegt nicht auf dem Weg des Drehens.
 
 Im Menü stehen die kurzen Namen; One und die Seiten selbst sagen weiter „Dein Tag", „Meine Lieferungen"
 und so fort, und alle Sprachbefehle gelten wie bisher. Der offene Reiter ist weiß hinterlegt. Hinter
@@ -198,14 +204,16 @@ ungelesene Post (mit einem kleinen Licht davor) und ob das Mikrofon an ist.
 | 2a | Dein Tagebuch | Seit 2.7.0. Links die Tage mit Eintrag, rechts der offene Eintrag mit dem Foto des Tages aus deinem Bilderordner, dem Text und darunter deinen eigenen Worten („So hast du es erzählt"). „Ändern" und „Löschen" (fragt nach) je Eintrag. Ein neuer Eintrag steht zuerst als Entwurf da, mit „Speichern" und „Verwerfen". Unten „Neuer Eintrag" mit dem Knopf „Jetzt erzählen". |
 | 2b | Deine Notizen | Seit 2.8.0. Kurze Notizen als farbige Zettel, die neueste zuerst, jede mit „Abnehmen". Oben ein Feld „Neue Notiz" mit „Anheften". Per Stimme: „One, notiere: …". Ablage: eine Textdatei `Dokumente/OSone/Notizen.md`, eine Zeile je Notiz. |
 | 3 | Dein Wetter | Aktuelles Wetter mit Stationswerten (Luftdruck mit Trend, Wind mit Windrose und Böen, Luftfeuchte und Taupunkt, Bewölkung und Sichtweite, Niederschlag, UV-Index, Sonnenschein, gefühlte Temperatur), die nächsten 24 Stunden als Kurve mit Regenrisiko und sieben Tage. |
-| 4 | Schwarm | Ones Gedächtnis als Graph: One, KI-Modelle, Bereiche, Erinnerungen und verbindende Wörter. Die Knotengröße ist das Gewicht (Zahl der Verbindungen). Im Menü in der ersten Reihe, dazu in den Einstellungen unter „Gedächtnis" („Schwarm öffnen") und per Stimme. |
+| 4 | Schwarm | Ones Gedächtnis als Graph: One, KI-Modelle, Bereiche, Erinnerungen und verbindende Wörter. Die Knotengröße ist das Gewicht (Zahl der Verbindungen). Im Menü am ersten Schalter, dazu in den Einstellungen unter „Gedächtnis" („Schwarm öffnen") und per Stimme. |
 | 5 | Dein Chat | Das Gespräch als Text, mit der KI, die geantwortet hat, und einem Feld zum Schreiben. |
 | 6 | Post | Posteingang des IONOS-Kontos: links die Liste, ungelesene mit einem Punkt, rechts die gewählte Nachricht mit Absender, Betreff und Datum. Nur lesend; den Text der Nachricht holt OSone nicht. |
 | 7 | Deine Photos | Bildbibliothek für `/run/media/tuxlux/Volume/bilder 2026` samt Unterordnern: Raster, Lupe mit Filmstreifen, Pfeiltasten. Ein Klick auf den Pfad wählt einen anderen Ordner. |
 | 8 | Meine Presse-Nachrichten | Die Top 10 Schlagzeilen von bis zu zehn Quellen, die du selbst einträgst; „Die Quelle" zeigt alle Nachrichten einer Quelle; „Themen im Vergleich" und „Blinder Fleck" stellen die Quellen nebeneinander. Ein Klick auf eine Schlagzeile öffnet den Artikel im Browser von OSone. Wird jede Stunde neu geladen, sofort mit „Aktualisieren" (siehe Abschnitt 5a). |
 | 9 | Meine Lieferungen | Deine eigenen Seiten bei Amazon („Meine Bestellungen") und DHL („Meine Sendungen"), in OSone geöffnet. Anmeldung über Einstellungen → Lieferungen (Abschnitt 5b). Auch per Stimme: „Öffne meine Lieferungen". |
 | 10 | Deine Messages | Startet das Programm Whatsie (WhatsApp) in einem eigenen Fenster. Auch per Stimme: „Öffne Deine Messages“ oder „Öffne WhatsApp“. Ist Whatsie nicht installiert, sagt OSone das in der Laufzeile und nennt den Befehl `sudo snap install whatsie`. One kann in Whatsie weder lesen noch schreiben. |
-| 11 | Meine Musik | Öffnet das Programm Spotify auf deinem Rechner. Auch per Stimme: „Öffne Meine Musik“. Abspielen, Pause und nächster Titel gehen wie bisher per Stimme oder im Reiter Apps. Ist Spotify nicht installiert, sagt OSone das in der Laufzeile. |
+| 11 | Meine Musik | Seit 4.0.0 die Mediathek deines Players **thisismade MMP-1** mit seiner Gerätefront (Abschnitt 5d). Auch per Stimme: „Öffne Meine Musik“. |
+| 11a | Spotify | Öffnet das Programm Spotify auf deinem Rechner. Auch per Stimme: „Öffne Spotify“. Ist Spotify nicht installiert, sagt OSone das in der Laufzeile. |
+| 11b | MAIL-1 | Seit 4.0.0 die Postfächer aus **thisismade MAIL-1**: lesen, schreiben, sortieren (Abschnitt 5e). „Post" ist etwas anderes und bleibt, wie es ist. Auch per Stimme: „Öffne Mail eins“. |
 | 12 | Deine Spiele | Eine Seite mit Kacheln; eine Kachel öffnet ein Spiel im Browser von OSone (Abschnitt 5c). Auch per Stimme: „Öffne Deine Spiele". |
 | 13 | Apps | E-Mail, Kalender, Nachrichten, Spotify, Browser, jeweils mit eigenem Symbol (siehe Abschnitt 5). Darunter, nach einem Trennstrich, alle Programme dieses Rechners nach Gruppen. |
 | 14 | Office | Euro-Office in OSone: Texte, Tabellen, Präsentationen und PDFs aus `Dokumente/OSone` (siehe Abschnitt 6). |
@@ -244,11 +252,11 @@ ab 1900 Pixel Fensterbreite, sonst nur unter „Reden"; im Browser und in Office
 Ziehen, Verschieben oder Zoomen, sind die Töne zu hören: schneller heißt lauter und dichter, links und rechts
 wie im Bild. Steht es still, ist es still. Derselbe Schalter wie für die Klicks stellt es ab.
 
-**Mikrofon:** ganz rechts in der vierten Reihe, mit „an" oder „aus" und acht Balken, die dem folgen, was das
-Mikrofon hört. Ein Klick schaltet es aus und an.
+**Mikrofon:** rechts unten am vierten Schalter, mit „an" oder „aus" und acht Balken, die dem folgen, was das
+Mikrofon hört (unter 1250 Pixel Fensterbreite nur der Name, blass heißt aus). Ein Klick schaltet es aus und an.
 
 **Fensterbreite:** Das Menü passt sich an; bei jeder Breite ab 960 Pixeln sind alle Namen zu sehen.
-**Bewegung:** Die Wellen wiegen sich um wenige Pixel, die Namen bleiben stehen. Wer in Ubuntu unter
+**Bewegung:** Die Schalter federn beim Drehen, der Boden wiegt sich um wenige Pixel, die Namen bleiben stehen. Wer in Ubuntu unter
 Barrierefreiheit die Animationen abschaltet, sieht ein ruhiges Bild.
 
 **Start:** Alle Vorschläge stehen in einer Zeile und werden bei schmalem Fenster kleiner. Die dünne Linie liegt immer zwischen der oberen Zeile (laufende Arbeit oder der Satz
@@ -374,6 +382,45 @@ Browser von OSone; „Schließen" führt zurück. Das Spiel selbst ist nicht Tei
 auf der fremden Webseite; wer sie betreibt, steht dort nicht. Das Symbol der Kachel ist ein
 neutraler Spiele-Controller.
 
+## 5d. Meine Musik mit dem MMP-1 (seit 4.0.0)
+
+Der **thisismade MMP-1** bleibt ein eigenes Programm und spielt die Musik selbst, also weiterhin bit-perfect. OSone
+steuert ihn (über die Medienschnittstelle des Desktops) und zeigt seine Front und seine Mediathek. Beide Fassungen gehen,
+Python und Rust. Läuft er nicht, startet OSone ihn; sein Fenster geht dabei auf.
+
+- **Gerätefront:** Titel vor, Titel zurück, Stopp, Wiedergabe und Pause, Zufall, Wiederholen (alles, ein Titel, aus), die
+  Stelle im Titel, dazu die rote Anzeige. Der Balken in der Anzeige ist die Stelle im Titel; einen Pegel gibt der MMP-1
+  nicht nach außen. „BIT-PERFECT" leuchtet bei Lautstärke 100 und Tempo 100 %.
+- **Mediathek:** Zuletzt hinzugefügt, Künstler, Alben, Titel, Genres, Lieblingstitel, Meistgespielt und deine Playlists, dazu
+  die Suche. Ein Klick auf ein Cover spielt das Album, ein Klick auf seinen Namen zeigt die Titel. Ein Klick auf einen
+  Titel beginnt dort; was davor steht, kommt am Ende.
+- **Kleiner Spieler** links unten unter „Reden", solange der MMP-1 einen Titel hat.
+- **Per Stimme:** „Spiel Musik", „Pause", „Nächstes Lied" gelten dem Player, der gerade spielt, sonst dem in den
+  Einstellungen gewählten (ohne Wahl der MMP-1, wenn er installiert ist). „Spiel Musik auf Spotify" meint immer Spotify.
+- **Einstellungen › Musik:** Musikordner (bis zu 40), Cover, CD-Import, welcher Player „Spiel Musik" startet, der kleine Spieler,
+  „Musik leiser, wenn One spricht" (aus). Der MMP-1 schreibt seine Einstellungen beim Beenden; zum Speichern beendet
+  OSone ihn deshalb und startet ihn beim nächsten Titel wieder.
+
+## 5e. MAIL-1 (seit 4.0.0)
+
+Die Seite benutzt **dieselben Konten wie das Programm thisismade MAIL-1**. Hast du sie dort eingerichtet, sind sie hier von selbst da;
+trägst du sie hier ein, kennt sie auch MAIL-1. OSone spricht selbst mit deinen Mailservern, MAIL-1 muss dafür nicht laufen.
+
+- **Lesen:** „Alle Eingänge" oder ein Ordner, Filter ungelesen und markiert, Suche auf dem Server. Gestaltete Mails erscheinen
+  gestaltet, „Nur Text" zeigt den reinen Text. Eine geöffnete Mail gilt als gelesen. Links öffnen im Browser von OSone.
+- **Schreiben:** neue Mail, Antworten, Allen antworten, Weiterleiten (mit Anhängen), Schnellantwort, Dateien bis zusammen 25 MB.
+  Was du schreibst, bleibt stehen, wenn du die Seite wechselst; beim Beenden von OSone ist es weg.
+- **Sortieren:** markieren, als ungelesen, archivieren, verschieben (auch durch Ziehen auf einen Ordner), löschen. Löschen
+  verschiebt in den Papierkorb; endgültig löschen geht nur im Programm MAIL-1.
+- **Senden kannst nur du**, mit dem Knopf. One hat keinen Weg dazu. Sie liest auf Wunsch Absender und Betreff vor (abschaltbar).
+- **Ablage:** `Dokumente/OSone/Mail-1` mit `Anhänge` (was du speicherst) und `Gesendet` (eine Kopie jeder Mail aus OSone). Alles
+  andere bleibt beim Anbieter.
+- **Schutz:** nur verschlüsselte Verbindungen mit geprüftem Zertifikat; Passwörter im Schlüsselbund von Ubuntu; Bilder aus dem
+  Netz erst auf Klick; in Mails läuft kein fremder Code.
+- **Einstellungen › MAIL-1:** Konten, Server, Verschlüsselung, Signatur, „Verbindung prüfen", Bilder aus dem Netz, wie oft abgerufen
+  wird (Vorgabe 15 Minuten), Meldung, kleine Anzeige. Solange das Programm MAIL-1 offen ist, speichert OSone keine
+  Konten, weil MAIL-1 die Änderung überschreiben würde.
+
 ## 6. Office (Euro-Office)
 
 Euro-Office ist die europäische, quelloffene Office-Suite (Text, Tabellen, Präsentationen, PDF).
@@ -457,7 +504,7 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
 
 ## 8. Einstellungen
 
-Seit 3.0.0 sind die Einstellungen eine eigene Seite (vorher ein Kasten unten rechts). Seit 1.1.0 sind sie in Reiter geordnet (seit 1.4.0 neun, neu: Lieferungen), links die Bereiche, rechts der Inhalt.
+Seit 3.0.0 sind die Einstellungen eine eigene Seite (vorher ein Kasten unten rechts). Seit 1.1.0 sind sie in Reiter geordnet (seit 4.0.0 elf, neu: Musik und MAIL-1), links die Bereiche, rechts der Inhalt.
 Weggefallen ist nichts; Sicherung, E-Mail-Zugang und Bildordner bleiben außerdem an ihrem
 bisherigen Ort (Reiter Gedächtnis, Apps, Deine Photos). Oben rechts stehen in jedem Reiter
 **OSone beenden** und **Schließen**.
@@ -467,6 +514,8 @@ bisherigen Ort (Reiter Gedächtnis, Apps, Deine Photos). Oben rechts stehen in j
 | Allgemein | **Name der KI** (Vorgabe One). **Status:** Ollama, KI-Modell, Sprache, Audio; aktualisiert sich alle paar Sekunden. Version. **Ursprung:** der erste Entwickler Nick Vasilescu (GitHub `nickvasilescu`, Ursprungsprojekt `os1-her`, MIT-Lizenz) und der Dank an ihn. |
 | KI | **Welche KI antwortet:** das Modell `qwen3.5:4b` auf deinem Rechner, die einzige KI in OSone. Darunter der Zustand des Modells (installiert, geladen) und von Ollama. Es gibt hier nichts zu wählen und kein Feld für einen Schlüssel (seit 2.0.0). |
 | Stimme | **Sprachausgabe:** „One spricht ihre Antworten" an oder aus (aus: Antwort nur als Text). **Stimme von One:** Jürgen (Pocket TTS, 24 kHz) mit seinem Zustand („bereit" oder „nicht bereit") und „Probe hören". Seit 2.0.1 gibt es keine Wahl der Stimme, kein Sprechtempo und keine Seite „Stimme" mehr. |
+| Musik | Seit 4.0.0: Musikordner, Cover und CD-Import des MMP-1, welcher Player „Spiel Musik" startet (Abschnitt 5d). |
+| MAIL-1 | Seit 4.0.0: Konten, Server, Signatur und wie oft abgerufen wird (Abschnitt 5e). |
 | Mein Ubuntu | „Seite Mein Ubuntu öffnen" führt zur bisherigen Seite. |
 
 ## 9. Wo was liegt
@@ -477,6 +526,8 @@ bisherigen Ort (Reiter Gedächtnis, Apps, Deine Photos). Oben rechts stehen in j
 | `~/.local/share/osone` | Dienste, Sprachmodelle, Protokolle |
 | `~/.config/osone` | Verbindungsdaten der App |
 | `~/.osone` | Profil, Gedächtnis, Mail-Zugang (`mail.json`), Bildordner (`photos.json`), bekannte Programme (`programs.json`), Stimmwahl (`voice.json`), Wetter-Ort (`place.json`), Gelerntes (`lessons.json`), Einstellungen der Sicherung (`backup.json`) |
+| `~/.config/thisismade-mail-1`, `~/.config/mmp-1`, `~/.config/mmp-1r` | Konten von MAIL-1 (ohne Passwörter) und Einstellungen des MMP-1. Sie gehören diesen Programmen; OSone liest sie und schreibt nur, wenn du in den Einstellungen speicherst. |
+| `Dokumente/OSone/Mail-1` | gespeicherte Anhänge und Kopien der aus OSone gesendeten Mails. Bleibt beim Deinstallieren erhalten. |
 | `~/OSone-Sicherung` | Sicherungen des Gedächtnisses (`gedaechtnis-<Datum>_<Uhrzeit>.json`), sofern kein anderer Ordner gewählt ist. Bleibt beim Deinstallieren erhalten. |
 | `~/.cache/osone/thumbs` | Vorschaubilder |
 | `Dokumente/OSone` | deine Office-Dokumente |
@@ -582,6 +633,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 
 | Version | Inhalt |
 |---|---|
+| 4.0.0 | **Drehschalter, MMP-1 und MAIL-1.** Das Menü sind vier Drehschalter aus Metall mit Nullstellung (Maus, Mausrad, Pfeiltasten, Klick auf den Namen). „Musik" zeigt Front und Mediathek deines Players thisismade MMP-1 und steuert ihn; Spotify hat einen eigenen Namen im Menü. „MAIL-1" ist neu: die Postfächer aus thisismade MAIL-1 mit Lesen, Antworten, Weiterleiten, Anhängen, Archivieren und Löschen; „Post" bleibt, wie es war. Unter „Reden" stehen auf Wunsch zwei kleine Geräte für Post und Musik. Zwei neue Bereiche in den Einstellungen. „Photos" steht jetzt am ersten Schalter. Stimme und Zuhören sind unverändert. |
 | 3.1.0 | **Lautstärke, Klänge, Schwarm im Menü.** Über dem Menü sitzt rechts ein Drehregler aus Metall für Ones Lautstärke (Maus, Mausrad, Pfeiltasten, 20 Rasten; die Einstellung bleibt). Jeder Knopf, Reiter und Schalter klickt leise. „Schwarm" steht wieder im Menü, in der ersten Reihe, und klingt, wenn er sich bewegt; beim Öffnen entfaltet er sich sichtbar. Alle Klänge lassen sich in den Einstellungen unter „Stimme" ausschalten. |
 | 3.0.0 | **„Horizont": das neue Gesicht von OSone.** One ist die Sonne auf ihrem Weg über den Himmel, nachts der Mond; der Himmel wechselt die Farbe mit der Uhrzeit, und deine Termine von heute liegen auf dem Bogen. Das Menü sind vier Wellen am unteren Rand mit kurzen Namen, der offene Reiter weiß. Alle Seiten sind weiße Blätter mit dunkler Schrift, die hinter dem Menü aufsteigen. „Dein Tag" zeigt den Tag als Linie, „Post" eine Liste mit der gewählten Nachricht daneben, die Einstellungen sind eine eigene Seite. „Dein Chat" (bisher „Deine Karten", 2.8.2) ist mit dabei. Stimme, Zuhören und alle Sprachbefehle sind unverändert. |
 | 2.8.2 | **„Dein Chat" statt „Deine Karten".** Der Reiter zeigt schon lange das Gespräch mit One als Text; jetzt heißt er auch so, in der Leiste, in Ones Antworten und in dieser Anleitung. Per Stimme geht „Öffne den Chat", „Zeig meinen Chat" und weiter „Öffne die Karten". Sonst wie 2.8.1. |
@@ -759,8 +811,12 @@ der Sprachtest mit Jürgen, die 42 Prüfungen im Fenster und die Deinstallation.
   übersteuert).
 - Office: Öffnen, Tippen und Speichern eines Dokuments in Euro-Office (eigener Prüflauf).
 
+**Neu in 4.0.0 geprüft:** MAIL-1 gegen kleine Mailserver mit echter Verschlüsselung (Anmelden, Lesen, Suchen, Senden, Verschieben, abgebrochene
+Verbindung, falsches Zertifikat, Mails mit fremdem Code), die Mediathek und Steuerung des MMP-1 in beiden Fassungen gegen nachgestellte Antworten.
+
 **Nicht prüfbar ohne deinen Rechner**
 
+- Deine echten Postfächer in MAIL-1, der Schlüsselbund von Ubuntu, dein MMP-1 mit deiner Mediathek.
 - Ein echtes Gespräch über das Mikrofon, das Zuhören bis zum Satzende und der Klang der Stimmen.
 - IONOS-Postfach, dein Kalender, Spotify, dein Bildordner.
 - Der Start von Whatsie und Spotify über die Reiter „Deine Messages“ und „Meine Musik“. Auf dem

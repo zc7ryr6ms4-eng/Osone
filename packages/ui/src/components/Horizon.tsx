@@ -1,7 +1,7 @@
 /**
  * 3.0.0 "Horizont": OSone as a landscape that goes along with the day. The sky changes its colours by the hour,
  * One is the sun on an arc from 6 to 22 o'clock (at night the moon), today's appointments lie on that arc, and
- * the menu is four waves at the bottom edge. Drawn in the sizes of the window; the draft was 2490 x 1300.
+ * the menu stands on a hill at the bottom edge (since 4.0.0 four dials, DialMenu.tsx). Drawn in the sizes of the window; the draft was 2490 x 1300.
  */
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { PresenceState } from "./Presence";
@@ -33,7 +33,7 @@ const DAY: [number, Palette][] = [
 
 const channels = (hex: string): number[] => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
 
-function mix(a: string, b: string, u: number): string {
+export function mix(a: string, b: string, u: number): string {
   const to = channels(b);
   return `#${channels(a)
     .map((v, i) => Math.round(v + ((to[i] ?? v) - v) * u).toString(16).padStart(2, "0"))
@@ -339,7 +339,7 @@ export function HorizonSky({ horizon: z, events, plain = false, children }: {
   );
 }
 
-/* ------------------------------------------------------------------ the waves with the menu */
+/* ------------------------------------------------------------------ what a name in the menu is (DialMenu.tsx) */
 
 export interface WaveTab {
   key: string;
@@ -356,144 +356,4 @@ export interface WaveTab {
   expanded?: boolean;
   title?: string;
   extra?: ReactNode;
-}
-
-const ROW_STEP = 28.5;
-const FIRST_ROW = WAVES_HEIGHT - 17;
-
-let measuring: CanvasRenderingContext2D | null | undefined;
-function widthOf(text: string, px: number): number {
-  measuring ??= document.createElement("canvas").getContext("2d");
-  if (!measuring) return text.length * px * 0.56;
-  measuring.font = `500 ${px}px "DM Sans", sans-serif`;
-  return measuring.measureText(text).width;
-}
-
-/**
- * The menu: four rows on four waves. The letters run along the wave, so they are drawn; over each name lies a
- * real button (keyboard, screen reader, tests). The hills sway a little, the names stay where they are.
- */
-export function WaveMenu({ horizon: z, rows, corner }: { horizon: Horizon; rows: WaveTab[][]; corner: WaveTab[] }) {
-  // Names are measured; measure again once the font has arrived.
-  const [, setFontReady] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    void document.fonts?.ready.then(() => alive && setFontReady(true));
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  const { W } = z;
-  const H = WAVES_HEIGHT;
-  // Six waves over the window, whatever its width: every name keeps its valley (rows 1 to 3) or its crest (row 4).
-  const wave = W / 6;
-  const swing = Math.min(15, Math.max(10, (15 * wave) / 415));
-  const px = Math.min(20, Math.max(13, wave * 0.075));
-  const ridge = (row: number) => (x: number) => H - FIRST_ROW + row * ROW_STEP + swing * Math.cos((2 * Math.PI * x) / wave);
-  const line = (row: number, from: number, to: number, off = 0) => {
-    const g = ridge(row);
-    let d = "";
-    for (let x = from; x < to; x += 5) d += `${d ? "L" : "M"}${x.toFixed(1)} ${(g(x) + off).toFixed(1)}`;
-    return `${d}L${to.toFixed(1)} ${(g(to) + off).toFixed(1)}`;
-  };
-
-  const last = rows.length - 1;
-  const placed = rows.flatMap((tabs, row) => {
-    const all = row === last ? [...tabs, ...corner] : tabs;
-    return all.map((tab, i) => {
-      // Four names leave the middle valley free, so the row stays even on both sides.
-      const valley = all.length === 3 ? 1 + i * 2 : all.length === 4 && i > 1 ? i + 2 : i + 1;
-      const x = (row === last ? i + 0.5 : valley) * wave;
-      const name = widthOf(tab.label, px);
-      const hint = tab.hint ? widthOf(tab.hint, px * 0.8) + 10 : 0;
-      const extra = tab.extra ? 36 : 0;
-      const w = name + hint + extra;
-      return { tab, row, x, w, extra, inCorner: row === last && i >= tabs.length, y: ridge(row)(x) + ROW_STEP / 2 };
-    });
-  });
-
-  const button = ({ tab, x, y, w, row, extra }: (typeof placed)[number]) => {
-    const width = Math.min(wave - 6, Math.max(44, w + Math.min(40, Math.max(8, (wave - 260) * 0.3))));
-    return (
-      <button
-        key={tab.key}
-        type="button"
-        className={tab.className}
-        data-tab={tab.key}
-        data-active={tab.active}
-        title={tab.title ?? (tab.hint ? `${tab.label} · ${tab.hint}` : undefined)}
-        role={tab.switchOn === undefined ? undefined : "switch"}
-        aria-checked={tab.switchOn}
-        aria-expanded={tab.expanded}
-        style={{ left: x - width / 2, top: y - ROW_STEP / 2, width, height: row === last ? ROW_STEP + 6 : ROW_STEP }}
-        onClick={tab.onSelect}
-      >
-        <span className="osone-unseen">{tab.label}</span>
-        {tab.extra && (
-          <span className="osone-wave-extra" style={{ left: width / 2 + w / 2 - extra + 10 }}>
-            {tab.extra}
-          </span>
-        )}
-      </button>
-    );
-  };
-
-  return (
-    <div className="osone-waves" style={{ height: H }}>
-      {z.palette.hills.map((colour, row) => (
-        <svg key={row} className="osone-hill" width={W} height={H + 8} aria-hidden="true" style={{ animationDelay: `${row * -2.3}s` }}>
-          <defs>
-            <linearGradient id={`osone-hill-${row}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor={colour} />
-              <stop offset="1" stopColor={z.palette.hills[Math.min(3, row + 1)]} />
-            </linearGradient>
-          </defs>
-          <path d={`${line(row, 0, W)}L${W} ${H + 8}L0 ${H + 8}Z`} fill={`url(#osone-hill-${row})`} />
-          <path d={line(row, 0, W)} fill="none" stroke="#fff1dc" strokeOpacity={z.night ? 0.3 : 0.45} strokeWidth="2" />
-        </svg>
-      ))}
-      <svg className="osone-wave-names" width={W} height={H} aria-hidden="true">
-        {placed.map(({ tab, row, x, w, extra }) => {
-          const id = `osone-name-${tab.key}`;
-          const letters = tab.active ? "#a84832" : readableOn(z.palette.hills[row] ?? INK);
-          const lx = x - w / 2 - 14;
-          const ly = ridge(row)(lx) + ROW_STEP / 2;
-          return (
-            <g key={tab.key}>
-              <path id={id} d={line(row, x - wave / 2 - extra / 2, x + wave / 2 - extra / 2, ROW_STEP / 2 + px * 0.34)} fill="none" />
-              {tab.active && (
-                <path d={line(row, x - w / 2 - 10, x + w / 2 + 10, ROW_STEP / 2)} fill="none" stroke={PAPER} strokeWidth={Math.min(26, px + 6)} strokeLinecap="round" strokeLinejoin="round" />
-              )}
-              {tab.light && !tab.active && (
-                <>
-                  <circle cx={lx} cy={ly} r="11" fill="#fff6e4" opacity="0.28" />
-                  <circle cx={lx} cy={ly} r="5" fill="#fff6e4" />
-                </>
-              )}
-              <text fontSize={px} fontWeight={tab.active ? 500 : 400} fill={letters} textAnchor="middle">
-                <textPath href={`#${id}`} startOffset="50%">
-                  {tab.label}
-                  {tab.hint && (
-                    <tspan dx="10" fontSize={px * 0.8} fontWeight="400">
-                      {tab.hint}
-                    </tspan>
-                  )}
-                </textPath>
-              </text>
-            </g>
-          );
-        })}
-      </svg>
-      {/* Before the conversation there are only the hills: no menu, not even an empty one. */}
-      {rows.length > 0 && (
-        <>
-          <nav className="osone-dock" aria-label="OSone-Oberflächen">
-            {placed.filter((p) => !p.inCorner).map(button)}
-          </nav>
-          <div className="osone-corner-row">{placed.filter((p) => p.inCorner).map(button)}</div>
-        </>
-      )}
-    </div>
-  );
 }
