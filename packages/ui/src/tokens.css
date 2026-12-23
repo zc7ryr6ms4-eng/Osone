@@ -1219,7 +1219,7 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 .osone-sheet.osone-settings { z-index: 29; grid-template-columns: clamp(210px, 17vw, 400px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 0; }
 .osone-sheet .osone-settings-head { align-items: flex-start; font-size: 1em; }
 .osone-sheet .osone-settings-tabs { padding: 0 6px 0 0; background: none; border-radius: 0; gap: 2px; overflow: auto; }
-.osone-sheet.osone-settings .osone-settings-tabs button { padding: 0.5em 1.1em; border: 0; border-radius: 14px; background: none; color: var(--ink); white-space: normal; }
+.osone-sheet.osone-settings .osone-settings-tabs button { padding: 0.4em 1.1em; border: 0; border-radius: 14px; background: none; color: var(--ink); white-space: normal; }
 .osone-sheet.osone-settings .osone-settings-tabs button:hover { background: rgba(56, 40, 30, 0.05); }
 .osone-sheet.osone-settings .osone-settings-tabs button[data-active="true"] { background: var(--coral-deep); color: var(--paper); }
 .osone-sheet.osone-settings .osone-settings-tabs button { font: 400 var(--f)/1.35 var(--font-sans); } .osone-sheet .osone-settings-tabs button b { font: 300 1.15em/1.3 var(--font-sans); } .osone-sheet .osone-settings-tabs button small { font-size: max(13px, 0.78em); } .osone-sheet .osone-settings-tabs button[data-active="true"] small { color: rgba(255, 253, 249, 0.9); }
@@ -1296,7 +1296,7 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 .osone-dials button[data-light="true"]::before { content: ""; order: 1; width: 0.42em; height: 0.42em; margin: 0 0.1em; border-radius: 50%; background: #fff6e4; box-shadow: 0 0 0 0.2em rgba(255, 246, 228, 0.25); } .osone-dials button[data-light="true"]::after { order: 2; }
 .osone-dials button[data-active="true"] { background: var(--paper); color: var(--coral-deep); } .osone-dials button[data-active="true"][data-light="true"]::before { background: var(--coral); box-shadow: none; }
 .osone-dials button.osone-mic.off { opacity: 0.68; } .osone-dials .osone-mic-level { height: 0.8em; gap: 1px; align-items: center; } .osone-dials .osone-mic-level i { width: 2px; }
-.osone-dials[data-narrow="true"] .osone-mic-level, .osone-dials[data-narrow="true"] button.osone-mic::after { display: none; }
+.osone-dials[data-narrow="very"] .osone-mic-level, .osone-dials:not([data-narrow="false"]) button.osone-mic::after { display: none; }
 .osone-menu-dial { position: absolute; aspect-ratio: auto; pointer-events: auto; } .osone-menu-dial:active { cursor: grabbing; }
 .osone-menu-dial em { position: absolute; left: 50%; top: 1.5%; width: max(1.5px, 1.6%); height: 6%; transform: translateX(-50%); border-radius: 9px; background: var(--paper); opacity: 0.5; pointer-events: none; } .osone-menu-dial[data-zero="true"] em { opacity: 1; }
 .osone-menu-lamp { width: 34%; aspect-ratio: 1; border-radius: 50%; background: #d9c2ae; box-shadow: inset 0 1px 2px rgba(56, 16, 8, 0.4); transition: background 250ms, box-shadow 250ms; }
@@ -1358,7 +1358,7 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 
 /* The small devices in the sky, under "Reden" */
 .osone-minis { position: fixed; left: clamp(14px, 1.77vw, 44px); bottom: 158px; z-index: 7; display: grid; gap: 12px; font-size: clamp(12px, 0.72vw, 17px); } .osone-mini { display: flex; align-items: center; gap: 10px; padding: 10px; } .osone-mini-face { display: block; width: clamp(200px, 17.3vw, 430px); padding: 0; border: 0; border-radius: 9px; background: none; cursor: pointer; } .osone-mini > div { display: grid; gap: 6px; } .osone-mini .osone-key { min-width: 3.4em; height: 2.1em; }
-@media (max-height: 700px), (max-width: 900px) { .osone-minis { display: none; } }
+@media (max-height: 780px), (max-width: 1199px) { .osone-minis { display: none; } }
 
 /* Einstellungen, Musik and MAIL-1 */
 .osone-sheet .osone-settings-pane > .osone-set { max-width: none; } .osone-set { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 clamp(24px, 3.2vw, 80px); align-items: start; padding-bottom: 20px; } .osone-set-part { padding-bottom: 1.5em; } .osone-set-part h3 { margin: 0; padding: 0.1em 0 0.3em; font: 500 1.12em/1.4 var(--font-sans); color: var(--coral-deep); } .osone-set-part > small { display: block; margin-top: 0.7em; }

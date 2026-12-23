@@ -253,7 +253,7 @@ Ziehen, Verschieben oder Zoomen, sind die Töne zu hören: schneller heißt laut
 wie im Bild. Steht es still, ist es still. Derselbe Schalter wie für die Klicks stellt es ab.
 
 **Mikrofon:** rechts unten am vierten Schalter, mit „an" oder „aus" und acht Balken, die dem folgen, was das
-Mikrofon hört (unter 1250 Pixel Fensterbreite nur der Name, blass heißt aus). Ein Klick schaltet es aus und an.
+Mikrofon hört. In schmaleren Fenstern fehlen das Wort (unter 1700 Pixel) und die Balken (unter 1250); blass heißt dann aus. Ein Klick schaltet es aus und an.
 
 **Fensterbreite:** Das Menü passt sich an; bei jeder Breite ab 960 Pixeln sind alle Namen zu sehen.
 **Bewegung:** Die Schalter federn beim Drehen, der Boden wiegt sich um wenige Pixel, die Namen bleiben stehen. Wer in Ubuntu unter
