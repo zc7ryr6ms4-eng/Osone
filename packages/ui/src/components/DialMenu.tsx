@@ -291,7 +291,7 @@ export function DialMenu({ horizon: z, rows, corner }: { horizon: Horizon; rows:
       .join("");
 
   return (
-    <div className="osone-waves osone-dials" data-narrow={W < 1250} style={{ height: H, "--n": `${px}px` } as CSSProperties}>
+    <div className="osone-waves osone-dials" data-narrow={W < 1250 ? "very" : W < 1700} style={{ height: H, "--n": `${px}px` } as CSSProperties}>
       <svg className="osone-hill" width={W} height={H + 8} aria-hidden="true">
         <defs>
           <linearGradient id="osone-ground" x1="0" y1="0" x2="0" y2="1">
