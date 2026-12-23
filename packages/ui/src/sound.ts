@@ -297,10 +297,10 @@ export class OsoneSound {
   }
 
   /** One step of a dial; a little higher the further it is turned. */
-  detent(turned: number): void {
+  detent(turned: number, level = 1): void {
     if (!this.clicks || !this.live()) return;
-    this.knock(299, 0.022, 0.2);
-    this.knock(2000 + 500 * turned, 0.016, 0.12);
+    this.knock(299, 0.022, 0.2 * level);
+    this.knock(2000 + 500 * turned, 0.016, 0.12 * level);
   }
 
   private swarmAt = -1000;

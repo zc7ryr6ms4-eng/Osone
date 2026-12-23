@@ -5,8 +5,8 @@ const STEPS = 20;
 const START = 135; // degrees, clockwise from the right: the dial begins at the lower left
 const SWEEP = 270;
 const KEYS: Record<string, number | undefined> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 4, PageDown: -4, Home: -STEPS, End: STEPS };
-const at = (deg: number, r: number) => [100 + r * Math.cos((deg * Math.PI) / 180), 100 + r * Math.sin((deg * Math.PI) / 180)] as const;
-const arc = (from: number, to: number, r: number) => {
+export const at = (deg: number, r: number) => [100 + r * Math.cos((deg * Math.PI) / 180), 100 + r * Math.sin((deg * Math.PI) / 180)] as const;
+export const arc = (from: number, to: number, r: number) => {
   const [x0, y0] = at(from, r);
   const [x1, y1] = at(to, r);
   return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${to - from > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;

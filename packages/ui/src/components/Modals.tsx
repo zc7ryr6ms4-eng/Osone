@@ -1,5 +1,6 @@
 import { Component, type ReactNode, useEffect, useState } from "react";
-import { type Horizon, type WaveTab, WaveMenu } from "./Horizon";
+import { DialMenu } from "./DialMenu";
+import type { Horizon, WaveTab } from "./Horizon";
 import type { ActiveSurface, PendingAction, RememberedShimmer, UndoToast } from "../types";
 
 /**
@@ -157,21 +158,22 @@ export function RememberedShimmerBadge({ shimmer }: { shimmer: RememberedShimmer
   );
 }
 
-type ExtraTab = "day" | "diary" | "notes" | "weather" | "office" | "browser" | "press" | "deliveries" | "games";
+type ExtraTab = "day" | "diary" | "notes" | "weather" | "office" | "browser" | "press" | "deliveries" | "games" | "music" | "mail1";
 type DockEntry =
   | { label: string; surface: ActiveSurface }
   | { label: string; extra: ExtraTab }
-  | { label: string; program: "messages" | "musik" };
+  | { label: string; program: "messages" | "spotify" };
 
-/** The menu in four rows, from the back to the front (3.0.0, the order the user chose). Gedächtnis, Einstellungen
- * and the microphone stand at the end of the last row. "Schwarm" is back in the first row since 3.1.0. "Start" is
- * not in the menu; One opens it by voice. */
+/** The menu: four dials with their names (4.0.0, the order the user chose), the first half left of the dial, the rest
+ * right of it. Gedächtnis, Einstellungen and the microphone stand at the last one. "Start" is not in the menu; One opens
+ * it by voice. */
 const DOCK: DockEntry[][] = [
   [
     { label: "Wetter", extra: "weather" },
     { label: "Presse", extra: "press" },
     { label: "Lieferungen", extra: "deliveries" },
     { label: "Schwarm", surface: "swarm" },
+    { label: "Photos", surface: "her_computer" },
   ],
   [
     { label: "Reden", surface: "conversation" },
@@ -182,9 +184,10 @@ const DOCK: DockEntry[][] = [
   ],
   [
     { label: "Post", surface: "inbox_cascade" },
+    { label: "MAIL-1", extra: "mail1" },
     { label: "Messages", program: "messages" },
-    { label: "Photos", surface: "her_computer" },
-    { label: "Musik", program: "musik" },
+    { label: "Musik", extra: "music" },
+    { label: "Spotify", program: "spotify" },
     { label: "Spiele", extra: "games" },
   ],
   [
@@ -197,7 +200,7 @@ const DOCK: DockEntry[][] = [
 /** What stands small behind a name; `light` marks something new. */
 export type DockHints = Record<string, { text: string; light?: boolean } | undefined>;
 
-/** The menu on the waves, so every page is reachable by voice OR pointer. */
+/** The menu, so every page is reachable by voice OR pointer. */
 export function AmbientDock({
   horizon,
   hints = {},
@@ -224,6 +227,10 @@ export function AmbientDock({
   onDiary,
   notesOpen = false,
   onNotes,
+  musicOpen = false,
+  onMusic,
+  mail1Open = false,
+  onMail1,
   onProgram,
 }: {
   horizon: Horizon;
@@ -253,7 +260,11 @@ export function AmbientDock({
   onDiary?: () => void;
   notesOpen?: boolean;
   onNotes?: () => void;
-  onProgram?: (tab: "messages" | "musik") => void;
+  musicOpen?: boolean;
+  onMusic?: () => void;
+  mail1Open?: boolean;
+  onMail1?: () => void;
+  onProgram?: (tab: "messages" | "spotify") => void;
 }) {
   const extras = {
     day: { open: dayOpen, toggle: onDay },
@@ -265,8 +276,10 @@ export function AmbientDock({
     games: { open: gamesOpen, toggle: onGames },
     diary: { open: diaryOpen, toggle: onDiary },
     notes: { open: notesOpen, toggle: onNotes },
+    music: { open: musicOpen, toggle: onMusic },
+    mail1: { open: mail1Open, toggle: onMail1 },
   };
-  const anyExtra = dayOpen || weatherOpen || officeOpen || browserOpen || pressOpen || deliveriesOpen || gamesOpen || diaryOpen || notesOpen;
+  const anyExtra = dayOpen || weatherOpen || officeOpen || browserOpen || pressOpen || deliveriesOpen || gamesOpen || diaryOpen || notesOpen || musicOpen || mail1Open;
   const rows = DOCK.map((row) =>
     row.map((entry): WaveTab => {
       const base = { key: entry.label.toLowerCase(), label: entry.label, hint: hints[entry.label]?.text, light: hints[entry.label]?.light };
@@ -281,7 +294,7 @@ export function AmbientDock({
       } };
     }),
   );
-  return <WaveMenu horizon={horizon} rows={rows} corner={corner} />;
+  return <DialMenu horizon={horizon} rows={rows} corner={corner} />;
 }
 
 

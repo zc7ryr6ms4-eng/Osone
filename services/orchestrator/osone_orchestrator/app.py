@@ -30,7 +30,7 @@ from pydantic import BaseModel, Field
 
 from .bus import StateHub
 from .cards import CanvasPayload, validate_cards
-from . import backup, briefing, diary, local_apps, notes, office, press, voice_quality, weather, web
+from . import backup, briefing, diary, local_apps, mail1, mmp1, notes, office, press, voice_quality, weather, web
 from .director import MEMORY_THRESHOLD, Director
 from .pills import match_pill
 from .store import CONNECTOR_POLICIES, DEFAULT_PROFILE, MEMORY_CATEGORIES, OsoneStore
@@ -170,6 +170,7 @@ class MailLogin(BaseModel):
 
 class MusicAction(BaseModel):
     action: str
+    player: str = ""  # "spotify" | "mmp1"; empty: the one that plays, else the chosen one
 
 
 class SpeakChoice(BaseModel):
@@ -259,12 +260,284 @@ async def local_calendar_open() -> dict[str, Any]:
 
 @app.get("/osone/local/music", dependencies=authed)
 async def local_music_status() -> dict[str, Any]:
-    return await asyncio.to_thread(local_apps.music_status)
+    return await asyncio.to_thread(_music_now)
 
 
 @app.post("/osone/local/music", dependencies=authed)
 async def local_music(req: MusicAction) -> dict[str, Any]:
-    return await asyncio.to_thread(local_apps.music, req.action.strip().lower())
+    action = req.action.strip().lower()
+    player = req.player or await asyncio.to_thread(_music_player)
+    if player == "mmp1" and action != "open":
+        return await asyncio.to_thread(music_desk.action, action)
+    return await asyncio.to_thread(local_apps.music, action)
+
+
+# ---- Musik with the MMP-1 (4.0.0): its library and keys as a page; Spotify stays a program of its own
+
+music_desk = mmp1.Mmp1(STATE_DIR)
+
+
+def _music_player() -> str:
+    """The player a spoken "Pause" or "Nächstes Lied" means: the one that plays, else the chosen one."""
+    chosen = music_desk.preferred()
+    if music_desk.status()["state"] == "playing":
+        return "mmp1"
+    if chosen == "mmp1" and local_apps._bus_running(local_apps.PLAYER_BUS) and local_apps.music_status()["state"] == "playing":  # noqa: SLF001
+        return "spotify"
+    return chosen
+
+
+def _music_now() -> dict[str, Any]:
+    return music_desk.status() if _music_player() == "mmp1" else local_apps.music_status()
+
+
+class PlayerAction(BaseModel):
+    action: str = Field(max_length=20)
+    value: float = 0.0
+
+
+class PlayRequest(BaseModel):
+    view: str = Field(max_length=20)
+    arg: str = Field(default="", max_length=600)
+    index: int = Field(default=0, ge=0)
+
+
+class PlayerPrefs(BaseModel):
+    player: str | None = None
+    mini: bool | None = None
+    duck: bool | None = None
+
+
+class PlayerSettings(BaseModel):
+    settings: dict[str, Any]
+
+
+class Switch(BaseModel):
+    on: bool
+
+
+@app.get("/osone/local/mmp1", dependencies=authed)
+async def local_mmp1() -> dict[str, Any]:
+    """What the display of the MMP-1 shows. Asked about every second while the page or the small player is open."""
+    return await asyncio.to_thread(music_desk.status)
+
+
+@app.post("/osone/local/mmp1", dependencies=authed)
+async def local_mmp1_action(req: PlayerAction) -> dict[str, Any]:
+    return await asyncio.to_thread(music_desk.action, req.action, req.value)
+
+
+@app.get("/osone/local/mmp1/library", dependencies=authed)
+async def local_mmp1_library(view: str = "albums", arg: str = "") -> dict[str, Any]:
+    try:
+        return await asyncio.to_thread(music_desk.library, view, arg[:600])
+    except (OSError, ValueError, mmp1.sqlite3.Error) as exc:
+        return {"ok": False, "message": f"Die Mediathek des MMP-1 ließ sich nicht lesen: {exc}"}
+
+
+@app.post("/osone/local/mmp1/play", dependencies=authed)
+async def local_mmp1_play(req: PlayRequest) -> dict[str, Any]:
+    return await asyncio.to_thread(music_desk.play, req.view, req.arg, req.index)
+
+
+@app.get("/osone/local/mmp1/cover", dependencies=authed)
+async def local_mmp1_cover(key: str) -> FileResponse:
+    path = music_desk.cover(key)
+    if path is None:
+        raise HTTPException(404, "Kein Cover.")
+    async with _thumb_slots:
+        thumb = await asyncio.to_thread(local_apps.photo_thumb, path, THUMB_DIR)
+    return FileResponse(thumb, headers={"Cache-Control": "private, max-age=86400"})
+
+
+@app.get("/osone/local/mmp1/settings", dependencies=authed)
+async def local_mmp1_settings() -> dict[str, Any]:
+    return await asyncio.to_thread(music_desk.settings)
+
+
+@app.put("/osone/local/mmp1/settings", dependencies=authed)
+async def local_mmp1_settings_save(req: PlayerSettings) -> dict[str, Any]:
+    return await asyncio.to_thread(music_desk.save_settings, req.settings)
+
+
+@app.put("/osone/local/mmp1/prefs", dependencies=authed)
+def local_mmp1_prefs(req: PlayerPrefs) -> dict[str, Any]:
+    return {"ok": True, "prefs": music_desk.save_prefs(**req.model_dump())}
+
+
+@app.post("/osone/local/mmp1/rescan", dependencies=authed)
+async def local_mmp1_rescan() -> dict[str, Any]:
+    return await asyncio.to_thread(music_desk.rescan)
+
+
+@app.post("/osone/local/mmp1/duck", dependencies=authed)
+async def local_mmp1_duck(req: Switch) -> dict[str, Any]:
+    if req.on and not music_desk.prefs()["duck"]:
+        return {"ok": True}
+    return await asyncio.to_thread(music_desk.duck, req.on)
+
+
+# ---- MAIL-1 (4.0.0): its mailboxes as a page of their own; "Post" above stays the older read-only mailbox
+
+mail_desk = mail1.Mail1(STATE_DIR, lambda: office.documents_dir() / "Mail-1")
+_mail1_checks: dict[str, Any] = {"last": 0.0, "known": None, "unread": 0}
+
+
+async def _mail1(job: Any, *args: Any, online: bool = True, **kw: Any) -> dict[str, Any]:
+    """Runs a job of the mail desk; whatever goes wrong comes back as a sentence for the person."""
+
+    def run() -> dict[str, Any]:
+        with mail1.readable():
+            return job(*args, **kw)
+
+    try:
+        if not online:
+            return await asyncio.to_thread(run)
+        async with going_online():
+            return await asyncio.to_thread(run)
+    except mail1.MailError as exc:
+        return {"ok": False, "message": str(exc)}
+
+
+class MailAccount(BaseModel):
+    account: dict[str, Any]
+    password: str = Field(default="", max_length=500)
+
+
+class MailAct(BaseModel):
+    action: str
+    account: str
+    folder: str
+    uid: int
+    on: bool = True
+    target: str = ""
+
+
+class MailFile(BaseModel):
+    account: str
+    folder: str
+    uid: int
+    n: int = Field(ge=0)
+
+
+class MailOut(BaseModel):
+    mail: dict[str, Any]
+
+
+class MailPrefs(BaseModel):
+    every: int | None = None
+    notify: bool | None = None
+    read_aloud: bool | None = None
+    mini: bool | None = None
+
+
+@app.get("/osone/local/mail1/folders", dependencies=authed)
+async def local_mail1_folders() -> dict[str, Any]:
+    return await _mail1(mail_desk.folders, online=mail_desk.configured())
+
+
+@app.get("/osone/local/mail1/list", dependencies=authed)
+async def local_mail1_list(account: str = "", folder: str = "", limit: int = 50, kind: str = "all", q: str = "") -> dict[str, Any]:
+    got = await _mail1(mail_desk.list, account, folder, limit, kind, q, online=mail_desk.configured())
+    if got.get("ok") and not account and not q and kind == "all":
+        await _mail1_seen(got)
+    return got
+
+
+@app.get("/osone/local/mail1/message", dependencies=authed)
+async def local_mail1_message(account: str, folder: str, uid: int, images: bool = False) -> dict[str, Any]:
+    return await _mail1(mail_desk.read, account, folder, uid, images)
+
+
+@app.post("/osone/local/mail1/act", dependencies=authed)
+async def local_mail1_act(req: MailAct) -> dict[str, Any]:
+    return await _mail1(mail_desk.act, req.action, req.account, req.folder, req.uid, req.on, req.target)
+
+
+@app.post("/osone/local/mail1/file", dependencies=authed)
+async def local_mail1_file(req: MailFile) -> dict[str, Any]:
+    """Puts an attachment into Dokumente/OSone/Mail-1/Anhänge. It is only saved, never opened."""
+    return await _mail1(mail_desk.save_file, req.account, req.folder, req.uid, req.n)
+
+
+@app.get("/osone/local/mail1/draft", dependencies=authed)
+async def local_mail1_draft(mode: str, account: str = "", folder: str = "", uid: int = 0) -> dict[str, Any]:
+    if mode not in ("new", "reply", "all", "forward"):
+        raise HTTPException(400, "unknown mode")
+    return await _mail1(mail_desk.draft, mode, account, folder, uid, online=mode != "new")
+
+
+@app.post("/osone/local/mail1/send", dependencies=authed)
+async def local_mail1_send(req: MailOut) -> dict[str, Any]:
+    """Sends one mail. Only the button in the window calls this; One has no way to it."""
+    return await _mail1(mail_desk.send, req.mail)
+
+
+@app.get("/osone/local/mail1/settings", dependencies=authed)
+async def local_mail1_settings() -> dict[str, Any]:
+    return await _mail1(mail_desk.settings, online=False)
+
+
+@app.get("/osone/local/mail1/preset", dependencies=authed)
+def local_mail1_preset(address: str) -> dict[str, Any]:
+    return {"ok": True, **mail1.preset(address[:200])}
+
+
+@app.put("/osone/local/mail1/account", dependencies=authed)
+async def local_mail1_account(req: MailAccount) -> dict[str, Any]:
+    return await _mail1(mail_desk.save_account, req.account, req.password)
+
+
+@app.post("/osone/local/mail1/account/test", dependencies=authed)
+async def local_mail1_account_test(req: MailAccount) -> dict[str, Any]:
+    return await _mail1(mail_desk.test, req.account, req.password)
+
+
+@app.delete("/osone/local/mail1/account", dependencies=authed)
+async def local_mail1_account_remove(id: str) -> dict[str, Any]:  # noqa: A002
+    return await _mail1(mail_desk.remove_account, id, online=False)
+
+
+@app.put("/osone/local/mail1/prefs", dependencies=authed)
+def local_mail1_prefs(req: MailPrefs) -> dict[str, Any]:
+    return {"ok": True, "prefs": mail_desk.save_prefs(req.model_dump())}
+
+
+@app.put("/osone/local/mail1/images", dependencies=authed)
+async def local_mail1_images(req: Switch) -> dict[str, Any]:
+    return await _mail1(mail_desk.remote_images, req.on, online=False)
+
+
+@app.post("/osone/local/mail1/open", dependencies=authed)
+async def local_mail1_open() -> dict[str, Any]:
+    return await _mail1(mail_desk.open, online=False)
+
+
+async def _mail1_seen(got: dict[str, Any]) -> list[dict[str, Any]]:
+    """Remembers what the inboxes hold, tells the window how many are unread, and returns what is new."""
+    keys = {(m["account"], m["uid"]) for m in got["items"]}
+    known = _mail1_checks["known"]
+    fresh = [m for m in got["items"] if m["unread"] and known is not None and (m["account"], m["uid"]) not in known]
+    _mail1_checks.update(known=(known or set()) | keys, last=time.time(), unread=got["unread"])
+    newest = next((m for m in got["items"] if m["unread"]), None)
+    await hub.broadcast({"type": "mail1", "unread": got["unread"], "total": got["total"], "checked": got["checked"],
+                         "newest": f"{newest['from']} – {newest['subject']}" if newest else ""})  # fmt: skip
+    return fresh
+
+
+async def check_mail1_now(force: bool = False) -> dict[str, Any]:
+    """Every minute it is looked whether the time chosen in the settings has passed."""
+    prefs = mail_desk.prefs()
+    if not mail_desk.configured() or (not force and time.time() - _mail1_checks["last"] < prefs["every"] * 60 - 5):
+        return {"ok": False, "new": 0}
+    got = await _mail1(mail_desk.list, "", "", 40)
+    if not got.get("ok"):
+        _mail1_checks["last"] = time.time()  # the next try after the usual time, not every minute
+        return {"ok": False, "new": 0}
+    fresh = await _mail1_seen(got)
+    if fresh and prefs["notify"]:
+        await hub.broadcast({"type": "notice", "text": f"MAIL-1: {local_apps.mail_notice(fresh)}"})
+    return {"ok": True, "new": len(fresh)}
 
 
 @app.get("/osone/local/news", dependencies=authed)
@@ -445,6 +718,7 @@ async def _start_regular_checks() -> None:
         return
     app.state.checks = [
         asyncio.create_task(_every(local_apps.MAIL_CHECK_MINUTES * 60, 60, check_mail_now)),
+        asyncio.create_task(_every(60, 30, check_mail1_now)),
         asyncio.create_task(_every(local_apps.CALENDAR_CHECK_HOURS * 3600, 20, check_calendar_now)),
         asyncio.create_task(_every(600, 45, daily_backup_now)),
         asyncio.create_task(_every(press.REFRESH_SECONDS, 90, press_refresh_now)),
@@ -775,7 +1049,10 @@ TABS: dict[str, tuple[str, str]] = {
     "lieferungen-dhl": ("extra", "deliveries-dhl"),
     "spiele": ("extra", "games"),
     "messages": ("program", "whatsie"),
-    "musik": ("music", "spotify"),
+    # 4.0.0: "Musik" is the page with the MMP-1; Spotify has a name of its own. MAIL-1 stands beside "Post".
+    "musik": ("extra", "music"),
+    "spotify": ("music", "spotify"),
+    "mail1": ("extra", "mail1"),
     "gedaechtnis": ("surface", "memory"),
     "photos": ("surface", "her_computer"),
     "apps": ("surface", "connectors"),
@@ -784,7 +1061,7 @@ TABS: dict[str, tuple[str, str]] = {
 }
 TAB_LABELS = {
     "reden": "Reden", "start": "Start", "tag": "Dein Tag", "tagebuch": "Dein Tagebuch", "notizen": "Deine Notizen", "wetter": "Dein Wetter", "schwarm": "Schwarm",
-    "karten": "Dein Chat", "post": "Post", "presse": "Meine Presse-Nachrichten", "lieferungen": "Meine Lieferungen", "lieferungen-dhl": "Meine Lieferungen (DHL)", "spiele": "Deine Spiele", "messages": "Deine Messages", "musik": "Meine Musik", "gedaechtnis": "Gedächtnis", "photos": "Deine Photos", "apps": "Apps",
+    "karten": "Dein Chat", "post": "Post", "presse": "Meine Presse-Nachrichten", "lieferungen": "Meine Lieferungen", "lieferungen-dhl": "Meine Lieferungen (DHL)", "spiele": "Deine Spiele", "messages": "Deine Messages", "musik": "Meine Musik", "spotify": "Spotify", "mail1": "MAIL-1", "gedaechtnis": "Gedächtnis", "photos": "Deine Photos", "apps": "Apps",
     "office": "Office", "browser": "Browser",
 }  # fmt: skip
 _TAB_ALIASES = {
@@ -798,7 +1075,7 @@ _TAB_ALIASES = {
     "swarm": "schwarm", "deine messages": "messages", "whatsapp": "messages", "whatsie": "messages", "messenger": "messages",
     "meine presse-nachrichten": "presse", "presse-nachrichten": "presse", "meine presse nachrichten": "presse", "presse nachrichten": "presse",
     "pressenachrichten": "presse", "meine pressenachrichten": "presse", "presseschau": "presse", "press": "presse",
-    "meine musik": "musik", "deine musik": "musik", "music": "musik", "spotify": "musik",
+    "meine musik": "musik", "deine musik": "musik", "music": "musik", "mmp-1": "musik", "mmp1": "musik", "mail-1": "mail1", "mail 1": "mail1", "mail eins": "mail1",
     "meine lieferungen": "lieferungen", "deine lieferungen": "lieferungen", "lieferung": "lieferungen", "pakete": "lieferungen",
     "meine pakete": "lieferungen", "bestellungen": "lieferungen", "meine bestellungen": "lieferungen", "amazon": "lieferungen",
     "dhl": "lieferungen-dhl", "meine sendungen": "lieferungen-dhl", "sendungen": "lieferungen-dhl",
@@ -840,7 +1117,7 @@ async def local_tab_open(req: TabRequest) -> dict[str, Any]:
         started = await asyncio.to_thread(local_apps.start_program, hit["id"])
         return {**started, "tab": key, "label": TAB_LABELS[key]}
     if kind == "music":
-        # "Meine Musik" is the Spotify program on this computer; the window stays where it is.
+        # Spotify is a program of its own on this computer; the window stays where it is.
         opened = await asyncio.to_thread(local_apps.music, "open")
         return {"ok": bool(opened.get("ok")), "message": str(opened.get("message", "")), "tab": key, "label": TAB_LABELS[key]}
     if kind == "surface":
@@ -941,10 +1218,28 @@ async def tab_text(key: str) -> str:
         return "Dein Chat shows this very conversation as text."
     if key == "browser":
         return "Browser: you cannot see the page that is open there; use read_page with an address to read a page."
+    if key == "mail1":
+        if not mail_desk.configured():
+            return "MAIL-1: no mailbox is set up yet. They enter it in Einstellungen, MAIL-1."
+        if not mail_desk.prefs()["read_aloud"]:
+            return "MAIL-1 is open. They do not want you to read this mail out: say only that it is open."
+        box = await _mail1(mail_desk.list, "", "", 12)
+        if not box.get("ok"):
+            return f"MAIL-1: {box.get('message', 'the mailboxes could not be read')}"
+        lines = [f"- {'UNREAD ' if m['unread'] else ''}{_day_label(m['date'])} from {m['from']}: {m['subject']}" for m in box["items"]]
+        return f"MAIL-1, all inboxes, unread: {box['unread']}. You cannot write, send or delete here, only they can. Newest first:\n" + ("\n".join(lines) or "empty")
     if key == "musik":
+        now = await asyncio.to_thread(music_desk.status)
+        if not now["installed"]:
+            return f"Meine Musik: {mmp1.MISSING}"
+        found = await asyncio.to_thread(music_desk.library, "recent")
+        newest = ", ".join(f"{a['album']} ({a['artist']})" for a in (found.get("albums") or [])[:8])
+        playing = f"Right now ({now['state']}): {now['artist']} – {now['title']}." if now["title"] else "Nothing is playing right now."
+        return f"Meine Musik, the library of the MMP-1 with {found.get('total', 0)} titles. {playing} Added last: {newest or 'nothing yet'}"
+    if key == "spotify":
         now = await asyncio.to_thread(local_apps.music_status)
         playing = " – ".join(str(now.get(k)) for k in ("artist", "title") if now.get(k))
-        return "Meine Musik opens the Spotify program on this computer. " + (f"Right now: {playing}." if playing else "Nothing is playing right now.")
+        return "Spotify opens the Spotify program on this computer. " + (f"Right now: {playing}." if playing else "Nothing is playing right now.")
     if key == "messages":
         return "Deine Messages opens the program Whatsie (WhatsApp) in its own window. You cannot read or send messages there."
     if key in ("lieferungen", "lieferungen-dhl"):

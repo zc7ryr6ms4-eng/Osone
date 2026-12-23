@@ -70,8 +70,8 @@ try {
     const broken = await page.getByText("Diese Ansicht hat einen Fehler").count();
     if (broken) fail(`tab ${tab}: ${await page.locator("code").first().textContent()}`);
   };
-  // "Deine Messages" and "Meine Musik" start a program instead of showing a view; they have checks of their own below.
-  const PROGRAM_TABS = ["Messages", "Musik"];
+  // "Messages" and "Spotify" start a program instead of showing a view; they have checks of their own below.
+  const PROGRAM_TABS = ["Messages", "Spotify"];
   for (const tab of tabs) {
     if (PROGRAM_TABS.includes(tab)) continue;
     await go(tab).catch((e) => fail(`tab ${tab}: ${String(e).slice(0, 200)}`));
@@ -254,7 +254,7 @@ try {
     await page.getByRole("button", { name: "Einstellungen" }).click();
     const panel = page.locator(".osone-settings");
     const names = await panel.locator(".osone-settings-tabs button b").allTextContents();
-    if (names.join("|") !== "Allgemein|KI|Stimme|Wetter|Presse|Lieferungen|Gedächtnis|Konten und Apps|Mein Ubuntu") throw new Error(`tabs are ${names.join("|")}`);
+    if (names.join("|") !== "Allgemein|KI|Stimme|Wetter|Presse|Musik|MAIL-1|Lieferungen|Gedächtnis|Konten und Apps|Mein Ubuntu") throw new Error(`tabs are ${names.join("|")}`);
     await panel.getByLabel("Name der KI").waitFor({ timeout: 5000 });
     await panel.getByText("Ursprung").first().waitFor({ timeout: 5000 });
     await panel.getByRole("button", { name: "OSone beenden" }).waitFor({ timeout: 5000 });
@@ -421,8 +421,8 @@ try {
     await page.keyboard.press("End");
     if ((await dial.getAttribute("aria-valuenow")) !== "100") throw new Error("End did not turn it to 100");
   });
-  await check("Menu: four rows on the waves in the order asked for, every name in the window and reachable, at three widths", async () => {
-    const want = "Wetter|Presse|Lieferungen|Schwarm|Reden|Chat|Tag|Tagebuch|Notizen|Post|Messages|Photos|Musik|Spiele|Apps|Office|Browser";
+  await check("Menu: four dials with their names in the order asked for, every name in the window and reachable, at three widths", async () => {
+    const want = "Wetter|Presse|Lieferungen|Schwarm|Photos|Reden|Chat|Tag|Tagebuch|Notizen|Post|MAIL-1|Messages|Musik|Spotify|Spiele|Apps|Office|Browser";
     const got = (await page.locator("nav.osone-dock button").allTextContents()).join("|");
     if (got !== want) throw new Error(`order is ${got}`);
     const memory = page.locator("button.osone-memory-button");
@@ -440,10 +440,20 @@ try {
           .map((b) => b.textContent),
       );
       if (bad.length) throw new Error(`at ${width} px these cannot be reached: ${bad.join(", ")}`);
-      // Row 4 ends with Gedächtnis, Einstellungen, microphone, from left to right.
-      const xs = await page.evaluate(() => [".osone-memory-button", ".osone-settings-button", ".osone-mic"].map((c) => document.querySelector(`.osone-waves ${c}`)?.getBoundingClientRect().x ?? -1));
-      if (!(xs[0] > 0 && xs[0] < xs[1] && xs[1] < xs[2])) throw new Error(`order at the end of row four: ${xs.join(", ")}`);
+      // Right of the fourth dial: Gedächtnis, Einstellungen, microphone, one below the other.
+      const ys = await page.evaluate(() => [".osone-memory-button", ".osone-settings-button", ".osone-mic"].map((c) => document.querySelector(`.osone-waves ${c}`)?.getBoundingClientRect().y ?? -1));
+      if (!(ys[0] > 0 && ys[0] < ys[1] && ys[1] < ys[2])) throw new Error(`order at the fourth dial: ${ys.join(", ")}`);
     }
+    // 4.0.0: a dial opens what it is turned to, only the dial of the open page is off zero, and zero is "Reden".
+    const dials = () => page.locator(".osone-menu-dial").evaluateAll((all) => all.map((d) => d.getAttribute("aria-valuetext")).join());
+    await go("Wetter");
+    if ((await dials()) !== "Wetter,Null,Null,Null") throw new Error(`the dials show ${await dials()}`);
+    await page.locator('.osone-menu-dial[data-dial="1"]').focus();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Enter");
+    await until("the dial did not open Presse", async () => (await tabButton("Presse").getAttribute("data-active")) === "true", 8000);
+    await page.keyboard.press("ArrowRight");
+    await until("zero did not lead to Reden", async () => (await tabButton("Reden").getAttribute("data-active")) === "true", 8000);
     // The top is one line too: One's state in the middle and "Internet" (when it shows) at the same height.
     const act = await page.locator(".osone-activity").boundingBox();
     const net = await page.locator(".osone-online").boundingBox().catch(() => null);
@@ -460,13 +470,21 @@ try {
     const asked = await (await api("POST", "/osone/local/tab", { tab: "WhatsApp" })).json();
     if (asked.ok !== false || asked.tab !== "messages" || !/snap install whatsie/.test(asked.message)) throw new Error(JSON.stringify(asked));
   });
-  await check("Meine Musik: the tab asks for Spotify and says plainly when it is not installed", async () => {
-    await page.locator("nav.osone-dock").getByRole("button", { name: "Musik", exact: true }).click();
+  await check("Spotify: the tab asks for Spotify and says plainly when it is not installed", async () => {
+    await page.locator("nav.osone-dock").getByRole("button", { name: "Spotify", exact: true }).click();
     await page.locator(".osone-activity", { hasText: /Spotify ist auf diesem Rechner nicht installiert/ }).waitFor({ timeout: 15_000 });
-    const asked = await (await api("POST", "/osone/local/tab", { tab: "Meine Musik" })).json();
-    if (asked.ok !== false || asked.tab !== "musik") throw new Error(JSON.stringify(asked));
-    const read = await (await api("GET", "/osone/local/tab/read?tab=musik")).json();
+    const asked = await (await api("POST", "/osone/local/tab", { tab: "Spotify" })).json();
+    if (asked.ok !== false || asked.tab !== "spotify") throw new Error(JSON.stringify(asked));
+    const read = await (await api("GET", "/osone/local/tab/read?tab=spotify")).json();
     if (!read.ok || !/Spotify/.test(read.text)) throw new Error(JSON.stringify(read));
+  });
+  await check("Musik and MAIL-1: both pages open and say plainly what is missing on this computer", async () => {
+    await go("Musik");
+    await page.locator(".osone-music", { hasText: /MMP-1 ist auf diesem Rechner nicht installiert/ }).waitFor({ timeout: 10_000 });
+    await go("MAIL-1");
+    await page.locator(".osone-mail1", { hasText: /Hier ist noch kein Postfach/ }).waitFor({ timeout: 10_000 });
+    const sent = await (await api("POST", "/osone/local/mail1/send", { mail: { to: "a@example.org", text: "x" } })).json();
+    if (sent.ok !== false) throw new Error(JSON.stringify(sent));
   });
   await check("Corner: day, time and the weather stand together and the weather loads by itself", async () => {
     await go("Reden");
@@ -749,7 +767,7 @@ try {
     const answer = await tell("Zeig mir Dein Tag");
     await page.locator(".osone-board").waitFor({ timeout: 20_000 });
     await answer().catch(() => undefined);
-    for (const [tab, label] of [["wetter", "Wetter"], ["office", "Office"], ["gedaechtnis", "Gedächtnis"], ["photos", "Photos"], ["apps", "Apps"], ["schwarm", "Schwarm"], ["post", "Post"], ["start", "Start"], ["karten", "Chat"]]) {
+    for (const [tab, label] of [["wetter", "Wetter"], ["office", "Office"], ["gedaechtnis", "Gedächtnis"], ["photos", "Photos"], ["apps", "Apps"], ["schwarm", "Schwarm"], ["post", "Post"], ["mail1", "MAIL-1"], ["musik", "Musik"], ["start", "Start"], ["karten", "Chat"]]) {
       const opened = await (await api("POST", "/osone/local/tab", { tab })).json();
       if (!opened.ok) throw new Error(`tab ${tab} was not opened: ${JSON.stringify(opened)}`);
       // "Start" has no button in the bar since 2.5.0; One still opens the page.

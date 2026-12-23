@@ -33,6 +33,9 @@ _TLD = r"(?:de|com|org|net|eu|io|info|tv|at|ch|fr|nl|it|es|uk|us|be|dk|se|pl|app
 _SITE = rf"((?:https?://)?(?:[\w-]+\.)+{_TLD}(?:/\S*)?)"
 
 _RULES: list[tuple[re.Pattern[str], str, str]] = [
+    # 4.0.0: MAIL-1 and the MMP-1 are pages of their own; "Öffne meine Mails" stays the older Post.
+    (re.compile(r"\bmail[- ]?(?:1|eins)\b"), "tab", "mail1"),
+    (re.compile(r"\b(?:öffne|starte|zeig\w*|geh\w*)\b.*\bmmp(?:[- ]?(?:1|eins))?\b"), "tab", "musik"),
     (
         re.compile(
             r"\bzeig\w* mir deinen (computer|rechner)\b|\b(öffne|starte|zeig\w*)\b.*\b(dateimanager|dateien|nautilus|ordner)\b"
@@ -55,7 +58,7 @@ _RULES: list[tuple[re.Pattern[str], str, str]] = [
         "music",
         "pause",
     ),
-    (re.compile(r"\b(öffne|starte|zeig\w*)\b.*\b(musik ?player|musikspieler|musik-player)\b"), "music", "open"),
+    (re.compile(r"\b(öffne|starte|zeig\w*)\b.*\b(musik ?player|musikspieler|musik-player)\b"), "tab", "musik"),
     (re.compile(rf"\b(spiel\w*|starte|mach\w*|leg\w*)\b.*\b{_MUSIC}\b|\bmusik\s+(an|ab|weiter|bitte)\b|\bweiter\s*spielen\b"), "music", "play"),
     (re.compile(rf"\b{_MAIL}\b"), "mail", ""),
     (re.compile(r"\b(nachrichten|news|schlagzeilen|neuigkeiten)\b|\bn-?tv\b|\bwas gibt es neues\b|\bwas gibt's neues\b"), "news", ""),
@@ -198,7 +201,9 @@ _TAB_NAMES: list[tuple[str, str]] = [
     (r"(?:meine |deine )?(?:amazon[- ]?)?(?:lieferungen|pakete|bestellungen)(?: (?:bei|von) amazon)?", "lieferungen"),
     (r"(?:deine|meine) spiele|spiele(?:reiter|seite)", "spiele"),
     (r"(?:deine |meine )?messages|whatsapp|whatsie", "messages"),
-    (r"(?:meine |deine )musik", "musik"),
+    (r"mail[- ]?(?:1|eins)", "mail1"),
+    (r"spotify", "spotify"),
+    (r"(?:meine |deine )?musik", "musik"),
 ]
 _TAB = re.compile(
     r"\b(?:zeig\w*|öffne|geh\w*|wechs\w*|spring\w*|schalt\w*|bring\w*)\b(?:\s+\w+){0,4}?\s+(?:(?:den|zum|auf den|in den)\s+)?(?:reiter\s+|tab\s+)?("
@@ -234,7 +239,7 @@ def detect(text: str) -> Intent | None:
         return Intent("browser", "")
     for pattern, kind, arg in _RULES:
         if pattern.search(said):
-            if kind == "mail" and _NOT_READING_MAIL.search(said):
+            if (kind == "mail" or arg == "mail1") and _NOT_READING_MAIL.search(said):
                 continue
             if kind == "news" and (_OWN_MESSAGES.search(said) or "presse" in said):
                 continue  # "Öffne meine Presse-Nachrichten" is the tab, not n-tv read aloud
@@ -242,6 +247,8 @@ def detect(text: str) -> Intent | None:
                 continue  # 2.8.0: "Öffne n-tv", "Geh auf n-tv" is the website, not the news read aloud
             if kind == "music" and arg in ("play", "pause") and _VOLUME.search(said):
                 continue
+            if kind == "music" and arg not in ("open", "now") and "spotify" in said:
+                arg += ":spotify"  # said by name: this player, whichever one is set
             if kind == "calendar":
                 if _CALENDAR_WORD.search(said) and not _ASKS.search(said):
                     continue
@@ -465,14 +472,15 @@ def calendar_note(data: dict[str, Any], span: str, now: datetime) -> str:
 
 def music_note(action: str, data: dict[str, Any]) -> str:
     playing = " – ".join(p for p in (data.get("artist"), data.get("title")) if p)
+    player = data.get("player") or "Spotify"
     if action == "now":
         if not data.get("running"):
-            return "Spotify on their computer is not running, so nothing is playing." + TELL
+            return f"{player} on their computer is not running, so nothing is playing." + TELL
         state = {"playing": "is playing", "paused": "is paused", "stopped": "is stopped"}.get(data.get("state", ""), "is open")
-        return f"Spotify on their computer {state}" + (f': "{playing}".' if playing else ", no title is shown.") + TELL
+        return f"{player} on their computer {state}" + (f': "{playing}".' if playing else ", no title is shown.") + TELL
     if not data.get("ok"):
-        return f'You tried that on Spotify on their computer, but: "{data.get("message", "")}". Tell them.' + TELL
-    did = {"open": "opened Spotify", "play": "started the music in Spotify", "pause": "paused the music", "next": "skipped to the next track",
+        return f'You tried that on {player} on their computer, but: "{data.get("message", "")}". Tell them.' + TELL
+    did = {"open": f"opened {player}", "play": f"started the music in {player}", "pause": "paused the music", "next": "skipped to the next track",
            "previous": "went back to the previous track"}.get(action, "did that")  # fmt: skip
     return f"You just {did}" + (f'; now: "{playing}".' if playing and action != "pause" else ".") + " Confirm in a few words." + TELL
 
@@ -649,6 +657,7 @@ class LocalApps:
                 if intent.arg == "now":
                     data = await self._orch.local("GET", "music")
                 else:
-                    data = await self._orch.local("POST", "music", json={"action": intent.arg})
-                return music_note(intent.arg, data) if data is not None else UNREACHABLE
+                    action, _, player = intent.arg.partition(":")
+                    data = await self._orch.local("POST", "music", json={"action": action, "player": "spotify" if action == "open" else player})
+                return music_note(intent.arg.partition(":")[0], data) if data is not None else UNREACHABLE
 
