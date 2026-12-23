@@ -236,7 +236,8 @@ Mitte die Laufzeile mit Ones Zustand („One hört zu", „One spricht …" mit 
 beim Start und danach alle 30 Minuten von selbst geladen; der Ort steht da, wenn die Maus darauf ruht, ein
 Klick öffnet „Dein Wetter". Die Version steht in den Einstellungen unter Allgemein.
 
-**Die Seiten** steigen als weißes Blatt hinter dem Menü auf, mit dunkler Schrift. Der Browser liegt flach
+**Die Seiten** steigen als weißes Blatt hinter dem Menü auf, mit dunkler Schrift. One steht
+dabei immer ganz in dem Streifen darüber (seit 4.0.0). Der Browser liegt flach
 und fast über die ganze Breite. Auch die Einstellungen sind jetzt eine Seite; wählst du einen Reiter,
 schließen sie sich. Der Schwarm hat ein dunkles Blatt, damit seine Punkte leuchten.
 

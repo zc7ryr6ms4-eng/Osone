@@ -89,7 +89,7 @@ export const WAVES_HEIGHT = 132;
 const FIRST_HOUR = 6;
 const LAST_HOUR = 22;
 
-/** `open`: a page lies on its sheet; the sun climbs a little higher and is smaller, so it looks over the edge. */
+/** `open`: a page lies on its sheet; the sun stands whole in the strip above it, still on her side of the sky. */
 export function useHorizon(fixedHour?: number, open = false): Horizon {
   const [size, setSize] = useState(() => ({ W: window.innerWidth, H: window.innerHeight }));
   const [now, setNow] = useState(() => new Date());
@@ -117,7 +117,16 @@ export function useHorizon(fixedHour?: number, open = false): Horizon {
     };
     const night = hour < FIRST_HOUR || hour >= 20.75;
     const place = night ? { x: 2060 * kx, y: (open ? 96 : 330) * (H / 1300) } : at(hour);
-    return { W, H, k, hour, night, palette: paletteAt(hour), ink: hour >= 7 && hour < 10.75 ? INK : PAPER, inkBelow: readableOn(paletteAt(hour).sky[2] ?? INK), sun: { ...place, r: (open ? 70 : 84) * k }, at };
+    // Beside a page (4.0.0): never cut by the sheet (its top edge as in tokens.css), nor behind the line in the middle.
+    const strip = Math.min(150, Math.max(58, (H - 600) * 0.214));
+    const r = open ? Math.min(70 * k, strip * 0.42) : 84 * k;
+    if (open) {
+      const free = 150 + r;
+      const x = Math.min(W * 0.86, Math.max(W * 0.14, place.x));
+      place.x = Math.abs(x - W / 2) >= free ? x : W / 2 + (x < W / 2 ? -free : free);
+      place.y = strip * 0.5;
+    }
+    return { W, H, k, hour, night, palette: paletteAt(hour), ink: hour >= 7 && hour < 10.75 ? INK : PAPER, inkBelow: readableOn(paletteAt(hour).sky[2] ?? INK), sun: { ...place, r }, at };
   }, [size, hour, open]);
 }
 
