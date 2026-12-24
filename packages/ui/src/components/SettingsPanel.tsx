@@ -14,6 +14,7 @@ export type SettingsTab = "allgemein" | "ki" | "stimme" | "wetter" | "presse" | 
 /** The tabs of Einstellungen, in their order: key, name, what is in it. */
 export const SETTINGS_TABS: [SettingsTab, string, string][] = [
   ["allgemein", "Allgemein", "Name, Zustand der Dienste, Version"],
+  ["konten", "Meine Angaben", "Name, Ort, E-Mail, Kalender, Schutz"],
   ["ki", "KI", "Das Modell auf diesem Rechner"],
   ["stimme", "Stimme", "Sprachausgabe, Jürgen, Hörprobe"],
   ["wetter", "Wetter", "Ort"],
@@ -22,7 +23,6 @@ export const SETTINGS_TABS: [SettingsTab, string, string][] = [
   ["mail1", "MAIL-1", "Postfächer, Server, Signatur"],
   ["lieferungen", "Lieferungen", "Anmeldung bei Amazon und DHL"],
   ["gedaechtnis", "Gedächtnis", "Gelerntes, Sicherung"],
-  ["konten", "Konten und Apps", "E-Mail, Bildordner, Programme"],
   ["ubuntu", "Mein Ubuntu", "Steuerung des Rechners"],
 ];
 

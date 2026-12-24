@@ -57,6 +57,8 @@ def test_weather_for_the_chosen_place_and_for_a_named_one(app_module, client, mo
         return url, "application/json", FORECAST
 
     monkeypatch.setattr(app_module.web, "_get", fake_get)
+    assert "noch kein Ort" in client.get("/osone/local/weather").json()["message"] and not asked  # 4.1.0: none set in advance
+    client.put("/osone/local/weather/place", json={"name": "Bergheim", "country": "Deutschland", "latitude": 50.955, "longitude": 6.64})
     home = client.get("/osone/local/weather").json()
     assert home["ok"] and home["place"]["name"] == "Bergheim" and "latitude=50.955" in asked[-1]
     assert home["now"] == {"word": "leichter Regen", "temperature": 7.2, "feels": 4.1, "humidity": 80, "rain_mm": 0.4, "wind": 15, "gusts": 30}

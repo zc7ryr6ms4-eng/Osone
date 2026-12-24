@@ -30,11 +30,12 @@ from pydantic import BaseModel, Field
 
 from .bus import StateHub
 from .cards import CanvasPayload, validate_cards
-from . import backup, briefing, diary, local_apps, mail1, mmp1, notes, office, press, voice_quality, weather, web
+from . import backup, briefing, caldav, diary, find, linecheck, local_apps, mail1, mmp1, notes, office, press, voice_quality, weather, web
 from .director import MEMORY_THRESHOLD, Director
 from .pills import match_pill
 from .store import CONNECTOR_POLICIES, DEFAULT_PROFILE, MEMORY_CATEGORIES, OsoneStore
 from .system_status import collect_status
+from .vault import Vault, VaultLocked
 
 if os.environ.get("OSONE_SKIP_DOTENV") != "1":
     load_dotenv(Path(__file__).resolve().parents[3] / ".env")
@@ -48,7 +49,10 @@ DEV_NO_AUTH = os.environ.get("OSONE_DEV_NO_AUTH", "0") == "1"
 ENABLE_DEV_RESET = os.environ.get("OSONE_ENABLE_DEV_RESET", "1") == "1"
 
 store = OsoneStore(STATE_DIR)
-mail_store = local_apps.MailStore(STATE_DIR)
+vault = Vault(STATE_DIR)
+mail_store = local_apps.MailStore(STATE_DIR, vault)
+calendar_store = local_apps.CalendarStore(STATE_DIR, vault)
+local_apps.own_calendar = calendar_store.text
 program_store = local_apps.ProgramStore(STATE_DIR)
 voice_store = voice_quality.VoiceStore(STATE_DIR)
 output_store = voice_quality.OutputStore(STATE_DIR)
@@ -215,18 +219,25 @@ async def local_status() -> dict[str, Any]:
 @app.put("/osone/local/mail", dependencies=authed)
 async def local_mail_login(req: MailLogin) -> dict[str, Any]:
     """IMAP login as in a mail program. The login is tried once; it is only stored when it works."""
-    cfg = {"host": req.host.strip() or local_apps.DEFAULT_IMAP_HOST, "port": req.port or local_apps.DEFAULT_IMAP_PORT,
+    known = await asyncio.to_thread(mail1.preset, req.user)
+    cfg = {"host": req.host.strip() or known["imap_host"], "port": req.port or local_apps.DEFAULT_IMAP_PORT,
            "user": req.user.strip(), "password": req.password}  # fmt: skip
     async with going_online():
         result = await asyncio.to_thread(local_apps.check_mail, cfg)
     if result["ok"]:
-        mail_store.write(**cfg)
+        try:
+            await asyncio.to_thread(lambda: mail_store.write(**cfg))
+        except VaultLocked as exc:
+            result = {"ok": False, "message": str(exc)}
     return {**result, "mail": local_apps.mail_public(mail_store.read())}
 
 
 @app.delete("/osone/local/mail", dependencies=authed)
 def local_mail_logout() -> dict[str, Any]:
-    mail_store.clear()
+    try:
+        mail_store.clear()
+    except VaultLocked as exc:
+        return {"ok": False, "message": str(exc), "mail": local_apps.mail_public(mail_store.read())}
     return {"ok": True, "mail": local_apps.mail_public(mail_store.read())}
 
 
@@ -667,6 +678,160 @@ async def local_online(req: OnlineReport) -> dict[str, Any]:
     return {"ok": True}
 
 
+# ---- Meine Angaben (4.1.0): everything a person enters about themselves, in one place
+
+
+class AboutMe(BaseModel):
+    name: str = Field(max_length=60)
+
+
+class CalendarChoice(BaseModel):
+    source: str
+    url: str = Field(default="", max_length=500)
+    user: str = Field(default="", max_length=200)
+    password: str = Field(default="", max_length=500)
+
+
+def _about_me() -> dict[str, Any]:
+    return {
+        "ok": True,
+        "name": str(read_profile().get("name") or ""),
+        "place": place_store.get(),
+        "photo_folder": str(photo_store.folder()),
+        "mail": local_apps.mail_public(mail_store.read()),
+        "calendar": calendar_store.public(),
+        "vault": vault.state(),
+    }
+
+
+@app.get("/osone/local/me", dependencies=authed)
+async def local_me() -> dict[str, Any]:
+    return await asyncio.to_thread(_about_me)
+
+
+@app.put("/osone/local/me", dependencies=authed)
+async def local_me_save(req: AboutMe) -> dict[str, Any]:
+    store.patch_profile({"name": " ".join(req.name.split())})
+    await hub.broadcast()
+    return await asyncio.to_thread(_about_me)
+
+
+@app.get("/osone/local/me/mail-server", dependencies=authed)
+async def local_me_mail_server(address: str) -> dict[str, Any]:
+    """The server for an e-mail address: known, or tried at the address's own domain. No login is sent."""
+    known = mail1.preset(address[:200])
+    domain = address.rpartition("@")[2].strip().lower()
+    if not re.fullmatch(r"[\w-]+(\.[\w-]+)+", domain):
+        return {"ok": False}
+    if domain in mail1.PRESETS or domain == "ionos.de":
+        return {"ok": True, "host": known["imap_host"], "port": known["imap_port"], "hint": known["hint"]}
+    async with going_online():
+        for host in (f"imap.{domain}", f"mail.{domain}"):
+            if (await asyncio.to_thread(linecheck.check, host, 993, timeout=5.0))["ok"]:
+                return {"ok": True, "host": host, "port": 993, "hint": ""}
+    return {"ok": False}
+
+
+@app.put("/osone/local/me/calendar", dependencies=authed)
+async def local_me_calendar(req: CalendarChoice) -> dict[str, Any]:
+    """Ubuntu's calendar, or a server of one's own; that one is tried first and kept only when it answers."""
+    try:
+        if req.source != "server":
+            calendar_store.choose("ubuntu")  # the login stays in the vault for the next time
+        else:
+            kept = await asyncio.to_thread(calendar_store.login)
+            same = req.url.strip() == kept.get("url") and req.user.strip() == kept.get("user")
+            password = req.password or (kept.get("password", "") if same else "")
+            if not (req.url.strip() and req.user.strip() and password):
+                return {"ok": False, "message": "Server, Benutzername und Passwort fehlen noch."}
+            async with going_online():
+                await asyncio.to_thread(calendar_store.connect, req.url, req.user.strip(), password)
+    except (caldav.CalendarError, VaultLocked) as exc:
+        return {"ok": False, "message": str(exc)}
+    _checks.update(calendar_known=None, calendar_until=None)  # another calendar: nothing in it counts as new
+    _briefing_kept["view"] = None
+    got = await asyncio.to_thread(calendar_store.public)
+    names = ", ".join(got["calendars"][:5])
+    return {"ok": True, "calendar": got, "message": f"Verbunden: {names}." if got["source"] == "server" else "Die Termine kommen aus dem Kalender von Ubuntu."}
+
+
+@app.delete("/osone/local/me/calendar", dependencies=authed)
+async def local_me_calendar_forget() -> dict[str, Any]:
+    try:
+        await asyncio.to_thread(calendar_store.forget)
+    except VaultLocked as exc:
+        return {"ok": False, "message": str(exc)}
+    _briefing_kept["view"] = None
+    return {"ok": True, "calendar": calendar_store.public(), "message": "Der Zugang zum Kalender-Server ist gelöscht."}
+
+
+@app.post("/osone/local/me/check", dependencies=authed)
+async def local_me_check() -> dict[str, Any]:
+    """Which encryption does each provider support, the quantum-safe kind included? No login is sent for it."""
+    todo: dict[tuple[str, int, str], str] = {}
+    cfg = mail_store.read()
+    if cfg["host"] and cfg["user"]:
+        todo[(cfg["host"], cfg["port"], "")] = "Post"
+    cal = calendar_store.public()
+    if cal["url"]:
+        at = urlsplit(cal["url"])
+        if at.scheme == "https" and at.hostname:
+            todo.setdefault((at.hostname, at.port or 443, ""), "Kalender")
+    for acc in mail_desk.accounts.all():
+        shown = mail1.public(acc)
+        for kind in ("imap", "smtp"):
+            host, port = str(shown[f"{kind}_host"]), int(shown[f"{kind}_port"] or 0)
+            how = shown[f"{kind}_security"]
+            start = how == "StartTls" or (how == "Auto" and port in (143, 587, 25))
+            if host and port:
+                todo.setdefault((host, port, kind if start else ""), f"MAIL-1, {shown['label']}, {'Empfang' if kind == 'imap' else 'Versand'}")
+    async with going_online():
+        got = await asyncio.gather(*(asyncio.to_thread(linecheck.check, h, p, how) for h, p, how in todo))
+    return {"ok": True, "items": [{"name": name, **res} for name, res in zip(todo.values(), got, strict=True)]}
+
+
+# ---- Die Suche über alles (4.1.0): diary, notes, inbox and memory, without the language model
+
+
+class FindRequest(BaseModel):
+    query: str = Field(max_length=120)
+
+
+_found: dict[str, Any] = {"ok": True, "query": "", "total": 0, "groups": [], "say": ""}
+
+
+def _diary_texts() -> list[dict[str, Any]]:
+    days = (diary.parse_day(e["date"]) for e in diary_book.entries())
+    return [e for d in days if d is not None and (e := diary_book.read(d)) is not None]
+
+
+@app.get("/osone/local/find", dependencies=authed)
+async def local_find_last() -> dict[str, Any]:
+    return _found
+
+
+@app.post("/osone/local/find", dependencies=authed)
+async def local_find(req: FindRequest) -> dict[str, Any]:
+    """Looks everywhere and shows the page with what was found."""
+    query = " ".join(req.query.split()).strip(" .!?\"'„“")
+    words = find.terms(query)
+    if not words:
+        return {"ok": False, "message": "Wonach soll ich suchen?"}
+
+    async def mail() -> dict[str, Any]:
+        cfg = mail_store.read()
+        if not local_apps.mail_public(cfg)["configured"]:
+            return {"ok": True, "items": []}
+        async with going_online():
+            return await asyncio.to_thread(local_apps.search_inbox, cfg, words)
+
+    days, hanging, letters = await asyncio.gather(asyncio.to_thread(_diary_texts), asyncio.to_thread(notes_book.all), mail())
+    _found.clear()
+    _found.update(find.search(query, diary=days, notes=hanging, memories=store.list_memories(limit=100000), mail=letters))
+    await hub.broadcast({"type": "tab", "tab": "find"})
+    return _found
+
+
 # Regular checks while OSone is open, as the user asked: new mail every 30 minutes (a standing
 # permission to go online to the mail server for exactly this), the calendar at the start and
 # every 4 hours (stored on this computer, nothing goes online).
@@ -691,6 +856,12 @@ async def check_mail_now() -> dict[str, Any]:
 
 
 async def check_calendar_now() -> dict[str, Any]:
+    if calendar_store.source() == "server":
+        try:
+            async with going_online():
+                await asyncio.to_thread(calendar_store.fetch)
+        except (caldav.CalendarError, VaultLocked) as exc:
+            log.warning("calendar server: %s", exc)  # the appointments of the last time stay
     data = await asyncio.to_thread(local_apps.read_calendar, 7)
     now = datetime.now().astimezone()
     text, _checks["calendar_known"] = local_apps.calendar_notice(data["items"], _checks["calendar_known"], now, _checks["calendar_until"])
@@ -700,6 +871,15 @@ async def check_calendar_now() -> dict[str, Any]:
     if text:
         await hub.broadcast({"type": "notice", "text": text})
     return {"ok": True, "notice": text}
+
+
+async def move_logins_in() -> None:
+    """4.1.0: the login of an earlier version goes into the vault. If that fails, it stays where it was and works on."""
+    try:
+        if await asyncio.to_thread(mail_store.move_in):
+            log.info("the mail login of an earlier version is in the vault now")
+    except Exception as exc:  # noqa: BLE001 - never a reason not to start
+        log.warning("the mail login stays in its old place: %s", exc)
 
 
 async def _every(seconds: float, first_after: float, job: Any) -> None:
@@ -717,6 +897,7 @@ async def _start_regular_checks() -> None:
     if os.environ.get("OSONE_REGULAR_CHECKS", "1") != "1":
         return
     app.state.checks = [
+        asyncio.create_task(move_logins_in()),
         asyncio.create_task(_every(local_apps.MAIL_CHECK_MINUTES * 60, 60, check_mail_now)),
         asyncio.create_task(_every(60, 30, check_mail1_now)),
         asyncio.create_task(_every(local_apps.CALENDAR_CHECK_HOURS * 3600, 20, check_calendar_now)),
