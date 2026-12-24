@@ -93,6 +93,14 @@ try {
       fail(`${what}: ${String(e).split("\n")[0].slice(0, 220)}`);
     }
   };
+  const until = async (what, test, ms = 20_000) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      if (await test()) return;
+      await page.waitForTimeout(500);
+    }
+    throw new Error(what);
+  };
   // Einstellungen has tabs since 1.1.0: every area is one click away.
   const settingsTab = async (name) => {
     await page.locator(".osone-settings-tabs button", { has: page.locator("b", { hasText: new RegExp(`^${name}$`) }) }).click();
@@ -665,14 +673,6 @@ try {
     };
   };
   const memories = async () => (await (await api("GET", "/osone/memories")).json()).items.map((m) => m.summary);
-  const until = async (what, test, ms = 20_000) => {
-    const end = Date.now() + ms;
-    while (Date.now() < end) {
-      if (await test()) return;
-      await page.waitForTimeout(500);
-    }
-    throw new Error(what);
-  };
   await check("Gedächtnis by voice: an entry is made, changed and removed, and it is really stored", async () => {
     let answer = await tell("Merk dir, dass mein Hund Bello heißt");
     await until("the entry was not stored", async () => (await memories()).includes("mein Hund Bello heißt"));
