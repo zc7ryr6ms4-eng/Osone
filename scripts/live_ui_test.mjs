@@ -30,6 +30,8 @@ await mkdir(outDir, { recursive: true });
 const api = (method, path, body) =>
   fetch(`${orchestratorUrl}${path}`, { method, headers: { Authorization: `Bearer ${clientToken}`, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
 // Past the first-run interview: One herself answers.
+// 4.1.0: no place is set in advance; one that the services know (from an earlier version) is taken over by the window.
+await api("PUT", "/osone/local/weather/place", { name: "Bergheim", country: "Deutschland", latitude: 50.955, longitude: 6.64 });
 console.log("profile:", (await api("PATCH", "/osone/profile", { onboarded: true, name: "Test" })).status);
 
 const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required"] });
@@ -99,9 +101,12 @@ try {
   const within = (card) => page.locator(".osone-app-card", { has: page.locator("header strong", { hasText: new RegExp(`^${card}$`) }) });
 
   await go("Apps");
-  await check("Apps: the mail card offers the IMAP login with the IONOS server preset", async () => {
+  await check("Apps: the mail card offers the IMAP login, and the server is found from the address", async () => {
     await within("E-Mail").getByPlaceholder("E-Mail-Adresse").waitFor({ timeout: 8000 });
-    if ((await within("E-Mail").getByLabel("IMAP-Server").inputValue()) !== "imap.ionos.de") throw new Error("server preset missing");
+    if ((await within("E-Mail").getByLabel("IMAP-Server").inputValue()) !== "") throw new Error("a server is set in advance");
+    await within("E-Mail").getByPlaceholder("E-Mail-Adresse").fill("niemand@gmx.de");
+    await within("E-Mail").getByPlaceholder("Passwort").focus();
+    await page.waitForFunction(() => document.querySelector('[aria-label="IMAP-Server"]')?.value === "imap.gmx.net", null, { timeout: 8000 });
   });
   await check("Apps: a wrong mail login is refused and nothing is stored", async () => {
     await within("E-Mail").getByPlaceholder("E-Mail-Adresse").fill("niemand@example.invalid");
@@ -250,11 +255,11 @@ try {
     await page.locator(".osone-settings-row .osone-settings-dot.ok").first().waitFor({ timeout: 10_000 });
     await page.locator(".osone-settings").getByRole("button", { name: "Schließen" }).click();
   });
-  await check("Einstellungen: nine tabs, and what stood there before is in one of them", async () => {
+  await check("Einstellungen: eleven tabs, and what stood there before is in one of them", async () => {
     await page.getByRole("button", { name: "Einstellungen" }).click();
     const panel = page.locator(".osone-settings");
     const names = await panel.locator(".osone-settings-tabs button b").allTextContents();
-    if (names.join("|") !== "Allgemein|KI|Stimme|Wetter|Presse|Musik|MAIL-1|Lieferungen|Gedächtnis|Konten und Apps|Mein Ubuntu") throw new Error(`tabs are ${names.join("|")}`);
+    if (names.join("|") !== "Allgemein|Meine Angaben|KI|Stimme|Wetter|Presse|Musik|MAIL-1|Lieferungen|Gedächtnis|Mein Ubuntu") throw new Error(`tabs are ${names.join("|")}`);
     await panel.getByLabel("Name der KI").waitFor({ timeout: 5000 });
     await panel.getByText("Ursprung").first().waitFor({ timeout: 5000 });
     await panel.getByRole("button", { name: "OSone beenden" }).waitFor({ timeout: 5000 });
@@ -269,9 +274,20 @@ try {
     await settingsTab("Gedächtnis");
     await panel.getByText("Was One gelernt hat").waitFor({ timeout: 8000 });
     await panel.locator(".osone-backup").getByRole("button", { name: "Jetzt sichern" }).waitFor({ timeout: 8000 });
-    await settingsTab("Konten und Apps");
-    await panel.getByText("E-Mail (nur lesen)").waitFor({ timeout: 8000 });
-    await panel.getByLabel("Bildordner").waitFor({ timeout: 5000 });
+    await settingsTab("Meine Angaben");
+    await panel.getByLabel("Mein Bildordner").waitFor({ timeout: 8000 });
+    if ((await panel.getByLabel("Mein Name").inputValue()) !== "Test") throw new Error("the name is not shown");
+    await panel.getByLabel("E-Mail-Adresse").fill("niemand@web.de");
+    await panel.getByLabel("Passwort", { exact: true }).focus();
+    await page.waitForFunction(() => document.querySelector('[aria-label="Posteingangsserver"]')?.value === "imap.web.de", null, { timeout: 8000 });
+    await panel.getByLabel("Woher kommen die Termine?").selectOption("server");
+    await panel.getByLabel("Kalender-Server").fill("http://kalender.example");
+    await panel.getByLabel("Benutzername des Kalenders").fill("ich");
+    await panel.getByLabel("Passwort des Kalenders").fill("falsch");
+    await panel.locator("form", { has: page.getByLabel("Kalender-Server") }).getByRole("button", { name: "Prüfen und speichern" }).click();
+    await panel.getByText(/muss mit https beginnen/).waitFor({ timeout: 8000 }); // a password never leaves unencrypted
+    await panel.getByRole("button", { name: "Prüfen", exact: true }).click();
+    await panel.getByText("Es ist noch kein Anbieter eingetragen.").waitFor({ timeout: 15_000 });
     await settingsTab("Mein Ubuntu");
     await panel.getByRole("button", { name: "Seite Mein Ubuntu öffnen" }).waitFor({ timeout: 5000 });
     await settingsTab("Presse");
@@ -493,6 +509,7 @@ try {
     await line.getByText(/°|Wetter nicht erreichbar/).waitFor({ timeout: 20_000 });
     const text = await line.innerText();
     const place = await page.locator(".osone-info-weather").getAttribute("title");
+    if (!/Version test/.test(text)) throw new Error(`the version is missing: ${text}`);
     if (!/\d{2}\.\d{2}\. · \d{2}:\d{2}/.test(text) || !/Bergheim/i.test(place ?? "")) throw new Error(`the line says: ${text} (${place})`);
     console.log("   top line:", text.replace(/\n/g, " "));
     if ((await page.getByText(/Ort ändern/i).count()) > 0) throw new Error("the place button is still in the corner");
@@ -693,6 +710,16 @@ try {
     const answer = await tell("Ab jetzt antwortest du mir immer in höchstens zwei Sätzen");
     await until("the lesson was not stored", async () => (await (await api("GET", "/osone/local/lessons")).json()).items.some((l) => /zwei Sätzen/.test(l.text)));
     await answer();
+  });
+  await check("Search over everything by voice: a note is found and stands on the page", async () => {
+    await api("POST", "/osone/local/notes", { text: "Geschenk für Quentin besorgen" });
+    const answer = await tell("Was habe ich über Quentin?");
+    await page.locator('.osone-find [data-group="notizen"]', { hasText: "Geschenk für Quentin" }).waitFor({ timeout: 20_000 });
+    const said = await answer();
+    if (!/Quentin/.test(said) || !/Notizen/.test(said)) throw new Error(`One said: ${said}`);
+    const notes = (await (await api("GET", "/osone/local/notes")).json()).notes;
+    await api("DELETE", `/osone/local/notes?id=${encodeURIComponent(notes.find((n) => n.text.includes("Quentin")).id)}`);
+    await page.locator(".osone-find").getByRole("button", { name: "Zurück zum Gespräch" }).click();
   });
   await check("Weather by voice: One gets it from the weather service and answers", async () => {
     const service = await (await api("GET", "/osone/local/weather")).json();

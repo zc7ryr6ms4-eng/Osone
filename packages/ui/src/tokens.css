@@ -1371,3 +1371,14 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 @media (max-width: 1000px) { .osone-mail { grid-template-columns: 220px minmax(0, 1fr); } .osone-mail-folders, .osone-deck > .osone-cover { display: none; } }
 @media (max-height: 820px) { .osone-deck { row-gap: 6px; padding-block: 10px; } .osone-deck > .osone-lcd { max-width: 400px; } .osone-deck .osone-keys + .osone-keys { margin-top: 0.5em; } }
 .osone-coral:has(.osone-mini) .osone-background-work { left: clamp(290px, 24vw, 620px) !important; }
+
+/* ---- 4.1.0: the version under day and time, "Meine Angaben", the search over everything */
+.osone-info-date { position: relative; }
+.osone-info-version { position: absolute; left: 0; top: 100%; white-space: nowrap; font: 400 max(14px, 0.7em)/1.2 var(--font-sans); }
+.osone-me form { margin: 0; } .osone-me .osone-set-buttons { padding: 0.8em 0 0.6em; } .osone-me .osone-set-part > small, .osone-me form > small { display: block; padding-top: 0.6em; }
+.osone-me .osone-settings-hits { padding: 0.6em 0; } .osone-me .osone-settings-dot { flex: none; }
+.osone-sheet.osone-find { grid-template-rows: auto minmax(0, 1fr) auto; }
+.osone-find-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: clamp(22px, 1.6vw, 40px) clamp(28px, 3vw, 76px); align-content: start; }
+.osone-find h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 0; padding-bottom: 0.3em; border-bottom: 1px solid var(--rule); font: 300 1.4em/1.3 var(--font-sans); color: var(--coral-deep); }
+.osone-find-row { padding: 0.6em 0; border-bottom: 1px solid var(--rule); } .osone-find-row p { margin: 0.1em 0 0; overflow-wrap: anywhere; }
+.osone-find mark { background: #f8d3ab; color: inherit; border-radius: 4px; padding: 0 0.15em; } .osone-find section > .osone-pill-ink { margin-top: 0.9em; }

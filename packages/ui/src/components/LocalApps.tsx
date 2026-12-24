@@ -23,7 +23,7 @@ interface Overview {
 /** Sample state for the layout pictures (`#preview=connectors`); nothing is fetched then. */
 const SAMPLE: { overview: Overview; inbox: MailItem[]; calendar: CalendarItem[]; news: NewsItem[] } = {
   overview: {
-    mail: { configured: true, host: "imap.ionos.de", port: 993, user: "ich@beispiel.de" },
+    mail: { configured: true, host: "imap.beispiel.de", port: 993, user: "ich@beispiel.de" },
     calendar: { available: true, sources: 2 },
     music: { installed: true, running: true, state: "playing", title: "Abendlicht", artist: "Die Band" },
     news: { source: "n-tv.de" },
@@ -135,7 +135,7 @@ export function AppsSurface({
   const [news, setNews] = useState<NewsItem[] | null>(preview ? SAMPLE.news : null);
   const [note, setNote] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState("");
-  const [login, setLogin] = useState({ user: "", password: "", host: "imap.ionos.de", port: "993" });
+  const [login, setLogin] = useState({ user: "", password: "", host: "", port: "993" });
   const [address, setAddress] = useState("");
 
   const say = (key: string, text: string) => setNote((n) => ({ ...n, [key]: text }));
@@ -247,7 +247,7 @@ export function AppsSurface({
       </PageHead>
 
       <div className="osone-apps-grid osone-scroll">
-        <Card title="E-Mail" icon="mail" sub="IONOS · nur lesen">
+        <Card title="E-Mail" icon="mail" sub="Dein Postfach · nur lesen">
           {mail?.configured ? (
             <>
               <p>
@@ -275,10 +275,14 @@ export function AppsSurface({
             </>
           ) : (
             <form className="osone-app-form" onSubmit={signIn}>
-              <input type="email" required placeholder="E-Mail-Adresse" autoComplete="username" value={login.user} onChange={(e) => setLogin({ ...login, user: e.target.value })} />
+              <input type="email" required placeholder="E-Mail-Adresse" autoComplete="username" value={login.user} onChange={(e) => setLogin({ ...login, user: e.target.value })} onBlur={() => {
+                // 4.1.0: the server is found from the address, unless one was entered.
+                if (preview || login.host || !login.user.includes("@")) return;
+                void api("GET", `me/mail-server?address=${encodeURIComponent(login.user)}`).then((r) => r?.ok && setLogin((l) => (l.host ? l : { ...l, host: String(r.host), port: String(r.port) })));
+              }} />
               <input type="password" required placeholder="Passwort" autoComplete="current-password" value={login.password} onChange={(e) => setLogin({ ...login, password: e.target.value })} />
               <div className="osone-app-row">
-                <input aria-label="IMAP-Server" value={login.host} onChange={(e) => setLogin({ ...login, host: e.target.value })} />
+                <input aria-label="IMAP-Server" placeholder="Server, z. B. imap.anbieter.de" value={login.host} onChange={(e) => setLogin({ ...login, host: e.target.value })} />
                 <input aria-label="Port" style={{ width: 70 }} value={login.port} onChange={(e) => setLogin({ ...login, port: e.target.value })} />
               </div>
               <button type="submit" className="osone-pill-ink primary" disabled={busy === "mail"}>

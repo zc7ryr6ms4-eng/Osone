@@ -195,7 +195,7 @@ export function MailSettings({ api, preview = false, onPrefs }: { api: LocalApi;
             <Row key={a.id} title={a.label} note={a.email}><button type="button" aria-pressed={acc?.id === a.id} onClick={() => edit(a)}>Bearbeiten</button></Row>
           ))}
           <Row title="Weiteres Konto" note="Server bekannter Anbieter kommen von selbst."><button type="button" onClick={() => edit(NEW)}>Hinzufügen</button></Row>
-          <small>Es sind dieselben Konten wie im Programm MAIL-1. „Post“ in OSone ist etwas anderes und bleibt unter „Konten und Apps“.</small>
+          <small>Es sind dieselben Konten wie im Programm MAIL-1. „Post“ in OSone ist etwas anderes und bleibt unter „Meine Angaben“.</small>
         </Part>
         {acc && (
           <Part title={acc.id ? `Konto „${acc.label}“` : "Neues Konto"}>

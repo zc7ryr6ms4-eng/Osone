@@ -20,67 +20,148 @@ import os
 import re
 import shutil
 import sqlite3
+import ssl
 import subprocess
 import time
 import urllib.request
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from . import caldav
+from .linecheck import tls_context
+from .vault import Vault, VaultLocked, write_private
+
 # --------------------------------------------------------------------------- mail (IMAP, read-only)
 
-DEFAULT_IMAP_HOST = "imap.ionos.de"
-DEFAULT_IMAP_PORT = 993
+DEFAULT_IMAP_PORT = 993  # 4.1.0: no provider is set in advance; the server is found from the address or entered
 
 
 class MailStore:
-    """IMAP login as in a mail program, stored for this user only (the file holds the password)."""
+    """The login of "Post", as in a mail program. Since 4.1.0 it lies in the vault (vault.py), encrypted. A login that
+    an earlier version kept in mail.json goes on working and is moved: the old file goes only when the vault has been
+    read back and holds exactly the same."""
 
-    def __init__(self, state_dir: Path) -> None:
+    def __init__(self, state_dir: Path, vault: Vault | None = None) -> None:
         self.path = Path(state_dir) / "mail.json"
+        self.vault = vault or Vault(Path(state_dir))
+
+    def _old(self) -> dict[str, Any] | None:
+        try:
+            data = json.loads(self.path.read_text())
+        except (OSError, ValueError):
+            return None
+        return data if isinstance(data, dict) and data.get("user") and data.get("password") else None
 
     def read(self) -> dict[str, Any]:
-        data: dict[str, Any] = {}
-        if self.path.exists():
+        locked = ""
+        data = self._old()
+        if data is None:
             try:
-                data = json.loads(self.path.read_text())
-            except (OSError, ValueError):
-                data = {}
-        return {
-            "host": str(data.get("host") or DEFAULT_IMAP_HOST),
+                data = self.vault.get("mail") or {}
+            except VaultLocked as exc:
+                data, locked = {}, str(exc)
+        out = {
+            "host": str(data.get("host") or ""),
             "port": int(data.get("port") or DEFAULT_IMAP_PORT),
             "user": str(data.get("user") or ""),
             "password": str(data.get("password") or ""),
         }
+        return {**out, "locked": locked} if locked else out
 
     def write(self, *, user: str, password: str, host: str = "", port: int = 0) -> dict[str, Any]:
-        cfg = {
-            "host": (host or DEFAULT_IMAP_HOST).strip(),
-            "port": int(port or DEFAULT_IMAP_PORT),
-            "user": user.strip(),
-            "password": password,
-        }
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w") as f:
-            json.dump(cfg, f, indent=2)
-        os.chmod(self.path, 0o600)
+        """Raises VaultLocked when it cannot be kept; what was kept before then stays."""
+        cfg = {"host": host.strip(), "port": int(port or DEFAULT_IMAP_PORT), "user": user.strip(), "password": password}
+        self.vault.put("mail", cfg)
+        self.path.unlink(missing_ok=True)
         return cfg
 
+    def move_in(self) -> bool:
+        """Take over the login of an earlier version (0.9 to 4.0.0). True when something was moved."""
+        old = self._old()
+        if old is None:
+            return False
+        # Until 4.0.0 an empty server meant IONOS; this login keeps meaning that.
+        self.write(user=str(old["user"]), password=str(old["password"]), host=str(old.get("host") or "imap.ionos.de"), port=int(old.get("port") or 0))
+        return True
+
     def clear(self) -> None:
+        self.vault.put("mail", None)
         self.path.unlink(missing_ok=True)
 
 
 def mail_public(cfg: dict[str, Any]) -> dict[str, Any]:
     """What the interface may see: never the password."""
-    return {
-        "configured": bool(cfg.get("user") and cfg.get("password")),
-        "host": cfg.get("host") or DEFAULT_IMAP_HOST,
+    out = {
+        "configured": bool((cfg.get("user") and cfg.get("password")) or cfg.get("locked")),
+        "host": cfg.get("host") or "",
         "port": int(cfg.get("port") or DEFAULT_IMAP_PORT),
         "user": cfg.get("user") or "",
     }
+    return {**out, "locked": cfg["locked"]} if cfg.get("locked") else out
+
+
+class CalendarStore:
+    """Where the appointments come from: Ubuntu's calendar (as always), or a calendar server of one's own (4.1.0).
+    The login lies in the vault; the appointments that were fetched lie beside it, encrypted with the same key."""
+
+    def __init__(self, state_dir: Path, vault: Vault) -> None:
+        self.path = Path(state_dir) / "calendar.json"
+        self.vault = vault
+
+    def source(self) -> str:
+        try:
+            return "server" if json.loads(self.path.read_text()).get("source") == "server" else "ubuntu"
+        except (OSError, ValueError, AttributeError):
+            return "ubuntu"
+
+    def choose(self, source: str) -> None:
+        write_private(self.path, json.dumps({"source": "server" if source == "server" else "ubuntu"}).encode())
+
+    def login(self) -> dict[str, Any]:
+        return self.vault.get("calendar") or {}
+
+    def public(self) -> dict[str, Any]:
+        out: dict[str, Any] = {"source": self.source(), "url": "", "user": "", "kept": False, "calendars": []}
+        try:
+            cfg = self.login()
+        except VaultLocked as exc:
+            return {**out, "locked": str(exc)}
+        return {**out, "url": cfg.get("url", ""), "user": cfg.get("user", ""), "kept": bool(cfg.get("password")),
+                "calendars": [c["name"] for c in cfg.get("calendars") or []]}  # fmt: skip
+
+    def connect(self, url: str, user: str, password: str) -> dict[str, Any]:
+        """Try the login, find the calendars, fetch once; kept only when all of it worked. Raises CalendarError."""
+        server = caldav.Server(url, user, password)
+        found = server.calendars()
+        text = server.events(found)
+        self.vault.put("calendar", {"url": server.url, "user": user, "password": password, "calendars": found})
+        self.vault.put_text("kalender", text)
+        self.choose("server")
+        return self.public()
+
+    def fetch(self) -> None:
+        """Fetch the appointments anew. If that fails, those of the last time stay."""
+        cfg = self.login()
+        if self.source() == "server" and cfg.get("password"):
+            server = caldav.Server(cfg["url"], cfg["user"], cfg["password"])
+            self.vault.put_text("kalender", server.events(cfg.get("calendars") or []))
+
+    def text(self) -> str | None:
+        """What stands in for Ubuntu's calendar, or None when Ubuntu's calendar is the source."""
+        return self.vault.get_text("kalender") if self.source() == "server" else None
+
+    def forget(self) -> None:
+        self.vault.put("calendar", None)
+        self.vault.drop_text("kalender")
+        self.choose("ubuntu")
+
+
+# Set by the orchestrator: the appointments from a calendar server of one's own, or None for Ubuntu's calendar.
+own_calendar: Callable[[], str | None] = lambda: None  # noqa: E731
 
 
 def _decode(value: str | None) -> str:
@@ -98,13 +179,22 @@ def _sender(value: str | None) -> str:
 
 
 def _imap(cfg: dict[str, Any]) -> imaplib.IMAP4_SSL:
-    conn = imaplib.IMAP4_SSL(cfg["host"], int(cfg["port"]), timeout=15)
+    # 4.1.0: with a context of our own. Without one, imaplib does not check the server's certificate at all.
+    conn = imaplib.IMAP4_SSL(cfg["host"], int(cfg["port"]), timeout=15, ssl_context=tls_context())
     conn.login(cfg["user"], cfg["password"])
     return conn
 
 
+def _no_line(cfg: dict[str, Any], exc: OSError) -> str:
+    if isinstance(exc, ssl.SSLCertVerificationError):
+        return f"Das Zertifikat von {cfg['host']} stimmt nicht. OSone hat ihm kein Passwort geschickt."
+    return f"Keine Verbindung zu {cfg['host']}: {exc}"
+
+
 def check_mail(cfg: dict[str, Any]) -> dict[str, Any]:
     """Try the login once. Blocking; call it from a thread."""
+    if not cfg.get("host"):
+        return {"ok": False, "message": "Der Posteingangsserver fehlt."}
     if not (cfg.get("user") and cfg.get("password")):
         return {"ok": False, "message": "E-Mail-Adresse und Passwort fehlen."}
     try:
@@ -112,7 +202,7 @@ def check_mail(cfg: dict[str, Any]) -> dict[str, Any]:
     except imaplib.IMAP4.error:
         return {"ok": False, "message": "Anmeldung abgelehnt. Bitte E-Mail-Adresse und Passwort prüfen."}
     except OSError as exc:
-        return {"ok": False, "message": f"Keine Verbindung zu {cfg['host']}: {exc}"}
+        return {"ok": False, "message": _no_line(cfg, exc)}
     try:
         conn.logout()
     except Exception:  # noqa: BLE001
@@ -120,8 +210,36 @@ def check_mail(cfg: dict[str, Any]) -> dict[str, Any]:
     return {"ok": True, "message": f"Anmeldung bei {cfg['host']} klappt. OSone liest nur, es ändert nichts."}
 
 
+def _headers(conn: imaplib.IMAP4, ids: list[bytes], unread_ids: set[bytes]) -> list[dict[str, Any]]:
+    """Sender, subject and date of these messages, oldest first. PEEK: nothing is marked as read."""
+    items: list[dict[str, Any]] = []
+    if ids:
+        _, data = conn.fetch(b",".join(ids), "(BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE)])")
+        for part in data:
+            if not isinstance(part, tuple):
+                continue
+            msg_id = part[0].split()[0]
+            headers = email.message_from_bytes(part[1])
+            when = ""
+            try:
+                when = email.utils.parsedate_to_datetime(headers.get("Date", "")).astimezone().isoformat()
+            except (TypeError, ValueError):
+                pass
+            items.append(
+                {
+                    "from": _sender(headers.get("From")),
+                    "subject": _decode(headers.get("Subject")) or "(ohne Betreff)",
+                    "date": when,
+                    "unread": msg_id in unread_ids,
+                }
+            )
+    return items
+
+
 def fetch_inbox(cfg: dict[str, Any], limit: int = 8) -> dict[str, Any]:
     """The newest messages of the inbox: sender, subject, date, unread. Blocking; read-only."""
+    if cfg.get("locked"):
+        return {"ok": False, "message": cfg["locked"], "items": [], "unread": 0}
     if not (cfg.get("user") and cfg.get("password")):
         return {"ok": False, "message": "Das Postfach ist noch nicht eingerichtet.", "items": [], "unread": 0}
     try:
@@ -129,38 +247,54 @@ def fetch_inbox(cfg: dict[str, Any], limit: int = 8) -> dict[str, Any]:
     except imaplib.IMAP4.error:
         return {"ok": False, "message": "Anmeldung abgelehnt. Bitte die Zugangsdaten prüfen.", "items": [], "unread": 0}
     except OSError as exc:
-        return {"ok": False, "message": f"Keine Verbindung zu {cfg['host']}: {exc}", "items": [], "unread": 0}
+        return {"ok": False, "message": _no_line(cfg, exc), "items": [], "unread": 0}
     try:
         conn.select("INBOX", readonly=True)
         _, unseen = conn.search(None, "UNSEEN")
         unread_ids = set((unseen[0] or b"").split())
         _, found = conn.search(None, "ALL")
         ids = (found[0] or b"").split()[-max(1, min(limit, 30)) :]
-        items: list[dict[str, Any]] = []
-        if ids:
-            _, data = conn.fetch(b",".join(ids), "(BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE)])")
-            for part in data:
-                if not isinstance(part, tuple):
-                    continue
-                msg_id = part[0].split()[0]
-                headers = email.message_from_bytes(part[1])
-                when = ""
-                try:
-                    when = email.utils.parsedate_to_datetime(headers.get("Date", "")).astimezone().isoformat()
-                except (TypeError, ValueError):
-                    pass
-                items.append(
-                    {
-                        "from": _sender(headers.get("From")),
-                        "subject": _decode(headers.get("Subject")) or "(ohne Betreff)",
-                        "date": when,
-                        "unread": msg_id in unread_ids,
-                    }
-                )
+        items = _headers(conn, ids, unread_ids)
         items.reverse()  # newest first
         return {"ok": True, "message": "", "items": items, "unread": len(unread_ids)}
     except (imaplib.IMAP4.error, OSError) as exc:
         return {"ok": False, "message": f"Das Postfach konnte nicht gelesen werden: {exc}", "items": [], "unread": 0}
+    finally:
+        try:
+            conn.logout()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def search_inbox(cfg: dict[str, Any], words: list[str], limit: int = 20) -> dict[str, Any]:
+    """Messages of the inbox whose sender or subject holds every word, newest first (4.1.0). Blocking; read-only."""
+    if cfg.get("locked"):
+        return {"ok": False, "message": cfg["locked"], "items": []}
+    if not (cfg.get("user") and cfg.get("password")):
+        return {"ok": False, "message": "Das Postfach ist noch nicht eingerichtet.", "items": []}
+    try:
+        conn = _imap(cfg)
+    except imaplib.IMAP4.error:
+        return {"ok": False, "message": "Die Anmeldung am Postfach wurde abgelehnt.", "items": []}
+    except OSError as exc:
+        return {"ok": False, "message": _no_line(cfg, exc), "items": []}
+    try:
+        conn.select("INBOX", readonly=True)
+        ids: set[bytes] = set()
+        for field in ("FROM", "SUBJECT"):
+            word = words[0]
+            if word.isascii():
+                _, got = conn.search(None, field, '"' + re.sub(r'["\\\\\r\n]', "", word) + '"')
+            else:
+                conn.literal = word.encode()  # type: ignore[attr-defined]  # imaplib's way to send an umlaut
+                _, got = conn.search("UTF-8", field)
+            ids |= set((got[0] or b"").split())
+        newest = sorted(ids, key=int)[-100:]
+        items = _headers(conn, newest, set())
+        hits = [m for m in reversed(items) if all(w in f"{m['from']} {m['subject']}".casefold() for w in words)]
+        return {"ok": True, "message": "", "items": hits[:limit]}
+    except (imaplib.IMAP4.error, OSError, ValueError):
+        return {"ok": False, "message": "Das Postfach konnte nicht durchsucht werden.", "items": []}
     finally:
         try:
             conn.logout()
@@ -476,12 +610,13 @@ def read_calendar(days: int = 7, *, home: Path | None = None, now: datetime | No
     now = now or datetime.now(local)
     lo = now.replace(hour=0, minute=0, second=0, microsecond=0)
     hi = lo + timedelta(days=max(1, min(days, 60)))
-    sources = calendar_sources(home)
+    own = own_calendar() if home is None else None
+    sources: list[Any] = [own] if own is not None else list(calendar_sources(home))
     items: list[dict[str, Any]] = []
     seen: set[tuple[str, str]] = set()
     for src in sources:
         try:
-            events = parse_events(_read_source(src), local)
+            events = parse_events(src if isinstance(src, str) else _read_source(src), local)
         except (OSError, sqlite3.Error):
             continue
         # An occurrence that was moved or cancelled stands in the series at its original time ("replaces").
@@ -871,9 +1006,18 @@ def open_calendar() -> dict[str, Any]:
 
 # --------------------------------------------------------------------------- photos (a folder shown as a library)
 
-DEFAULT_PHOTO_FOLDER = "/run/media/tuxlux/Volume/bilder 2026"
 PHOTO_TYPES = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif", ".bmp"}
 PHOTO_LIMIT = 3000
+
+
+def _pictures_dir() -> str:
+    """Ubuntu's own folder for pictures ("Bilder"), whatever it is called here."""
+    try:
+        text = (Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "user-dirs.dirs").read_text(encoding="utf-8")
+    except OSError:
+        text = ""
+    m = re.search(r'^XDG_PICTURES_DIR="(?:\$HOME/)?([^"]+)"', text, re.MULTILINE)
+    return m.group(1) if m else "Bilder"
 
 
 class PhotoStore:
@@ -887,7 +1031,13 @@ class PhotoStore:
             saved = str(json.loads(self.path.read_text()).get("folder") or "")
         except (OSError, ValueError):
             saved = ""
-        return Path(saved or os.environ.get("OSONE_PHOTO_FOLDER") or DEFAULT_PHOTO_FOLDER)
+        if saved or os.environ.get("OSONE_PHOTO_FOLDER"):
+            return Path(saved or os.environ["OSONE_PHOTO_FOLDER"])
+        # Until 4.0.0 this folder was set in advance. Where it exists it goes on being used, and is written down now.
+        before = Path("/run/media") / Path.home().name / "Volume" / "bilder 2026"
+        if before.is_dir():
+            return self.set_folder(str(before))
+        return Path.home() / _pictures_dir()
 
     def set_folder(self, folder: str) -> Path:
         target = Path(folder.strip()).expanduser()

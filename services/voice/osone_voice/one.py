@@ -14,7 +14,7 @@ from typing import Any
 
 from livekit.agents import Agent, ModelSettings, StopResponse, llm
 
-from . import briefing, diary, notes
+from . import briefing, diary, find, notes
 from .backup_voice import CONFIRM_SECONDS, entries, is_no, is_yes, parse_backup, pick, spoken_when, stand, through_entries, with_entries
 from .brain import BROKEN_OFF, Brain, wrap_outside
 from .bus import Bus, Phase
@@ -131,6 +131,14 @@ class OneAgent(Agent):
                 self._next_note = notes_note
                 self._next_outside = False
                 return notes_note
+        # Die Suche über alles: "Was habe ich über Anna geschrieben?" The finished sentence is said word for word.
+        if spoken and self._orch is not None:
+            find_note = await self._find_command(text)
+            if find_note is not None:
+                self._engine.recent.append(f"user: {text}")
+                self._next_note = find_note
+                self._next_outside = False
+                return find_note
         # Memory by voice: back up, restore (only after a spoken yes), remember, correct, forget.
         # Done here, so it works with every model and no text the model reads can set it off.
         if spoken and self._orch is not None:
@@ -238,6 +246,17 @@ class OneAgent(Agent):
             self._next_say = notes.read_say(list(got.get("notes") or [])) if got is not None and got.get("ok") else notes.UNREACHABLE_SAY
             return "You have just read their notes to them, word for word." + tell
         return None
+
+    async def _find_command(self, text: str) -> str | None:
+        """Die Suche über alles (4.1.0): the orchestrator looks and opens the page; One says its sentence."""
+        assert self._orch is not None
+        words = find.asked(text)
+        if words is None:
+            return None
+        await self._doing(f"One sucht nach „{words}“")
+        got = await self._orch.local("POST", "find", json={"query": words})
+        self._next_say = str(got.get("say") or got.get("message") or find.UNREACHABLE_SAY) if got is not None else find.UNREACHABLE_SAY
+        return "You have just searched their own things for them; what was found stands on the page. Say so in German, in one short sentence."
 
     async def _briefing_command(self, text: str) -> str | None:
         """'Was liegt an?' (2.6.0): today's appointments, the unread mail and the weather, exactly as the "Dein Tag"

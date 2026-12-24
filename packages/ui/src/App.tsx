@@ -11,6 +11,7 @@ import { PageHead } from "./components/PageHead";
 import { DiaryView } from "./components/Diary";
 import { NotesView } from "./components/Notes";
 import { AccountsSettings } from "./components/SettingsTabs";
+import { FindView } from "./components/Find";
 import { HorizonSky, OneSun, type SkyEvent, type WaveTab, useHorizon } from "./components/Horizon";
 import { DialMenu } from "./components/DialMenu";
 import { MailSettings, MusicSettings } from "./components/DeviceSettings";
@@ -298,7 +299,8 @@ interface WeatherPlace {
   longitude: number;
 }
 
-const DEFAULT_PLACE: WeatherPlace = { name: "Bergheim", country: "Deutschland", latitude: 50.955, longitude: 6.64 };
+/** 4.1.0: no place is set in advance. It is entered in Einstellungen › Meine Angaben; until then no weather is asked for. */
+const NO_PLACE: WeatherPlace = { name: "", country: "", latitude: 0, longitude: 0 };
 const PLACE_KEY = "osone.weather.place";
 
 /** Remember the place for the weather and tell every open view (corner, Dein Wetter). */
@@ -331,7 +333,7 @@ function readPlace(): WeatherPlace {
   } catch {
     /* nothing stored */
   }
-  return DEFAULT_PLACE;
+  return NO_PLACE;
 }
 
 interface PlaceHit extends WeatherPlace {
@@ -568,7 +570,7 @@ function WeatherView({ onBack, preview }: { onBack: () => void; preview: boolean
   const [state, setState] = useState<"loading" | "ok" | "error">(preview ? "ok" : "loading");
 
   const load = async (at: WeatherPlace) => {
-    if (preview) return;
+    if (preview || !at.name) return;
     setState("loading");
     try {
       setData(await loadForecast(at));
@@ -588,7 +590,7 @@ function WeatherView({ onBack, preview }: { onBack: () => void; preview: boolean
 
   return (
     <div className="osone-sheet osone-weather-view">
-      <PageHead title="Dein Wetter" sub={`${place.name}${place.country ? `, ${place.country}` : ""}${n ? `: ${weatherWord(n.code)}, ${deg(n.temperature)}` : ""}`}>
+      <PageHead title="Dein Wetter" sub={!place.name && !preview ? "Es ist noch kein Ort eingetragen." : `${place.name}${place.country ? `, ${place.country}` : ""}${n ? `: ${weatherWord(n.code)}, ${deg(n.temperature)}` : ""}`}>
         <button type="button" className="osone-pill" onClick={() => void load(place)}>
           Aktualisieren
         </button>
@@ -598,7 +600,8 @@ function WeatherView({ onBack, preview }: { onBack: () => void; preview: boolean
       </PageHead>
 
       <div className="osone-day-card osone-scroll">
-        {state === "loading" && <p>Wetter wird geladen …</p>}
+        {!place.name && !preview && <p>Trag deinen Ort in den Einstellungen unter „Meine Angaben“ ein, dann steht hier dein Wetter.</p>}
+        {state === "loading" && place.name && <p>Wetter wird geladen …</p>}
         {state === "error" && <p>Das Wetter konnte nicht geladen werden. Ist das Internet erreichbar?</p>}
         {data && n && state !== "loading" && (
           <>
@@ -678,7 +681,7 @@ function PlacePicker() {
     <div className="osone-settings-section">
       <div className="osone-settings-label">Ort für das Wetter</div>
       <div className="osone-settings-note">
-        Jetzt: {place.name}
+        {place.name ? `Jetzt: ${place.name}` : "Noch kein Ort eingetragen"}
         {place.country ? `, ${place.country}` : ""}
       </div>
       <form className="osone-settings-place" onSubmit={search}>
@@ -756,7 +759,7 @@ function useSkyWeather(off: boolean): Weather {
   const place = usePlace();
   // biome-ignore lint/correctness/useExhaustiveDependencies: the place decides
   useEffect(() => {
-    if (off) return;
+    if (off || !place.name) return;
     let alive = true;
     const load = async () => {
       try {
@@ -786,12 +789,12 @@ function useSkyWeather(off: boolean): Weather {
       alive = false;
       clearInterval(id);
     };
-  }, [place.latitude, place.longitude, off]);
+  }, [place.name, place.latitude, place.longitude, off]);
   return weather;
 }
 
 /** The line at the top of the sky: day and time on the left, "Internet" and the weather on the right. */
-function SkyLine({ weather, date, online, onOpenWeather }: { weather: Weather; date?: Date; online: boolean; onOpenWeather: () => void }) {
+function SkyLine({ version, weather, date, online, onOpenWeather }: { version?: string; weather: Weather; date?: Date; online: boolean; onOpenWeather: () => void }) {
   const [now, setNow] = useState(() => date ?? new Date());
   const place = usePlace();
   useEffect(() => {
@@ -806,18 +809,19 @@ function SkyLine({ weather, date, online, onOpenWeather }: { weather: Weather; d
     `${String(now.getDate()).padStart(2, "0")}.${String(now.getMonth() + 1).padStart(2, "0")}.`;
   const time = now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
   const words =
-    weather.status === "ok" ? `${weather.temperature}° ${weather.word}` : weather.status === "error" ? "Wetter nicht erreichbar" : "Wetter …";
+    weather.status === "ok" ? `${weather.temperature}° ${weather.word}` : !place.name ? "Ort eintragen" : weather.status === "error" ? "Wetter nicht erreichbar" : "Wetter …";
   return (
     <div className="osone-info">
       <span className="osone-info-date" title={long}>
         {day} · {time}
+        {version && <small className="osone-info-version">Version {version}</small>}
       </span>
       <span className="osone-info-right">
         <OnlineIndicator active={online} />
         <button
           type="button"
           className="osone-info-weather"
-          title={weather.status === "ok" ? `${place.name} · Wind ${weather.wind} km/h · Stand ${weather.at} · öffnet das Wetter` : `${place.name} · öffnet das Wetter`}
+          title={weather.status === "ok" ? `${place.name} · Wind ${weather.wind} km/h · Stand ${weather.at} · öffnet das Wetter` : `${place.name || "Noch kein Ort"} · öffnet das Wetter`}
           onClick={() => {
             sound.tap();
             onOpenWeather();
@@ -908,7 +912,10 @@ export function App({ config }: { config: OsoneConfig }) {
   const [mail1Open, setMail1Open] = useState(() => window.location.hash.includes("preview=mail1"));
   const [musicPrefs, setMusicPrefs] = useState({ mini: true, duck: false });
   const [mailPrefs, setMailPrefs] = useState({ mini: true, configured: Boolean(preview) });
+  // 4.1.0: what One found in everything ("Was habe ich über Anna?"). `#preview=find` shows it with sample data.
+  const [findOpen, setFindOpen] = useState(() => window.location.hash.includes("preview=find"));
   const closeNewTabs = () => {
+    setFindOpen(false);
     setMusicOpen(false);
     setMail1Open(false);
     setDeliveriesOpen(null);
@@ -937,6 +944,7 @@ export function App({ config }: { config: OsoneConfig }) {
     setGamesOpen(tab === "games");
     setDiaryOpen(tab === "diary");
     setNotesOpen(tab === "notes");
+    setFindOpen(tab === "find");
     setMusicOpen(tab === "music");
     setMail1Open(tab === "mail1");
     setOfficeOpen(tab === "office");
@@ -947,6 +955,14 @@ export function App({ config }: { config: OsoneConfig }) {
   const weatherPlace = usePlace();
   useEffect(() => {
     if (preview || !booted) return;
+    if (!weatherPlace.name) {
+      // Nothing chosen in this window, but perhaps known to the services (from an earlier version): that one goes on.
+      void live.localApi("GET", "me").then((r) => {
+        const p = r?.place as WeatherPlace | null | undefined;
+        if (p?.name) savePlace(p);
+      });
+      return;
+    }
     void live.localApi("PUT", "weather/place", weatherPlace as unknown as Record<string, unknown>);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [weatherPlace.name, weatherPlace.latitude, weatherPlace.longitude, booted]);
@@ -1018,7 +1034,7 @@ export function App({ config }: { config: OsoneConfig }) {
 
   // 3.0.0 "Horizont": the sky is there while One is talked to; an open page lies over it.
   const pageOpen =
-    dayOpen || officeOpen || weatherOpen || pressOpen !== null || deliveriesOpen !== null || gamesOpen || diaryOpen || notesOpen || musicOpen || mail1Open || Boolean(live.browserUrl);
+    dayOpen || officeOpen || weatherOpen || pressOpen !== null || deliveriesOpen !== null || gamesOpen || diaryOpen || notesOpen || findOpen || musicOpen || mail1Open || Boolean(live.browserUrl);
   // Every click has a sound (3.1.0): one place for all buttons, tabs and switches, the ones to come included.
   useEffect(() => {
     const heard = (e: MouseEvent) => {
@@ -1231,6 +1247,7 @@ export function App({ config }: { config: OsoneConfig }) {
       {/* 3.0.0: day and time, "Internet" and the weather stand at the top of the sky; the menu is the waves below. */}
       {surface !== "startup" && surface !== "preflight" && (
         <SkyLine
+          version={config.version}
           weather={weather}
           date={preview ? new Date(2026, 11, 22, Math.floor(horizon.hour), Math.round((horizon.hour % 1) * 60)) : undefined}
           online={live.online || window.location.hash.includes("preview=office")}
@@ -1459,6 +1476,7 @@ export function App({ config }: { config: OsoneConfig }) {
         />
       )}
 
+      {findOpen && surface !== "startup" && <FindView api={live.localApi} asked={live.tabAsked.n} preview={Boolean(preview)} onBack={() => setFindOpen(false)} />}
       {notesOpen && surface !== "startup" && <NotesView api={live.localApi} preview={Boolean(preview)} onBack={() => setNotesOpen(false)} />}
 
       {diaryOpen && surface !== "startup" && (
@@ -1597,7 +1615,7 @@ export function App({ config }: { config: OsoneConfig }) {
                 </div>
               </>
             ),
-            konten: <AccountsSettings api={live.localApi} preview={Boolean(preview)} />,
+            konten: <AccountsSettings api={live.localApi} place={weatherPlace} searchPlaces={searchPlaces} savePlace={savePlace} onOpen={setSettingsTab} preview={Boolean(preview)} />,
             ubuntu: (
               <div className="osone-settings-section">
                 <div className="osone-settings-label">Mein Ubuntu</div>

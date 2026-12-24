@@ -15,7 +15,7 @@ const query = (p: Photo) => encodeURIComponent(p.path);
 /** Sample library for the layout pictures; no files are read then. */
 const SAMPLE: Listing = {
   ok: true,
-  folder: "/run/media/tuxlux/Volume/bilder 2026",
+  folder: "/home/ich/Bilder",
   message: "",
   items: Array.from({ length: 18 }, (_, i) => ({
     path: `beispiel-${i + 1}.jpg`,

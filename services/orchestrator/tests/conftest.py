@@ -15,6 +15,7 @@ URL_VARS = ("DATABASE_URL", "ORCHESTRATOR_URL", "ORCHESTRATOR_PUBLIC_URL")
 
 def _assert_local_test_env() -> None:
     os.environ["OSONE_SKIP_DOTENV"] = "1"
+    os.environ["OSONE_NO_KEYRING"] = "1"  # tests never touch the keyring of the person who runs them
     for var in URL_VARS:
         val = os.environ.get(var, "").strip()
         if not val:
