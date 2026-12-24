@@ -198,7 +198,7 @@ export function AccountsSettings({ api, place, searchPlaces, savePlace, onOpen, 
               <Row title="Passwort"><input type="password" aria-label="Passwort des Kalenders" autoComplete="new-password" placeholder={c.kept ? "unverändert" : ""} value={cal.password} onChange={(e) => setCal({ ...cal, password: e.target.value })} /></Row>
               <div className="osone-set-buttons">
                 {calendarChanged && <button type="submit" className="primary" disabled={busy === "kalender"}>Prüfen und speichern</button>}
-                {c.kept && <button type="button" onClick={() => void run("kalender", "", () => api("DELETE", "me/calendar")).then((ok) => ok && load())}>Zugang löschen</button>}
+                {c.kept && <button type="button" onClick={() => void run("kalender", "", () => api("DELETE", "me/calendar")).then((ok) => (ok ? load() : undefined))}>Zugang löschen</button>}
               </div>
             </form>
           )}
