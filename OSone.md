@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 4.0.0 · 23. Dezember 2026
+Stand: Version 4.1.0 · 24. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch und läuft vollständig mit lokaler KI auf deinem Rechner:
@@ -206,8 +206,8 @@ ungelesene Post (mit einem kleinen Licht davor) und ob das Mikrofon an ist.
 | 3 | Dein Wetter | Aktuelles Wetter mit Stationswerten (Luftdruck mit Trend, Wind mit Windrose und Böen, Luftfeuchte und Taupunkt, Bewölkung und Sichtweite, Niederschlag, UV-Index, Sonnenschein, gefühlte Temperatur), die nächsten 24 Stunden als Kurve mit Regenrisiko und sieben Tage. |
 | 4 | Schwarm | Ones Gedächtnis als Graph: One, KI-Modelle, Bereiche, Erinnerungen und verbindende Wörter. Die Knotengröße ist das Gewicht (Zahl der Verbindungen). Im Menü am ersten Schalter, dazu in den Einstellungen unter „Gedächtnis" („Schwarm öffnen") und per Stimme. |
 | 5 | Dein Chat | Das Gespräch als Text, mit der KI, die geantwortet hat, und einem Feld zum Schreiben. |
-| 6 | Post | Posteingang des IONOS-Kontos: links die Liste, ungelesene mit einem Punkt, rechts die gewählte Nachricht mit Absender, Betreff und Datum. Nur lesend; den Text der Nachricht holt OSone nicht. |
-| 7 | Deine Photos | Bildbibliothek für `/run/media/tuxlux/Volume/bilder 2026` samt Unterordnern: Raster, Lupe mit Filmstreifen, Pfeiltasten. Ein Klick auf den Pfad wählt einen anderen Ordner. |
+| 6 | Post | Posteingang deines Postfachs: links die Liste, ungelesene mit einem Punkt, rechts die gewählte Nachricht mit Absender, Betreff und Datum. Nur lesend; den Text der Nachricht holt OSone nicht. |
+| 7 | Deine Photos | Bildbibliothek für deinen Bildordner samt Unterordnern: Raster, Lupe mit Filmstreifen, Pfeiltasten. Ein Klick auf den Pfad wählt einen anderen Ordner. |
 | 8 | Meine Presse-Nachrichten | Die Top 10 Schlagzeilen von bis zu zehn Quellen, die du selbst einträgst; „Die Quelle" zeigt alle Nachrichten einer Quelle; „Themen im Vergleich" und „Blinder Fleck" stellen die Quellen nebeneinander. Ein Klick auf eine Schlagzeile öffnet den Artikel im Browser von OSone. Wird jede Stunde neu geladen, sofort mit „Aktualisieren" (siehe Abschnitt 5a). |
 | 9 | Meine Lieferungen | Deine eigenen Seiten bei Amazon („Meine Bestellungen") und DHL („Meine Sendungen"), in OSone geöffnet. Anmeldung über Einstellungen → Lieferungen (Abschnitt 5b). Auch per Stimme: „Öffne meine Lieferungen". |
 | 10 | Deine Messages | Startet das Programm Whatsie (WhatsApp) in einem eigenen Fenster. Auch per Stimme: „Öffne Deine Messages“ oder „Öffne WhatsApp“. Ist Whatsie nicht installiert, sagt OSone das in der Laufzeile und nennt den Befehl `sudo snap install whatsie`. One kann in Whatsie weder lesen noch schreiben. |
@@ -267,8 +267,8 @@ Barrierefreiheit die Animationen abschaltet, sieht ein ruhiges Bild.
 
 | App | Was geht | Beispiel |
 |---|---|---|
-| E-Mail (IONOS) | Posteingang lesen: Absender, Betreff, Datum, ungelesen | „Habe ich neue Mails?" |
-| Kalender | Termine aus der Ubuntu-App „Kalender", auch eingebundene Online-Konten | „Was steht morgen an?" |
+| E-Mail (Post) | Posteingang lesen: Absender, Betreff, Datum, ungelesen | „Habe ich neue Mails?" |
+| Kalender | Termine aus der Ubuntu-App „Kalender", auch eingebundene Online-Konten, oder von deinem eigenen Kalender-Server | „Was steht morgen an?" |
 | Kalender-App | öffnen | „Öffne den Kalender" |
 | Spotify | öffnen, abspielen, Pause, weiter, zurück, was läuft | „Spiel Musik" · „Nächstes Lied" |
 | Nachrichten | Schlagzeilen immer von n-tv.de, One liest vor | „Lies mir die Nachrichten vor" |
@@ -279,10 +279,8 @@ Barrierefreiheit die Animationen abschaltet, sieht ein ruhiges Bild.
 | Office | Reiter Office öffnen | „Öffne Office" |
 | Merken | Eintrag ins Gedächtnis | „Merk dir, dass …" |
 
-**E-Mail einrichten:** Reiter Apps → E-Mail-Adresse und Passwort eintragen (`imap.ionos.de`,
-Port 993 sind voreingestellt) → „Anmelden". Gespeichert wird nur bei erfolgreicher Anmeldung, in
-`~/.osone/mail.json`, nur für dich lesbar. Das Postfach wird schreibgeschützt geöffnet: nichts
-wird gesendet, verschoben, gelöscht oder als gelesen markiert.
+**E-Mail einrichten:** Einstellungen › Meine Angaben (Abschnitt 5f) oder Reiter Apps. Das Postfach wird schreibgeschützt
+geöffnet: nichts wird gesendet, verschoben, gelöscht oder als gelesen markiert.
 
 **Programme auf diesem Rechner:** Im Reiter Apps steht unter einem Trennstrich jedes Programm,
 das auch das Ubuntu-Menü zeigt, sortiert nach Gruppen: E-Mail, Browser, Office, Musik & Video,
@@ -422,6 +420,41 @@ trägst du sie hier ein, kennt sie auch MAIL-1. OSone spricht selbst mit deinen 
   wird (Vorgabe 15 Minuten), Meldung, kleine Anzeige. Solange das Programm MAIL-1 offen ist, speichert OSone keine
   Konten, weil MAIL-1 die Änderung überschreiben würde.
 
+## 5f. Meine Angaben, Schutz und Suche (seit 4.1.0)
+
+**Einstellungen › Meine Angaben** ist der eine Ort, an dem jeder seine persönlichen Angaben selbst einträgt. Voreingestellt ist nichts mehr;
+was bei einem Update schon eingetragen war, gilt weiter.
+
+- **Über mich:** Name (so spricht One dich an), Ort für das Wetter, Bildordner (ohne Eintrag der Bilderordner von Ubuntu).
+- **Meine E-Mail** (Reiter „Post"): Adresse, Passwort, Server und Port. Den Server füllt OSone bei bekannten Anbietern aus, sonst probiert es
+  `imap.` und `mail.` vor deiner Domain; findet es nichts, trägst du ihn ein. Gespeichert wird nur nach erfolgreicher Anmeldung.
+- **Mein Kalender:** der Ubuntu-Kalender wie bisher oder ein eigener Kalender-Server (CalDAV). OSone liest dort nur, beim Start und alle vier
+  Stunden; ist der Server nicht erreichbar, bleiben die letzten Termine. Google lässt diesen Weg mit einfachem Passwort nicht zu: dafür den
+  Ubuntu-Kalender mit einem Online-Konto verwenden.
+- **Weitere Konten:** führt zu MAIL-1 und zur Anmeldung bei Amazon und DHL.
+
+**Wie die Zugänge geschützt sind**
+
+- E-Mail- und Kalender-Zugang (Adresse, Server, Benutzername, Passwort) und die vom Kalender-Server geholten Termine liegen verschlüsselt in
+  `~/.osone` (AES-256-GCM). Gegen AES-256 hilft nach heutigem Wissen auch ein Quantencomputer nicht. Der Schlüssel ist zufällig und liegt im
+  Schlüsselbund von Ubuntu; gibt es keinen, liegt er in einer Datei, die nur du lesen kannst, und die Seite sagt das.
+- **Umzug alter Zugänge:** Das Passwort aus `mail.json` (bis 4.0.0 unverschlüsselt) zieht beim ersten Start um. Die alte Datei wird erst gelöscht,
+  wenn die verschlüsselte Fassung zurückgelesen ist. Ist der Schlüsselbund gesperrt, geht nichts verloren: OSone sagt es und fragt später wieder.
+  Wer danach zu 4.0.0 zurückgeht, trägt das Postfach dort neu ein.
+- **Verbindungen:** nur verschlüsselt und mit geprüftem Zertifikat, mindestens TLS 1.2. Bis 4.0.0 hat „Post" das Zertifikat des Servers nicht
+  geprüft; das ist behoben.
+- **„Was unterstützen deine Anbieter?"** fragt jeden eingetragenen Server (auch die von MAIL-1), ohne sich anzumelden: welche TLS-Fassung, und
+  kann er den quantensicheren Schlüsseltausch (X25519MLKEM768)? OSone bietet ihn von sich aus an; ob er zustande kommt, bestimmt der Anbieter.
+- **Grenzen:** Der Schutz ist so stark wie deine Anmeldung am Rechner. Der Schlüsselbund selbst wird von Ubuntu verschlüsselt, nicht von OSone.
+  Name, Ort, Bildordner, Gedächtnis, Tagebuch, Notizen und Sicherungen sind **nicht** verschlüsselt; sie liegen in deinem persönlichen Ordner.
+  Gegen einen gestohlenen Rechner hilft für alles zusammen die Festplattenverschlüsselung von Ubuntu.
+
+**Suche über alles:** „Was habe ich über Anna geschrieben?" oder „Durchsuche alles nach Anna" sucht in Tagebuch, Notizen, Post (Absender und Betreff
+im Posteingang) und Gedächtnis, ohne Sprachmodell. Eine Seite zeigt die Stellen, One nennt Zahl und Orte und deinen neuesten eigenen Eintrag;
+was andere geschrieben haben, liest sie dabei nicht vor. Auf der Seite kannst du auch tippen.
+
+**Versionsnummer:** steht auf jeder Seite oben links unter Tag und Uhrzeit.
+
 ## 6. Office (Euro-Office)
 
 Euro-Office ist die europäische, quelloffene Office-Suite (Text, Tabellen, Präsentationen, PDF).
@@ -505,7 +538,7 @@ In OSone läuft ihr Dokumentenserver als Container auf deinem Rechner.
 
 ## 8. Einstellungen
 
-Seit 3.0.0 sind die Einstellungen eine eigene Seite (vorher ein Kasten unten rechts). Seit 1.1.0 sind sie in Reiter geordnet (seit 4.0.0 elf, neu: Musik und MAIL-1), links die Bereiche, rechts der Inhalt.
+Seit 3.0.0 sind die Einstellungen eine eigene Seite (vorher ein Kasten unten rechts). Seit 1.1.0 sind sie in Reiter geordnet (seit 4.0.0 elf), links die Bereiche, rechts der Inhalt.
 Weggefallen ist nichts; Sicherung, E-Mail-Zugang und Bildordner bleiben außerdem an ihrem
 bisherigen Ort (Reiter Gedächtnis, Apps, Deine Photos). Oben rechts stehen in jedem Reiter
 **OSone beenden** und **Schließen**.
@@ -517,6 +550,7 @@ bisherigen Ort (Reiter Gedächtnis, Apps, Deine Photos). Oben rechts stehen in j
 | Stimme | **Sprachausgabe:** „One spricht ihre Antworten" an oder aus (aus: Antwort nur als Text). **Stimme von One:** Jürgen (Pocket TTS, 24 kHz) mit seinem Zustand („bereit" oder „nicht bereit") und „Probe hören". Seit 2.0.1 gibt es keine Wahl der Stimme, kein Sprechtempo und keine Seite „Stimme" mehr. |
 | Musik | Seit 4.0.0: Musikordner, Cover und CD-Import des MMP-1, welcher Player „Spiel Musik" startet (Abschnitt 5d). |
 | MAIL-1 | Seit 4.0.0: Konten, Server, Signatur und wie oft abgerufen wird (Abschnitt 5e). |
+| Meine Angaben | Seit 4.1.0 (vorher „Konten und Apps"): Name, Ort, Bildordner, E-Mail, Kalender, Schutz (Abschnitt 5f). |
 | Mein Ubuntu | „Seite Mein Ubuntu öffnen" führt zur bisherigen Seite. |
 
 ## 9. Wo was liegt
@@ -526,7 +560,7 @@ bisherigen Ort (Reiter Gedächtnis, Apps, Deine Photos). Oben rechts stehen in j
 | `/opt/OSone` | das Programm |
 | `~/.local/share/osone` | Dienste, Sprachmodelle, Protokolle |
 | `~/.config/osone` | Verbindungsdaten der App |
-| `~/.osone` | Profil, Gedächtnis, Mail-Zugang (`mail.json`), Bildordner (`photos.json`), bekannte Programme (`programs.json`), Stimmwahl (`voice.json`), Wetter-Ort (`place.json`), Gelerntes (`lessons.json`), Einstellungen der Sicherung (`backup.json`) |
+| `~/.osone` | Profil, Gedächtnis, Tresor mit E-Mail- und Kalender-Zugang (`tresor.bin`, verschlüsselt), Termine vom Kalender-Server (`kalender.bin`, verschlüsselt), Bildordner (`photos.json`), bekannte Programme (`programs.json`), Stimmwahl (`voice.json`), Wetter-Ort (`place.json`), Gelerntes (`lessons.json`), Einstellungen der Sicherung (`backup.json`) |
 | `~/.config/thisismade-mail-1`, `~/.config/mmp-1`, `~/.config/mmp-1r` | Konten von MAIL-1 (ohne Passwörter) und Einstellungen des MMP-1. Sie gehören diesen Programmen; OSone liest sie und schreibt nur, wenn du in den Einstellungen speicherst. |
 | `Dokumente/OSone/Mail-1` | gespeicherte Anhänge und Kopien der aus OSone gesendeten Mails. Bleibt beim Deinstallieren erhalten. |
 | `~/OSone-Sicherung` | Sicherungen des Gedächtnisses (`gedaechtnis-<Datum>_<Uhrzeit>.json`), sofern kein anderer Ordner gewählt ist. Bleibt beim Deinstallieren erhalten. |
@@ -634,6 +668,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 
 | Version | Inhalt |
 |---|---|
+| 4.1.0 | **Meine Angaben, verschlüsselte Zugänge, Suche über alles.** Neuer Bereich „Meine Angaben" in den Einstellungen (statt „Konten und Apps"): Name, Ort, Bildordner, E-Mail mit Server und Kalender trägt jeder selbst ein, nichts ist voreingestellt, alte Eingaben gelten weiter. Neu: eigener Kalender-Server (CalDAV, nur lesen). E-Mail- und Kalender-Zugang liegen mit AES-256 verschlüsselt, der Schlüssel im Schlüsselbund. OSone prüft auf Knopfdruck, welche Verschlüsselung deine Anbieter können, auch quantensicher. Behoben: „Post" prüft jetzt das Zertifikat des Servers. „Was habe ich über Anna?" durchsucht Tagebuch, Notizen, Post und Gedächtnis. Die Versionsnummer steht oben links. |
 | 4.0.0 | **Drehschalter, MMP-1 und MAIL-1.** Das Menü sind vier Drehschalter aus Metall mit Nullstellung (Maus, Mausrad, Pfeiltasten, Klick auf den Namen). „Musik" zeigt Front und Mediathek deines Players thisismade MMP-1 und steuert ihn; Spotify hat einen eigenen Namen im Menü. „MAIL-1" ist neu: die Postfächer aus thisismade MAIL-1 mit Lesen, Antworten, Weiterleiten, Anhängen, Archivieren und Löschen; „Post" bleibt, wie es war. Unter „Reden" stehen auf Wunsch zwei kleine Geräte für Post und Musik. Zwei neue Bereiche in den Einstellungen. „Photos" steht jetzt am ersten Schalter. Stimme und Zuhören sind unverändert. |
 | 3.1.0 | **Lautstärke, Klänge, Schwarm im Menü.** Über dem Menü sitzt rechts ein Drehregler aus Metall für Ones Lautstärke (Maus, Mausrad, Pfeiltasten, 20 Rasten; die Einstellung bleibt). Jeder Knopf, Reiter und Schalter klickt leise. „Schwarm" steht wieder im Menü, in der ersten Reihe, und klingt, wenn er sich bewegt; beim Öffnen entfaltet er sich sichtbar. Alle Klänge lassen sich in den Einstellungen unter „Stimme" ausschalten. |
 | 3.0.0 | **„Horizont": das neue Gesicht von OSone.** One ist die Sonne auf ihrem Weg über den Himmel, nachts der Mond; der Himmel wechselt die Farbe mit der Uhrzeit, und deine Termine von heute liegen auf dem Bogen. Das Menü sind vier Wellen am unteren Rand mit kurzen Namen, der offene Reiter weiß. Alle Seiten sind weiße Blätter mit dunkler Schrift, die hinter dem Menü aufsteigen. „Dein Tag" zeigt den Tag als Linie, „Post" eine Liste mit der gewählten Nachricht daneben, die Einstellungen sind eine eigene Seite. „Dein Chat" (bisher „Deine Karten", 2.8.2) ist mit dabei. Stimme, Zuhören und alle Sprachbefehle sind unverändert. |
@@ -815,8 +850,12 @@ der Sprachtest mit Jürgen, die 42 Prüfungen im Fenster und die Deinstallation.
 **Neu in 4.0.0 geprüft:** MAIL-1 gegen kleine Mailserver mit echter Verschlüsselung (Anmelden, Lesen, Suchen, Senden, Verschieben, abgebrochene
 Verbindung, falsches Zertifikat, Mails mit fremdem Code), die Mediathek und Steuerung des MMP-1 in beiden Fassungen gegen nachgestellte Antworten.
 
+**Neu in 4.1.0 geprüft:** der Tresor (Umzug alter Zugänge, gesperrter Schlüsselbund, volle Platte, beschädigte Datei), der Kalender-Server gegen
+einen nachgestellten Server, die Prüfung der Verschlüsselung gegen Server mit und ohne quantensicheren Schlüsseltausch, die Suche.
+
 **Nicht prüfbar ohne deinen Rechner**
 
+- Der Umzug deines Zugangs in deinen Schlüsselbund und dein eigener Kalender-Server.
 - Deine echten Postfächer in MAIL-1, der Schlüsselbund von Ubuntu, dein MMP-1 mit deiner Mediathek.
 - Ein echtes Gespräch über das Mikrofon, das Zuhören bis zum Satzende und der Klang der Stimmen.
 - IONOS-Postfach, dein Kalender, Spotify, dein Bildordner.

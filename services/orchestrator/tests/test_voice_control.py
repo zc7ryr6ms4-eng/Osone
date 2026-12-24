@@ -93,6 +93,7 @@ def test_weather_for_the_chosen_place_and_for_a_named_one(app_module, client, mo
 
 
 def test_one_can_open_and_read_every_tab(app_module, client, monkeypatch):
+    client.put("/osone/local/weather/place", json={"name": "Aachen", "country": "Deutschland", "latitude": 50.78, "longitude": 6.08})
     sent = []
 
     async def record(message=None):
