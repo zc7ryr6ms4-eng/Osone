@@ -81,7 +81,7 @@ Vollbild und zurück. Strg+Q oder „OSone beenden" in den Einstellungen beendet
   Gedächtnis geht an einen KI-Dienst im Internet. Spracherkennung und Stimme sind ebenfalls lokal.
 - **Mikrofon-Schalter** ganz rechts im Menü: „aus" heißt, dass kein Ton die App verlässt.
 - **Datum und Uhrzeit** stehen oben links.
-- **Wetter** oben rechts, voreingestellt für Bergheim (Open-Meteo): Es lädt beim Start und alle 30 Minuten.
+- **Wetter** oben rechts, für den Ort aus Einstellungen › Meine Angaben (Open-Meteo): Es lädt beim Start und alle 30 Minuten.
   Den Ort wählst du in Einstellungen → Wetter; die Wahl bleibt gespeichert.
 
 ## Gedächtnis
@@ -98,24 +98,23 @@ keinen Zwischendienst.
 
 | App | Was geht | Per Sprache |
 |---|---|---|
-| E-Mail (IONOS) | Posteingang lesen: Absender, Betreff, Datum, ungelesen. Nur lesen. | „Habe ich neue Mails?" |
+| E-Mail | Posteingang lesen: Absender, Betreff, Datum, ungelesen. Nur lesen. | „Habe ich neue Mails?" |
 | Kalender | Termine aus der Ubuntu-App „Kalender" (auch dort eingebundene Online-Konten), nur lesen. Öffnet auf Wunsch die Kalender-App. | „Was steht morgen an?", „Öffne den Kalender" |
 | Nachrichten | Schlagzeilen immer von n-tv.de, One liest sie vor. | „Lies mir die Nachrichten vor" |
 | Spotify (Musik) | Öffnen, Abspielen, Pause, nächstes und vorheriges Stück, was läuft. | „Spiel Musik", „Nächstes Lied", „Musik aus", „Öffne Spotify" |
 | Dateien | Öffnet den Dateimanager von Ubuntu. | „Zeig mir deinen Computer", „Öffne den Dateimanager" |
 | Browser | Zeigt eine Seite oder eine Websuche in OSone an. | „Such im Internet nach …", „Öffne n-tv.de" |
 
-**E-Mail einrichten:** im Reiter Apps E-Mail-Adresse und Passwort eintragen (Server
-`imap.ionos.de`, Port `993` sind voreingestellt) und „Anmelden" wählen. Die Anmeldung wird einmal
-geprüft und nur gespeichert, wenn sie klappt: in `~/.osone/mail.json`, nur für dich lesbar. OSone
-öffnet das Postfach schreibgeschützt; es wird nichts gesendet, verschoben, gelöscht oder als
-gelesen markiert. „Abmelden" löscht die Zugangsdaten.
+**E-Mail einrichten:** in Einstellungen › Meine Angaben oder im Reiter Apps E-Mail-Adresse und Passwort eintragen; den
+Server füllt OSone bei bekannten Anbietern aus. Die Anmeldung wird einmal geprüft und nur gespeichert, wenn sie klappt,
+verschlüsselt in `~/.osone/tresor.bin`. OSone öffnet das Postfach schreibgeschützt; es wird nichts gesendet, verschoben,
+gelöscht oder als gelesen markiert. „Abmelden" löscht die Zugangsdaten.
 
 **Reiter Post:** „Zeig mir meinen Posteingang" (auf Start oder gesprochen) und „Mails neu laden"
 zeigen dort die Nachrichten aus dem unter Apps eingerichteten Postfach, ungelesene hervorgehoben.
 Auch dort wird nur gelesen; Archivieren und Löschen gibt es für dieses Postfach nicht.
 
-**Reiter Photos:** zeigt die Bilder aus `/run/media/tuxlux/Volume/bilder 2026` samt
+**Reiter Photos:** zeigt die Bilder aus deinem Bildordner samt
 Unterordnern als Bibliothek: Raster mit Vorschaubildern, Lupe mit Filmstreifen, Pfeiltasten zum
 Blättern, Doppelklick oder Eingabe für die Lupe, Esc zurück zum Raster. Ein Klick auf den
 Ordnerpfad wählt einen anderen Ordner. Die Bilder werden nur gelesen; Vorschaubilder liegen in

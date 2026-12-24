@@ -34,6 +34,18 @@ jobs:
           tail -n 60 "$HOME/.local/share/osone/logs/pocket-install.log" || true
           journalctl --user -u osone-pocket -n 60 --no-pager || true
           "$HOME/.local/share/osone/pocket/.venv/bin/python" -c 'import importlib.metadata as m; print({p: m.version(p) for p in ("pocket-tts", "torch", "numpy", "huggingface-hub", "safetensors")})' || true
+      - name: Which encryption well-known mail providers support (information only, no login)
+        continue-on-error: true
+        run: |
+          cd services/orchestrator
+          "$HOME/.local/share/osone/services/orchestrator/.venv/bin/python" - <<'PY'
+          import ssl
+          from osone_orchestrator import linecheck, mail1
+          print(ssl.OPENSSL_VERSION, "offers it by itself:", linecheck.offers_quantum_safe())
+          hosts = {(v[0], v[1]) for v in mail1.PRESETS.values()} | {("imap.ionos.de", 993)}
+          for host, port in sorted(hosts):
+              print(host, linecheck.check(host, port))
+          PY
       - name: Playwright and a screen
         run: |
           npm install --no-save playwright
