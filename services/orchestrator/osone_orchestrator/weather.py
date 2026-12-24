@@ -10,7 +10,7 @@ from typing import Any
 
 from . import web
 
-DEFAULT_PLACE = {"name": "Bergheim", "country": "Deutschland", "latitude": 50.955, "longitude": 6.64}
+NO_PLACE = "Es ist noch kein Ort eingetragen. Das geht in den Einstellungen unter „Meine Angaben“."
 GEO_URL = "https://geocoding-api.open-meteo.com/v1/search?count=1&language=de&format=json&name="
 FORECAST_URL = (
     "https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&timezone=auto&forecast_days=4"
@@ -56,14 +56,15 @@ class PlaceStore:
     def __init__(self, state_dir: Path) -> None:
         self.path = state_dir / "place.json"
 
-    def get(self) -> dict[str, Any]:
+    def get(self) -> dict[str, Any] | None:
+        """The chosen place; None as long as none was entered (4.1.0: none is set in advance)."""
         try:
             p = json.loads(self.path.read_text(encoding="utf-8"))
             if isinstance(p.get("name"), str) and isinstance(p.get("latitude"), (int, float)) and isinstance(p.get("longitude"), (int, float)):
                 return {"name": p["name"], "country": str(p.get("country") or ""), "latitude": float(p["latitude"]), "longitude": float(p["longitude"])}
         except (OSError, ValueError, AttributeError):
             pass
-        return dict(DEFAULT_PLACE)
+        return None
 
     def set(self, name: str, country: str, latitude: float, longitude: float) -> dict[str, Any]:
         if not name.strip() or not (-90 <= latitude <= 90) or not (-180 <= longitude <= 180):
@@ -132,6 +133,8 @@ def _try_twice(fn, *args):  # noqa: ANN001, ANN202 - the weather service sometim
 def weather(store: PlaceStore, place_name: str = "") -> dict[str, Any]:
     try:
         place = _try_twice(find_place, place_name) if place_name.strip() else store.get()
+        if place is None and not place_name.strip():
+            return {"ok": False, "message": NO_PLACE}
         if place is None:
             return {"ok": False, "message": f"Den Ort „{place_name.strip()}“ kenne ich nicht."}
         _url, _ctype, body = _try_twice(web._get, FORECAST_URL.format(lat=place["latitude"], lon=place["longitude"]), 12.0)

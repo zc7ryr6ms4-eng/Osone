@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib
 import sqlite3
+import ssl
 import stat
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -109,9 +110,9 @@ def test_browser_target_allows_only_web_addresses():
 
 def test_mail_store_is_private_and_the_password_is_never_shown(tmp_path):
     store = L.MailStore(tmp_path)
-    assert L.mail_public(store.read()) == {"configured": False, "host": "imap.ionos.de", "port": 993, "user": ""}
+    assert L.mail_public(store.read()) == {"configured": False, "host": "", "port": 993, "user": ""}
     store.write(user="ich@example.de", password="geheim")
-    assert stat.S_IMODE((tmp_path / "mail.json").stat().st_mode) == 0o600
+    assert stat.S_IMODE((tmp_path / "tresor.bin").stat().st_mode) == 0o600 and "geheim" not in (tmp_path / "tresor.bin").read_text()
     assert "password" not in L.mail_public(store.read()) and L.mail_public(store.read())["configured"]
     store.clear()
     assert not L.mail_public(store.read())["configured"]
@@ -122,7 +123,8 @@ class FakeImap:
 
     log: list[tuple] = []
 
-    def __init__(self, host, port, timeout=None):
+    def __init__(self, host, port, timeout=None, ssl_context=None):
+        assert ssl_context is not None and ssl_context.verify_mode == ssl.CERT_REQUIRED  # 4.1.0: the certificate is checked
         FakeImap.log.append(("connect", host, port))
 
     def login(self, user, password):
@@ -133,7 +135,7 @@ class FakeImap:
         FakeImap.log.append(("select", box, readonly))
         return "OK", [b"2"]
 
-    def search(self, _charset, what):
+    def search(self, _charset, what, *_word):
         return "OK", [b"2" if what == "UNSEEN" else b"1 2"]
 
     def fetch(self, ids, what):
@@ -179,9 +181,9 @@ def test_endpoints(client, monkeypatch):
 
     monkeypatch.setattr(L.imaplib, "IMAP4_SSL", FakeImap)
     bad = c.put("/osone/local/mail", json={"user": "ich@example.de", "password": "falsch"}).json()
-    assert not bad["ok"] and not bad["mail"]["configured"] and not (tmp / "mail.json").exists()
+    assert not bad["ok"] and not bad["mail"]["configured"] and not (tmp / "tresor.bin").exists()
     good = c.put("/osone/local/mail", json={"user": "ich@example.de", "password": "richtig"}).json()
-    assert good["ok"] and good["mail"] == {"configured": True, "host": "imap.ionos.de", "port": 993, "user": "ich@example.de"}
+    assert good["ok"] and good["mail"] == {"configured": True, "host": "imap.example.de", "port": 993, "user": "ich@example.de"}
     assert "richtig" not in c.get("/osone/local/status").text
     assert c.get("/osone/local/mail/inbox").json()["unread"] == 1
     assert not c.delete("/osone/local/mail").json()["mail"]["configured"]
@@ -233,7 +235,6 @@ def test_photo_library_lists_serves_and_stays_inside_the_folder(client, tmp_path
     outside = folder.parent / "geheim.jpg"
     outside.write_bytes(b"secret")
 
-    assert L.DEFAULT_PHOTO_FOLDER == "/run/media/tuxlux/Volume/bilder 2026"
     assert c.put("/osone/local/photos/folder", json={"folder": str(folder / "gibt es nicht")}).status_code == 400
     out = c.put("/osone/local/photos/folder", json={"folder": str(folder)}).json()
     assert out["ok"] and sorted(i["path"] for i in out["items"]) == ["a.jpg", "urlaub/b.PNG"]

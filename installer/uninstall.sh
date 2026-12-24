@@ -78,6 +78,11 @@ main() {
     podman rm -f osone-office >/dev/null 2>&1 || true
     podman rmi ghcr.io/euro-office/documentserver:latest >/dev/null 2>&1 || true
   fi
+  # 4.1.0: the key to the vault ("Meine Angaben") lies in the desktop's keyring; it goes with the vault.
+  if [[ -f "$HOME/.osone/tresor.bin" ]] && command -v secret-tool >/dev/null 2>&1; then
+    vault_key="$(sed -n 's/.*"key": *"\([0-9a-f]\{8\}\)".*/\1/p' "$HOME/.osone/tresor.bin" | head -n1)"
+    [[ -n "$vault_key" ]] && timeout 30 secret-tool clear service osone account "tresor-$vault_key" >/dev/null 2>&1 || true
+  fi
   rm -rf "$prefix" "$config/osone" "$config/OSone" "$HOME/.osone" "${XDG_CACHE_HOME:-$HOME/.cache}/osone"
 
   # Only 1.5.0 had a second package, osone-muse (Meta's Muse Gadget SDK). Muse is gone since 2.0.0; a package that
