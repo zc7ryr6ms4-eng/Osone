@@ -24,7 +24,7 @@ from typing import Any
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-LOCKED = "Der Schlüsselbund von Ubuntu ist gerade nicht erreichbar. Deine Angaben sind noch da; melde dich am Rechner neu an oder entsperre ihn."
+LOCKED = "Der Schlüsselbund von Ubuntu ist gerade nicht erreichbar. Es ist noch alles da; melde dich am Rechner neu an oder entsperre ihn."
 RETRY_SECONDS = 60
 
 
@@ -60,6 +60,8 @@ def write_private(path: Path, data: bytes) -> None:
 
 
 class Vault:
+    LABEL = "OSone: Schlüssel zu „Meine Angaben“"
+
     def __init__(self, state_dir: Path) -> None:
         self.dir = Path(state_dir)
         self.path = self.dir / "tresor.bin"
@@ -97,7 +99,7 @@ class Vault:
     def _new_key(self) -> str:
         ident, key = secrets.token_hex(4), secrets.token_bytes(32)
         where = ("service", "osone", "account", f"tresor-{ident}")
-        ok, _ = keyring("store", "--label=OSone: Schlüssel zu „Meine Angaben“", *where, secret=key.hex())
+        ok, _ = keyring("store", f"--label={self.LABEL}", *where, secret=key.hex())
         if not ok or keyring("lookup", *where) != (True, key.hex()):  # believed only once it has been read back
             write_private(self.key_file, json.dumps({"id": ident, "key": key.hex()}).encode())
         self._keys[ident] = key
@@ -115,11 +117,11 @@ class Vault:
             outer = json.loads(raw)
             ident, nonce, box = str(outer["key"]), base64.b64decode(outer["nonce"]), base64.b64decode(outer["data"])
         except (ValueError, KeyError, TypeError) as exc:
-            raise VaultLocked("Der Tresor mit deinen Angaben ist beschädigt. Er bleibt unverändert liegen.") from exc
+            raise VaultLocked("Der Tresor ist beschädigt. Er bleibt unverändert liegen.") from exc
         try:
             return ident, AESGCM(self._key(ident)).decrypt(nonce, box, f"osone:{what}".encode())
         except InvalidTag as exc:
-            raise VaultLocked("Der Tresor mit deinen Angaben passt nicht zu seinem Schlüssel. Er bleibt unverändert liegen.") from exc
+            raise VaultLocked("Der Tresor passt nicht zu seinem Schlüssel. Er bleibt unverändert liegen.") from exc
 
     def _load(self) -> tuple[str, dict[str, Any]]:
         """(key id, content) as it stands on the disk. ("", {}) when there is no vault yet."""

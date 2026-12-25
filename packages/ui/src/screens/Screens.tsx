@@ -253,9 +253,10 @@ export function Waking({ levels }: { levels: Levels }) {
 
 /** What stands in the sky before One has said something. */
 function greeting(horizon: Horizon, today: number | null): { lines: string[]; note: string } {
-  const { hour, night } = horizon;
+  const { hour } = horizon;
   if (hour < 5) return { lines: ["Es ist noch Nacht.", "Kann ich etwas für dich tun?"], note: "" };
-  if (night && hour > 12) return { lines: ["Der Tag ist geschafft.", "Magst du mir davon erzählen?"], note: "Sag „One, Tagebuch“, dann höre ich dir zu." };
+  // By the clock, not by the sun: in winter it is dark long before the day is done.
+  if (hour >= 20.75) return { lines: ["Der Tag ist geschafft.", "Magst du mir davon erzählen?"], note: "Sag „One, Tagebuch“, dann höre ich dir zu." };
   const words = ["", "ein", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn"];
   const note =
     today === null
@@ -290,20 +291,21 @@ export function Conversation({
   const statusWord = { asleep: "Schläft", listening: "Hört zu", thinking: "Denkt nach", speaking: "Spricht", working: "Arbeitet" }[
     presence
   ];
-  const { W, H, k, sun } = horizon;
+  const { H, k, sun } = horizon;
   // Her words stand inside the arc: below her while she is high, else on the side the sky leaves free.
-  const inner = 640 * (W / 2490);
+  const [from, to] = horizon.inside;
   const reach = 300 * k;
-  const high = sun.y < H * 0.24;
-  const width = Math.min(1100 * k, W - 2 * inner);
-  const left = high ? (W - width) / 2 : sun.x < W / 2 ? Math.max(inner, sun.x + reach) : inner;
-  const room = high ? width : sun.x < W / 2 ? W - inner - left : sun.x - reach - left;
+  const high = sun.y < H * 0.24 && !horizon.night;
+  const early = sun.x < (from + to) / 2;
+  const width = Math.min(1100 * k, to - from);
+  const left = high ? (from + to - width) / 2 : early ? Math.max(from, sun.x + reach) : from;
+  const room = high ? width : early ? to - left : Math.min(to, sun.x - reach) - left;
   const top = H * 0.4;
 
   const said = state.agentLine.trim();
   const hello = greeting(horizon, today);
   // The greeting has two lines and keeps them, also in the smallest window.
-  const fits = said ? Number.POSITIVE_INFINITY : Math.min(width, room) / 11.6;
+  const fits = said ? Number.POSITIVE_INFINITY : Math.min(width, room) / Math.max(11.6, 0.47 * Math.max(...hello.lines.map((l) => l.length)));
   const size = Math.min(fits, Math.max(22, (!said || said.length < 50 ? 84 : said.length < 130 ? 60 : said.length < 260 ? 44 : 34) * k));
   return (
     <>

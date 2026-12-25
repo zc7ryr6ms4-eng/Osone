@@ -46,11 +46,11 @@ def test_restoring_brings_the_old_state_back_and_backs_up_todays_first(home):
     old = backups.create("manual", now=time.time() - 3600)
     store.forget_memory(query="Zitronenpasta")
     store.add_memory(category="promises", summary="Erin bis Freitag antworten")
-    backups.lessons_path.write_text("[]")
+    backups.lessons_path.unlink()
     store.write_profile({"name": "Jemand"})
     done = backups.restore(old["id"])
     assert sorted(m["summary"] for m in store.list_memories()) == ["Der Rhein bei Nebel", "Mama macht sonntags Zitronenpasta"]
-    assert json.loads(backups.lessons_path.read_text())[0]["text"] == "Sprich kürzer"
+    assert backups._lessons()[0]["text"] == "Sprich kürzer" and not backups.lessons_path.exists()
     assert store.read_profile()["name"] == "Jemand"  # the profile is a setting: a restore leaves it alone (1.0.2)
     # Today's state was saved first, so the restore itself can be taken back.
     assert done["before"]["kind"] == "before-restore" and done["before"]["memories"] == 2 and done["before"]["lessons"] == 0
@@ -152,14 +152,11 @@ def test_a_restore_that_cannot_be_finished_changes_nothing(home, monkeypatch):
     _tmp, store, backups = home
     old = backups.create("manual", now=time.time() - 3600)
     store.add_memory(category="promises", summary="Erin bis Freitag antworten")
-    real = os.replace
 
-    def full_disk(src, dst):
-        if str(dst).endswith("lessons.json"):
-            raise OSError("no space left")
-        return real(src, dst)
+    def full_disk(path, text):
+        raise OSError("no space left")
 
-    monkeypatch.setattr(B.os, "replace", full_disk)
+    monkeypatch.setattr(backups.safe, "write", full_disk)
     with pytest.raises(B.BackupError, match="unverändert"):
         backups.restore(old["id"])
     assert len(store.list_memories()) == 3 and json.loads(backups.lessons_path.read_text())[0]["text"] == "Sprich kürzer"

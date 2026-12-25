@@ -319,6 +319,17 @@ export class OsoneSound {
     this.bell(hz(notes[step % 5], 2 + Math.floor(step / 5)), this.ctx!.currentTime + 0.004, 0.7 + 0.5 * strong, 0.012 + 0.03 * strong, Math.min(0.8, Math.max(-0.8, pan)));
   }
 
+  /** A reminder is due or a timer has run out: three warm bells, twice. Heard also when the clicks are off. */
+  remind(): void {
+    if (!this.live()) return;
+    const t = this.ctx!.currentTime + 0.03;
+    for (const round of [0, 1.9]) {
+      this.bell(hz(1, 4), t + round, 1.9, 0.07, -0.2);
+      this.bell(hz(5 / 4, 4), t + round + 0.22, 1.9, 0.06, 0);
+      this.bell(hz(3 / 2, 4), t + round + 0.44, 2.6, 0.07, 0.2);
+    }
+  }
+
   tap(): void {
     // The click that led here has just been heard.
     if (performance.now() - this.clickedAt < 250) return;

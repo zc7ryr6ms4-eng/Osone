@@ -14,6 +14,7 @@ from fastapi import WebSocket
 
 from .cards import extract_card_phrases
 from .store import OsoneStore
+from .vault import VaultLocked
 
 log = logging.getLogger("osone.bus")
 
@@ -127,6 +128,13 @@ class StateHub:
             pills.append({"phrase": "Mach das rückgängig", "target": "undo", "action": undo["id"]})
         return pills
 
+    def _memories(self) -> dict[str, Any]:
+        """While the keyring is locked the entries are left out, so the window keeps what it has."""
+        try:
+            return {"memories": self.store.list_memories(limit=60), "memoryLocked": ""}
+        except VaultLocked as exc:
+            return {"memoryLocked": str(exc)}
+
     def snapshot(self) -> dict[str, Any]:
         pending = self.current_pending_action()
         undo = self.store.latest_undo()
@@ -146,7 +154,7 @@ class StateHub:
                 {"id": undo["id"], "label": undo["label"], "expiresAt": undo["expires_at"]} if undo else None
             ),
             "rememberedShimmer": shimmer,
-            "memories": self.store.list_memories(limit=60),
+            **self._memories(),
             "connectors": self.store.list_connectors(),
             "inbox": self.store.list_inbox(),
             "voice": {

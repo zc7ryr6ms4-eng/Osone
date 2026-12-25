@@ -33,6 +33,24 @@ main() {
     [[ "$answer" =~ ^[jJyY] ]] || { echo "Abgebrochen. Es wurde nichts entfernt."; return 0; }
   fi
 
+  # 5.0.0: diary and notes in Dokumente/OSone stay, but they are encrypted and their key goes with OSone. So they are
+  # turned back into readable text first. If that does not work for all of them, their key stays in the keyring.
+  local texts_kept=1 orch="$prefix/services/orchestrator"
+  if [[ -f "$HOME/.osone/texttresor.json" ]]; then
+    echo "==> Tagebuch und Notizen wieder lesbar machen"
+    systemctl --user stop osone-orchestrator.service >/dev/null 2>&1 || true
+    if [[ -x "$orch/.venv/bin/python" ]] && (cd "$orch" && timeout 300 ./.venv/bin/python -m osone_orchestrator.safe lesbar); then
+      echo "    Sie liegen als Text in deinem Ordner OSone unter Dokumente."
+    else
+      texts_kept=0
+      echo "    Achtung: Das ging nicht für alle. Verschlüsselte Texte und ihr Schlüssel bleiben erhalten."
+      if [[ "$yes" != 1 ]]; then
+        read -r -p "Trotzdem weiter entfernen? [j/N] " answer
+        [[ "$answer" =~ ^[jJyY] ]] || { echo "Abgebrochen. Es wurde nichts entfernt."; return 0; }
+      fi
+    fi
+  fi
+
   # What the setup noted down about its own additions.
   local uv_by_osone=0 ollama_by_osone=0 ollama_home_by_osone=0 models=""
   if [[ -f "$manifest" ]]; then
@@ -82,6 +100,15 @@ main() {
   if [[ -f "$HOME/.osone/tresor.bin" ]] && command -v secret-tool >/dev/null 2>&1; then
     vault_key="$(sed -n 's/.*"key": *"\([0-9a-f]\{8\}\)".*/\1/p' "$HOME/.osone/tresor.bin" | head -n1)"
     [[ -n "$vault_key" ]] && timeout 30 secret-tool clear service osone account "tresor-$vault_key" >/dev/null 2>&1 || true
+  fi
+  if [[ "$texts_kept" == 1 && -f "$HOME/.osone/texttresor.json" ]] && command -v secret-tool >/dev/null 2>&1; then
+    vault_key="$(sed -n 's/.*"key": *"\([0-9a-f]\{8\}\)".*/\1/p' "$HOME/.osone/texttresor.json" | head -n1)"
+    [[ -n "$vault_key" ]] && timeout 30 secret-tool clear service osone account "tresor-$vault_key" >/dev/null 2>&1 || true
+  fi
+  # Where there is no keyring the key is a file: it is put aside, next to the texts that still need it.
+  if [[ "$texts_kept" != 1 ]]; then
+    mkdir -p "$HOME/OSone-Sicherung" && cp -p "$HOME"/.osone/texttresor.* "$HOME/OSone-Sicherung/" 2>/dev/null || true
+    echo "    Aufgehoben in $HOME/OSone-Sicherung"
   fi
   rm -rf "$prefix" "$config/osone" "$config/OSone" "$HOME/.osone" "${XDG_CACHE_HOME:-$HOME/.cache}/osone"
 

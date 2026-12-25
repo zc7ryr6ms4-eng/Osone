@@ -1,4 +1,4 @@
-import { type CSSProperties, type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { ChatSurface, MemoryGraph } from "./components/Insight";
 import { ActivityLine, AppsSurface, BrowserPanel, DayView, Lessons, OfficeView, OnlineIndicator, VoiceQuality, browserAddress } from "./components/LocalApps";
 import { VolumeDial } from "./components/VolumeDial";
@@ -17,6 +17,8 @@ import { DialMenu } from "./components/DialMenu";
 import { MailSettings, MusicSettings } from "./components/DeviceSettings";
 import { Mail1View, MiniMail } from "./components/Mail1";
 import { MiniPlayer, MusicView } from "./components/Music";
+import { ReminderCards, sampleReminders } from "./components/Reminders";
+import { CLEAR, skyKind } from "./components/SkyWeather";
 import { AmbientDock, type DockHints, PendingActionModal, RememberedShimmerBadge, SurfaceBoundary, UndoToastBar } from "./components/Modals";
 import { Boot, Conversation, Naming, Preflight, Setup, Waking, levelGetter, presenceFor } from "./screens/Screens";
 import { StartupSequence } from "./screens/StartupSequence";
@@ -110,8 +112,8 @@ function previewFixtures(): { state: OsoneState; bus: OsoneBusState } | null {
       ? []
       : [
           { id: "run_101", label: "Newsletter im Posteingang aufräumen", status: "running" },
-          { id: "run_102", label: "Fähren nach Sausalito vergleichen", status: "running" },
-          { id: "run_103", label: "Wetter in SF prüfen", status: "done" },
+          { id: "run_102", label: "Züge nach Hamburg vergleichen", status: "running" },
+          { id: "run_103", label: "Wetter in Köln prüfen", status: "done" },
         ],
     voice: "voice_1_warm",
     agentLine: window.location.hash.includes("calm")
@@ -137,10 +139,10 @@ function previewFixtures(): { state: OsoneState; bus: OsoneBusState } | null {
       {
         id: "m1",
         number: 1,
-        sender: "Mom",
-        subject: "Sonntagsessen in North Beach?",
-        snippet: "Ich würde die Zitronenpasta machen, die du so magst, wenn du gegen sechs Zeit hast.",
-        received_at: "10m ago",
+        sender: "Mama",
+        subject: "Sonntag zum Essen?",
+        snippet: "Ich würde die Zitronenpasta machen, die du so magst, wenn du gegen eins Zeit hast.",
+        received_at: "vor 10 Min.",
         keeper_score: 0.96,
         is_vip: true,
         category: "personal",
@@ -149,10 +151,10 @@ function previewFixtures(): { state: OsoneState; bus: OsoneBusState } | null {
       {
         id: "m2",
         number: 2,
-        sender: "Erin · Studio",
+        sender: "Jana · Druckerei",
         subject: "Letzte Druckfahnen für das Buch",
         snippet: "Anbei die Muster in warmem Creme. Sag mir, welches Papier sich richtig anfühlt.",
-        received_at: "1h ago",
+        received_at: "vor 1 Std.",
         keeper_score: 0.88,
         is_vip: true,
         category: "work",
@@ -161,10 +163,10 @@ function previewFixtures(): { state: OsoneState; bus: OsoneBusState } | null {
       {
         id: "m3",
         number: 3,
-        sender: "Golden Gate Ferry",
+        sender: "Rheinschifffahrt",
         subject: "Neuer Fahrplan fürs Wochenende",
-        snippet: "10:30 Uhr and 13:45 Uhr sailings confirmed from Ferry Building Gate B.",
-        received_at: "2h ago",
+        snippet: "Abfahrt um 10:30 und um 13:45 Uhr am Anleger 2.",
+        received_at: "vor 2 Std.",
         keeper_score: 0.68,
         is_vip: false,
         category: "work",
@@ -173,10 +175,10 @@ function previewFixtures(): { state: OsoneState; bus: OsoneBusState } | null {
       {
         id: "m4",
         number: 4,
-        sender: "Daily Tech Digest",
-        subject: "47 things you missed this week — unsubscribe",
+        sender: "Technik am Morgen",
+        subject: "47 Dinge, die du diese Woche verpasst hast",
         snippet: "Gesponserte Übersicht und Blitzangebot nur noch heute.",
-        received_at: "3h ago",
+        received_at: "vor 3 Std.",
         keeper_score: 0.12,
         is_vip: false,
         category: "newsletter",
@@ -187,7 +189,7 @@ function previewFixtures(): { state: OsoneState; bus: OsoneBusState } | null {
       {
         id: "mem_1",
         category: "places",
-        summary: "Schaut dem Nebel über Ocean Beach zu, wenn große Entscheidungen anstehen.",
+        summary: "Geht am Rhein spazieren, wenn große Entscheidungen anstehen.",
         detail: "Am liebsten am späten Nachmittag mit heißem Kaffee.",
         source: "voice",
         created_at: Date.now() / 1000 - 86400 * 3,
@@ -195,42 +197,42 @@ function previewFixtures(): { state: OsoneState; bus: OsoneBusState } | null {
       {
         id: "mem_2",
         category: "people",
-        summary: "Mama macht sonntagabends Zitronenpasta in North Beach.",
-        detail: "Ihre E-Mails immer als VIP markieren.",
+        summary: "Mama macht sonntags Zitronenpasta.",
+        detail: "Ihre E-Mails sind immer wichtig.",
         source: "onboarding",
         created_at: Date.now() / 1000 - 86400 * 5,
       },
       {
         id: "mem_3",
         category: "promises",
-        summary: "Erin bis Freitag Rückmeldung zu den Druckfahnen schicken.",
+        summary: "Jana bis Freitag Rückmeldung zu den Druckfahnen schicken.",
         detail: "",
         source: "voice",
         created_at: Date.now() / 1000 - 3600 * 4,
       },
     ],
     connectors: [
-      { slug: "gmail", label: "Mail", policy: "ask_before_write", connected: true, account_label: "nick@osone.local", spoken_status: "Mail · fragt vor dem Senden" },
+      { slug: "gmail", label: "Mail", policy: "ask_before_write", connected: true, account_label: "ich@beispiel.de", spoken_status: "Mail · fragt vor dem Senden" },
       { slug: "googlecalendar", label: "Kalender", policy: "full_access", connected: true, account_label: "Privat", spoken_status: "Kalender · voller Zugriff" },
       { slug: "googledrive", label: "Dateien", policy: "read_only", connected: true, account_label: "Drive", spoken_status: "Dateien · nur lesen" },
       { slug: "spotify", label: "Musik", policy: "full_access", connected: false, account_label: "", spoken_status: "Musik · nicht verbunden" },
       { slug: "stripe", label: "Zahlungen", policy: "ask_every_time", connected: false, account_label: "", spoken_status: "Zahlungen · fragt jedes Mal" },
     ],
     canvas: {
-      title: "Zwei Fähren nach Sausalito",
+      title: "Zwei Züge nach Hamburg",
       subtitle: "Sonnig · leichte Brise",
       cards: [
         {
           kind: "ChoicePairCard",
           id: "ferry",
-          prompt: "Welches Boot passt besser für Samstag?",
-          left: { title: "10:30 Uhr", detail: "Ruhige Überfahrt am Morgen · Kaffee an Deck", speakablePhrase: "Die um 10:30" },
-          right: { title: "13:45 Uhr", detail: "Entspannter Vormittag · goldenes Licht zurück", speakablePhrase: "Die um 13:45" },
+          prompt: "Welcher Zug passt besser für Samstag?",
+          left: { title: "10:30 Uhr", detail: "Früh da · ein Umstieg", speakablePhrase: "Die um 10:30" },
+          right: { title: "13:45 Uhr", detail: "Entspannter Vormittag · ohne Umstieg", speakablePhrase: "Die um 13:45" },
         },
         {
           kind: "AudioSketchCard",
           id: "sketch",
-          title: "Später Nachmittag an der Bucht",
+          title: "Später Nachmittag am Rhein",
           mood: "Warmes Klavier · 76 bpm",
           duration: "0:48",
           actions: [
@@ -245,7 +247,7 @@ function previewFixtures(): { state: OsoneState; bus: OsoneBusState } | null {
       resolution: "1920x1080",
       recentActivity: [
         { id: "a1", source: "her_computer", title: "34 Newsletter sortiert", detail: "3 Essays behalten, die du sonst liest", status: "done", created_at: Date.now() / 1000 - 900 },
-        { id: "a2", source: "her_computer", title: "Fährzeiten nach Sausalito geprüft", detail: "Freie Plätze um 10:30 und 13:45 gefunden", status: "done", created_at: Date.now() / 1000 - 300 },
+        { id: "a2", source: "her_computer", title: "Zugzeiten nach Hamburg geprüft", detail: "Freie Plätze um 10:30 und 13:45 gefunden", status: "done", created_at: Date.now() / 1000 - 300 },
       ],
     },
     cua: {
@@ -262,7 +264,7 @@ function previewFixtures(): { state: OsoneState; bus: OsoneBusState } | null {
             id: "pa_preview",
             source: "memory",
             title: "Für immer vergessen?",
-            summaryLines: ["Orte: Schaut dem Nebel über Ocean Beach zu."],
+            summaryLines: ["Orte: Geht am Rhein spazieren."],
             stakes: "forget",
             options: [
               { phrase: "Ja, vergiss es", choice: "forget" },
@@ -748,7 +750,7 @@ const PREVIEW_COUNT = { unread: 3, total: 8, newest: "Lena Hartmann – Farbmust
 
 type Weather =
   | { status: "idle" | "loading" | "error" }
-  | { status: "ok"; temperature: number; word: string; wind: number; at: string };
+  | { status: "ok"; temperature: number; word: string; wind: number; at: string; code: number; clouds: number };
 
 /** How often the weather in the sky is fetched by itself (the user asked for it to be shown automatically). */
 const WEATHER_EVERY_MS = 30 * 60_000;
@@ -766,7 +768,7 @@ function useSkyWeather(off: boolean): Weather {
         const url =
           "https://api.open-meteo.com/v1/forecast" +
           `?latitude=${place.latitude}&longitude=${place.longitude}` +
-          "&current=temperature_2m,weather_code,wind_speed_10m&timezone=auto";
+          "&current=temperature_2m,weather_code,wind_speed_10m,cloud_cover&timezone=auto";
         const res = await onlineFetch(url);
         if (!res.ok) throw new Error(String(res.status));
         const cur = ((await res.json()) as { current?: Record<string, number> }).current;
@@ -777,6 +779,8 @@ function useSkyWeather(off: boolean): Weather {
             temperature: Math.round(cur.temperature_2m),
             word: weatherWord(cur.weather_code ?? -1),
             wind: Math.round(cur.wind_speed_10m ?? 0),
+            code: cur.weather_code ?? 0,
+            clouds: cur.cloud_cover ?? 0,
             at: new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }),
           });
       } catch {
@@ -855,7 +859,7 @@ function useSkyData(api: ReturnType<typeof useOsone>["localApi"], ready: boolean
             .map((i) => ({ title: i.title, start: new Date(i.start), allDay: i.all_day }))
             .filter((i) => !i.allDay && i.start.toDateString() === today)
             .map((i) => ({ title: i.title, hour: i.start.getHours() + i.start.getMinutes() / 60 }))
-            // The arc goes from 6 to 22 o'clock.
+            // The sky holds the hours from 6 to 22.
             .filter((i) => i.hour >= 6 && i.hour <= 22),
         );
       }
@@ -875,7 +879,11 @@ const PREVIEW_EVENTS: SkyEvent[] = [
   { title: "Zahnarzt", hour: 14 },
   { title: "Essen mit Anna", hour: 18.5 },
 ];
-const PREVIEW_WEATHER: Weather = { status: "ok", temperature: 6, word: "bewölkt", wind: 11, at: "09:00" };
+const PREVIEW_PLACE: WeatherPlace = { name: "Köln", country: "Deutschland", latitude: 50.94, longitude: 6.96 };
+/** `&wx=73` shows the sky with that weather code, `&day=2026-06-21` on that day. */
+const previewCode = () => Number(/[&#]wx=(\d+)/.exec(window.location.hash)?.[1] ?? 1);
+const previewDay = () => new Date(`${/[&#]day=([\d-]{10})/.exec(window.location.hash)?.[1] ?? "2026-12-22"}T12:00`);
+const previewWeather = (code: number): Weather => ({ status: "ok", temperature: 6, word: weatherWord(code), wind: 11, at: "09:00", code, clouds: code === 1 ? 20 : 60 });
 
 export function App({ config }: { config: OsoneConfig }) {
   const live = useOsone(config);
@@ -1082,14 +1090,21 @@ export function App({ config }: { config: OsoneConfig }) {
     return () => void live.localApi("POST", "mmp1/duck", { on: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [speaks, musicPrefs.duck, live.localApi]);
+  // `&due` shows a reminder whose time has come.
+  const [previewReminders] = useState(() => (window.location.hash.includes("due") ? sampleReminders().map((x, i) => ({ ...x, due: x.due - 86400 * i - 460 * (1 - i) })) : sampleReminders()));
   const mailCount = preview ? PREVIEW_COUNT : live.mail1;
   // `#preview=conversation&t=13.5` shows the sky at that hour.
   const previewHour = preview ? Number(/[&#]t=([\d.]+)/.exec(window.location.hash)?.[1] ?? 9.17) : undefined;
   const covered = isPostOnboarding && (!skyOpen || settingsOpen);
   // Before the conversation it is not day yet: a dark sky with the first light at the bottom.
-  const horizon = useHorizon(isPostOnboarding ? previewHour : 5.6, covered);
   const liveWeather = useSkyWeather(Boolean(preview) || surface === "startup" || surface === "preflight");
-  const weather = preview ? PREVIEW_WEATHER : liveWeather;
+  const [fixedDay] = useState(() => (preview ? previewDay() : undefined));
+  const weather = useMemo(() => (preview ? previewWeather(previewCode()) : liveWeather), [Boolean(preview), liveWeather]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 5.0.0: the real sun, moon and weather of the person's place. Without a place the day goes from 6 to 22, as before.
+  const [code, clouds, wind] = weather.status === "ok" ? [weather.code, weather.clouds, weather.wind] : [-1, 0, 0];
+  const outside = useMemo(() => (code < 0 ? CLEAR : skyKind(code, clouds, wind)), [code, clouds, wind]);
+  const skyPlace = preview ? PREVIEW_PLACE : weatherPlace.name ? weatherPlace : null;
+  const horizon = useHorizon(isPostOnboarding ? previewHour : 5.6, covered, isPostOnboarding ? skyPlace : null, isPostOnboarding ? outside : CLEAR, fixedDay, musicPrefs.mini || (mailPrefs.mini && mailPrefs.configured));
   const skyData = useSkyData(live.localApi, !preview && isPostOnboarding, skyOpen);
   const skyEvents = preview ? PREVIEW_EVENTS : skyData.events;
   const nextEvent = skyEvents?.find((e) => e.hour >= horizon.hour);
@@ -1145,12 +1160,12 @@ export function App({ config }: { config: OsoneConfig }) {
       data-surface={surface}
       data-phase={state.phase}
       data-sky={surface !== "startup"}
-      style={{ "--sky-ink": horizon.ink, "--sky-pill": horizon.ink === "#fffdf9" ? "rgba(96, 34, 20, 0.62)" : "rgba(255, 253, 249, 0.55)", "--sky-size": `${Math.max(15, 21 * horizon.k)}px` } as CSSProperties}
+      style={{ "--sky-ink": horizon.ink, "--sky-ink-above": horizon.inkAbove, "--sky-pill": horizon.ink === "#fffdf9" ? "rgba(96, 34, 20, 0.62)" : "rgba(255, 253, 249, 0.55)", "--sky-size": `${Math.max(15, 21 * horizon.k)}px` } as CSSProperties}
     >
       {surface !== "startup" && (
         <HorizonSky horizon={horizon} events={skyEvents ?? []} plain={covered || !isPostOnboarding}>
           {isPostOnboarding && (
-            <OneSun state={presence} getLevel={levelGetter(levels, presence)} r={horizon.sun.r} night={horizon.night} name={live.assistantName} />
+            <OneSun state={presence} getLevel={levelGetter(levels, presence)} r={horizon.sun.r} night={horizon.night} moon={horizon.moon} south={horizon.south} name={live.assistantName} />
           )}
         </HorizonSky>
       )}
@@ -1249,7 +1264,7 @@ export function App({ config }: { config: OsoneConfig }) {
         <SkyLine
           version={config.version}
           weather={weather}
-          date={preview ? new Date(2026, 11, 22, Math.floor(horizon.hour), Math.round((horizon.hour % 1) * 60)) : undefined}
+          date={fixedDay ? new Date(fixedDay.getFullYear(), fixedDay.getMonth(), fixedDay.getDate(), Math.floor(horizon.hour), Math.round((horizon.hour % 1) * 60)) : undefined}
           online={live.online || window.location.hash.includes("preview=office")}
           onOpenWeather={() => {
             live.setBrowserUrl(null);
@@ -1261,6 +1276,7 @@ export function App({ config }: { config: OsoneConfig }) {
           }}
         />
       )}
+        {isPostOnboarding && <ReminderCards items={preview ? previewReminders : live.reminders} api={live.localApi} preview={Boolean(preview)} />}
         {surface !== "startup" && !isPostOnboarding && <DialMenu horizon={horizon} rows={NO_TABS} corner={NO_TABS[0] ?? []} />}
         {isPostOnboarding && !live.browserUrl && !officeOpen && <VolumeDial value={live.volume} onChange={live.setVolume} beside={covered} night={horizon.night} />}
         {isPostOnboarding && (
@@ -1409,7 +1425,7 @@ export function App({ config }: { config: OsoneConfig }) {
           onUndo={(id) => {
             sound.tap();
             void live.undo(id);
-            showToast("Undone");
+            showToast("Rückgängig gemacht");
           }}
         />
       )}
@@ -1463,6 +1479,7 @@ export function App({ config }: { config: OsoneConfig }) {
 
       {dayOpen && surface !== "startup" && (
         <DayView
+          reminders={live.reminders}
           api={live.localApi}
           preview={Boolean(preview)}
           onBack={() => setDayOpen(false)}

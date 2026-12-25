@@ -22,12 +22,12 @@ function when(at: string, today: Date): string {
 
 /**
  * "Deine Notizen" (2.8.0): short notes, said to One ("One, notiere: Milch kaufen") or typed here, hanging on
- * the board until they are taken off. Kept as one plain text file in Dokumente/OSone.
+ * the board until they are taken off. Kept in one encrypted file in Dokumente/OSone (5.0.0).
  */
 export function NotesView({ api, onBack, preview = false }: { api: LocalApi; onBack: () => void; preview?: boolean }) {
   const [notes, setNotes] = useState<Note[] | null>(preview ? SAMPLE_NOTES : null);
-  const [file, setFile] = useState("Dokumente/OSone/Notizen.md");
-  const [failed, setFailed] = useState(false);
+  const [file, setFile] = useState("Dokumente/OSone/Notizen.tresor");
+  const [failed, setFailed] = useState("");
   const [text, setText] = useState("");
   const [said, setSaid] = useState("");
   const today = preview ? new Date("2026-12-03T11:10:00") : new Date();
@@ -35,7 +35,7 @@ export function NotesView({ api, onBack, preview = false }: { api: LocalApi; onB
   const load = useCallback(async () => {
     if (preview) return;
     const r = await api("GET", "notes");
-    setFailed(!r || !r.ok);
+    setFailed(r?.ok ? "" : String(r?.message ?? "OSone antwortet gerade nicht."));
     if (r && r.ok) {
       setNotes(r.notes as Note[]);
       setFile(String(r.file ?? ""));
@@ -83,8 +83,8 @@ export function NotesView({ api, onBack, preview = false }: { api: LocalApi; onB
         <div className="osone-board-notes osone-scroll" data-notes={list.length}>
           {list.length === 0 ? (
             <section className="osone-note" data-note="leer">
-              <div className="osone-note-label">Noch nichts hier</div>
-              <div>{failed ? "OSone antwortet gerade nicht." : "Sag „One, notiere: Milch kaufen“, oder schreib unten eine Notiz."}</div>
+              <div className="osone-note-label">{failed ? "Gerade nicht lesbar" : "Noch nichts hier"}</div>
+              <div>{failed ? failed : "Sag „One, notiere: Milch kaufen“, oder schreib unten eine Notiz."}</div>
             </section>
           ) : (
             list.map((n) => (
@@ -119,7 +119,7 @@ export function NotesView({ api, onBack, preview = false }: { api: LocalApi; onB
         </form>
       </div>
 
-      <div className="osone-apps-foot">Textdatei {file}, nur auf diesem Rechner. Abnehmen per Stimme: „One, nimm den Zettel Milch ab“.</div>
+      <div className="osone-apps-foot">Verschlüsselt in {file}, nur auf diesem Rechner. Abnehmen per Stimme: „One, nimm den Zettel Milch ab“.</div>
     </div>
   );
 }

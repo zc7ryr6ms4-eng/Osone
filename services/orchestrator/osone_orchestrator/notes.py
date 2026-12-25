@@ -1,7 +1,7 @@
 """Deine Notizen (2.8.0): short notes said to One or typed, hanging in their own tab until they are taken off.
 
-They are kept as one plain text file, ``Dokumente/OSone/Notizen.md``, one line per note
-(``- [2026-12-20 10:57] Milch kaufen``), readable and editable without OSone. Nothing leaves this computer.
+They are kept in one file, one line per note (``- [2026-12-20 10:57] Milch kaufen``); since 5.0.0 it is encrypted
+(``Dokumente/OSone/Notizen.tresor``, see safe.py). A readable ``Notizen.md`` is taken in. Nothing leaves this computer.
 """
 
 from __future__ import annotations
@@ -12,6 +12,9 @@ from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+
+from .safe import SUFFIX, TextSafe
+from .vault import VaultLocked
 
 HEAD = "# Deine Notizen"
 MAX_TEXT = 300
@@ -30,18 +33,58 @@ def _words(text: str) -> set[str]:
 
 
 class Notes:
-    def __init__(self, file: Callable[[], Path]) -> None:
-        self._file = file
+    """Raises VaultLocked when the notes are there but cannot be opened; they are never taken for none."""
+
+    def __init__(self, file: Callable[[], Path], safe: TextSafe) -> None:
+        self._plain = file  # where a readable file lies, or lay before 5.0.0
+        self._safe = safe
 
     def file(self) -> Path:
-        return self._file()
+        return self._plain().with_suffix(SUFFIX)
+
+    def _lines(self) -> list[str]:
+        """What is sealed, then the lines of a readable file that waits to be taken in and are not there yet."""
+        try:
+            lines = self._safe.read(self.file()).splitlines()
+        except FileNotFoundError:
+            lines = []
+        try:
+            more = self._plain().read_text(encoding="utf-8").splitlines()
+        except FileNotFoundError:
+            return lines
+        except (OSError, UnicodeDecodeError) as exc:
+            raise VaultLocked(f"Die Datei {self._plain().name} lässt sich nicht lesen.") from exc
+        return lines + [x for x in more if x not in lines] if lines else more
+
+    def _save(self, lines: list[str]) -> None:
+        self.file().parent.mkdir(parents=True, exist_ok=True)
+        self._safe.write(self.file(), "\n".join(lines) + "\n")
+        self._plain().unlink(missing_ok=True)
+
+    def move_in(self) -> int:
+        """A readable file is sealed, every line of it; the readable one goes after that."""
+        if not self._plain().exists():
+            return 0
+        self._save(self._lines())
+        return 1
+
+    def make_readable(self) -> int:
+        """The way back (before OSone is removed). Returns 1 when the notes could not be opened; they stay sealed."""
+        if not self.file().exists():
+            return 0
+        try:
+            text = "\n".join(self._lines()) + "\n"
+            self._plain().write_text(text, encoding="utf-8")
+            if self._plain().read_text(encoding="utf-8") != text:
+                return 1
+            self.file().unlink()
+        except (OSError, VaultLocked):
+            return 1
+        return 0
 
     def all(self) -> list[dict[str, Any]]:
         """Every note, the newest first: {id, text, at} (at "" for a line written by hand without a time)."""
-        try:
-            lines = self.file().read_text(encoding="utf-8").splitlines()
-        except OSError:
-            return []
+        lines = self._lines()
         out: list[dict[str, Any]] = []
         seen: dict[str, int] = {}
         for line in lines:
@@ -61,8 +104,7 @@ class Notes:
         for n in reversed(notes):
             stamp = f"[{n['at'].replace('T', ' ')}] " if n["at"] else ""
             lines.append(f"- {stamp}{n['text']}")
-        self.file().parent.mkdir(parents=True, exist_ok=True)
-        self.file().write_text("\n".join(lines) + "\n", encoding="utf-8")
+        self._save(lines)
 
     def add(self, text: str, now: datetime | None = None) -> dict[str, Any]:
         text = " ".join(text.split()).strip(" .")[:MAX_TEXT]

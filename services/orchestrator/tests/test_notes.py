@@ -1,4 +1,4 @@
-"""Deine Notizen: one text file, notes added, found by spoken words and taken off."""
+"""Deine Notizen: one encrypted file, notes added, found by spoken words and taken off."""
 
 from __future__ import annotations
 
@@ -7,20 +7,22 @@ from datetime import datetime
 import pytest
 
 from osone_orchestrator import notes as N
+from osone_orchestrator.safe import TextSafe
 
 NOW = datetime(2026, 12, 20, 10, 57)
 
 
 def book(tmp_path):
-    return N.Notes(lambda: tmp_path / "Dokumente" / "OSone" / "Notizen.md")
+    return N.Notes(lambda: tmp_path / "Dokumente" / "OSone" / "Notizen.md", TextSafe(tmp_path / "state"))
 
 
-def test_notes_are_lines_of_a_plain_text_file_newest_first(tmp_path):
+def test_notes_are_lines_of_one_sealed_file_newest_first(tmp_path):
     b = book(tmp_path)
     assert b.all() == []
     first = b.add("  Milch   kaufen. ", NOW)
     b.add("Reifen wechseln lassen", NOW.replace(hour=11))
-    assert b.file().read_text() == "# Deine Notizen\n\n- [2026-12-20 10:57] Milch kaufen\n- [2026-12-20 11:57] Reifen wechseln lassen\n"
+    assert b.file().name == "Notizen.tresor" and "Milch" not in b.file().read_text()
+    assert b._safe.read(b.file()) == "# Deine Notizen\n\n- [2026-12-20 10:57] Milch kaufen\n- [2026-12-20 11:57] Reifen wechseln lassen\n"
     assert [n["text"] for n in b.all()] == ["Reifen wechseln lassen", "Milch kaufen"]
     assert first == {"id": first["id"], "text": "Milch kaufen", "at": "2026-12-20T10:57"} and len(first["id"]) == 10
 
@@ -28,7 +30,7 @@ def test_notes_are_lines_of_a_plain_text_file_newest_first(tmp_path):
 def test_a_line_written_by_hand_counts_and_other_lines_are_left_out(tmp_path):
     b = book(tmp_path)
     b.file().parent.mkdir(parents=True)
-    b.file().write_text("# Deine Notizen\n\nkein Zettel\n- Von Hand\n- Von Hand\n")
+    b.file().with_suffix(".md").write_text("# Deine Notizen\n\nkein Zettel\n- Von Hand\n- Von Hand\n")
     got = b.all()
     assert [n["text"] for n in got] == ["Von Hand", "Von Hand"] and got[0]["at"] == "" and got[0]["id"] != got[1]["id"]
     assert b.remove(got[0]["id"])["text"] == "Von Hand" and len(b.all()) == 1  # only one of the twins goes
@@ -67,7 +69,7 @@ def test_endpoints_add_take_by_words_and_remove(tmp_path, monkeypatch):
     import osone_orchestrator.app as app_module
 
     importlib.reload(app_module)
-    monkeypatch.setattr(app_module, "notes_book", N.Notes(lambda: tmp_path / "Notizen.md"))
+    monkeypatch.setattr(app_module, "notes_book", N.Notes(lambda: tmp_path / "Notizen.md", app_module.text_safe))
     c = TestClient(app_module.app, headers={"Authorization": "Bearer test-token"})
     assert c.get("/osone/local/notes", headers={"Authorization": "Bearer wrong"}).status_code == 401
     assert c.get("/osone/local/notes").json()["notes"] == []

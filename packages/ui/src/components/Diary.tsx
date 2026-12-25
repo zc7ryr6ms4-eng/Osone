@@ -75,7 +75,7 @@ export function DiaryView({
   preview?: boolean;
 }) {
   const [list, setList] = useState<DiaryList | null>(preview ? SAMPLE_LIST : null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState("");
   const [chosen, setChosen] = useState<string>(openDate ?? "");
   const [entry, setEntry] = useState<DiaryEntry | null>(preview ? SAMPLE_ENTRIES[0] : null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -86,7 +86,7 @@ export function DiaryView({
   const loadList = useCallback(async () => {
     if (preview) return;
     const r = await api("GET", "diary");
-    setFailed(!r || !r.ok);
+    setFailed(r?.ok ? "" : String(r?.message ?? "OSone antwortet gerade nicht."));
     if (r && r.ok) setList(r as unknown as DiaryList);
   }, [api, preview]);
 
@@ -176,7 +176,7 @@ export function DiaryView({
         <div className="osone-diary-columns">
           <section className="osone-note osone-diary-list osone-scroll" data-note="eintraege">
             <div className="osone-note-label">{count === 0 ? "Noch kein Eintrag" : count === 1 ? "1 Eintrag" : `${count} Einträge`}</div>
-            {count === 0 && <div className="dim">{failed ? "OSone antwortet gerade nicht." : "Hier steht jeder Tag, von dem du One erzählt hast."}</div>}
+            {count === 0 && <div className="dim">{failed ? failed : "Hier steht jeder Tag, von dem du One erzählt hast."}</div>}
             {entries.map((e) => (
               <button key={e.date} type="button" data-active={e.date === shown && !draft} onClick={() => setChosen(e.date)}>
                 <b>{shortDate.format(new Date(`${e.date}T12:00:00`))}</b>
@@ -273,7 +273,7 @@ export function DiaryView({
         </section>
       </div>
 
-      <div className="osone-apps-foot">Textdateien im Ordner {list?.folder ?? "Dokumente/OSone/Tagebuch"}, nur auf diesem Rechner. Fotos werden nicht kopiert.</div>
+      <div className="osone-apps-foot">Verschlüsselt im Ordner {list?.folder ?? "Dokumente/OSone/Tagebuch"}, nur auf diesem Rechner. Fotos werden nicht kopiert.</div>
     </div>
   );
 }

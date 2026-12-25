@@ -1,4 +1,4 @@
-"""Dein Tagebuch: one text file per day, the look back for "Dein Tag", the draft before the yes."""
+"""Dein Tagebuch: one encrypted file per day, the look back for "Dein Tag", the draft before the yes."""
 
 from __future__ import annotations
 
@@ -7,26 +7,30 @@ from datetime import date
 import pytest
 
 from osone_orchestrator import diary as D
+from osone_orchestrator.safe import TextSafe
 
 DAY = date(2026, 12, 19)
 
 
 def book(tmp_path):
-    return D.Diary(lambda: tmp_path / "Dokumente" / "OSone" / "Tagebuch", tmp_path / "state")
+    return D.Diary(lambda: tmp_path / "Dokumente" / "OSone" / "Tagebuch", tmp_path / "state", TextSafe(tmp_path / "state"))
 
 
-def test_an_entry_is_a_plain_text_file_a_person_can_read_and_change(tmp_path):
+def test_an_entry_is_sealed_and_a_readable_file_is_taken_in(tmp_path):
     b = book(tmp_path)
     saved = b.save(DAY, "Lange geschlafen. Mittags kam Besuch.", "Also heute hab ich lange geschlafen …", "2026/schnee.jpg")
     f = tmp_path / "Dokumente/OSone/Tagebuch/2026-12-19.md"
+    assert not f.exists() and "geschlafen" not in f.with_suffix(".tresor").read_text()
+    assert b.make_readable() == 0 and not f.with_suffix(".tresor").exists()
     assert f.read_text() == (
         "# Tagebuch · Samstag, 19. Dezember 2026\n\nLange geschlafen. Mittags kam Besuch.\n\n"
         "## So hast du es erzählt\n\nAlso heute hab ich lange geschlafen …\n\nFoto: 2026/schnee.jpg\n"
     )
     assert saved["day"] == "Samstag, 19. Dezember 2026" and saved["photo"] == "2026/schnee.jpg"
-    # changed by hand in an editor, without the heading: still read
+    # changed by hand in an editor, without the heading: still read, and sealed at the next start
     f.write_text("Nur ein Satz von Hand.\n")
     assert b.read(DAY) == {"date": "2026-12-19", "day": "Samstag, 19. Dezember 2026", "text": "Nur ein Satz von Hand.", "told": "", "photo": ""}
+    assert b.move_in() == 1 and not f.exists() and b.read(DAY)["text"] == "Nur ein Satz von Hand."
 
 
 def test_changing_keeps_what_was_told_and_the_picture_and_a_second_telling_is_added(tmp_path):
@@ -117,7 +121,7 @@ def test_endpoints_the_draft_becomes_an_entry_only_after_the_yes(tmp_path, monke
 
     importlib.reload(app_module)
     folder = tmp_path / "Dokumente" / "OSone" / "Tagebuch"
-    monkeypatch.setattr(app_module, "diary_book", D.Diary(lambda: folder, tmp_path / "state"))
+    monkeypatch.setattr(app_module, "diary_book", D.Diary(lambda: folder, tmp_path / "state", app_module.text_safe))
     monkeypatch.setattr(app_module, "_photo_of_day", lambda day: "2026/heute.jpg")
     c = TestClient(app_module.app, headers={"Authorization": "Bearer test-token"})
     assert c.get("/osone/local/diary", headers={"Authorization": "Bearer wrong"}).status_code == 401
@@ -132,7 +136,7 @@ def test_endpoints_the_draft_becomes_an_entry_only_after_the_yes(tmp_path, monke
     assert kept["ok"] and kept["entry"]["text"] == "Ein ruhiger, guter Tag." and kept["entry"]["told"] == "so war es" and kept["entry"]["photo"] == "2026/heute.jpg"
     today = kept["entry"]["date"]
     after = c.get("/osone/local/diary").json()
-    assert after["draft"] is None and [e["date"] for e in after["entries"]] == [today] and (folder / f"{today}.md").is_file()
+    assert after["draft"] is None and [e["date"] for e in after["entries"]] == [today] and (folder / f"{today}.tresor").is_file()
 
     assert c.put("/osone/local/diary/entry", json={"date": today, "text": "Von Hand geändert."}).json()["entry"]["told"] == "so war es"
     assert c.get("/osone/local/diary/entry", params={"date": today}).json()["entry"]["text"] == "Von Hand geändert."

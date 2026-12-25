@@ -24,15 +24,16 @@ from typing import Any
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from livekit import api
 from pydantic import BaseModel, Field
 
 from .bus import StateHub
 from .cards import CanvasPayload, validate_cards
-from . import backup, briefing, caldav, diary, find, linecheck, local_apps, mail1, mmp1, notes, office, press, voice_quality, weather, web
+from . import backup, briefing, caldav, diary, find, linecheck, local_apps, mail1, mmp1, notes, office, press, reminders, voice_quality, weather, web
 from .director import MEMORY_THRESHOLD, Director
 from .pills import match_pill
+from .safe import TextSafe
 from .store import CONNECTOR_POLICIES, DEFAULT_PROFILE, MEMORY_CATEGORIES, OsoneStore
 from .system_status import collect_status
 from .vault import Vault, VaultLocked
@@ -48,7 +49,8 @@ CLIENT_TOKEN = os.environ.get("OSONE_CLIENT_TOKEN", "")
 DEV_NO_AUTH = os.environ.get("OSONE_DEV_NO_AUTH", "0") == "1"
 ENABLE_DEV_RESET = os.environ.get("OSONE_ENABLE_DEV_RESET", "1") == "1"
 
-store = OsoneStore(STATE_DIR)
+text_safe = TextSafe(STATE_DIR)
+store = OsoneStore(STATE_DIR, text_safe)
 vault = Vault(STATE_DIR)
 mail_store = local_apps.MailStore(STATE_DIR, vault)
 calendar_store = local_apps.CalendarStore(STATE_DIR, vault)
@@ -89,6 +91,13 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(VaultLocked)
+async def _texts_locked(request: Request, exc: VaultLocked) -> JSONResponse:
+    """5.0.0: memory, diary or notes are there but cannot be opened now. Said plainly; never taken for empty."""
+    local = request.url.path.startswith("/osone/local/")
+    return JSONResponse({"ok": False, "locked": True, "message": str(exc), "detail": str(exc)}, status_code=200 if local else 423)
 
 
 def read_profile() -> dict[str, Any]:
@@ -701,6 +710,7 @@ def _about_me() -> dict[str, Any]:
         "mail": local_apps.mail_public(mail_store.read()),
         "calendar": calendar_store.public(),
         "vault": vault.state(),
+        "texts": text_safe.state_words(),
     }
 
 
@@ -882,6 +892,89 @@ async def move_logins_in() -> None:
         log.warning("the mail login stays in its old place: %s", exc)
 
 
+_texts: dict[str, Any] = {"in": False}
+
+
+async def move_texts_in() -> None:
+    """5.0.0: memory, lessons, diary and notes of earlier versions are encrypted, each only after its sealed copy was
+    read back. While the keyring is locked everything stays as it is and it is tried again a minute later."""
+
+    def work() -> None:
+        store.move_memories_in()
+        lesson_store.move_in()
+        diary_book.move_in()
+        notes_book.move_in()
+
+    try:
+        await asyncio.to_thread(work)
+    except (VaultLocked, OSError, ValueError) as exc:
+        if _texts["in"] is not None:
+            log.warning("the texts stay as they are for now: %s", exc)
+        _texts["in"] = None
+        return
+    if not _texts["in"]:
+        _texts["in"] = True
+        await hub.broadcast()
+
+
+# ---- Erinnerungen und Timer (5.0.0): One says them by herself when their time has come
+
+reminder_book = reminders.Reminders(STATE_DIR)
+
+
+class ReminderNew(BaseModel):
+    text: str = Field(default="", max_length=reminders.MAX_TEXT * 2)
+    kind: str = "erinnerung"
+    at: str = Field(default="", max_length=40)  # a time of this computer's clock, "2026-12-26T09:00"
+    seconds: float | None = Field(default=None, gt=0, le=reminders.MAX_AHEAD)  # or a span from now
+
+
+async def _reminders_changed() -> None:
+    await hub.broadcast({"type": "reminders", "items": await asyncio.to_thread(reminder_book.all)})
+
+
+@app.get("/osone/local/reminders", dependencies=authed)
+async def local_reminders() -> dict[str, Any]:
+    return {"ok": True, "items": await asyncio.to_thread(reminder_book.all)}
+
+
+@app.post("/osone/local/reminders", dependencies=authed)
+async def local_reminder_add(req: ReminderNew) -> dict[str, Any]:
+    try:
+        due = time.time() + req.seconds if req.seconds else datetime.fromisoformat(req.at).timestamp()
+    except (ValueError, OverflowError):
+        return {"ok": False, "message": "Diese Zeit verstehe ich nicht."}
+    try:
+        item = await asyncio.to_thread(reminder_book.add, req.text, due, req.kind)
+    except ValueError as exc:
+        return {"ok": False, "message": str(exc)}
+    except OSError as exc:
+        return {"ok": False, "message": f"Das konnte ich nicht speichern: {str(exc)[:120]}"}
+    await _reminders_changed()
+    return {"ok": True, "item": item}
+
+
+@app.delete("/osone/local/reminders", dependencies=authed)
+async def local_reminder_remove(id: str) -> dict[str, Any]:
+    gone = await asyncio.to_thread(reminder_book.remove, id[:40])
+    await _reminders_changed()
+    return {"ok": gone is not None, "item": gone}
+
+
+@app.post("/osone/local/reminders/claim", dependencies=authed)
+async def local_reminders_claim() -> dict[str, Any]:
+    """One, while she is in a conversation, takes what is due and says it. `next_in`: seconds until the next one."""
+    due = await asyncio.to_thread(reminder_book.claim)
+    ahead = [i["due"] for i in await asyncio.to_thread(reminder_book.all) if not i["rung"]]
+    return {"ok": True, "items": due, "next_in": max(0.0, min(ahead) - time.time()) if ahead else None}
+
+
+@app.post("/osone/local/reminders/unclaim", dependencies=authed)
+async def local_reminders_unclaim(id: str) -> dict[str, Any]:
+    await asyncio.to_thread(reminder_book.unclaim, id[:40])
+    return {"ok": True}
+
+
 async def _every(seconds: float, first_after: float, job: Any) -> None:
     await asyncio.sleep(first_after)
     while True:
@@ -898,6 +991,7 @@ async def _start_regular_checks() -> None:
         return
     app.state.checks = [
         asyncio.create_task(move_logins_in()),
+        asyncio.create_task(_every(60, 0, move_texts_in)),
         asyncio.create_task(_every(local_apps.MAIL_CHECK_MINUTES * 60, 60, check_mail_now)),
         asyncio.create_task(_every(60, 30, check_mail1_now)),
         asyncio.create_task(_every(local_apps.CALENDAR_CHECK_HOURS * 3600, 20, check_calendar_now)),
@@ -1097,18 +1191,29 @@ class LessonStore:
     MAX = 40
 
     def __init__(self, state_dir: Path) -> None:
-        self.path = state_dir / "lessons.json"
+        self.old = state_dir / "lessons.json"  # readable, before 5.0.0
+        self.path = state_dir / "lessons.tresor"
 
     def list(self) -> list[dict[str, Any]]:
         try:
-            items = json.loads(self.path.read_text(encoding="utf-8"))
-            return [i for i in items if isinstance(i, dict) and isinstance(i.get("text"), str)]
-        except (OSError, ValueError):
+            raw = text_safe.read(self.path)
+        except FileNotFoundError:
+            try:
+                raw = self.old.read_text(encoding="utf-8")
+            except OSError:
+                return []
+        try:
+            return [i for i in json.loads(raw) if isinstance(i, dict) and isinstance(i.get("text"), str)]
+        except ValueError:
             return []
 
     def _write(self, items: list[dict[str, Any]]) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps(items, ensure_ascii=False), encoding="utf-8")
+        text_safe.write(self.path, json.dumps(items, ensure_ascii=False))
+        self.old.unlink(missing_ok=True)
+
+    def move_in(self) -> None:
+        if self.old.exists():
+            self._write(self.list())
 
     def add(self, text: str) -> dict[str, Any] | None:
         text = " ".join(text.split()).strip()[:240]
@@ -1131,7 +1236,7 @@ class LessonStore:
 lesson_store = LessonStore(STATE_DIR)
 
 
-backup_store = backup.BackupStore(STATE_DIR)
+backup_store = backup.BackupStore(STATE_DIR, text_safe)
 
 
 class BackupSettings(BaseModel):
@@ -1497,9 +1602,9 @@ async def local_briefing(refresh: bool = False) -> dict[str, Any]:
     return view
 
 
-# ---- Dein Tagebuch (2.7.0): one text file per day in Dokumente/OSone/Tagebuch, saved only after a yes
+# ---- Dein Tagebuch (2.7.0): one file per day, encrypted since 5.0.0, in Dokumente/OSone/Tagebuch, saved only after a yes
 
-diary_book = diary.Diary(lambda: office.documents_dir() / "Tagebuch", STATE_DIR)
+diary_book = diary.Diary(lambda: office.documents_dir() / "Tagebuch", STATE_DIR, text_safe)
 
 
 class DiaryEntry(BaseModel):
@@ -1604,9 +1709,9 @@ async def local_diary_draft_keep(req: DiaryKeep) -> dict[str, Any]:
     return {"ok": True, "entry": entry, "folder": str(diary_book.folder())}
 
 
-# ---- Deine Notizen (2.8.0): short notes in Dokumente/OSone/Notizen.md, hanging until they are taken off
+# ---- Deine Notizen (2.8.0): short notes in Dokumente/OSone/Notizen.tresor, hanging until they are taken off
 
-notes_book = notes.Notes(lambda: office.documents_dir() / "Notizen.md")
+notes_book = notes.Notes(lambda: office.documents_dir() / "Notizen.md", text_safe)
 
 
 class NoteText(BaseModel):

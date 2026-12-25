@@ -232,6 +232,19 @@ try {
     await pinned.waitFor({ state: "detached", timeout: 10_000 });
     if ((await (await api("GET", "/osone/local/notes")).json()).notes.length !== before) throw new Error("the note that was taken off is still there");
   });
+  await check("Erinnerungen: a due one appears by itself and goes with Erledigt; a timer counts down", async () => {
+    const list = async () => (await (await api("GET", "/osone/local/reminders")).json()).items;
+    await api("POST", "/osone/local/reminders", { text: "Probe der Prüfung", seconds: 2 });
+    await api("POST", "/osone/local/reminders", { text: "Nudeln", kind: "timer", seconds: 600 });
+    await page.locator(".osone-timers", { hasText: "Nudeln" }).waitFor({ timeout: 10_000 });
+    const card = page.locator(".osone-due section", { hasText: "Probe der Prüfung" });
+    await card.waitFor({ timeout: 20_000 });
+    await card.getByRole("button", { name: "Erledigt" }).click();
+    await card.waitFor({ state: "detached", timeout: 10_000 });
+    await page.locator(".osone-timers button").first().click();
+    await page.locator(".osone-timers").waitFor({ state: "detached", timeout: 10_000 });
+    if ((await list()).length) throw new Error("something is still open");
+  });
   await check("Wetter: current weather and seven days are loaded", async () => {
     await go("Wetter");
     // The weather service is outside our hands: try again a few times before judging.

@@ -1,13 +1,20 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sound } from "../sound";
 import { arc } from "./VolumeDial";
-import { type Horizon, mix, WAVES_HEIGHT, type WaveTab } from "./Horizon";
+import { type Horizon, hillAt, mix, WAVES_HEIGHT, type WaveTab } from "./Horizon";
 
 /** Zero, the place where a dial rests: straight up. */
 const ZERO = 270;
 const MIDDLE = 69;
 const OPEN_AFTER = 420; // ms: wheel and keys open a page only when the dial stands still
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** The lower edge of the snow that lies on the hill, from right to left: uneven, as snow lies. */
+function snowUnder(W: number): string {
+  let path = "";
+  for (let x = Math.ceil(W / 8) * 8 + 8; x >= 0; x -= 8) path += `L${x} ${(hillAt(x, W) + 6 + 2.6 * Math.sin(x / 31) + 1.8 * Math.sin(x / 13 + 1)).toFixed(1)}`;
+  return path;
+}
 
 interface Place { x: number; y: number; left: boolean; angle: number }
 
@@ -308,6 +315,8 @@ export function DialMenu({ horizon: z, rows, corner }: { horizon: Horizon; rows:
         {[31, 62, 93].map((off, i) => (
           <path key={off} d={hill(off, 0.72 - i * 0.28)} fill="none" stroke="#fff1dc" strokeOpacity="0.13" strokeWidth="1.2" />
         ))}
+        {/* Snow that has settled on the hill (5.0.0). */}
+        {z.weather.snow > 0 && <path className="osone-snow" d={`${hill(-2)}${snowUnder(W)}Z`} fill="#fffdf9" />}
         <path d={hill(0.8)} fill="none" stroke="#fff1dc" strokeOpacity={z.night ? 0.38 : 0.6} strokeWidth="2" />
       </svg>
       {/* Before the conversation there is only the ground: no menu, not even an empty one. */}

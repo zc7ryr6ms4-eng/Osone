@@ -220,6 +220,8 @@ export interface OsoneBusState {
   pendingAction: PendingAction | null;
   undoToast: UndoToast | null;
   rememberedShimmer: RememberedShimmer | null;
+  /** Why the memory cannot be read now (the keyring is locked); empty when it can. */
+  memoryLocked?: string;
   memories: MemoryItem[];
   connectors: ConnectorItem[];
   inbox: InboxItem[];
