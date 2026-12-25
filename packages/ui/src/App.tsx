@@ -1059,6 +1059,8 @@ export function App({ config }: { config: OsoneConfig }) {
     return () => document.removeEventListener("click", heard, true);
   }, []);
 
+  // 5.0.0: the keyring is locked, so the memory cannot be read now. Said on its pages, instead of showing it as empty.
+  const lockedNote = (surface === "memory" || surface === "swarm") && bus.memoryLocked ? bus.memoryLocked : "";
   const skyOpen = surface === "conversation" && !pageOpen;
   /** Opens (or closes) "Musik" or "MAIL-1" in place of whatever page is there. */
   const openDevice = (which: "music" | "mail1", on = true) => {
@@ -1650,7 +1652,7 @@ export function App({ config }: { config: OsoneConfig }) {
 
 
       {bus.rememberedShimmer && !toast && <RememberedShimmerBadge shimmer={bus.rememberedShimmer} />}
-      {(toast || live.notice) && <div className="osone-toast">{toast || live.notice}</div>}
+      {(toast || live.notice || lockedNote) && <div className="osone-toast">{toast || live.notice || lockedNote}</div>}
     </main>
   );
 }

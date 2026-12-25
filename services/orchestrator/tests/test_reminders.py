@@ -32,10 +32,11 @@ def test_a_reminder_is_said_once_and_stays_until_it_is_done(tmp_path):
 
 def test_what_came_due_while_osone_was_closed_is_said_with_its_time(tmp_path):
     clock = Clock()
+    start = clock.now = datetime(2026, 12, 25, 10, 0).timestamp()  # another test may have changed the time zone
     book = Reminders(tmp_path, clock)
-    book.add("Zahnarzt", T0 + 3600)
-    book.add("Nudeln", T0 + 600, "timer")
-    clock.now = T0 + 86400
+    book.add("Zahnarzt", start + 3600)
+    book.add("Nudeln", start + 600, "timer")
+    clock.now = start + 86400
     assert [i["say"] for i in book.claim()] == [
         "Dein Timer für Nudeln ist schon seit 23 Stunden und 50 Minuten abgelaufen.",
         "Ich sollte dich am 25.12. um 11:00 Uhr erinnern: Zahnarzt.",
