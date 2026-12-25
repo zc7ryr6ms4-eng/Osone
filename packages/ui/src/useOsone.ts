@@ -1,4 +1,5 @@
 import type { MailCount } from "./components/Mail1";
+import type { Reminder } from "./components/Reminders";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChatLine } from "./components/Insight";
 import {
@@ -151,6 +152,8 @@ export function useOsone(config: OsoneConfig) {
   // One opens a tab herself: which extra view (day, weather, office, browser; "" = none) and a counter.
   /** What MAIL-1 holds, after each look at its inboxes (4.0.0). */
   const [mail1, setMail1] = useState<MailCount | null>(null);
+  /** Erinnerungen und Timer that are still open (5.0.0). */
+  const [reminders, setReminders] = useState<Reminder[]>([]);
   const [tabAsked, setTabAsked] = useState<{ tab: string; n: number }>({ tab: "", n: 0 });
   const [activity, setActivity] = useState(""); // what One is doing right now (running line at the top)
   useEffect(() => {
@@ -221,6 +224,7 @@ export function useOsone(config: OsoneConfig) {
             const data = JSON.parse(String(ev.data)) as Partial<OsoneBusState> & { type?: string; url?: string };
             if (data.type === "snapshot") applySnapshot(data);
             else if (data.type === "online") setServerOnline(Boolean((data as { active?: unknown }).active));
+            else if (data.type === "reminders") setReminders((data as unknown as { items: Reminder[] }).items ?? []);
             else if (data.type === "mail1") setMail1(data as unknown as MailCount);
             else if (data.type === "office") setOfficeAsked((n) => n + 1);
             else if (data.type === "tab" && typeof (data as { tab?: unknown }).tab === "string") {
@@ -233,7 +237,13 @@ export function useOsone(config: OsoneConfig) {
             /* ignore malformed frames */
           }
         };
-        ws.onopen = () => setBus((b) => ({ ...b, connected: true }));
+        ws.onopen = () => {
+          setBus((b) => ({ ...b, connected: true }));
+          void apiFetch("/osone/local/reminders")
+            .then((r) => r.json())
+            .then((r: { ok?: boolean; items?: Reminder[] }) => alive && r.ok && setReminders(r.items ?? []))
+            .catch(() => undefined);
+        };
         ws.onclose = () => {
           setBus((b) => ({ ...b, connected: false }));
           if (alive) retryTimer = window.setTimeout(openWs, 2500);
@@ -672,6 +682,7 @@ export function useOsone(config: OsoneConfig) {
     officeApi,
     officeAsked,
     mail1,
+    reminders,
     tabAsked,
     activity,
     online: serverOnline || windowOnline > 0,

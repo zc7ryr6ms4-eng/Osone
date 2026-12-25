@@ -10,11 +10,12 @@ import asyncio
 import logging
 import time
 from collections.abc import AsyncIterable
+from datetime import datetime
 from typing import Any
 
 from livekit.agents import Agent, ModelSettings, StopResponse, llm
 
-from . import briefing, diary, find, notes
+from . import briefing, diary, find, notes, reminders
 from .backup_voice import CONFIRM_SECONDS, entries, is_no, is_yes, parse_backup, pick, spoken_when, stand, through_entries, with_entries
 from .brain import BROKEN_OFF, Brain, wrap_outside
 from .bus import Bus, Phase
@@ -67,6 +68,10 @@ class OneAgent(Agent):
         # What was told, for the answer in which the model writes the entry; then when One asked whether to save it.
         self._diary_capture: str | None = None
         self._diary_asked: float | None = None
+        # Erinnerungen (5.0.0): the one whose time One has just asked for; what she has just said by herself; still here?
+        self._reminder_asked: tuple[reminders.Wish, float] | None = None
+        self._rung: tuple[list[dict[str, Any]], float] | None = None
+        self._watching = False
         self._next_check: str | None = None  # words to check on the web first: the turn is a question of knowledge
         self._orch = orch
         self._user_name = user_name
@@ -90,6 +95,44 @@ class OneAgent(Agent):
             await self._bus.set_chips(self._engine.chips())
         if self._orch is not None:
             self._assistant_name = await self._orch.assistant_name() or "One"
+            if not self._watching:
+                self._watching = True
+                in_background(self._watch_reminders())
+
+    async def on_exit(self) -> None:
+        self._watching = False
+
+    def _free_to_speak(self) -> bool:
+        """Never into a sentence, hers or theirs, nor while they tell about their day."""
+        if self._engine.first_meeting or self._diary_told is not None or self._diary_capture is not None:
+            return False
+        return getattr(self.session, "user_state", "") != "speaking" and getattr(self.session, "agent_state", "") not in ("speaking", "thinking", "initializing")
+
+    async def _watch_reminders(self) -> None:
+        """5.0.0: when the time of a reminder or timer has come, One says it by herself."""
+        assert self._orch is not None
+        wait = 1.0
+        while self._watching:
+            await asyncio.sleep(wait)
+            if not self._watching or not self._free_to_speak():
+                wait = 1.0
+                continue
+            got = await self._orch.local("POST", "reminders/claim", json={})
+            next_in = (got or {}).get("next_in")
+            wait = min(5.0, max(0.3, float(next_in))) if next_in is not None else 5.0
+            due = list((got or {}).get("items") or [])
+            if not due:
+                continue
+            words = " ".join(str(i.get("say") or "") for i in due)
+            try:
+                self.session.say(for_speech(words) if self._aloud else words)
+            except RuntimeError as exc:  # the conversation has just ended: it is said in the next one
+                log.info("reminder not said: %s", exc)
+                for item in due:
+                    await self._orch.local("POST", "reminders/unclaim", params={"id": str(item["id"])})
+                return
+            self._rung = (due, time.time())
+            self._engine.recent.append(f"one: {words}")
 
     async def _nudge_if_silent(self) -> None:
         await asyncio.sleep(float(self._script["one"].get("nudge_after_s", 3.5)) + 1.5)
@@ -123,6 +166,14 @@ class OneAgent(Agent):
                 self._next_note = diary_note
                 self._next_outside = False
                 return diary_note
+        # Erinnerungen und Timer: "Erinnere mich morgen um neun an den Zahnarzt", "Timer auf zehn Minuten".
+        if spoken and self._orch is not None:
+            reminder_note = await self._reminder_command(text)
+            if reminder_note is not None:
+                self._engine.recent.append(f"user: {text}")
+                self._next_note = reminder_note
+                self._next_outside = False
+                return reminder_note
         # Deine Notizen: "Notiere: Milch kaufen", "Nimm den Zettel Milch ab", "Lies meine Notizen vor".
         if spoken and self._orch is not None:
             notes_note = await self._notes_command(text)
@@ -246,6 +297,64 @@ class OneAgent(Agent):
             self._next_say = notes.read_say(list(got.get("notes") or [])) if got is not None and got.get("ok") else notes.UNREACHABLE_SAY
             return "You have just read their notes to them, word for word." + tell
         return None
+
+    async def _reminder_command(self, text: str) -> str | None:
+        """Erinnerungen und Timer by voice (5.0.0). What One says about it is put together by the program."""
+        assert self._orch is not None
+        note = "They asked you about their reminders or timers; you have just told them. Say it in German, in one short sentence."
+        now = datetime.now()
+        rung, self._rung = getattr(self, "_rung", None), None
+        if rung is not None and time.time() - rung[1] <= reminders.DONE_SECONDS:
+            again = reminders.later(text)
+            if again or reminders.done(text):
+                for item in rung[0]:
+                    if again:
+                        put = await self._orch.local("POST", "reminders", json={"text": item["text"], "kind": item["kind"], "seconds": again})
+                        if not put or not put.get("ok"):
+                            self._next_say = reminders.UNREACHABLE_SAY
+                            return note
+                    await self._orch.local("DELETE", "reminders", params={"id": str(item["id"])})
+                self._next_say = f"Gut, in {reminders.length(again)} noch einmal." if again else "Alles klar."
+                return note
+        asked, self._reminder_asked = getattr(self, "_reminder_asked", None), None
+        wish = reminders.parse(text, now)
+        if wish is None and asked is not None and time.time() - asked[1] <= reminders.ASK_SECONDS:
+            if is_no(text):
+                self._next_say = "Gut, dann nicht."
+                return note
+            wish = reminders.answered(asked[0], text, now)
+        if wish is None:
+            return None
+        if wish.kind == "again":
+            self._next_say = reminders.AGAIN_SAY
+            return note
+        if wish.kind == "ask" or (wish.kind == "add" and not wish.timer and len(wish.text) < 2):
+            self._reminder_asked = (wish, time.time())
+            self._next_say = reminders.ask_say(wish)
+            return note
+        if wish.kind == "add":
+            when = {"seconds": wish.seconds} if wish.seconds else {"at": wish.due.isoformat() if wish.due else ""}
+            put = await self._orch.local("POST", "reminders", json={"text": wish.text, "kind": "timer" if wish.timer else "erinnerung", **when})
+            if put is None:
+                self._next_say = reminders.UNREACHABLE_SAY
+            else:
+                self._next_say = reminders.added_say(wish, now) if put.get("ok") else str(put.get("message") or reminders.UNREACHABLE_SAY)
+            return note
+        got = await self._orch.local("GET", "reminders")
+        if got is None or not got.get("ok"):
+            self._next_say = reminders.UNREACHABLE_SAY
+            return note
+        items = list(got.get("items") or [])
+        if wish.kind in ("list", "left"):
+            self._next_say = reminders.list_say(items, now, timers_only=wish.kind == "left")
+            return note
+        found = reminders.pick(items, wish)
+        if len(found) != 1:
+            self._next_say = reminders.which_say(found, wish)
+            return note
+        gone = await self._orch.local("DELETE", "reminders", params={"id": str(found[0]["id"])})
+        self._next_say = reminders.dropped_say(found[0]) if gone and gone.get("ok") else reminders.UNREACHABLE_SAY
+        return note
 
     async def _find_command(self, text: str) -> str | None:
         """Die Suche über alles (4.1.0): the orchestrator looks and opens the page; One says its sentence."""

@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 4.1.0 · 24. Dezember 2026
+Stand: Version 5.0.0 · 25. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch und läuft vollständig mit lokaler KI auf deinem Rechner:
@@ -22,7 +22,7 @@ liegt im GitHub-Repo `zc7ryr6ms4-eng/Osone` (seit 8. Dezember 2026 öffentlich).
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_3.0.0_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_5.0.0_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -43,7 +43,10 @@ bash osone-uninstall.sh                      # alles wieder entfernen
   Programm installiert.
 - OSone startet als maximiertes Fenster. F11 schaltet auf echtes Vollbild und zurück, Strg+Q
   oder „OSone beenden" in den Einstellungen beendet das Programm und die KI-Dienste.
-- Deine Dokumente in `Dokumente/OSone` bleiben beim Entfernen erhalten.
+- Deine Dokumente in `Dokumente/OSone` bleiben beim Entfernen erhalten. Tagebuch und Notizen, seit 5.0.0
+  verschlüsselt, macht der Deinstaller vorher wieder zu lesbaren Textdateien. **Bitte immer `osone-uninstall.sh`
+  benutzen.** Mit `sudo apt remove osone` allein bleiben sie verschlüsselt liegen; sie sind wieder lesbar, sobald
+  OSone auf demselben Rechner und mit demselben Schlüsselbund neu installiert ist.
 
 ## 3. Mit One sprechen
 
@@ -144,6 +147,8 @@ Dein Chat):
 | „Wie ist das Wetter?", „Wie wird das Wetter morgen in Köln?", „Brauche ich eine Jacke?" | One holt die Werte vom Wetterdienst und sagt sie dir |
 | „Zeig mir Dein Tag", „Öffne den Reiter Gedächtnis", „Geh zu Deine Photos" | Der Reiter öffnet sich, One sagt das Wichtigste daraus |
 | „One, notiere: Milch kaufen", „Notiz: …", „Schreib auf: …", „Häng einen Zettel an die Tafel: …" | Notizen (seit 2.8.0): Der Zettel hängt im Reiter „Deine Notizen", mit genau deinen Worten. „Nimm den Zettel Milch ab" nimmt ihn ab; passen mehrere, fragt One nach. „Lies mir meine Notizen vor" liest sie vor. „Notier dir, dass …" bleibt ein Eintrag in Ones Gedächtnis |
+| „Erinnere mich morgen um neun an den Zahnarzt", „Erinnere mich in 20 Minuten an die Wäsche", „Weck mich um 7 Uhr" | Erinnerungen (seit 5.0.0, Abschnitt 5g): One wiederholt Tag und Uhrzeit und sagt es dir von sich aus, wenn es so weit ist. „Welche Erinnerungen habe ich?", „Lösche die Erinnerung Zahnarzt" |
+| „Timer auf zehn Minuten", „Stell einen Timer für die Nudeln auf 8 Minuten" | Ein Timer läuft und steht oben links. „Wie lange läuft der Timer noch?", „Stopp den Timer" |
 | „One, Tagebuch", „Neuer Tagebucheintrag", „Ich möchte Tagebuch schreiben" | Das Tagebuch (seit 2.7.0): „Dein Tagebuch" öffnet sich, du erzählst von deinem Tag, One bleibt still. Auf „Fertig" schreibt One daraus einen kurzen Eintrag, liest ihn vor und fragt „Soll ich das so speichern?". Erst dein „Ja" (oder „Speichern" im Fenster) speichert ihn. „Abbrechen" beendet es ohne Eintrag |
 | „Was liegt an?", „Gib mir meinen Tagesüberblick", „Wie sieht mein Tag aus?" | Der Tagesüberblick (seit 2.6.0): „Dein Tag" öffnet sich, One sagt die Termine von heute, die Zahl der ungelesenen Nachrichten und das Wetter und fragt, ob sie die Schlagzeilen vorlesen soll. Auf „Ja" liest sie sie vor. Die Sätze setzt das Programm aus den Daten zusammen, nicht das Sprachmodell |
 | „Starte Firefox", „Öffne GIMP" | Das Programm startet in seinem eigenen Fenster |
@@ -202,7 +207,7 @@ ungelesene Post (mit einem kleinen Licht davor) und ob das Mikrofon an ist.
 | 1 | Reden | Das Gespräch mit One. |
 | 2 | Dein Tag | Seit 3.0.0 der Tag als Linie vom Morgen bis zum Abend: Jeder Termin steht an seiner Stunde, ein Punkt zeigt, wie spät es ist, Vergangenes ist blasser; dazu der Knopf „Kalender öffnen". Darunter in Spalten: Post (Zahl der ungelesenen Nachrichten und die drei neuesten), die Woche (die sechs folgenden Tage), Wetter (jetzt, heute, morgen) und Presse (die ersten drei Schlagzeilen der ersten Quelle). Darunter steht, was One auf „Was liegt an?" sagt, mit dem Knopf „Vorlesen". Alles nur lesend; neu gelesen alle fünf Minuten oder mit „Aktualisieren". Seit 2.7.0 steht dort auch „Heute vor einem Jahr" (sonst „vor einem Monat" oder „vor einer Woche"), wenn es zu dem Tag einen Tagebucheintrag gibt; ein Klick öffnet ihn im Tagebuch. |
 | 2a | Dein Tagebuch | Seit 2.7.0. Links die Tage mit Eintrag, rechts der offene Eintrag mit dem Foto des Tages aus deinem Bilderordner, dem Text und darunter deinen eigenen Worten („So hast du es erzählt"). „Ändern" und „Löschen" (fragt nach) je Eintrag. Ein neuer Eintrag steht zuerst als Entwurf da, mit „Speichern" und „Verwerfen". Unten „Neuer Eintrag" mit dem Knopf „Jetzt erzählen". |
-| 2b | Deine Notizen | Seit 2.8.0. Kurze Notizen als farbige Zettel, die neueste zuerst, jede mit „Abnehmen". Oben ein Feld „Neue Notiz" mit „Anheften". Per Stimme: „One, notiere: …". Ablage: eine Textdatei `Dokumente/OSone/Notizen.md`, eine Zeile je Notiz. |
+| 2b | Deine Notizen | Seit 2.8.0. Kurze Notizen als farbige Zettel, die neueste zuerst, jede mit „Abnehmen". Oben ein Feld „Neue Notiz" mit „Anheften". Per Stimme: „One, notiere: …". Ablage: `Dokumente/OSone/Notizen.tresor`, seit 5.0.0 verschlüsselt. |
 | 3 | Dein Wetter | Aktuelles Wetter mit Stationswerten (Luftdruck mit Trend, Wind mit Windrose und Böen, Luftfeuchte und Taupunkt, Bewölkung und Sichtweite, Niederschlag, UV-Index, Sonnenschein, gefühlte Temperatur), die nächsten 24 Stunden als Kurve mit Regenrisiko und sieben Tage. |
 | 4 | Schwarm | Ones Gedächtnis als Graph: One, KI-Modelle, Bereiche, Erinnerungen und verbindende Wörter. Die Knotengröße ist das Gewicht (Zahl der Verbindungen). Im Menü am ersten Schalter, dazu in den Einstellungen unter „Gedächtnis" („Schwarm öffnen") und per Stimme. |
 | 5 | Dein Chat | Das Gespräch als Text, mit der KI, die geantwortet hat, und einem Feld zum Schreiben. |
@@ -222,10 +227,17 @@ ungelesene Post (mit einem kleinen Licht davor) und ob das Mikrofon an ist.
 | – | Gedächtnis (eigener Knopf) | Was One sich merkt; Einträge hinzufügen, bearbeiten und löschen. Das Modell bekommt sie bei jeder Antwort mit. Der Knopf „Sicherung" öffnet die Sicherungen des Gedächtnisses. |
 
 **Der Himmel (seit 3.0.0).** Unter „Reden" ist OSone eine Landschaft, die mit dem Tag mitgeht:
-- **One ist die Sonne.** Sie wandert von 6 bis 22 Uhr auf einem Bogen; ab 20:45 Uhr und bis zum Morgen
-  ist sie der Mond, mit Sternen. Die Ringe um sie folgen ihrer Stimme und, wenn sie zuhört, deiner.
-- **Der Himmel wechselt die Farbe** mit der Uhrzeit: Morgen, Mittag, Nachmittag, Sonnenuntergang, Nacht.
-- **Deine Termine von heute** liegen als Punkte auf dem Bogen, vergangene blasser. Der Kalender wird beim
+- **One ist die Sonne.** Seit 5.0.0 geht sie auf und unter wie draußen an deinem Ort: am 25. Dezember in Bergheim um
+  8:36 und 16:31 Uhr, am längsten Tag um 5:19 und 21:51 Uhr. Von Sonnenuntergang bis Sonnenaufgang ist sie der Mond in
+  seiner wirklichen Phase. Das rechnet OSone selbst aus, ohne Internet. Ohne eingetragenen Ort gilt der alte
+  Bogen von 6 bis 22 Uhr. Die Ringe um sie folgen ihrer Stimme und, wenn sie zuhört, deiner.
+- **Das Wetter von draußen steht am Himmel** (seit 5.0.0): Wolken, so viele wie gemessen, ziehen mit dem Wind; Regen
+  fällt auf den Hügel, Schnee bleibt darauf liegen; Nebel; bei Gewitter leuchtet es ab und zu weich hinter den
+  Wolken. Sterne sind nur zu sehen, wo keine Wolken sind. Grundlage ist das Wetter, das OSone ohnehin alle 30 Minuten
+  holt. Sind in Ubuntu die Animationen abgeschaltet, steht das Bild still.
+- **Der Himmel wechselt die Farbe** mit dem Stand der Sonne: Morgen, Mittag, Nachmittag, Sonnenuntergang, Nacht.
+- **Deine Termine von heute** liegen als Punkte auf dem Bogen, vergangene blasser; was vor Sonnenaufgang oder nach
+  Sonnenuntergang liegt, steht unten neben dem Bogen. Der Kalender wird beim
   Start gelesen, alle vier Stunden und immer, wenn du zum Himmel zurückkehrst.
 - **Ones Worte** stehen im Himmel, kurze groß, lange kleiner. Solange noch nichts gesagt ist, begrüßt sie dich
   passend zur Uhrzeit.
@@ -446,14 +458,46 @@ was bei einem Update schon eingetragen war, gilt weiter.
 - **„Was unterstützen deine Anbieter?"** fragt jeden eingetragenen Server (auch die von MAIL-1), ohne sich anzumelden: welche TLS-Fassung, und
   kann er den quantensicheren Schlüsseltausch (X25519MLKEM768)? OSone bietet ihn von sich aus an; ob er zustande kommt, bestimmt der Anbieter.
 - **Grenzen:** Der Schutz ist so stark wie deine Anmeldung am Rechner. Der Schlüsselbund selbst wird von Ubuntu verschlüsselt, nicht von OSone.
-  Name, Ort, Bildordner, Gedächtnis, Tagebuch, Notizen und Sicherungen sind **nicht** verschlüsselt; sie liegen in deinem persönlichen Ordner.
+  Name, Ort, Bildordner, Erinnerungen, die Zeilen in „Dein Chat" und die Sicherungen des Gedächtnisses sind **nicht** verschlüsselt; sie
+  liegen in deinem persönlichen Ordner.
   Gegen einen gestohlenen Rechner hilft für alles zusammen die Festplattenverschlüsselung von Ubuntu.
+
+**Gedächtnis, Tagebuch und Notizen (seit 5.0.0 verschlüsselt)**
+
+- **Was:** Ones Einträge im Gedächtnis, was sie gelernt hat, jeder Tag im Tagebuch samt Entwurf, und deine Notizen. Gleiches Verfahren wie bei
+  den Zugängen (AES-256-GCM), mit einem eigenen Schlüssel im Schlüsselbund. In OSone merkst du davon nichts.
+- **Umzug:** beim ersten Start von 5.0.0. Jede lesbare Datei wird erst entfernt, wenn ihre verschlüsselte Fassung zurückgelesen und gleich ist.
+  Legst du später selbst eine Datei `2026-12-19.md` oder `Notizen.md` in den Ordner, übernimmt OSone sie binnen einer Minute.
+- **Außerhalb von OSone** lassen sich Tagebuch und Notizen nicht mehr in einem Texteditor öffnen (`.tresor` statt `.md`).
+- **Ist der Schlüsselbund gesperrt,** sagt OSone das und wartet. Nichts gilt dann als leer, nichts wird überschrieben.
+- **Wichtig:** Der Schlüssel liegt nur im Schlüsselbund dieses Rechners. Geht die Platte kaputt oder wird der Schlüsselbund gelöscht, sind
+  Tagebuch und Notizen verloren, auch eine Kopie der `.tresor`-Dateien hilft dann nicht. Das Gedächtnis hat weiter seine tägliche Sicherung;
+  sie bleibt mit Absicht lesbar, damit sie auch auf einem neuen Rechner etwas nützt.
+- **Zurück zu 4.1.0:** Diese Version kann die verschlüsselten Texte nicht lesen. Vorher im Terminal
+  `cd ~/.local/share/osone/services/orchestrator && ./.venv/bin/python -m osone_orchestrator.safe lesbar` macht Tagebuch und Notizen wieder lesbar
+  (OSone dabei geschlossen lassen); das Gedächtnis holst du aus einer Sicherung zurück.
 
 **Suche über alles:** „Was habe ich über Anna geschrieben?" oder „Durchsuche alles nach Anna" sucht in Tagebuch, Notizen, Post (Absender und Betreff
 im Posteingang) und Gedächtnis, ohne Sprachmodell. Eine Seite zeigt die Stellen, One nennt Zahl und Orte und deinen neuesten eigenen Eintrag;
 was andere geschrieben haben, liest sie dabei nicht vor. Auf der Seite kannst du auch tippen.
 
 **Versionsnummer:** steht auf jeder Seite oben links unter Tag und Uhrzeit.
+
+## 5g. Erinnerungen und Timer (seit 5.0.0)
+
+Hier spricht One zum ersten Mal von sich aus: nur, wenn etwas fällig ist, das du selbst bestellt hast.
+
+- **Zeiten:** „in 20 Minuten", „in einer halben Stunde", „um halb vier", „morgen um neun", „am Montag um 8 Uhr 30", „am 3. Januar um 10 Uhr".
+  One wiederholt immer, was sie verstanden hat. Fehlt die Uhrzeit, fragt sie nach. Ohne Tageszeit gilt die nächste passende Stunde;
+  „morgen um drei" ist der Nachmittag.
+- **Wenn es so weit ist,** klingen Glocken, eine Karte erscheint, und One sagt es im Gespräch. Sie fällt dir und sich selbst nicht ins Wort und
+  wartet, solange du Tagebuch erzählst. Danach gilt „Erledigt" oder „Danke", oder „Später" (zehn Minuten) und „Noch mal in fünf Minuten".
+  Dieselben Knöpfe stehen auf der Karte.
+- **Ein laufender Timer** zählt oben links herunter und lässt sich dort anhalten. Alle offenen stehen auf „Dein Tag"; dort kannst du sie auch eintippen.
+- **OSone muss dafür offen sein.** Was fällig wurde, während es geschlossen war, sagt One beim nächsten Start mit der Uhrzeit dazu. Als Wecker
+  bei ausgeschaltetem Rechner taugt es also nicht.
+- Wiederkehrende Erinnerungen („jeden Morgen") gibt es nicht; One sagt das. Verstehen und Sprechen macht das Programm, nicht das Sprachmodell.
+  Die Liste liegt in `~/.osone/erinnerungen.json`, nur auf diesem Rechner.
 
 ## 6. Office (Euro-Office)
 
@@ -560,14 +604,14 @@ bisherigen Ort (Reiter Gedächtnis, Apps, Deine Photos). Oben rechts stehen in j
 | `/opt/OSone` | das Programm |
 | `~/.local/share/osone` | Dienste, Sprachmodelle, Protokolle |
 | `~/.config/osone` | Verbindungsdaten der App |
-| `~/.osone` | Profil, Gedächtnis, Tresor mit E-Mail- und Kalender-Zugang (`tresor.bin`, verschlüsselt), Termine vom Kalender-Server (`kalender.bin`, verschlüsselt), Bildordner (`photos.json`), bekannte Programme (`programs.json`), Stimmwahl (`voice.json`), Wetter-Ort (`place.json`), Gelerntes (`lessons.json`), Einstellungen der Sicherung (`backup.json`) |
+| `~/.osone` | Profil, Gedächtnis, Tresor mit E-Mail- und Kalender-Zugang (`tresor.bin`, verschlüsselt), Termine vom Kalender-Server (`kalender.bin`, verschlüsselt), Bildordner (`photos.json`), bekannte Programme (`programs.json`), Stimmwahl (`voice.json`), Wetter-Ort (`place.json`), Gelerntes (`lessons.tresor`, verschlüsselt), Kennung des Schlüssels für die Texte (`texttresor.json`), Erinnerungen (`erinnerungen.json`), Einstellungen der Sicherung (`backup.json`) |
 | `~/.config/thisismade-mail-1`, `~/.config/mmp-1`, `~/.config/mmp-1r` | Konten von MAIL-1 (ohne Passwörter) und Einstellungen des MMP-1. Sie gehören diesen Programmen; OSone liest sie und schreibt nur, wenn du in den Einstellungen speicherst. |
 | `Dokumente/OSone/Mail-1` | gespeicherte Anhänge und Kopien der aus OSone gesendeten Mails. Bleibt beim Deinstallieren erhalten. |
 | `~/OSone-Sicherung` | Sicherungen des Gedächtnisses (`gedaechtnis-<Datum>_<Uhrzeit>.json`), sofern kein anderer Ordner gewählt ist. Bleibt beim Deinstallieren erhalten. |
 | `~/.cache/osone/thumbs` | Vorschaubilder |
 | `Dokumente/OSone` | deine Office-Dokumente |
-| `Dokumente/OSone/Notizen.md` | deine Notizen, eine Zeile je Notiz (seit 2.8.0) |
-| `Dokumente/OSone/Tagebuch` | dein Tagebuch, eine Textdatei je Tag (seit 2.7.0); bleibt beim Entfernen von OSone erhalten |
+| `Dokumente/OSone/Notizen.tresor` | deine Notizen, verschlüsselt (bis 4.1.0 `Notizen.md`) |
+| `Dokumente/OSone/Tagebuch` | dein Tagebuch, eine verschlüsselte Datei je Tag (bis 4.1.0 lesbare Textdateien); bleibt beim Entfernen von OSone erhalten |
 
 Dienste (nur während OSone läuft): `osone-ollama`, `osone-speech`, `osone-pocket` (Jürgen),
 `osone-livekit`, `osone-orchestrator`, `osone-voice`, dazu der Container `osone-office`. Protokoll bei Problemen:
@@ -668,6 +712,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 
 | Version | Inhalt |
 |---|---|
+| 5.0.0 | **Erinnerungen und Timer, verschlüsselte Texte, echter Himmel.** „Erinnere mich morgen um neun an den Zahnarzt" und „Timer auf zehn Minuten": One sagt es von sich aus, wenn es so weit ist (Abschnitt 5g). Gedächtnis, Tagebuch und Notizen sind mit AES-256 verschlüsselt, vorhandene ziehen beim ersten Start um (Abschnitt 5f). Am Himmel steht das Wetter von draußen mit Wolken, Regen, Schnee, Nebel und Gewitter, der Mond in seiner echten Phase, und One geht auf und unter wie die Sonne an deinem Ort. Aufgeräumt: neutrale deutsche Beispieldaten, und die Stildatei ohne überholte Regeln aus 2.x. Der Deinstaller macht Tagebuch und Notizen wieder lesbar. |
 | 4.1.0 | **Meine Angaben, verschlüsselte Zugänge, Suche über alles.** Neuer Bereich „Meine Angaben" in den Einstellungen (statt „Konten und Apps"): Name, Ort, Bildordner, E-Mail mit Server und Kalender trägt jeder selbst ein, nichts ist voreingestellt, alte Eingaben gelten weiter. Neu: eigener Kalender-Server (CalDAV, nur lesen). E-Mail- und Kalender-Zugang liegen mit AES-256 verschlüsselt, der Schlüssel im Schlüsselbund. OSone prüft auf Knopfdruck, welche Verschlüsselung deine Anbieter können, auch quantensicher. Behoben: „Post" prüft jetzt das Zertifikat des Servers. „Was habe ich über Anna?" durchsucht Tagebuch, Notizen, Post und Gedächtnis. Die Versionsnummer steht oben links. |
 | 4.0.0 | **Drehschalter, MMP-1 und MAIL-1.** Das Menü sind vier Drehschalter aus Metall mit Nullstellung (Maus, Mausrad, Pfeiltasten, Klick auf den Namen). „Musik" zeigt Front und Mediathek deines Players thisismade MMP-1 und steuert ihn; Spotify hat einen eigenen Namen im Menü. „MAIL-1" ist neu: die Postfächer aus thisismade MAIL-1 mit Lesen, Antworten, Weiterleiten, Anhängen, Archivieren und Löschen; „Post" bleibt, wie es war. Unter „Reden" stehen auf Wunsch zwei kleine Geräte für Post und Musik. Zwei neue Bereiche in den Einstellungen. „Photos" steht jetzt am ersten Schalter. Stimme und Zuhören sind unverändert. |
 | 3.1.0 | **Lautstärke, Klänge, Schwarm im Menü.** Über dem Menü sitzt rechts ein Drehregler aus Metall für Ones Lautstärke (Maus, Mausrad, Pfeiltasten, 20 Rasten; die Einstellung bleibt). Jeder Knopf, Reiter und Schalter klickt leise. „Schwarm" steht wieder im Menü, in der ersten Reihe, und klingt, wenn er sich bewegt; beim Öffnen entfaltet er sich sichtbar. Alle Klänge lassen sich in den Einstellungen unter „Stimme" ausschalten. |
@@ -749,6 +794,13 @@ von OSone dauert 40 bis 60 Minuten.
 24 Bit sind in der Tonstrecke von OSone nicht möglich.
 
 ## 14. Was geprüft ist und was nicht
+
+**Stand der Prüfung von 5.0.0:** Ein Release auf GitHub entsteht nur, wenn der vollständige Prüflauf bestanden ist. Neu darin: eine
+Erinnerung wird fällig und erscheint im Fenster; Notiz und Tagebuch liegen verschlüsselt auf der Platte und sind nach der Deinstallation wieder
+lesbar. Dazu Einzeltests für Umzug, gesperrten Schlüsselbund und die Sätze zu Erinnerungen. Sonnenzeiten und Mondphasen sind an bekannten Tagen
+nachgerechnet, der Himmel in mehreren Wettern gerendert und angesehen. Das Aufräumen der Stildatei wurde an allen Seiten und vier Fenstergrößen
+verglichen: kein Unterschied. **Nicht geprüft** ohne deinen Rechner: der Umzug in deinen Schlüsselbund (der Testrechner hat keinen, dort liegt der
+Schlüssel in einer Datei), wie gut die Erkennung gesprochene Uhrzeiten versteht, und die Rechenlast von Wolken und Regen auf deiner Grafik.
 
 **Stand der Prüfung von 3.0.0:** Ein Release auf GitHub entsteht nur, wenn der vollständige Prüflauf bestanden
 ist: Einzeltests der Dienste, Typprüfung, Paketbau, echte Einrichtung auf einem Testrechner, die Prüfungen im

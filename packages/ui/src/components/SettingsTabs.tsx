@@ -9,7 +9,7 @@ interface Place { name: string; country: string; latitude: number; longitude: nu
 interface Hit extends Place { region: string }
 interface Mail { configured: boolean; host: string; port: number; user: string; locked?: string }
 interface Calendar { source: "ubuntu" | "server"; url: string; user: string; kept: boolean; calendars: string[]; locked?: string }
-interface Me { ok: boolean; name: string; photo_folder: string; mail: Mail; calendar: Calendar; vault: { kept: boolean; key: "schluesselbund" | "datei"; locked: string } }
+interface Me { ok: boolean; name: string; photo_folder: string; mail: Mail; calendar: Calendar; vault: { kept: boolean; key: "schluesselbund" | "datei"; locked: string }; texts?: { key: "schluesselbund" | "datei"; locked: string } }
 interface Line { name: string; host: string; ok: boolean; quantum: boolean | null; words: string }
 
 const DEAF = "OSone antwortet gerade nicht.";
@@ -154,6 +154,10 @@ export function AccountsSettings({ api, place, searchPlaces, savePlace, onOpen, 
           <Row
             title={me.vault.kept ? "Deine Zugänge sind verschlüsselt" : "Zugänge werden verschlüsselt gespeichert"}
             note={me.vault.locked || (me.vault.key === "datei" ? "AES-256. Es gibt hier keinen Schlüsselbund, der Schlüssel liegt deshalb in einer Datei, die nur du lesen kannst." : "AES-256, der Schlüssel liegt im Schlüsselbund von Ubuntu.")}
+          />
+          <Row
+            title="Gedächtnis, Tagebuch und Notizen sind verschlüsselt"
+            note={me.texts?.locked || `AES-256, ${me.texts?.key === "datei" ? "der Schlüssel liegt in einer Datei, die nur du lesen kannst" : "der Schlüssel liegt im Schlüsselbund von Ubuntu"}. Die Sicherungen des Gedächtnisses bleiben lesbar.`}
           />
           <Row title="Was unterstützen deine Anbieter?" note="Verschlüsselung der Verbindung, auch quantensicher">
             <button type="button" disabled={busy === "schutz"} onClick={() => void checkLines()}>Prüfen</button>

@@ -1,5 +1,6 @@
 import { gainOf, readVolume } from "../volume";
 import { PageHead } from "./PageHead";
+import { type Reminder, ReminderNote, sampleReminders } from "./Reminders";
 import { DiaryPhoto, type DiaryLookback, SAMPLE_LOOKBACK } from "./Diary";
 import { type CSSProperties, type FormEvent, type HTMLAttributes, type ReactNode, createElement, useCallback, useEffect, useRef, useState } from "react";
 
@@ -770,6 +771,7 @@ export function DayView({
   onBack,
   onReadAloud,
   onOpenDiary,
+  reminders,
   preview = false,
 }: {
   api: LocalApi;
@@ -778,6 +780,7 @@ export function DayView({
   onBack: () => void;
   /** Opens "Dein Tagebuch" at a day (the note "Heute vor einem Jahr"). */
   onOpenDiary?: (date: string) => void;
+  reminders: Reminder[];
   /** Asks One to say the overview; undefined while no conversation is running. */
   onReadAloud?: () => void;
   preview?: boolean;
@@ -789,6 +792,8 @@ export function DayView({
   const [opened, setOpened] = useState("");
   // 2.7.0: the diary entry of a year, a month or a week ago, when there is one.
   const [past, setPast] = useState<DiaryLookback | null>(preview ? SAMPLE_LOOKBACK : null);
+
+  const [samples] = useState(sampleReminders);
 
   const refresh = useCallback(
     async (fresh = false) => {
@@ -904,6 +909,7 @@ export function DayView({
             </div>
           </section>
           <div className="osone-day-cols">
+            <ReminderNote items={preview ? samples : reminders} api={api} preview={preview} />
             <section className="osone-note" data-note="post">
               <div className="osone-note-label">Post</div>
               {brief === null ? (

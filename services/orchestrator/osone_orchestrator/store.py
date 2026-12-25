@@ -20,6 +20,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+from .safe import MARK, TextSafe
+
 MEMORY_CATEGORIES = (
     "people",
     "places",
@@ -70,8 +72,9 @@ def spoken_connector_status(label: str, policy: str, connected: bool) -> str:
 
 
 class OsoneStore:
-    def __init__(self, state_dir: Path) -> None:
+    def __init__(self, state_dir: Path, safe: TextSafe | None = None) -> None:
         self.state_dir = state_dir
+        self.safe = safe or TextSafe(state_dir)  # 5.0.0: the words of the memory are encrypted in the database
         self.state_dir.mkdir(parents=True, exist_ok=True)
         self.db_path = self.state_dir / "osone.db"
         self.profile_path = self.state_dir / "profile.json"
@@ -81,6 +84,7 @@ class OsoneStore:
     def _conn(self) -> Iterator[sqlite3.Connection]:
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA secure_delete = ON")  # what is removed or sealed leaves no readable rest in the file
         try:
             yield conn
             conn.commit()
@@ -176,6 +180,29 @@ class OsoneStore:
 
     # ---------------------------------------------------------------- memories
 
+    def _opened(self, row: sqlite3.Row) -> dict[str, Any]:
+        """One entry with its words readable. Raises VaultLocked when they cannot be opened now."""
+        mem = dict(row)
+        mem["summary"], mem["detail"] = self.safe.open_value(mem["summary"]), self.safe.open_value(mem["detail"] or "")
+        return mem
+
+    def move_memories_in(self) -> int:
+        """Entries from before 5.0.0 are sealed, all in one transaction, and compared before it counts."""
+        with self._conn() as conn:
+            rows = [dict(r) for r in conn.execute("SELECT id, summary, detail FROM memories")]
+            old = [r for r in rows if not (r["summary"].startswith(MARK) and r["detail"].startswith(MARK))]
+            for r in old:
+                words = [self.safe.open_value(r["summary"]), self.safe.open_value(r["detail"])]
+                sealed = [self.safe.seal_value(w) for w in words]
+                if [self.safe.open_value(s) for s in sealed] != words:
+                    raise ValueError("a sealed entry did not open again")
+                conn.execute("UPDATE memories SET summary = ?, detail = ? WHERE id = ?", (*sealed, r["id"]))
+        if old:
+            with self._conn() as conn:
+                conn.isolation_level = None
+                conn.execute("VACUUM")
+        return len(old)
+
     def add_memory(
         self,
         *,
@@ -199,7 +226,7 @@ class OsoneStore:
                 INSERT INTO memories (id, category, summary, detail, source, created_at)
                 VALUES (?, ?, ?, ?, ?, ?)
                 """,
-                (mem["id"], mem["category"], mem["summary"], mem["detail"], mem["source"], mem["created_at"]),
+                (mem["id"], mem["category"], self.safe.seal_value(mem["summary"]), self.safe.seal_value(mem["detail"]), mem["source"], mem["created_at"]),
             )
         return mem
 
@@ -209,12 +236,12 @@ class OsoneStore:
             row = conn.execute("SELECT * FROM memories WHERE id = ?", (memory_id,)).fetchone()
             if row is None:
                 return None
-            mem = dict(row)
+            mem = self._opened(row)
             if summary is not None and summary.strip():
                 mem["summary"] = summary.strip()
             if category in MEMORY_CATEGORIES:
                 mem["category"] = category
-            conn.execute("UPDATE memories SET summary = ?, category = ? WHERE id = ?", (mem["summary"], mem["category"], memory_id))
+            conn.execute("UPDATE memories SET summary = ?, category = ? WHERE id = ?", (self.safe.seal_value(mem["summary"]), mem["category"], memory_id))
         return mem
 
     def list_memories(self, category: str | None = None, query: str | None = None, limit: int = 80) -> list[dict[str, Any]]:
@@ -225,7 +252,7 @@ class OsoneStore:
             params.append(category)
         sql += " ORDER BY created_at DESC"
         with self._conn() as conn:
-            rows = [dict(r) for r in conn.execute(sql, params).fetchall()]
+            rows = [self._opened(r) for r in conn.execute(sql, params).fetchall()]
         if query and query.strip():
             # Compared here, not in SQL: SQLite's LOWER() leaves Ä, Ö, Ü alone, so "ärztin" would miss "Ärztin".
             q = query.strip().casefold()
@@ -240,16 +267,16 @@ class OsoneStore:
         """Hard-delete by exact id or substring match; returns the deleted rows."""
         with self._conn() as conn:
             if memory_id:
-                rows = [dict(r) for r in conn.execute("SELECT * FROM memories WHERE id = ?", (memory_id,)).fetchall()]
+                rows = [self._opened(r) for r in conn.execute("SELECT * FROM memories WHERE id = ?", (memory_id,)).fetchall()]
                 if rows:
                     conn.execute("DELETE FROM memories WHERE id = ?", (memory_id,))
                 return rows
             if query and query.strip():
                 q = query.strip().casefold()
                 rows = [
-                    dict(r)
-                    for r in conn.execute("SELECT * FROM memories").fetchall()
-                    if q in str(r["summary"]).casefold() or q in str(r["detail"] or "").casefold()
+                    r
+                    for r in map(self._opened, conn.execute("SELECT * FROM memories").fetchall())
+                    if q in r["summary"].casefold() or q in r["detail"].casefold()
                 ]
                 for row in rows:
                     conn.execute("DELETE FROM memories WHERE id = ?", (row["id"],))
