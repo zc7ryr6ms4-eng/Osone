@@ -1,6 +1,8 @@
 """Backups of One's memory: the entries, what she has learned, and the profile.
 
-One backup is one readable JSON file in a folder the person chooses (default ~/OSone-Sicherung).
+One backup is one readable JSON file in a folder the person chooses (default ~/OSone-Sicherung). It stays readable
+although the memory itself is encrypted since 5.0.0: the key lies in this computer's keyring, and a backup that needs
+it would be worth nothing on the day the disk dies.
 What is never in it: the mail access (mail.json), the API key (brain.json), or anything else.
 
 Restoring replaces today's memory with the backup's. Before that, today's state is itself
@@ -17,6 +19,9 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
+
+from .safe import TextSafe
+from .vault import VaultLocked
 
 DEFAULT_DIR = "~/OSone-Sicherung"
 KEEP = 14
@@ -61,8 +66,9 @@ def folder_error(raw: str, state_dir: Path) -> str | None:
 
 
 class BackupStore:
-    def __init__(self, state_dir: Path) -> None:
+    def __init__(self, state_dir: Path, safe: TextSafe | None = None) -> None:
         self.state_dir = state_dir
+        self.safe = safe or TextSafe(state_dir)
         self.settings_path = state_dir / "backup.json"
         self.db_path = state_dir / "osone.db"
         self.lessons_path = state_dir / "lessons.json"
@@ -110,7 +116,21 @@ class BackupStore:
             return []
         finally:
             conn.close()
-        return [dict(row) for row in rows]
+        try:
+            return [{**dict(r), "summary": self.safe.open_value(r["summary"]), "detail": self.safe.open_value(r["detail"] or "")} for r in rows]
+        except VaultLocked as exc:  # never a backup that holds less than there is
+            raise BackupError(str(exc)) from exc
+
+    def _lessons(self) -> list[Any]:
+        try:
+            kept = json.loads(self.safe.read(self.lessons_path.with_suffix(".tresor")))
+        except FileNotFoundError:
+            return self._json(self.lessons_path, list)
+        except VaultLocked as exc:
+            raise BackupError(str(exc)) from exc
+        except ValueError:
+            return []
+        return kept if isinstance(kept, list) else []
 
     def _json(self, path: Path, kind: type) -> Any:
         try:
@@ -132,7 +152,7 @@ class BackupStore:
         except OSError as exc:
             raise BackupError(f"Der Ordner {self.settings()['dir']} lässt sich nicht anlegen oder beschreiben.") from exc
         memories = self._memories()
-        lessons = [x for x in self._json(self.lessons_path, list) if isinstance(x, dict)]
+        lessons = [x for x in self._lessons() if isinstance(x, dict)]
         data = {
             "format": FORMAT,
             "created_at": stamp,
@@ -207,7 +227,10 @@ class BackupStore:
                 (self.folder() / f"{old['id']}.json").unlink(missing_ok=True)
 
     def today(self) -> dict[str, int]:
-        return {"memories": len(self._memories()), "lessons": len(self._json(self.lessons_path, list))}
+        try:
+            return {"memories": len(self._memories()), "lessons": len(self._lessons())}
+        except BackupError:
+            return {"memories": 0, "lessons": 0}
 
     def overview(self) -> dict[str, Any]:
         backups = self.list()
@@ -247,18 +270,18 @@ class BackupStore:
         # The profile (name, setup, choice of voice) is a setting, not memory: it is in the backup file to be
         # read, and a restore leaves today's profile as it is. An old one could name a voice that is gone.
         before = self.create("before-restore", spare=backup_id)
-        part = self.lessons_path.with_name(self.lessons_path.name + ".part")
         conn = sqlite3.connect(self.db_path, timeout=5.0)
         try:
+            sealed = [(r[0], r[1], self.safe.seal_value(r[2]), self.safe.seal_value(r[3]), *r[4:]) for r in rows]
+            conn.execute("PRAGMA secure_delete = ON")
             with conn:  # one transaction: either the whole backup is in, or nothing changed
                 conn.execute("DELETE FROM memories")
-                conn.executemany(f"INSERT INTO memories ({', '.join(_COLUMNS)}) VALUES (?, ?, ?, ?, ?, ?)", rows)
+                conn.executemany(f"INSERT INTO memories ({', '.join(_COLUMNS)}) VALUES (?, ?, ?, ?, ?, ?)", sealed)
                 # What she has learned goes in before the entries are final: if it cannot be written, the
                 # entries are taken back too, so "unverändert" is true.
-                part.write_text(json.dumps(lessons, ensure_ascii=False), encoding="utf-8")
-                os.replace(part, self.lessons_path)
-        except (sqlite3.Error, OSError) as exc:
-            part.unlink(missing_ok=True)
+                self.safe.write(self.lessons_path.with_suffix(".tresor"), json.dumps(lessons, ensure_ascii=False))
+                self.lessons_path.unlink(missing_ok=True)
+        except (sqlite3.Error, OSError, VaultLocked) as exc:
             raise BackupError("Das Gedächtnis ließ sich nicht zurückschreiben; es ist unverändert.") from exc
         finally:
             conn.close()

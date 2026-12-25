@@ -1,8 +1,8 @@
-"""Dein Tagebuch (2.7.0): one plain text file per day in ``Dokumente/OSone/Tagebuch``.
+"""Dein Tagebuch (2.7.0): one file per day in ``Dokumente/OSone/Tagebuch``.
 
 The person tells One about the day, One writes a short entry from it, and it is saved only after their yes.
-The files are ordinary text (``2026-12-19.md``), readable and editable without OSone, and never leave this
-computer. The picture of the day is not copied: the entry only names it (its path inside the photo folder).
+Since 5.0.0 the files are encrypted (``2026-12-19.tresor``, see safe.py); a readable ``2026-12-19.md`` from before, or
+one put there by hand, is taken in. They never leave this computer. The picture of the day is not copied: the entry only names it (its path inside the photo folder).
 Until the yes, what One wrote waits as a draft in OSone's own state folder.
 """
 
@@ -15,6 +15,9 @@ from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
+
+from .safe import SUFFIX, TextSafe
+from .vault import VaultLocked
 
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _DAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
@@ -99,36 +102,96 @@ def photo_of(day: date, photos: list[dict[str, Any]]) -> str:
 
 
 class Diary:
-    def __init__(self, folder: Callable[[], Path], state_dir: Path) -> None:
+    """Raises VaultLocked when an entry is there but cannot be opened; it is never taken for a day without one."""
+
+    def __init__(self, folder: Callable[[], Path], state_dir: Path, safe: TextSafe) -> None:
         self._folder = folder
-        self._draft = Path(state_dir) / "diary-draft.json"
+        self._safe = safe
+        self._old_draft = Path(state_dir) / "diary-draft.json"
+        self._draft = Path(state_dir) / f"diary-draft{SUFFIX}"
 
     def folder(self) -> Path:
         return self._folder()
 
     def _file(self, day: date) -> Path:
+        return self.folder() / f"{day.isoformat()}{SUFFIX}"
+
+    def _plain(self, day: date) -> Path:
         return self.folder() / f"{day.isoformat()}.md"
+
+    def _content(self, day: date) -> str | None:
+        """The day's file. A readable one still waiting to be taken in counts as well."""
+        try:
+            sealed = self._safe.read(self._file(day))
+        except FileNotFoundError:
+            sealed = None
+        try:
+            plain = self._plain(day).read_text(encoding="utf-8")
+        except FileNotFoundError:
+            plain = None
+        except (OSError, UnicodeDecodeError) as exc:
+            raise VaultLocked(f"Die Datei {self._plain(day).name} lässt sich nicht lesen.") from exc
+        if sealed is None or plain is None or sealed == plain:
+            return sealed if sealed is not None else plain
+        one, two = parse(sealed), parse(plain)  # both: nothing of either may get lost
+        if two["text"] in one["text"] and two["told"] in one["told"]:
+            return sealed
+        both = {k: "\n\n".join(t for t in (one[k], two[k]) if t) for k in ("text", "told")}
+        return render(day, both["text"], both["told"], one["photo"] or two["photo"])
+
+    def _days(self) -> list[date]:
+        try:
+            names = {f.stem for f in self.folder().iterdir() if f.suffix in (SUFFIX, ".md")}
+        except OSError:
+            return []
+        return sorted((d for n in names if (d := parse_day(n)) is not None), reverse=True)
+
+    def _write(self, day: date, content: str) -> None:
+        self.folder().mkdir(parents=True, exist_ok=True)
+        self._safe.write(self._file(day), content)
+        self._plain(day).unlink(missing_ok=True)
+
+    def move_in(self) -> int:
+        """Readable days (from before 5.0.0, or put there by hand) are sealed; the readable file goes after that."""
+        moved = 0
+        for day in self._days():
+            if self._plain(day).exists() and (content := self._content(day)) is not None:
+                self._write(day, content)
+                moved += 1
+        if self._old_draft.exists():
+            self._safe.write(self._draft, self._old_draft.read_text(encoding="utf-8"))
+            self._old_draft.unlink()
+        return moved
+
+    def make_readable(self) -> int:
+        """The way back (before OSone is removed). Returns how many days could not be opened; those stay sealed."""
+        failed = 0
+        for day in self._days():
+            if not self._file(day).exists():
+                continue
+            try:
+                content = self._content(day) or ""
+                self._plain(day).write_text(content, encoding="utf-8")
+                if self._plain(day).read_text(encoding="utf-8") == content:
+                    self._file(day).unlink()
+                    continue
+            except (OSError, VaultLocked):
+                pass
+            failed += 1
+        return failed
 
     # --- entries
 
     def read(self, day: date) -> dict[str, Any] | None:
-        try:
-            content = self._file(day).read_text(encoding="utf-8")
-        except OSError:
+        content = self._content(day)
+        if content is None:
             return None
         return {"date": day.isoformat(), "day": long_day(day), **parse(content)}
 
     def entries(self) -> list[dict[str, Any]]:
         """Every day that has an entry, newest first, with its beginning."""
         out: list[dict[str, Any]] = []
-        try:
-            files = sorted(self.folder().glob("*.md"), reverse=True)
-        except OSError:
-            return out
-        for f in files:
-            day = parse_day(f.stem)
-            if day is None:
-                continue
+        for day in self._days():
             entry = self.read(day)
             if entry is not None:
                 out.append({"date": entry["date"], "day": entry["day"], "first": first_sentences(entry["text"], 1, 90), "photo": bool(entry["photo"])})
@@ -146,16 +209,20 @@ class Diary:
             text = f"{old['text']}\n\n{text}"[:MAX_TEXT]
             new_told = "\n\n".join(t for t in (old["told"], (told or "").strip()) if t)[:MAX_TOLD]
         new_photo = old["photo"] if photo is None or (not photo and old["photo"]) else photo.strip()[:400]
-        self.folder().mkdir(parents=True, exist_ok=True)
-        self._file(day).write_text(render(day, text, new_told, new_photo), encoding="utf-8")
+        self._write(day, render(day, text, new_told, new_photo))
         return self.read(day) or {}
 
     def delete(self, day: date) -> bool:
-        try:
-            self._file(day).unlink()
-            return True
-        except OSError:
-            return False
+        gone = False
+        for f in (self._file(day), self._plain(day)):
+            try:
+                f.unlink()
+                gone = True
+            except FileNotFoundError:
+                pass
+            except OSError:
+                return False
+        return gone
 
     def lookback(self, today: date) -> dict[str, Any] | None:
         """The note for "Dein Tag": the entry of a year ago, else of a month ago, else of a week ago."""
@@ -169,8 +236,8 @@ class Diary:
 
     def draft(self) -> dict[str, Any] | None:
         try:
-            d = json.loads(self._draft.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+            d = json.loads(self._safe.read(self._draft))
+        except (FileNotFoundError, ValueError):
             return None
         if not isinstance(d, dict) or not str(d.get("text") or "").strip() or parse_day(str(d.get("date") or "")) is None:
             return None
@@ -181,8 +248,9 @@ class Diary:
         if not d["text"]:
             raise ValueError("Ein leerer Entwurf wird nicht abgelegt.")
         self._draft.parent.mkdir(parents=True, exist_ok=True)
-        self._draft.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+        self._safe.write(self._draft, json.dumps(d, ensure_ascii=False))
         return d
 
     def clear_draft(self) -> None:
         self._draft.unlink(missing_ok=True)
+        self._old_draft.unlink(missing_ok=True)

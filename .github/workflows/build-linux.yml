@@ -356,12 +356,23 @@ jobs:
           set -x
           prefix="$HOME/.local/share/osone"
           cat "$prefix/.installed"
+          # 5.0.0: a note and a day of the diary are encrypted on the disk, and readable again after OSone is gone.
+          docs="$(cd "$prefix/services/orchestrator" && ./.venv/bin/python -c 'from osone_orchestrator.office import documents_dir; print(documents_dir())')"
+          mkdir -p "$docs/Tagebuch"
+          printf '# Tagebuch\n\nEin Probetag der Deinstallation.\n' > "$docs/Tagebuch/2026-12-01.md"
+          systemctl --user start osone-orchestrator
+          for _ in $(seq 1 60); do test -e "$docs/Tagebuch/2026-12-01.tresor" && test ! -e "$docs/Tagebuch/2026-12-01.md" && break; sleep 1; done
+          test ! -e "$docs/Tagebuch/2026-12-01.md"
+          if grep -r "Probetag" "$docs"; then echo "the diary is readable on the disk"; exit 1; fi
+          if strings "$HOME/.osone/osone.db" | grep -i "Probe nach dem Bearbeiten"; then echo "the memory is readable on the disk"; exit 1; fi
           cp "$(dpkg -L osone | grep -m1 '/resources/setup/uninstall.sh$')" apps/desktop/dist/osone-uninstall.sh
           bash "$(dpkg -L osone | grep -m1 '/resources/setup/uninstall.sh$')" --yes
           test ! -e "$prefix"
           test ! -e "$HOME/.config/osone"
           test ! -e "$HOME/.ollama"
           test ! -e "$HOME/.cache/huggingface/hub/models--Systran--faster-whisper-small"
+          grep -q "Ein Probetag der Deinstallation." "$docs/Tagebuch/2026-12-01.md"
+          if find "$docs" -name '*.tresor' | grep .; then echo "sealed texts were left without their key"; exit 1; fi
           if ls "$HOME"/.config/systemd/user/osone-*.service 2>/dev/null; then echo "units left behind"; exit 1; fi
           if dpkg -s osone 2>/dev/null | grep -q "Status: install ok installed"; then echo "package still installed"; exit 1; fi
           if curl -fsS http://127.0.0.1:8787/health || curl -fsS http://127.0.0.1:11435/api/version || curl -fsS http://127.0.0.1:11434/api/version || curl -fsS http://127.0.0.1:8003/health || curl -fsS http://127.0.0.1:8004/health; then echo "a service still answers"; exit 1; fi
