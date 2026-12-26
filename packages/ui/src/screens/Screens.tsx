@@ -300,7 +300,7 @@ export function Conversation({
   const width = Math.min(1100 * k, to - from);
   const left = high ? (from + to - width) / 2 : early ? Math.max(from, sun.x + reach) : from;
   const room = high ? width : early ? to - left : Math.min(to, sun.x - reach) - left;
-  const top = H * 0.4;
+  const top = H * (high ? 0.37 : 0.33);
 
   const said = state.agentLine.trim();
   const hello = greeting(horizon, today);
