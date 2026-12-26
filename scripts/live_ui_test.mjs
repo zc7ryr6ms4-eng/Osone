@@ -324,6 +324,8 @@ try {
     await go("Reden");
     await page.locator(".osone-sky .osone-sun canvas").waitFor({ timeout: 8000 });
     await page.locator(".osone-words").waitFor({ timeout: 8000 });
+    // 5.1.0: the painted land lies under the sky and its picture has really arrived.
+    await page.waitForFunction(() => [...document.querySelectorAll(".osone-land img")].some((i) => i.complete && i.naturalWidth > 2000), null, { timeout: 8000 });
     await page.getByRole("button", { name: "Einstellungen" }).click();
     await page.locator(".osone-settings").waitFor({ timeout: 5000 });
     await go("Wetter");
