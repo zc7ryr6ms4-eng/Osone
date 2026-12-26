@@ -247,7 +247,9 @@ export function DialMenu({ horizon: z, rows, corner }: { horizon: Horizon; rows:
   const d = Math.min(134, quarter * 0.335);
   const gap = d / 2 + Math.min(34, quarter * 0.045);
   const px = Math.min(20, Math.max(10.5, W / 107));
-  const [top, bottom] = [mix(z.palette.hills[1] ?? "#a93e2a", z.palette.hills[2] ?? "#7f2f22", 0.5), z.palette.hills[3] ?? "#57221b"];
+  // Terracotta by day (6.0.0), so the ground stands apart from the painted hills; dark at night.
+  const clay = z.night ? 0 : 0.55;
+  const [top, bottom] = [mix(mix(z.palette.hills[1] ?? "#a93e2a", z.palette.hills[2] ?? "#7f2f22", 0.5), "#b04b33", clay), mix(z.palette.hills[3] ?? "#57221b", "#94402c", clay)];
 
   const hill = (off: number, calm = 1) => {
     let path = "";
