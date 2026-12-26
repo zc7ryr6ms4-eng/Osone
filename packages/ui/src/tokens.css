@@ -1141,6 +1141,10 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 .osone-sky { position: fixed; inset: 0; overflow: hidden; animation: osone-sky-in 900ms var(--ease-soft) both; }
 @keyframes osone-sky-in { from { opacity: 0; } }
 .osone-sky > svg { position: absolute; inset: 0; }
+/* The land (6.0.0): painted pictures under everything else. Their hills stand on the ground of the menu. */
+.osone-land { position: absolute; inset: 0 0 84px; transition: filter 2s linear; }
+.osone-land img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; transition: opacity 1.2s linear; }
+.osone-land i { position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgba(255, 250, 242, 0.62) 45%, rgba(255, 250, 242, 0.5)); }
 .osone-sky-glow, .osone-sky-one { position: absolute; transform: translate(-50%, -50%); pointer-events: none; transition: left 900ms var(--ease-soft), top 900ms var(--ease-soft); }
 .osone-sky-glow { border-radius: 50%; }
 .osone-sun { position: relative; display: grid; place-items: center; }
@@ -1151,7 +1155,8 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 .osone-sky-events span:not(.osone-unseen) { position: absolute; display: grid; white-space: nowrap; }
 .osone-sky-events b { font-weight: 300; line-height: 1.05; }
 .osone-sky-events em { font-style: normal; line-height: 1.25; }
-.osone-sky-events li[data-past="true"] { opacity: 0.55; }
+.osone-sky-events li[data-past="true"] { opacity: 0.68; }
+.osone-sky-events span[data-low="true"] { text-shadow: 0 1px 3px rgba(40, 16, 8, 0.75), 0 0 18px rgba(40, 16, 8, 0.7); }
 .osone-words { position: fixed; display: flex; flex-direction: column; align-items: flex-start; text-align: left; color: var(--sky-ink); }
 .osone-words[data-centred="true"] { align-items: center; text-align: center; }
 .osone-words .osone-spoken { font-weight: 200; line-height: 1.14; letter-spacing: -0.03em; min-height: 0; overflow-wrap: break-word; user-select: text; }
@@ -1164,8 +1169,12 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 /* Light letters stand on a sky that grows paler towards the ground: a soft shade behind them keeps them readable. */
 .osone-words[data-light="true"] { text-shadow: 0 1px 3px rgba(96, 30, 14, 0.28), 0 0 26px rgba(120, 40, 18, 0.5); }
 .osone-words[data-light="true"] button { text-shadow: none; }
+/* Dark letters on the light sky: a pale shine keeps them readable where the words reach the hills. */
+.osone-words[data-light="false"] { text-shadow: 0 0 14px rgba(255, 246, 230, 0.75), 0 0 34px rgba(255, 240, 216, 0.6); }
+.osone-words[data-light="false"] button { text-shadow: none; }
+.osone-words[data-light="false"] button:not(:nth-of-type(1)) { background: rgba(255, 249, 240, 0.72) !important; }
 .osone-words[data-light="true"] button:not(:nth-of-type(1)) { background: rgba(110, 36, 20, 0.62) !important; }
-.osone-background-work { position: fixed; display: flex; align-items: center; gap: 10px; font: 400 var(--sky-size) var(--font-sans); }
+.osone-background-work { position: fixed; display: flex; align-items: center; gap: 10px; padding: 0.3em 0.8em; border-radius: 99px; background: rgba(60, 24, 14, 0.62); font: 400 var(--sky-size) var(--font-sans); }
 .osone-background-work i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; animation: osone-online-turn 1.4s linear infinite; }
 
 /* The line at the top */
@@ -1740,17 +1749,16 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
   bottom: 150px;
   width: var(--d);
   text-align: center;
-  color: var(--ink);
+  color: var(--paper); /* on the hills (6.0.0) */
 }
-.osone-dial[data-night="true"] { color: var(--paper); }
-.osone-dial-name { display: block; margin-bottom: 0.45em; font: 400 clamp(14px, 0.8vw, 20px)/1.2 var(--font-sans); }
+.osone-dial-name { display: block; text-shadow: 0 1px 3px rgba(40, 16, 8, 0.8), 0 0 14px rgba(40, 16, 8, 0.7); margin-bottom: 0.45em; font: 400 clamp(14px, 0.8vw, 20px)/1.2 var(--font-sans); }
 .osone-dial-face { position: relative; aspect-ratio: 1; border-radius: 50%; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .osone-dial[data-held="true"] .osone-dial-face { cursor: grabbing; }
 .osone-dial-face:focus { outline: none; }
 .osone-dial-face:focus-visible { outline: 2px solid var(--paper); outline-offset: 4px; }
 .osone-dial-face > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .osone-dial-face > i { position: absolute; border-radius: 50%; }
-.osone-dial-tick { stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; opacity: 0.42; }
+.osone-dial-tick { stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; opacity: 0.6; }
 .osone-dial-tick[data-on="true"] { opacity: 1; stroke-width: 2.4; }
 .osone-dial-plate {
   inset: 9%;
