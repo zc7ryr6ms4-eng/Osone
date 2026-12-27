@@ -108,11 +108,15 @@ export function SkyWeather({ horizon: z, kind, beside }: { horizon: Horizon; kin
       return { x: ((i + next() * 0.7) / Math.max(1, count)) * (w + 700 * kk) - 350 * kk, y: h * (0.03 + 0.3 * next() * (0.5 + cover / 2)), size: (0.95 + deep * 1.5) * kk, speed: (1.5 + wind * 0.22) * (0.4 + deep) * scale, of: i % 5, a: 0.5 + 0.4 * deep };
     });
     const slant = Math.min(0.75, wind / 70);
-    const drops = Array.from({ length: Math.round(rain * 380 * area) }, () => ({ x: next() * w * 1.4 - w * 0.4, y: next() * h, v: (620 + next() * 420) * scale, l: 13 + next() * 17 }));
+    const drops = Array.from({ length: Math.round(rain * 760 * area) }, (_, i) => {
+      // Three depths (6.1.0): many fine drops far away, fewer in between, a few long ones close by.
+      const deep = i % 10 < 6 ? 0 : i % 10 < 9 ? 1 : 2;
+      return { deep, x: next() * w * 1.4 - w * 0.4, y: next() * h, v: (560 + deep * 330 + next() * 260) * scale, l: 11 + deep * 15 + next() * 13 };
+    });
     const rings: { x: number; y: number; age: number }[] = [];
-    const flakes = Array.from({ length: Math.round(snow * 270 * area) }, () => {
+    const flakes = Array.from({ length: Math.round(snow * 430 * area) }, () => {
       const near = next();
-      return { x: next() * w, y: next() * h, r: (1.1 + near * near * 3.3) * Math.max(0.75, kk), v: (26 + near * 62) * scale, p: next() * 6.3 };
+      return { x: next() * w, y: next() * h, r: (1 + near ** 4 * 6.4) * Math.max(0.75, kk), v: (26 + near * near * 92) * scale, p: next() * 6.3 };
     });
     let flashAt = 5 + next() * 8;
     const ground = (x: number) => h - (WAVES_HEIGHT - hillAt(x / scale, W)) * scale;
@@ -164,15 +168,17 @@ export function SkyWeather({ horizon: z, kind, beside }: { horizon: Horizon; kin
       }
       c.globalAlpha = 1;
       if (drops.length) {
-        c.strokeStyle = `rgba(255, 250, 240, ${night ? 0.42 : 0.66})`;
-        c.lineWidth = Math.max(0.9, 1.7 * kk);
+        for (let deep = 0; deep < 3; deep++) {
+        c.strokeStyle = `rgba(245, 249, 252, ${((night ? 0.3 : 0.44) + deep * 0.1).toFixed(2)})`;
+        c.lineWidth = Math.max(0.8, (1.1 + deep * 0.85) * kk);
         c.beginPath();
         for (const d of drops) {
+          if (d.deep !== deep) continue;
           d.y += d.v * dt;
           d.x += d.v * slant * dt;
           const floor = ground(d.x);
           if (d.y > floor) {
-            if (rings.length < 70 && d.x > 0 && d.x < w) rings.push({ x: d.x, y: floor, age: 0 });
+            if (rings.length < 130 && d.x > 0 && d.x < w) rings.push({ x: d.x, y: floor, age: 0 });
             d.y = -30 * Math.random();
             d.x = Math.random() * w * 1.4 - w * 0.4;
           }
@@ -180,6 +186,7 @@ export function SkyWeather({ horizon: z, kind, beside }: { horizon: Horizon; kin
           c.lineTo(d.x - d.l * kk * slant, d.y - d.l * kk);
         }
         c.stroke();
+        }
         for (let i = rings.length - 1; i >= 0; i--) {
           const r = rings[i]!;
           r.age += dt;
