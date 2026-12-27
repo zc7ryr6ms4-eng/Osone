@@ -101,12 +101,18 @@ main() {
     vault_key="$(sed -n 's/.*"key": *"\([0-9a-f]\{8\}\)".*/\1/p' "$HOME/.osone/tresor.bin" | head -n1)"
     [[ -n "$vault_key" ]] && timeout 30 secret-tool clear service osone account "tresor-$vault_key" >/dev/null 2>&1 || true
   fi
-  if [[ "$texts_kept" == 1 && -f "$HOME/.osone/texttresor.json" ]] && command -v secret-tool >/dev/null 2>&1; then
+  # 6.2.1: the weekly backup on a stick or disk can only be opened with this key: then it stays.
+  local weekly_there=0
+  grep -q '"drive": *"/' "$HOME/.osone/weekly.json" 2>/dev/null && weekly_there=1
+  if [[ "$weekly_there" == 1 ]]; then
+    echo "==> Der Schlüssel deiner Wochensicherung bleibt erhalten"
+  fi
+  if [[ "$texts_kept" == 1 && "$weekly_there" == 0 && -f "$HOME/.osone/texttresor.json" ]] && command -v secret-tool >/dev/null 2>&1; then
     vault_key="$(sed -n 's/.*"key": *"\([0-9a-f]\{8\}\)".*/\1/p' "$HOME/.osone/texttresor.json" | head -n1)"
     [[ -n "$vault_key" ]] && timeout 30 secret-tool clear service osone account "tresor-$vault_key" >/dev/null 2>&1 || true
   fi
   # Where there is no keyring the key is a file: it is put aside, next to the texts that still need it.
-  if [[ "$texts_kept" != 1 ]]; then
+  if [[ "$texts_kept" != 1 || ( "$weekly_there" == 1 && -f "$HOME/.osone/texttresor.key" ) ]]; then
     mkdir -p "$HOME/OSone-Sicherung" && cp -p "$HOME"/.osone/texttresor.* "$HOME/OSone-Sicherung/" 2>/dev/null || true
     echo "    Aufgehoben in $HOME/OSone-Sicherung"
   fi

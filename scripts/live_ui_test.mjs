@@ -276,11 +276,11 @@ try {
     await page.locator(".osone-settings-row .osone-settings-dot.ok").first().waitFor({ timeout: 10_000 });
     await page.locator(".osone-settings").getByRole("button", { name: "Schließen" }).click();
   });
-  await check("Einstellungen: eleven tabs, and what stood there before is in one of them", async () => {
+  await check("Einstellungen: twelve tabs, and what stood there before is in one of them", async () => {
     await page.getByRole("button", { name: "Einstellungen" }).click();
     const panel = page.locator(".osone-settings");
     const names = await panel.locator(".osone-settings-tabs button b").allTextContents();
-    if (names.join("|") !== "Allgemein|Meine Angaben|KI|Stimme|Wetter|Presse|Musik|MAIL-1|Lieferungen|Gedächtnis|Mein Ubuntu") throw new Error(`tabs are ${names.join("|")}`);
+    if (names.join("|") !== "Allgemein|Meine Angaben|Schlüssel|KI|Stimme|Wetter|Presse|Musik|MAIL-1|Lieferungen|Gedächtnis|Mein Ubuntu") throw new Error(`tabs are ${names.join("|")}`);
     await panel.getByLabel("Name der KI").waitFor({ timeout: 5000 });
     await panel.getByText("Ursprung").first().waitFor({ timeout: 5000 });
     await panel.getByRole("button", { name: "OSone beenden" }).waitFor({ timeout: 5000 });
@@ -309,6 +309,17 @@ try {
     await panel.getByText(/muss mit https beginnen/).waitFor({ timeout: 8000 }); // a password never leaves unencrypted
     await panel.getByRole("button", { name: "Prüfen", exact: true }).click();
     await panel.getByText("Es ist noch kein Anbieter eingetragen.").waitFor({ timeout: 15_000 });
+    await settingsTab("Schlüssel");
+    const secret = panel.locator(".osone-secret", { hasText: "Tagebuch und Notizen" });
+    await secret.getByRole("button", { name: /zeigen$/ }).click({ timeout: 8000 });
+    const shown = (await secret.locator("code").textContent({ timeout: 8000 })) ?? "";
+    if (!/^osone-texte-[0-9a-f]{8}-[0-9a-f]{64}-[0-9a-f]{4}$/.test(shown)) throw new Error("the key is not shown whole");
+    await panel.getByLabel("Gesicherter Schlüssel").fill(shown);
+    await panel.getByRole("button", { name: "Einsetzen" }).click();
+    await panel.getByText(/^Eingesetzt\./).waitFor({ timeout: 8000 });
+    await secret.getByRole("button", { name: /verbergen$/ }).click();
+    if (await secret.locator("code").count()) throw new Error("the key stayed on the page");
+    await panel.getByLabel("Laufwerk der Wochensicherung").waitFor({ timeout: 5000 });
     await settingsTab("Mein Ubuntu");
     await panel.getByRole("button", { name: "Seite Mein Ubuntu öffnen" }).waitFor({ timeout: 5000 });
     await settingsTab("Presse");

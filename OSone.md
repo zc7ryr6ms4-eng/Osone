@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 6.2.0 · 27. Dezember 2026
+Stand: Version 6.2.1 · 27. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch und läuft vollständig mit lokaler KI auf deinem Rechner:
@@ -22,7 +22,7 @@ liegt im GitHub-Repo `zc7ryr6ms4-eng/Osone` (seit 8. Dezember 2026 öffentlich).
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_6.2.0_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_6.2.1_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -487,12 +487,25 @@ was bei einem Update schon eingetragen war, gilt weiter.
   Legst du später selbst eine Datei `2026-12-19.md` oder `Notizen.md` in den Ordner, übernimmt OSone sie binnen einer Minute.
 - **Außerhalb von OSone** lassen sich Tagebuch und Notizen nicht mehr in einem Texteditor öffnen (`.tresor` statt `.md`).
 - **Ist der Schlüsselbund gesperrt,** sagt OSone das und wartet. Nichts gilt dann als leer, nichts wird überschrieben.
-- **Wichtig:** Der Schlüssel liegt nur im Schlüsselbund dieses Rechners. Geht die Platte kaputt oder wird der Schlüsselbund gelöscht, sind
-  Tagebuch und Notizen verloren, auch eine Kopie der `.tresor`-Dateien hilft dann nicht. Das Gedächtnis hat weiter seine tägliche Sicherung;
-  sie bleibt mit Absicht lesbar, damit sie auch auf einem neuen Rechner etwas nützt.
+- **Wichtig:** Der Schlüssel liegt nur im Schlüsselbund dieses Rechners. Geht die Platte kaputt, brauchst du beides: den gesicherten Schlüssel
+  und eine Wochensicherung (nächster Abschnitt). Die tägliche Sicherung des Gedächtnisses gibt es weiter; sie bleibt mit Absicht lesbar.
 - **Zurück zu 4.1.0:** Diese Version kann die verschlüsselten Texte nicht lesen. Vorher im Terminal
   `cd ~/.local/share/osone/services/orchestrator && ./.venv/bin/python -m osone_orchestrator.safe lesbar` macht Tagebuch und Notizen wieder lesbar
   (OSone dabei geschlossen lassen); das Gedächtnis holst du aus einer Sicherung zurück.
+
+**Schlüssel und Wochensicherung (seit 6.2.1), Einstellungen › Schlüssel**
+
+- **Alle Schlüssel:** Jeder Schlüssel, den OSone verwendet, lässt sich zeigen und kopieren: für Gedächtnis, Tagebuch und Notizen, für „Meine
+  Angaben", für Fenster und Dienste, Office und den Ton. Er steht erst nach einem Klick da und verschwindet nach einer Minute. Sichern musst du
+  nur die ersten beiden, am besten ausgedruckt. Passwörter (MAIL-1, Post, Kalender) stehen dort nicht. Ein kopierter Schlüssel bleibt in der
+  Zwischenablage, bis du etwas anderes kopierst.
+- **Einmal die Woche** sichert OSone Tagebuch, Notizen und Gedächtnis verschlüsselt auf ein Laufwerk, das du auswählst: ein USB-Stick oder eine
+  andere Platte, Ordner `OSone-Wochensicherung`. Der Schlüssel ist nicht dabei. Ist das Laufwerk nicht angesteckt, sagt OSone das und holt
+  die Sicherung nach. OSone muss dafür offen sein. Die letzten acht Sicherungen bleiben. Bis du ein Laufwerk wählst, ist nichts eingeschaltet.
+- **Auf einem neuen Rechner:** OSone installieren, Laufwerk auswählen, Schlüssel einsetzen, „Zurückholen". Dabei wird nur ergänzt, was fehlt;
+  Vorhandenes bleibt unverändert. Auch Einträge, die du seit der Sicherung gelöscht hast, kommen so wieder.
+- **Tippfehler** in einem abgetippten Schlüssel erkennt OSone. Ein vorhandener Schlüssel wird nie durch einen anderen ersetzt.
+- **Beim Deinstallieren** bleibt der Schlüssel erhalten, solange eine Wochensicherung eingerichtet ist.
 
 **Suche über alles:** „Was habe ich über Anna geschrieben?" oder „Durchsuche alles nach Anna" sucht in Tagebuch, Notizen, Post (Absender und Betreff
 im Posteingang) und Gedächtnis, ohne Sprachmodell. Eine Seite zeigt die Stellen, One nennt Zahl und Orte und deinen neuesten eigenen Eintrag;
@@ -612,6 +625,7 @@ bisherigen Ort (Reiter Gedächtnis, Apps, Deine Photos). Oben rechts stehen in j
 | Musik | Seit 4.0.0: Musikordner, Cover und CD-Import des MMP-1, welcher Player „Spiel Musik" startet (Abschnitt 5d). |
 | MAIL-1 | Seit 4.0.0: Konten, Server, Signatur und wie oft abgerufen wird (Abschnitt 5e). |
 | Meine Angaben | Seit 4.1.0 (vorher „Konten und Apps"): Name, Ort, Bildordner, E-Mail, Kalender, Schutz (Abschnitt 5f). |
+| Schlüssel | Seit 6.2.1: alle Schlüssel zeigen und kopieren, Wochensicherung, gesicherten Schlüssel einsetzen (Abschnitt 5f). |
 | Mein Ubuntu | „Seite Mein Ubuntu öffnen" führt zur bisherigen Seite. |
 
 ## 9. Wo was liegt
@@ -621,7 +635,7 @@ bisherigen Ort (Reiter Gedächtnis, Apps, Deine Photos). Oben rechts stehen in j
 | `/opt/OSone` | das Programm |
 | `~/.local/share/osone` | Dienste, Sprachmodelle, Protokolle |
 | `~/.config/osone` | Verbindungsdaten der App |
-| `~/.osone` | Profil, Gedächtnis, Tresor mit E-Mail- und Kalender-Zugang (`tresor.bin`, verschlüsselt), Termine vom Kalender-Server (`kalender.bin`, verschlüsselt), Bildordner (`photos.json`), bekannte Programme (`programs.json`), Stimmwahl (`voice.json`), Wetter-Ort (`place.json`), Gelerntes (`lessons.tresor`, verschlüsselt), Kennung des Schlüssels für die Texte (`texttresor.json`), Erinnerungen (`erinnerungen.json`), Einstellungen der Sicherung (`backup.json`) |
+| `~/.osone` | Profil, Gedächtnis, Tresor mit E-Mail- und Kalender-Zugang (`tresor.bin`, verschlüsselt), Termine vom Kalender-Server (`kalender.bin`, verschlüsselt), Bildordner (`photos.json`), bekannte Programme (`programs.json`), Stimmwahl (`voice.json`), Wetter-Ort (`place.json`), Gelerntes (`lessons.tresor`, verschlüsselt), Kennung des Schlüssels für die Texte (`texttresor.json`), Erinnerungen (`erinnerungen.json`), Einstellungen der Sicherung (`backup.json`) und der Wochensicherung (`weekly.json`) |
 | `~/.config/thisismade-mail-1`, `~/.config/mmp-1`, `~/.config/mmp-1r` | Konten von MAIL-1 (ohne Passwörter) und Einstellungen des MMP-1. Sie gehören diesen Programmen; OSone liest sie und schreibt nur, wenn du in den Einstellungen speicherst. |
 | `Dokumente/OSone/Mail-1` | gespeicherte Anhänge und Kopien der aus OSone gesendeten Mails. Bleibt beim Deinstallieren erhalten. |
 | `~/OSone-Sicherung` | Sicherungen des Gedächtnisses (`gedaechtnis-<Datum>_<Uhrzeit>.json`), sofern kein anderer Ordner gewählt ist. Bleibt beim Deinstallieren erhalten. |
@@ -730,6 +744,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | Version | Inhalt |
 |---|---|
 | 6.1.0 | **Naturbilder aus acht Ländern, neue Metallschalter.** 32 realistische Bilder statt der orangen Landschaft: je Jahreszeit zwei Länder mit Wechsel am 16. des Monats, dazu Morgen, Tag, Abend und Nacht, nachts mit Sternen und in Norwegen und Island mit Polarlicht. Drehschalter und Lautstärkeregler aus gedrehtem Stahl mit poliertem Rand, in hoher Auflösung; die Namen im Menü sind nach Themen neu verteilt. Regen und Schnee sind deutlicher, nahe Tropfen und Flocken größer als ferne. Hinter Ones Worten liegt ein weicher Schleier, damit sie vor jedem Bild lesbar sind. |
+| 6.2.1 | **Schlüssel und Wochensicherung.** Neuer Bereich „Schlüssel" in den Einstellungen: alle Schlüssel zeigen, kopieren und einen gesicherten wieder einsetzen. Einmal die Woche sichert OSone Tagebuch, Notizen und Gedächtnis verschlüsselt auf einen Stick oder eine andere Platte; von dort lassen sie sich zurückholen, auch auf einem neuen Rechner. |
 | 6.2.0 | **Die Naturbilder in echter Auflösung.** Alle 32 Bilder sind durch die Originale ersetzt: 2560 × 1440, verkleinert aus 2688 × 1512, und weniger stark gepackt. In 6.1.0 waren es kleine Vorschaubilder (1344 × 756), die hochgerechnet und deshalb pixelig waren. Sonst ist nichts geändert. |
 | 6.0.0 | **Gemalte Landschaft.** Statt glatter Farbflächen steht unter dem Himmel ein Tal mit Bergen, Wäldern und Nebel: 16 Bilder, vier je Jahreszeit (Morgen, Tag, Abend, Nacht), die dem Stand der Sonne folgen und ineinander übergehen. One leuchtet wärmer und weiter. Die Schrift ist vor hellem Himmel dunkel, vor den Hügeln hell. Der Boden unter dem Menü ist tagsüber Terrakotta. Funktionen, Stimme und Sprachbefehle sind unverändert. |
 | 5.0.0 | **Erinnerungen und Timer, verschlüsselte Texte, echter Himmel.** „Erinnere mich morgen um neun an den Zahnarzt" und „Timer auf zehn Minuten": One sagt es von sich aus, wenn es so weit ist (Abschnitt 5g). Gedächtnis, Tagebuch und Notizen sind mit AES-256 verschlüsselt, vorhandene ziehen beim ersten Start um (Abschnitt 5f). Am Himmel steht das Wetter von draußen mit Wolken, Regen, Schnee, Nebel und Gewitter, der Mond in seiner echten Phase, und One geht auf und unter wie die Sonne an deinem Ort. Aufgeräumt: neutrale deutsche Beispieldaten, und die Stildatei ohne überholte Regeln aus 2.x. Der Deinstaller macht Tagebuch und Notizen wieder lesbar. |
@@ -814,6 +829,11 @@ von OSone dauert 40 bis 60 Minuten.
 24 Bit sind in der Tonstrecke von OSone nicht möglich.
 
 ## 14. Was geprüft ist und was nicht
+
+**Stand der Prüfung von 6.2.1:** Ein Release auf GitHub entsteht nur, wenn der vollständige Prüflauf bestanden ist. Neu darin: Schlüssel zeigen,
+einsetzen und verbergen im Fenster. Einzeltests spielen den Weg von einem alten auf einen neuen Rechner durch, dazu einen verlorenen
+Schlüsselbund, falsche Schlüssel, ein volles und ein abgezogenes Laufwerk. **Nicht geprüft** ohne deinen Rechner: dein Schlüsselbund, ein echter
+Stick und das Kopieren im installierten Programm.
 
 **Stand der Prüfung von 6.2.0:** Ein Release auf GitHub entsteht nur, wenn der vollständige Prüflauf bestanden ist. Bei allen 32 Bildern wurde
 gemessen, dass das Original 2688 × 1512 und das eingebaute Bild 2560 × 1440 Pixel hat. Alt und neu wurden in voller Größe verglichen, und die

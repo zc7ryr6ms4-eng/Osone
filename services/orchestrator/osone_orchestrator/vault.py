@@ -83,6 +83,11 @@ class Vault:
         except (OSError, ValueError, AttributeError):
             pass
         if not raw:
+            try:  # a kept key that was put in again where there is no keyring (6.2.1)
+                raw = str(json.loads(self._extra(ident).read_text(encoding="utf-8")).get("key") or "")
+            except (OSError, ValueError, AttributeError):
+                pass
+        if not raw:
             if time.monotonic() - self._failed < RETRY_SECONDS and self._failed:
                 raise VaultLocked
             _ok, raw = keyring("lookup", "service", "osone", "account", f"tresor-{ident}")
@@ -104,6 +109,33 @@ class Vault:
             write_private(self.key_file, json.dumps({"id": ident, "key": key.hex()}).encode())
         self._keys[ident] = key
         return ident
+
+    def _extra(self, ident: str) -> Path:
+        return self.dir / f"schluessel-{ident}.key"
+
+    def own_ident(self) -> str:
+        """The id of the key in use; "" while there is none."""
+        try:
+            return str(json.loads(self.path.read_bytes())["key"])
+        except (OSError, ValueError, KeyError, TypeError):
+            return ""
+
+    def key_of(self, ident: str) -> bytes:
+        self._failed = 0.0  # the person is at the computer: ask the keyring again
+        return self._key(ident)
+
+    def try_key(self, key: bytes, raw: bytes, what: str) -> None:
+        """Raises InvalidTag when this key does not open the sealed text."""
+        outer = json.loads(raw)
+        AESGCM(key).decrypt(base64.b64decode(outer["nonce"]), base64.b64decode(outer["data"]), f"osone:{what}".encode())
+
+    def keep_key(self, ident: str, key: bytes) -> None:
+        where = ("service", "osone", "account", f"tresor-{ident}")
+        ok, _ = keyring("store", f"--label={self.LABEL}", *where, secret=key.hex())
+        if not ok or keyring("lookup", *where) != (True, key.hex()):
+            write_private(self._extra(ident), json.dumps({"id": ident, "key": key.hex()}).encode())
+        self._keys[ident] = key
+        self._failed = 0.0
 
     # --- sealing
 

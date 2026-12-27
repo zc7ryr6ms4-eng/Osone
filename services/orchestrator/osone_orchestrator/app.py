@@ -30,7 +30,7 @@ from pydantic import BaseModel, Field
 
 from .bus import StateHub
 from .cards import CanvasPayload, validate_cards
-from . import backup, briefing, caldav, diary, find, linecheck, local_apps, mail1, mmp1, notes, office, press, reminders, voice_quality, weather, web
+from . import backup, briefing, caldav, diary, find, keys, linecheck, local_apps, mail1, mmp1, notes, office, press, reminders, voice_quality, weather, web, weekly
 from .director import MEMORY_THRESHOLD, Director
 from .pills import match_pill
 from .safe import TextSafe
@@ -996,6 +996,7 @@ async def _start_regular_checks() -> None:
         asyncio.create_task(_every(60, 30, check_mail1_now)),
         asyncio.create_task(_every(local_apps.CALENDAR_CHECK_HOURS * 3600, 20, check_calendar_now)),
         asyncio.create_task(_every(600, 45, daily_backup_now)),
+        asyncio.create_task(_every(600, 75, weekly_backup_now)),
         asyncio.create_task(_every(press.REFRESH_SECONDS, 90, press_refresh_now)),
     ]
 
@@ -1712,6 +1713,134 @@ async def local_diary_draft_keep(req: DiaryKeep) -> dict[str, Any]:
 # ---- Deine Notizen (2.8.0): short notes in Dokumente/OSone/Notizen.tresor, hanging until they are taken off
 
 notes_book = notes.Notes(lambda: office.documents_dir() / "Notizen.md", text_safe)
+
+
+# ---- Schlüssel und Wochensicherung (6.2.1)
+
+weekly_store = weekly.Weekly(STATE_DIR, text_safe, diary_book, notes_book, backup_store)
+_weekly_said = {"missing": False}
+
+
+class KeyAsked(BaseModel):
+    id: str = Field(max_length=20)
+
+
+class KeyText(BaseModel):
+    text: str = Field(min_length=1, max_length=400)
+
+
+class WeeklyDrive(BaseModel):
+    drive: str = Field(default="", max_length=400)
+
+
+class WeeklyId(BaseModel):
+    id: str = Field(max_length=60)
+
+
+def _key_text(which: str) -> str:
+    """One key as it is shown; "" when there is none (yet)."""
+    if which in ("texte", "angaben"):
+        box = text_safe if which == "texte" else vault
+        ident = box.own_ident()
+        return keys.as_text(which, ident, box.key_of(ident)) if ident else ""
+    if which == "dienste":
+        return CLIENT_TOKEN
+    if which == "office":
+        return office_store.secret()
+    if which == "ton":
+        name, secret = os.environ.get("LIVEKIT_API_KEY", ""), os.environ.get("LIVEKIT_API_SECRET", "")
+        return f"{name} / {secret}" if name else ""
+    return ""
+
+
+def _keys_overview() -> dict[str, Any]:
+    """Which keys there are and where they lie. Never a key itself."""
+    return {
+        "ok": True,
+        "texts_in_file": text_safe.key_file.exists(),
+        "login_in_file": vault.key_file.exists(),
+        "login": bool(vault.own_ident()),
+    }
+
+
+@app.get("/osone/local/keys", dependencies=authed)
+async def local_keys() -> dict[str, Any]:
+    return await asyncio.to_thread(_keys_overview)
+
+
+@app.post("/osone/local/keys/show", dependencies=authed)
+async def local_key_show(req: KeyAsked) -> dict[str, Any]:
+    value = await asyncio.to_thread(_key_text, req.id)
+    return {"ok": True, "value": value} if value else {"ok": False, "message": "Diesen Schlüssel gibt es hier noch nicht."}
+
+
+@app.post("/osone/local/keys/insert", dependencies=authed)
+async def local_key_insert(req: KeyText) -> dict[str, Any]:
+    def work() -> int:
+        kind, ident, key = keys.parse(req.text)
+        if kind == "texte":
+            return keys.insert(text_safe, ident, key, [(f, "text") for f in weekly_store.sealed_files()])
+        return keys.insert(vault, ident, key, [(vault.path, "angaben")])
+
+    try:
+        opened = await asyncio.to_thread(work)
+    except keys.KeyProblem as exc:
+        return {"ok": False, "message": str(exc)}
+    except OSError as exc:
+        log.warning("the key could not be kept: %s", exc)
+        return {"ok": False, "message": "Der Schlüssel ließ sich nicht speichern."}
+    await hub.broadcast()
+    return {"ok": True, "message": "Eingesetzt. Er passt zu deinen Dateien." if opened else "Eingesetzt. Dateien, die dazu gehören, habe ich noch nicht gefunden."}
+
+
+@app.get("/osone/local/weekly", dependencies=authed)
+async def local_weekly() -> dict[str, Any]:
+    return {"ok": True, **await asyncio.to_thread(weekly_store.overview)}
+
+
+async def _weekly(job: Any, words: Any) -> dict[str, Any]:
+    try:
+        got = await asyncio.to_thread(job)
+    except backup.BackupError as exc:  # the window shows the reason
+        return {"ok": False, "message": str(exc)}
+    return {"ok": True, "message": words(got), **await asyncio.to_thread(weekly_store.overview)}
+
+
+@app.put("/osone/local/weekly", dependencies=authed)
+async def local_weekly_drive(req: WeeklyDrive) -> dict[str, Any]:
+    return await _weekly(lambda: weekly_store.choose(req.drive), lambda _: "Gespeichert." if req.drive else "Die Wochensicherung ist aus.")
+
+
+@app.post("/osone/local/weekly", dependencies=authed)
+async def local_weekly_make() -> dict[str, Any]:
+    return await _weekly(weekly_store.create, lambda _: "Gesichert.")
+
+
+@app.post("/osone/local/weekly/restore", dependencies=authed)
+async def local_weekly_restore(req: WeeklyId) -> dict[str, Any]:
+    done = await _weekly(
+        lambda: weekly_store.restore(req.id),
+        lambda n: f"Zurückgeholt: Tagebuch {n['days']}, Notizen {n['notes']}, Gedächtnis {n['entries']}." if any(n.values()) else "Hier fehlt nichts aus dieser Sicherung.",
+    )
+    await hub.broadcast()
+    return done
+
+
+async def weekly_backup_now() -> None:
+    """Once a week, as soon as the drive is there. While it is not, the window says so once."""
+    if not await asyncio.to_thread(weekly_store.due):
+        return
+    now = await asyncio.to_thread(weekly_store.overview)
+    if not now["connected"]:
+        if not _weekly_said["missing"]:
+            _weekly_said["missing"] = True
+            await hub.broadcast({"type": "notice", "text": f"Die Wochensicherung ist fällig. Steck bitte „{now['name']}“ an."})
+        return
+    _weekly_said["missing"] = False
+    try:
+        await asyncio.to_thread(weekly_store.create)
+    except backup.BackupError as exc:
+        log.warning("weekly backup failed: %s", exc)
 
 
 class NoteText(BaseModel):
