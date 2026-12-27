@@ -1142,8 +1142,9 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 @keyframes osone-sky-in { from { opacity: 0; } }
 .osone-sky > svg { position: absolute; inset: 0; }
 /* The land (6.0.0): painted pictures under everything else. Their hills stand on the ground of the menu. */
+.osone-sky-glow { mix-blend-mode: screen; }
 .osone-land { position: absolute; inset: 0 0 84px; transition: filter 2s linear; }
-.osone-land img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; transition: opacity 1.2s linear; }
+.osone-land img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; transition: opacity 1.2s linear; }
 .osone-land i { position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgba(255, 250, 242, 0.62) 45%, rgba(255, 250, 242, 0.5)); }
 .osone-sky-glow, .osone-sky-one { position: absolute; transform: translate(-50%, -50%); pointer-events: none; transition: left 900ms var(--ease-soft), top 900ms var(--ease-soft); }
 .osone-sky-glow { border-radius: 50%; }
@@ -1156,10 +1157,9 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 .osone-sky-events b { font-weight: 300; line-height: 1.05; }
 .osone-sky-events em { font-style: normal; line-height: 1.25; }
 .osone-sky-events li[data-past="true"] { opacity: 0.68; }
-.osone-sky-events span[data-low="true"] { text-shadow: 0 1px 3px rgba(40, 16, 8, 0.75), 0 0 18px rgba(40, 16, 8, 0.7); }
 .osone-words { position: fixed; display: flex; flex-direction: column; align-items: flex-start; text-align: left; color: var(--sky-ink); }
 .osone-words[data-centred="true"] { align-items: center; text-align: center; }
-.osone-words .osone-spoken { font-weight: 200; line-height: 1.14; letter-spacing: -0.03em; min-height: 0; overflow-wrap: break-word; user-select: text; }
+.osone-words .osone-spoken { font-weight: 300; line-height: 1.14; letter-spacing: -0.03em; min-height: 0; overflow-wrap: break-word; user-select: text; }
 
 /* Room for the shade behind the letters: a scrolling box cuts off what reaches beyond it. */
 .osone-words .osone-spoken { margin: -30px -40px; padding: 30px 40px; max-width: calc(100% + 80px); }
@@ -1167,12 +1167,18 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 .osone-words > :not(.osone-spoken) { flex: none; max-width: 100%; }
 
 /* Light letters stand on a sky that grows paler towards the ground: a soft shade behind them keeps them readable. */
-.osone-words[data-light="true"] { text-shadow: 0 1px 3px rgba(96, 30, 14, 0.28), 0 0 26px rgba(120, 40, 18, 0.5); }
+.osone-words[data-light="true"] { text-shadow: 0 1px 3px rgba(12, 22, 38, 0.5), 0 0 26px rgba(12, 24, 44, 0.6); }
 .osone-words[data-light="true"] button { text-shadow: none; }
 /* Dark letters on the light sky: a pale shine keeps them readable where the words reach the hills. */
-.osone-words[data-light="false"] { text-shadow: 0 0 14px rgba(255, 246, 230, 0.75), 0 0 34px rgba(255, 240, 216, 0.6); }
+.osone-words[data-light="false"] { text-shadow: 0 0 12px rgba(255, 255, 255, 0.85), 0 0 34px rgba(255, 255, 255, 0.75); }
 .osone-words[data-light="false"] button { text-shadow: none; }
-.osone-words[data-light="false"] button:not(:nth-of-type(1)) { background: rgba(255, 249, 240, 0.72) !important; }
+/* A soft veil behind the words (6.1.0): light under dark letters, dark under light ones. It has no edge. */
+.osone-words::before { content: ""; position: absolute; inset: -34px -64px; z-index: -1; border-radius: 80px; filter: blur(34px); pointer-events: none; background: rgba(240, 246, 252, 0.62); }
+.osone-words[data-light="true"]::before { background: rgba(8, 18, 34, 0.34); }
+.osone-sky-events span { text-shadow: 0 0 10px rgba(255, 255, 255, 0.9), 0 0 22px rgba(255, 255, 255, 0.8); }
+.osone-sky-events span:not(.osone-unseen)[data-low="true"] { text-shadow: 0 1px 3px rgba(8, 16, 28, 0.85), 0 0 18px rgba(8, 16, 28, 0.8); }
+.osone-sky-events[data-light="true"] span { text-shadow: 0 1px 3px rgba(8, 16, 28, 0.7), 0 0 16px rgba(8, 16, 28, 0.6); }
+.osone-words[data-light="false"] button:not(:nth-of-type(1)) { background: rgba(255, 253, 249, 0.82) !important; }
 .osone-words[data-light="true"] button:not(:nth-of-type(1)) { background: rgba(110, 36, 20, 0.62) !important; }
 .osone-background-work { position: fixed; display: flex; align-items: center; gap: 10px; padding: 0.3em 0.8em; border-radius: 99px; background: rgba(60, 24, 14, 0.62); font: 400 var(--sky-size) var(--font-sans); }
 .osone-background-work i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; animation: osone-online-turn 1.4s linear infinite; }
@@ -1751,7 +1757,7 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
   text-align: center;
   color: var(--paper); /* on the hills (6.0.0) */
 }
-.osone-dial-name { display: block; text-shadow: 0 1px 3px rgba(40, 16, 8, 0.8), 0 0 14px rgba(40, 16, 8, 0.7); margin-bottom: 0.45em; font: 400 clamp(14px, 0.8vw, 20px)/1.2 var(--font-sans); }
+.osone-dial-name { display: block; text-shadow: 0 1px 3px rgba(8, 16, 28, 0.85), 0 0 14px rgba(8, 16, 28, 0.8); margin-bottom: 0.45em; font: 400 clamp(14px, 0.8vw, 20px)/1.2 var(--font-sans); }
 .osone-dial-face { position: relative; aspect-ratio: 1; border-radius: 50%; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .osone-dial[data-held="true"] .osone-dial-face { cursor: grabbing; }
 .osone-dial-face:focus { outline: none; }
@@ -1769,20 +1775,13 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 .osone-dial-groove { stroke: #dcc3ab; stroke-width: 6; }
 .osone-dial-arc { stroke: var(--coral); stroke-width: 6; }
 .osone-dial-shine { stroke: #f2ad86; stroke-width: 1.8; }
-.osone-dial-knurl {
-  inset: 18.5%;
-  background: repeating-conic-gradient(#f4efe9 0 1.6deg, #6e6760 2.4deg 3.6deg, #f4efe9 4deg);
-  box-shadow: 0 2px 5px rgba(56, 16, 8, 0.45);
-  transform: rotate(var(--turn));
-}
+/* Spun steel with a polished edge (6.1.0): one picture in high resolution. It stands still while the mark turns, as light does. */
 .osone-dial-metal {
-  inset: 21.5%;
-  background:
-    repeating-radial-gradient(circle, rgba(255, 255, 255, 0.10) 0 0.5px, rgba(40, 30, 24, 0.08) 1px 1.6px),
-    conic-gradient(from 20deg, #8d8781, #d9d4ce 9%, #f8f5f1 14%, #bdb7b0 21%, #7c766f 32%, #a7a19a 41%, #ece8e3 51%, #fbf9f6 55%, #b5afa8 64%, #77716a 77%, #9d9790 88%, #8d8781);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.65), inset 0 0 0 2px rgba(56, 40, 30, 0.22);
+  inset: 16.5%;
+  background: url("./assets/dial-metal.webp") center / 100% 100%;
+  box-shadow: 0 3px 7px rgba(40, 14, 8, 0.5), 0 0 0 1px rgba(56, 26, 14, 0.28);
 }
-.osone-dial-mark { inset: 21.5%; transform: rotate(var(--turn)); }
+.osone-dial-mark { inset: 23%; transform: rotate(var(--turn)); }
 .osone-dial-mark::before {
   content: "";
   position: absolute;
@@ -1870,7 +1869,9 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
   pointer-events: none;
 }
 .osone-menu-dial[data-zero="true"] em { opacity: 1; }
-.osone-menu-lamp { width: 34%; aspect-ratio: 1; border-radius: 50%; background: #d9c2ae; box-shadow: inset 0 1px 2px rgba(56, 16, 8, 0.4); transition: background 250ms, box-shadow 250ms; }
+/* The menu's dials show their whole face; only the small lamp sits in the middle. */
+.osone-menu-dial b { inset: 43.5%; background: none; box-shadow: none; }
+.osone-menu-lamp { width: 100%; aspect-ratio: 1; border-radius: 50%; background: #d9c2ae; box-shadow: inset 0 1px 2px rgba(56, 16, 8, 0.4); transition: background 250ms, box-shadow 250ms; }
 .osone-menu-dial[data-lit="true"] .osone-menu-lamp { background: var(--coral); box-shadow: 0 0 10px 3px rgba(224, 106, 76, 0.6), inset 0 1px 0 #f8c3a8; }
 
 /* The fronts of the thisismade devices: light, a grid of dots, white keys, one in orange, a red display. */

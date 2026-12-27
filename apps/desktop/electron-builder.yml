@@ -14,6 +14,11 @@ files:
 extraResources:
   - from: setup-payload
     to: setup
+# Chromium brings texts in 55 languages; these are enough and save about 40 MB unpacked (6.1.0).
+electronLanguages:
+  - de
+  - en-US
+  - en-GB
 npmRebuild: false
 publish: null
 extraMetadata:
