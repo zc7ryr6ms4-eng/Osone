@@ -186,10 +186,12 @@ steht in den Einstellungen unter „Was One gelernt hat" und lässt sich dort en
 
 Seit 4.0.0 stehen sie um **vier Drehschalter** aus Metall am unteren Rand (vorher vier Wellen):
 
-1. Wetter, Presse, Lieferungen, Schwarm, Photos
-2. Reden, Chat, Tag, Tagebuch, Notizen
-3. Post, MAIL-1, Messages, Musik, Spotify, Spiele
-4. Apps, Office, Browser, Gedächtnis, Einstellungen, Mikrofon
+| Schalter (seit 6.1.0 je ein Thema) | links | rechts |
+|---|---|---|
+| 1. Reden und Schreiben | Reden, Chat, Messages | Post, MAIL-1, Lieferungen |
+| 2. Dein Tag | Tag, Tagebuch | Notizen, Wetter, Presse |
+| 3. Freizeit | Musik, Spotify | Photos, Spiele, Browser |
+| 4. Programme und One | Schwarm, Apps, Office | Gedächtnis, Einstellungen, Mikrofon |
 
 **So bedienst du sie:** Ein Klick auf einen Namen öffnet ihn. Oder du drehst den Schalter: mit der Maus gezogen
 öffnet er beim Loslassen, mit Mausrad oder Pfeiltasten nach einem kurzen Stehenbleiben (Eingabetaste: sofort). Er
@@ -726,7 +728,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 
 | Version | Inhalt |
 |---|---|
-| 6.1.0 | **Naturbilder aus acht Ländern, neue Metallschalter.** 32 realistische Bilder statt der orangen Landschaft: je Jahreszeit zwei Länder mit Wechsel am 16. des Monats, dazu Morgen, Tag, Abend und Nacht, nachts mit Sternen und in Norwegen und Island mit Polarlicht. Drehschalter und Lautstärkeregler aus gedrehtem Stahl mit poliertem Rand, in hoher Auflösung. Regen und Schnee sind deutlicher, nahe Tropfen und Flocken größer als ferne. Hinter Ones Worten liegt ein weicher Schleier, damit sie vor jedem Bild lesbar sind. |
+| 6.1.0 | **Naturbilder aus acht Ländern, neue Metallschalter.** 32 realistische Bilder statt der orangen Landschaft: je Jahreszeit zwei Länder mit Wechsel am 16. des Monats, dazu Morgen, Tag, Abend und Nacht, nachts mit Sternen und in Norwegen und Island mit Polarlicht. Drehschalter und Lautstärkeregler aus gedrehtem Stahl mit poliertem Rand, in hoher Auflösung; die Namen im Menü sind nach Themen neu verteilt. Regen und Schnee sind deutlicher, nahe Tropfen und Flocken größer als ferne. Hinter Ones Worten liegt ein weicher Schleier, damit sie vor jedem Bild lesbar sind. |
 | 6.0.0 | **Gemalte Landschaft.** Statt glatter Farbflächen steht unter dem Himmel ein Tal mit Bergen, Wäldern und Nebel: 16 Bilder, vier je Jahreszeit (Morgen, Tag, Abend, Nacht), die dem Stand der Sonne folgen und ineinander übergehen. One leuchtet wärmer und weiter. Die Schrift ist vor hellem Himmel dunkel, vor den Hügeln hell. Der Boden unter dem Menü ist tagsüber Terrakotta. Funktionen, Stimme und Sprachbefehle sind unverändert. |
 | 5.0.0 | **Erinnerungen und Timer, verschlüsselte Texte, echter Himmel.** „Erinnere mich morgen um neun an den Zahnarzt" und „Timer auf zehn Minuten": One sagt es von sich aus, wenn es so weit ist (Abschnitt 5g). Gedächtnis, Tagebuch und Notizen sind mit AES-256 verschlüsselt, vorhandene ziehen beim ersten Start um (Abschnitt 5f). Am Himmel steht das Wetter von draußen mit Wolken, Regen, Schnee, Nebel und Gewitter, der Mond in seiner echten Phase, und One geht auf und unter wie die Sonne an deinem Ort. Aufgeräumt: neutrale deutsche Beispieldaten, und die Stildatei ohne überholte Regeln aus 2.x. Der Deinstaller macht Tagebuch und Notizen wieder lesbar. |
 | 4.1.0 | **Meine Angaben, verschlüsselte Zugänge, Suche über alles.** Neuer Bereich „Meine Angaben" in den Einstellungen (statt „Konten und Apps"): Name, Ort, Bildordner, E-Mail mit Server und Kalender trägt jeder selbst ein, nichts ist voreingestellt, alte Eingaben gelten weiter. Neu: eigener Kalender-Server (CalDAV, nur lesen). E-Mail- und Kalender-Zugang liegen mit AES-256 verschlüsselt, der Schlüssel im Schlüsselbund. OSone prüft auf Knopfdruck, welche Verschlüsselung deine Anbieter können, auch quantensicher. Behoben: „Post" prüft jetzt das Zertifikat des Servers. „Was habe ich über Anna?" durchsucht Tagebuch, Notizen, Post und Gedächtnis. Die Versionsnummer steht oben links. |

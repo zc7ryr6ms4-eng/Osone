@@ -461,7 +461,7 @@ try {
     if ((await dial.getAttribute("aria-valuenow")) !== "100") throw new Error("End did not turn it to 100");
   });
   await check("Menu: four dials with their names in the order asked for, every name in the window and reachable, at three widths", async () => {
-    const want = "Wetter|Presse|Lieferungen|Schwarm|Photos|Reden|Chat|Tag|Tagebuch|Notizen|Post|MAIL-1|Messages|Musik|Spotify|Spiele|Apps|Office|Browser";
+    const want = "Messages|Chat|Reden|Post|MAIL-1|Lieferungen|Tagebuch|Tag|Notizen|Wetter|Presse|Spotify|Musik|Photos|Spiele|Browser|Office|Apps|Schwarm";
     const got = (await page.locator("nav.osone-dock button").allTextContents()).join("|");
     if (got !== want) throw new Error(`order is ${got}`);
     const memory = page.locator("button.osone-memory-button");
@@ -486,12 +486,15 @@ try {
     // 4.0.0: a dial opens what it is turned to, only the dial of the open page is off zero, and zero is "Reden".
     const dials = () => page.locator(".osone-menu-dial").evaluateAll((all) => all.map((d) => d.getAttribute("aria-valuetext")).join());
     await go("Wetter");
-    if ((await dials()) !== "Wetter,Null,Null,Null") throw new Error(`the dials show ${await dials()}`);
-    await page.locator('.osone-menu-dial[data-dial="1"]').focus();
+    if ((await dials()) !== "Null,Wetter,Null,Null") throw new Error(`the dials show ${await dials()}`);
+    await page.locator('.osone-menu-dial[data-dial="2"]').focus();
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Enter");
     await until("the dial did not open Presse", async () => (await tabButton("Presse").getAttribute("data-active")) === "true", 8000);
-    await page.keyboard.press("ArrowRight");
+    // Left of "Notizen", the first name right of the dial, lies zero.
+    await go("Notizen");
+    await page.locator('.osone-menu-dial[data-dial="2"]').focus();
+    await page.keyboard.press("ArrowLeft");
     await until("zero did not lead to Reden", async () => (await tabButton("Reden").getAttribute("data-active")) === "true", 8000);
     // The top is one line too: One's state in the middle and "Internet" (when it shows) at the same height.
     const act = await page.locator(".osone-activity").boundingBox();
