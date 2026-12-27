@@ -11,6 +11,7 @@ import { PageHead } from "./components/PageHead";
 import { DiaryView } from "./components/Diary";
 import { NotesView } from "./components/Notes";
 import { AccountsSettings } from "./components/SettingsTabs";
+import { KeysSettings } from "./components/Keys";
 import { FindView } from "./components/Find";
 import { HorizonSky, OneSun, type SkyEvent, type WaveTab, useHorizon } from "./components/Horizon";
 import { DialMenu } from "./components/DialMenu";
@@ -1568,6 +1569,7 @@ export function App({ config }: { config: OsoneConfig }) {
             setSettingsTab("allgemein");
           }}
           tabs={{
+            schluessel: <KeysSettings api={live.localApi} preview={Boolean(preview)} />,
             musik: <MusicSettings api={live.localApi} preview={Boolean(preview)} onPrefs={setMusicPrefs} />,
             mail1: <MailSettings api={live.localApi} preview={Boolean(preview)} onPrefs={setMailPrefs} />,
             stimme: (
