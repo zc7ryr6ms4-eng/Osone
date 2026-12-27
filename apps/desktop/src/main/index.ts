@@ -222,7 +222,8 @@ app.whenReady().then(async () => {
     return;
   }
   session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
-    callback(permission === "media");
+    // The clipboard only for writing: "Kopieren" under Einstellungen › Schlüssel (6.2.1).
+    callback(permission === "media" || permission === "clipboard-sanitized-write");
   });
   lockDownBrowserGuests();
 

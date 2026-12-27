@@ -2295,3 +2295,11 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 @media (prefers-reduced-motion: reduce) {
   .osone-sky-weather, .osone-due section { animation: none; }
 }
+
+/* Einstellungen › Schlüssel */
+.osone-secret { border-bottom: 1px solid var(--rule); }
+.osone-secret .osone-set-row { border-bottom: 0; }
+.osone-secret code { display: block; margin: 0 0 0.8em; padding: 0.7em 0.9em; border-radius: 10px; background: rgba(205, 79, 51, 0.09); color: var(--ink, #38281e); font: 400 1em/1.5 var(--font-mono, "DM Mono", monospace); overflow-wrap: anywhere; user-select: all; }
+.osone-keys .osone-set-row button { min-width: 6.4em; }
+.osone-sheet.osone-settings .osone-keys form input { flex: 1; width: auto; max-width: none; }
+.osone-keys form { margin: 0; }

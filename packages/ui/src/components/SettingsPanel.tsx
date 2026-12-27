@@ -9,12 +9,13 @@ export interface SystemStatus {
   livekit: { url: string; reachable: boolean };
 }
 
-export type SettingsTab = "allgemein" | "ki" | "stimme" | "wetter" | "presse" | "musik" | "mail1" | "lieferungen" | "gedaechtnis" | "konten" | "ubuntu";
+export type SettingsTab = "allgemein" | "ki" | "stimme" | "wetter" | "presse" | "musik" | "mail1" | "lieferungen" | "gedaechtnis" | "konten" | "schluessel" | "ubuntu";
 
 /** The tabs of Einstellungen, in their order: key, name, what is in it. */
 export const SETTINGS_TABS: [SettingsTab, string, string][] = [
   ["allgemein", "Allgemein", "Name, Zustand der Dienste, Version"],
   ["konten", "Meine Angaben", "Name, Ort, E-Mail, Kalender, Schutz"],
+  ["schluessel", "Schlüssel", "Kopieren, Wochensicherung"],
   ["ki", "KI", "Das Modell auf diesem Rechner"],
   ["stimme", "Stimme", "Sprachausgabe, Jürgen, Hörprobe"],
   ["wetter", "Wetter", "Ort"],
@@ -81,7 +82,7 @@ export function SettingsPanel({
       <div className="osone-settings-head">
         <div>
           <h2>Einstellungen</h2>
-          <p>Alles an einem Ort, in elf Bereichen.</p>
+          <p>Alles an einem Ort, in zwölf Bereichen.</p>
         </div>
         <span style={{ display: "flex", gap: 8 }}>
           <button type="button" title="Beendet OSone und die KI-Dienste (auch Strg+Q). Vollbild an/aus: F11" onClick={() => window.close()}>

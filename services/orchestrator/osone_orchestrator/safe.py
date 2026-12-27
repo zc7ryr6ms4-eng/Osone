@@ -68,6 +68,14 @@ class TextSafe(Vault):
                     raise VaultLocked("Die Datei texttresor.json lässt sich nicht lesen. Es wurde nichts verändert.") from exc
             return self._ident
 
+    def own_ident(self) -> str:
+        return self.ident()
+
+    # --- a text for a file elsewhere (the weekly backup)
+
+    def seal_text(self, text: str) -> bytes:
+        return self._seal(self.ident(), text.encode(), "text")
+
     # --- values in the database
 
     def seal_value(self, text: str) -> str:
