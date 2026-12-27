@@ -246,8 +246,8 @@ ungelesene Post (mit einem kleinen Licht davor) und ob das Mikrofon an ist.
   | Herbst (September bis November) | Japan, Fuji | China, Huangshan |
 
   Auf der Südhalbkugel sind die Jahreszeiten vertauscht. Bei Wolken, Regen und Schnee wird das Bild blasser und dunkler.
-  Die Bilder sind mit einer Bild-KI gemacht (Nano Banana von Google), also keine echten Fotos, und liegen mit
-  2560 × 1440 Pixeln im Programm; geladen wird nichts.
+  Die Bilder sind mit einer Bild-KI gemacht (Nano Banana von Google), also keine echten Fotos, und liegen im
+  Programm; geladen wird nichts. In 6.1.0 sind sie von 1344 × 756 auf 2560 × 1440 Pixel hochgerechnet.
 - **Die Schrift richtet sich nach dem Bild:** dunkel vor hellem Himmel, hell in der Nacht und vor den Hügeln. Der Boden
   unter dem Menü ist tagsüber Terrakotta, nachts dunkel.
 - **Deine Termine von heute** liegen als Punkte auf dem Bogen, vergangene blasser; was vor Sonnenaufgang oder nach
