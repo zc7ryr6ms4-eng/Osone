@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 6.1.0 · 27. Dezember 2026
+Stand: Version 6.2.0 · 27. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch und läuft vollständig mit lokaler KI auf deinem Rechner:
@@ -22,7 +22,7 @@ liegt im GitHub-Repo `zc7ryr6ms4-eng/Osone` (seit 8. Dezember 2026 öffentlich).
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_6.1.0_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_6.2.0_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -249,7 +249,8 @@ ungelesene Post (mit einem kleinen Licht davor) und ob das Mikrofon an ist.
 
   Auf der Südhalbkugel sind die Jahreszeiten vertauscht. Bei Wolken, Regen und Schnee wird das Bild blasser und dunkler.
   Die Bilder sind mit einer Bild-KI gemacht (Nano Banana von Google), also keine echten Fotos, und liegen im
-  Programm; geladen wird nichts. In 6.1.0 sind sie von 1344 × 756 auf 2560 × 1440 Pixel hochgerechnet.
+  Programm; geladen wird nichts. Jedes Bild hat 2560 × 1440 Pixel (16:9), verkleinert aus dem Original mit
+  2688 × 1512. Nichts ist hochgerechnet (seit 6.2.0).
 - **Die Schrift richtet sich nach dem Bild:** dunkel vor hellem Himmel, hell in der Nacht und vor den Hügeln. Der Boden
   unter dem Menü ist tagsüber Terrakotta, nachts dunkel.
 - **Deine Termine von heute** liegen als Punkte auf dem Bogen, vergangene blasser; was vor Sonnenaufgang oder nach
@@ -729,6 +730,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 | Version | Inhalt |
 |---|---|
 | 6.1.0 | **Naturbilder aus acht Ländern, neue Metallschalter.** 32 realistische Bilder statt der orangen Landschaft: je Jahreszeit zwei Länder mit Wechsel am 16. des Monats, dazu Morgen, Tag, Abend und Nacht, nachts mit Sternen und in Norwegen und Island mit Polarlicht. Drehschalter und Lautstärkeregler aus gedrehtem Stahl mit poliertem Rand, in hoher Auflösung; die Namen im Menü sind nach Themen neu verteilt. Regen und Schnee sind deutlicher, nahe Tropfen und Flocken größer als ferne. Hinter Ones Worten liegt ein weicher Schleier, damit sie vor jedem Bild lesbar sind. |
+| 6.2.0 | **Die Naturbilder in echter Auflösung.** Alle 32 Bilder sind durch die Originale ersetzt: 2560 × 1440, verkleinert aus 2688 × 1512, und weniger stark gepackt. In 6.1.0 waren es kleine Vorschaubilder (1344 × 756), die hochgerechnet und deshalb pixelig waren. Sonst ist nichts geändert. |
 | 6.0.0 | **Gemalte Landschaft.** Statt glatter Farbflächen steht unter dem Himmel ein Tal mit Bergen, Wäldern und Nebel: 16 Bilder, vier je Jahreszeit (Morgen, Tag, Abend, Nacht), die dem Stand der Sonne folgen und ineinander übergehen. One leuchtet wärmer und weiter. Die Schrift ist vor hellem Himmel dunkel, vor den Hügeln hell. Der Boden unter dem Menü ist tagsüber Terrakotta. Funktionen, Stimme und Sprachbefehle sind unverändert. |
 | 5.0.0 | **Erinnerungen und Timer, verschlüsselte Texte, echter Himmel.** „Erinnere mich morgen um neun an den Zahnarzt" und „Timer auf zehn Minuten": One sagt es von sich aus, wenn es so weit ist (Abschnitt 5g). Gedächtnis, Tagebuch und Notizen sind mit AES-256 verschlüsselt, vorhandene ziehen beim ersten Start um (Abschnitt 5f). Am Himmel steht das Wetter von draußen mit Wolken, Regen, Schnee, Nebel und Gewitter, der Mond in seiner echten Phase, und One geht auf und unter wie die Sonne an deinem Ort. Aufgeräumt: neutrale deutsche Beispieldaten, und die Stildatei ohne überholte Regeln aus 2.x. Der Deinstaller macht Tagebuch und Notizen wieder lesbar. |
 | 4.1.0 | **Meine Angaben, verschlüsselte Zugänge, Suche über alles.** Neuer Bereich „Meine Angaben" in den Einstellungen (statt „Konten und Apps"): Name, Ort, Bildordner, E-Mail mit Server und Kalender trägt jeder selbst ein, nichts ist voreingestellt, alte Eingaben gelten weiter. Neu: eigener Kalender-Server (CalDAV, nur lesen). E-Mail- und Kalender-Zugang liegen mit AES-256 verschlüsselt, der Schlüssel im Schlüsselbund. OSone prüft auf Knopfdruck, welche Verschlüsselung deine Anbieter können, auch quantensicher. Behoben: „Post" prüft jetzt das Zertifikat des Servers. „Was habe ich über Anna?" durchsucht Tagebuch, Notizen, Post und Gedächtnis. Die Versionsnummer steht oben links. |
@@ -812,6 +814,10 @@ von OSone dauert 40 bis 60 Minuten.
 24 Bit sind in der Tonstrecke von OSone nicht möglich.
 
 ## 14. Was geprüft ist und was nicht
+
+**Stand der Prüfung von 6.2.0:** Ein Release auf GitHub entsteht nur, wenn der vollständige Prüflauf bestanden ist. Bei allen 32 Bildern wurde
+gemessen, dass das Original 2688 × 1512 und das eingebaute Bild 2560 × 1440 Pixel hat. Alt und neu wurden in voller Größe verglichen, und die
+Oberfläche wurde bei 2560 × 1440 gerendert und angesehen. **Nicht geprüft** ohne deinen Rechner: wie flüssig es dort läuft.
 
 **Stand der Prüfung von 6.1.0:** Ein Release auf GitHub entsteht nur, wenn der vollständige Prüflauf bestanden ist. Angepasst darin: die neue
 Verteilung der Namen an den vier Schaltern. Dazu wurden die Bilder zu mehreren Tageszeiten, bei Regen und Schnee, neben einer offenen Seite und in
