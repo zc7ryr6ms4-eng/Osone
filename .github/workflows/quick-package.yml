@@ -69,6 +69,10 @@ jobs:
           mv uninstall.sh osone-uninstall.sh
           echo "v$(tr -d '[:space:]' < ../VERSION) ${GITHUB_SHA} unchecked" > RELEASE.txt
           sha256sum osone_*_amd64.deb osone-uninstall.sh OSone.md > SHA256SUMS
+          # A branch takes files up to 100 MB; a larger package is put there in parts (cat osone_*.deb.part-* > osone.deb).
+          for deb in osone_*_amd64.deb; do
+            if [ "$(stat -c %s "$deb")" -gt 99000000 ]; then split -b 90M -d "$deb" "$deb.part-" && rm "$deb"; fi
+          done
           cat RELEASE.txt SHA256SUMS; ls -la
           git init -q -b downloads-quick
           git config user.name "github-actions[bot]"

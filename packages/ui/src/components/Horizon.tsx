@@ -6,7 +6,7 @@
  */
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { litPath, moonPhase, phaseWord, sunTimes } from "../astro";
-import { Landscape, type Scene, sceneAt, seasonOf, skyOf } from "./Landscape";
+import { Landscape, type Scene, landOf, sceneAt, skyOf } from "./Landscape";
 import type { PresenceState } from "./Presence";
 import { CLEAR, type SkyKind, SkyWeather } from "./SkyWeather";
 
@@ -152,6 +152,7 @@ export function useHorizon(fixedHour?: number, open = false, place?: { latitude:
   const moon = Math.round(moonPhase(new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(hour))) * 500) / 500;
   const south = (place?.latitude ?? 1) < 0;
   const month = day.getMonth();
+  const dayOfMonth = day.getDate();
   return useMemo(() => {
     const { W, H } = size;
     const k = Math.min(1.4, Math.max(0.6, Math.min(W / 2490, H / 1300)));
@@ -191,11 +192,12 @@ export function useHorizon(fixedHour?: number, open = false, place?: { latitude:
     const clear = paletteAt(tone);
     // Under clouds the sky loses some of its glow.
     const grey = night ? 0.22 * weather.cover : 0.5 * weather.cover;
-    const scene = sceneAt(tone, seasonOf(month, south));
+    const scene = sceneAt(tone, landOf(month, dayOfMonth, south));
     const [skyUnder, skyOver] = skyOf(scene);
     const seen = skyUnder.map((c, i) => mix(c, skyOver[i] ?? c, scene.u)); // the colours of the picture itself
-    const palette = { sky: seen.map((c, i) => mix(c, (night ? ["#2a2130", "#4a3745", "#7d5148"] : ["#a97a6c", "#cfae9a", "#d9bda5"])[i] ?? c, grey)), hills: clear.hills };
-    const ink = readableOn(palette.sky[1] ?? INK);
+    const palette = { sky: seen.map((c, i) => mix(c, (night ? ["#1c232e", "#36404c", "#4a545f"] : ["#8794a0", "#a9b4bd", "#bcc4ca"])[i] ?? c, grey)), hills: clear.hills };
+    // On a photograph light letters with a shade read better than dark ones, unless the sky is really pale.
+    const ink = luminance(palette.sky[1] ?? INK) > 0.44 ? INK : PAPER;
     const spot = night ? { x: 2060 * kx, y: (open ? 96 : 330) * (H / 1300) } : at(hour);
     // Beside a page (4.0.0): never cut by the sheet (its top edge as in tokens.css), nor behind the line in the middle.
     const strip = Math.min(150, Math.max(58, (H - 600) * 0.214));
@@ -207,7 +209,7 @@ export function useHorizon(fixedHour?: number, open = false, place?: { latitude:
       spot.y = strip * 0.5;
     }
     return { W, H, k, hour, night, tone, moon, south, weather, scene, palette, ink, inkAbove: readableOn(palette.sky[0] ?? INK), inkBelow: PAPER, sun: { ...spot, r }, at, inside };
-  }, [size, hour, open, sunny, moon, south, month, weather, devices]);
+  }, [size, hour, open, sunny, moon, south, month, dayOfMonth, weather, devices]);
 }
 
 /* ------------------------------------------------------------------ One: the sun, at night the moon */
@@ -399,16 +401,6 @@ function placeLabels(events: SkyEvent[], z: Horizon, big: number, small: number)
   });
 }
 
-/** Stars at fixed places, thicker towards the top. */
-const STARS = (() => {
-  let seed = 7;
-  const next = () => {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
-  };
-  return Array.from({ length: 230 }, () => ({ y: next() * next() * 0.6, x: next(), r: 0.8 + next() * 1.9, o: 0.25 + next() * 0.7 }));
-})();
-
 export function HorizonSky({ horizon: z, events, plain = false, children }: {
   horizon: Horizon;
   events: SkyEvent[];
@@ -432,15 +424,12 @@ export function HorizonSky({ horizon: z, events, plain = false, children }: {
   const glow = z.night ? "255, 243, 223" : "255, 246, 228";
   const warm = z.night ? "255, 226, 190" : "255, 222, 160";
   const strength = (z.night ? 0.2 + 0.3 * (1 - Math.abs(1 - 2 * z.moon)) : 0.95) * (1 - 0.45 * z.weather.cover);
-  // Stars come out after dusk and stand behind the clouds.
-  const dark = z.night ? Math.min(1, Math.max(0, z.tone > 12 ? (z.tone - 19.5) / 1.3 : (6.4 - z.tone) / 1)) * (1 - z.weather.cover * 0.95) : 0;
-  // The pictures have a few clouds of their own: more are drawn only when the sky is really covered.
+  // The pictures have stars and a few clouds of their own: more are drawn only when the sky is really covered.
   const drawn = useMemo(() => ({ ...z.weather, cover: Math.max(0, z.weather.cover - 0.5) * 1.8 }), [z.weather]);
   return (
     <div className="osone-sky" data-night={z.night} style={{ background: `linear-gradient(${z.palette.sky[0]} 0%, ${z.palette.sky[1]} 50%, ${z.palette.sky[2]} 72%)` }}>
-      <Landscape scene={z.scene} cover={z.weather.cover} fog={z.weather.fog} />
+      <Landscape scene={z.scene} cover={z.weather.cover} wet={Math.max(z.weather.rain, z.weather.snow * 0.5)} fog={z.weather.fog} />
       <svg width={z.W} height={z.H} aria-hidden="true">
-        {dark > 0.02 && <g opacity={dark.toFixed(2)}>{STARS.map((s, i) => <circle key={i} cx={s.x * z.W} cy={s.y * z.H} r={s.r * Math.max(0.7, z.k)} fill="#fff3df" opacity={s.o} />)}</g>}
         {!plain && <path d={arc} fill="none" stroke={z.ink} strokeOpacity="0.34" strokeWidth="2" strokeDasharray="2 12" strokeLinecap="round" />}
       </svg>
       <SkyWeather horizon={z} kind={drawn} beside={plain} />
@@ -457,11 +446,11 @@ export function HorizonSky({ horizon: z, events, plain = false, children }: {
       <div className="osone-sky-one" style={{ left: z.sun.x, top: z.sun.y }}>
         {children}
       </div>
-      {!plain && <ul className="osone-sky-events" aria-label="Termine heute" style={{ color: z.ink }}>
+      {!plain && <ul className="osone-sky-events" data-light={z.ink === PAPER} aria-label="Termine heute" style={{ color: z.ink }}>
         {labels.map((l, i) => (
           <li key={`${l.event.hour}-${l.event.title}-${i}`} data-past={l.past} title={`${clock(l.event.hour)} Uhr · ${l.event.title}`}>
             {Math.hypot(l.x - z.sun.x, l.y - z.sun.y) > z.sun.r + 10 && <i style={{ left: l.x, top: l.y }} />}
-            <span className={l.words ? undefined : "osone-unseen"} data-low={l.ty > z.H * 0.63} style={l.words ? { left: l.tx, top: l.ty, color: l.ty > z.H * 0.63 ? z.inkBelow : undefined } : undefined}>
+            <span className={l.words ? undefined : "osone-unseen"} data-low={l.ty > z.H * 0.46} style={l.words ? { left: l.tx, top: l.ty, color: l.ty > z.H * 0.46 ? z.inkBelow : undefined } : undefined}>
               <b style={{ fontSize: big }}>{clock(l.event.hour)}</b>
               <em style={{ fontSize: small }}>{short(l.event.title)}</em>
             </span>
