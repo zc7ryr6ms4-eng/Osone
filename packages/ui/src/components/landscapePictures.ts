@@ -1,5 +1,6 @@
 /**
- * The pictures of the land (6.1.0) and the colours of their skies. Made with Nano Banana (Google Gemini).
+ * The pictures of the land and the colours of their skies. Made with Nano Banana (Google Gemini).
+ * Each is 2560 x 1440, taken from the original of 2688 x 1512 and only made smaller, never enlarged (6.2.0).
  * `sky` is measured in each picture: its upper edge, the middle where One's words stand, just above the land.
  */
 import norwayMorning from "../assets/landscape/norway-morning.webp";
@@ -41,51 +42,51 @@ export interface Picture { src: string; sky: [string, string, string] }
 
 export const PICTURES: Record<Land, Record<DayTime, Picture>> = {
   norway: {
-    morning: { src: norwayMorning, sky: ["#8aa4c5", "#c3d1df", "#a6acb5"] },
-    day: { src: norwayDay, sky: ["#75a2cd", "#afcde6", "#a1adb9"] },
-    evening: { src: norwayEvening, sky: ["#3d5885", "#808fab", "#85838b"] },
-    night: { src: norwayNight, sky: ["#1d3753", "#4e7584", "#657787"] },
+    morning: { src: norwayMorning, sky: ["#89a4c5", "#c3d0df", "#a6acb5"] },
+    day: { src: norwayDay, sky: ["#74a1cd", "#aecce5", "#a0acb8"] },
+    evening: { src: norwayEvening, sky: ["#3d5784", "#7f8eab", "#85838b"] },
+    night: { src: norwayNight, sky: ["#1d3652", "#4d7483", "#657687"] },
   },
   iceland: {
-    morning: { src: icelandMorning, sky: ["#82a5d0", "#c4d5e4", "#acaaaf"] },
-    day: { src: icelandDay, sky: ["#7ea6d3", "#bbd7ec", "#a9adb6"] },
-    evening: { src: icelandEvening, sky: ["#4c5d7f", "#9c9da8", "#9e8d8a"] },
-    night: { src: icelandNight, sky: ["#213f58", "#527c8e", "#758190"] },
+    morning: { src: icelandMorning, sky: ["#82a4cf", "#c3d4e4", "#acabaf"] },
+    day: { src: icelandDay, sky: ["#7ea5d3", "#bbd6ec", "#a8adb5"] },
+    evening: { src: icelandEvening, sky: ["#4b5c7f", "#9c9ca8", "#9e8d8a"] },
+    night: { src: icelandNight, sky: ["#213e57", "#517c8d", "#75818f"] },
   },
   canada: {
-    morning: { src: canadaMorning, sky: ["#93acd0", "#c1d1e6", "#81858a"] },
-    day: { src: canadaDay, sky: ["#78a0ce", "#aac5e2", "#7f868e"] },
-    evening: { src: canadaEvening, sky: ["#3e5c87", "#9396a5", "#726c6b"] },
-    night: { src: canadaNight, sky: ["#172b45", "#384b64", "#50555e"] },
+    morning: { src: canadaMorning, sky: ["#92abd0", "#c1d0e5", "#81858a"] },
+    day: { src: canadaDay, sky: ["#779fcd", "#a9c4e1", "#7e868d"] },
+    evening: { src: canadaEvening, sky: ["#3e5b87", "#9395a5", "#726c6b"] },
+    night: { src: canadaNight, sky: ["#182b45", "#384a63", "#4f555d"] },
   },
   newzealand: {
-    morning: { src: newzealandMorning, sky: ["#839fc8", "#b5c8dc", "#9fa7af"] },
-    day: { src: newzealandDay, sky: ["#6097d3", "#9bc5e9", "#97aebf"] },
-    evening: { src: newzealandEvening, sky: ["#617aa4", "#a5a8b2", "#877d7b"] },
-    night: { src: newzealandNight, sky: ["#273145", "#535967", "#484f5a"] },
+    morning: { src: newzealandMorning, sky: ["#839ec8", "#b5c7dc", "#a0a7af"] },
+    day: { src: newzealandDay, sky: ["#6097d3", "#9bc4e8", "#96adbe"] },
+    evening: { src: newzealandEvening, sky: ["#6179a4", "#a4a8b2", "#887e7b"] },
+    night: { src: newzealandNight, sky: ["#273145", "#535867", "#484f5a"] },
   },
   spain: {
-    morning: { src: spainMorning, sky: ["#a1b9da", "#d4d9de", "#969184"] },
-    day: { src: spainDay, sky: ["#78a5d6", "#b0cce5", "#898e8a"] },
-    evening: { src: spainEvening, sky: ["#6e84b0", "#b5b8c3", "#877968"] },
-    night: { src: spainNight, sky: ["#182a41", "#425266", "#494c4b"] },
+    morning: { src: spainMorning, sky: ["#a0b9da", "#d4d9de", "#969184"] },
+    day: { src: spainDay, sky: ["#78a5d6", "#b0cbe4", "#898d8a"] },
+    evening: { src: spainEvening, sky: ["#6d83b0", "#b4b8c3", "#887968"] },
+    night: { src: spainNight, sky: ["#192a41", "#425266", "#494c4a"] },
   },
   thailand: {
-    morning: { src: thailandMorning, sky: ["#8caed2", "#c5cdd3", "#868783"] },
-    day: { src: thailandDay, sky: ["#78aad8", "#b5cbde", "#76858b"] },
-    evening: { src: thailandEvening, sky: ["#617ca6", "#aea4a6", "#73695f"] },
-    night: { src: thailandNight, sky: ["#0f233b", "#3d4e66", "#34404a"] },
+    morning: { src: thailandMorning, sky: ["#8cadd1", "#c5ccd3", "#868783"] },
+    day: { src: thailandDay, sky: ["#78a9d8", "#b5cbdd", "#76858b"] },
+    evening: { src: thailandEvening, sky: ["#617ba6", "#aea4a6", "#74695e"] },
+    night: { src: thailandNight, sky: ["#0f223a", "#3c4d65", "#34404a"] },
   },
   japan: {
-    morning: { src: japanMorning, sky: ["#84a1c7", "#adc1d7", "#afafb7"] },
-    day: { src: japanDay, sky: ["#6797c9", "#89b3db", "#95a6bc"] },
-    evening: { src: japanEvening, sky: ["#476596", "#6983ab", "#818497"] },
-    night: { src: japanNight, sky: ["#314764", "#495b74", "#4d566b"] },
+    morning: { src: japanMorning, sky: ["#84a1c6", "#acc0d7", "#aeaeb5"] },
+    day: { src: japanDay, sky: ["#6796c9", "#89b2da", "#95a5bb"] },
+    evening: { src: japanEvening, sky: ["#476595", "#6982ab", "#818396"] },
+    night: { src: japanNight, sky: ["#324664", "#495a74", "#4c556a"] },
   },
   china: {
-    morning: { src: chinaMorning, sky: ["#81a5cf", "#c8d6e3", "#adaaa7"] },
-    day: { src: chinaDay, sky: ["#76a5d4", "#c1d7ea", "#abaeb1"] },
-    evening: { src: chinaEvening, sky: ["#637ba2", "#bab7bf", "#a9978c"] },
-    night: { src: chinaNight, sky: ["#182f4a", "#516782", "#676b72"] },
+    morning: { src: chinaMorning, sky: ["#80a4ce", "#c8d5e2", "#ada9a6"] },
+    day: { src: chinaDay, sky: ["#76a4d4", "#c0d6e9", "#aaadb0"] },
+    evening: { src: chinaEvening, sky: ["#627aa2", "#b9b6be", "#a9968c"] },
+    night: { src: chinaNight, sky: ["#182e49", "#506782", "#666a71"] },
   },
 };
