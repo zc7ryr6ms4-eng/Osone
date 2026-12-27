@@ -226,7 +226,6 @@ function Dial({ tabs, places, cx, d, number, onRest }: { tabs: WaveTab[]; places
         <path ref={line} className="osone-dial-arc" />
         <path ref={shine} className="osone-dial-shine" />
       </svg>
-      <i className="osone-dial-knurl" />
       <i className="osone-dial-metal" />
       <i className="osone-dial-mark" />
       <b><i className="osone-menu-lamp" /></b>

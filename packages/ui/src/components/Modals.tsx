@@ -164,36 +164,40 @@ type DockEntry =
   | { label: string; extra: ExtraTab }
   | { label: string; program: "messages" | "spotify" };
 
-/** The menu: four dials with their names (4.0.0, the order the user chose), the first half left of the dial, the rest
- * right of it. Gedächtnis, Einstellungen and the microphone stand at the last one. "Start" is not in the menu; One opens
+/** The menu: four dials with their names (4.0.0; since 6.1.0 one subject for each dial), the first half left of the dial from
+ * the bottom up, the rest right of it from the top down. Gedächtnis, Einstellungen and the microphone stand at the last one. "Start" is not in the menu; One opens
  * it by voice. */
 const DOCK: DockEntry[][] = [
+  // Talking and writing: One, people, what arrives.
   [
-    { label: "Wetter", extra: "weather" },
-    { label: "Presse", extra: "press" },
-    { label: "Lieferungen", extra: "deliveries" },
-    { label: "Schwarm", surface: "swarm" },
-    { label: "Photos", surface: "her_computer" },
-  ],
-  [
-    { label: "Reden", surface: "conversation" },
+    { label: "Messages", program: "messages" },
     { label: "Chat", surface: "made_just_now" },
-    { label: "Tag", extra: "day" },
-    { label: "Tagebuch", extra: "diary" },
-    { label: "Notizen", extra: "notes" },
-  ],
-  [
+    { label: "Reden", surface: "conversation" },
     { label: "Post", surface: "inbox_cascade" },
     { label: "MAIL-1", extra: "mail1" },
-    { label: "Messages", program: "messages" },
-    { label: "Musik", extra: "music" },
-    { label: "Spotify", program: "spotify" },
-    { label: "Spiele", extra: "games" },
+    { label: "Lieferungen", extra: "deliveries" },
   ],
+  // The day.
   [
-    { label: "Apps", surface: "connectors" },
-    { label: "Office", extra: "office" },
+    { label: "Tagebuch", extra: "diary" },
+    { label: "Tag", extra: "day" },
+    { label: "Notizen", extra: "notes" },
+    { label: "Wetter", extra: "weather" },
+    { label: "Presse", extra: "press" },
+  ],
+  // Leisure.
+  [
+    { label: "Spotify", program: "spotify" },
+    { label: "Musik", extra: "music" },
+    { label: "Photos", surface: "her_computer" },
+    { label: "Spiele", extra: "games" },
     { label: "Browser", extra: "browser" },
+  ],
+  // Programs, and One herself: the swarm lies opposite her memory.
+  [
+    { label: "Office", extra: "office" },
+    { label: "Apps", surface: "connectors" },
+    { label: "Schwarm", surface: "swarm" },
   ],
 ];
 

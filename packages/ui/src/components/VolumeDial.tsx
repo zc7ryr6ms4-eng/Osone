@@ -108,7 +108,6 @@ export function VolumeDial({ value, onChange, beside = false, night = false }: {
           {percent > 0 && <path className="osone-dial-arc" d={arc(START, end, 74)} />}
           {percent > 0 && <path className="osone-dial-shine" d={arc(START, end, 73.4)} />}
         </svg>
-        <i className="osone-dial-knurl" />
         <i className="osone-dial-metal" />
         <i className="osone-dial-mark" />
         <b>{percent}</b>
