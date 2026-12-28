@@ -6,6 +6,7 @@
  */
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { litPath, moonPhase, phaseWord, sunTimes } from "../astro";
+import { PAPER_LANDS, seasonOf, useBackground } from "../background";
 import { Landscape, type Scene, landOf, sceneAt, skyOf } from "./Landscape";
 import type { PresenceState } from "./Presence";
 import { CLEAR, type SkyKind, SkyWeather } from "./SkyWeather";
@@ -132,6 +133,7 @@ const LAST_HOUR = 22;
 
 /** `open`: a page lies on its sheet; the sun stands whole in the strip above it, still on her side of the sky. */
 export function useHorizon(fixedHour?: number, open = false, place?: { latitude: number; longitude: number } | null, weather: SkyKind = CLEAR, fixedDay?: Date, devices = false): Horizon {
+  const background = useBackground();
   const [size, setSize] = useState(() => ({ W: window.innerWidth, H: window.innerHeight }));
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -193,8 +195,13 @@ export function useHorizon(fixedHour?: number, open = false, place?: { latitude:
     // Under clouds the sky loses some of its glow.
     const grey = night ? 0.22 * weather.cover : 0.5 * weather.cover;
     const scene = sceneAt(tone, landOf(month, dayOfMonth, south));
+    const { set: wish, own } = background;
+    const still = wish.kind === "papier" ? PAPER_LANDS[wish.season === "auto" ? seasonOf(month, south) : wish.season] : wish.kind === "eigen" ? own.find((o) => o.id === wish.own) : undefined;
+    const DARK = { morning: 0.08, day: 0, evening: 0.3, night: 0.62 };
+    const dark = wish.light ? DARK[scene.under] + (DARK[scene.over] - DARK[scene.under]) * scene.u : 0;
+    if (still) scene.still = { src: still.src, dark };
     const [skyUnder, skyOver] = skyOf(scene);
-    const seen = skyUnder.map((c, i) => mix(c, skyOver[i] ?? c, scene.u)); // the colours of the picture itself
+    const seen: string[] = still ? still.sky.map((c) => mix(c, "#0d1428", dark)) : skyUnder.map((c, i) => mix(c, skyOver[i] ?? c, scene.u)); // the colours of the picture itself
     const palette = { sky: seen.map((c, i) => mix(c, (night ? ["#1c232e", "#36404c", "#4a545f"] : ["#8794a0", "#a9b4bd", "#bcc4ca"])[i] ?? c, grey)), hills: clear.hills };
     // On a photograph light letters with a shade read better than dark ones, unless the sky is really pale.
     const ink = luminance(palette.sky[1] ?? INK) > 0.44 ? INK : PAPER;
@@ -209,7 +216,7 @@ export function useHorizon(fixedHour?: number, open = false, place?: { latitude:
       spot.y = strip * 0.5;
     }
     return { W, H, k, hour, night, tone, moon, south, weather, scene, palette, ink, inkAbove: readableOn(palette.sky[0] ?? INK), inkBelow: PAPER, sun: { ...spot, r }, at, inside };
-  }, [size, hour, open, sunny, moon, south, month, dayOfMonth, weather, devices]);
+  }, [size, hour, open, sunny, moon, south, month, dayOfMonth, weather, devices, background]);
 }
 
 /* ------------------------------------------------------------------ One: the sun, at night the moon */

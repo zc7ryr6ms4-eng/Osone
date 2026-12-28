@@ -34,7 +34,9 @@ const HOURS: [number, DayTime][] = [
   [24, "night"],
 ];
 
-export interface Scene { land: Land; under: DayTime; over: DayTime; /** How much of `over` is seen, 0 to 1. */ u: number }
+/** One picture for the whole day (7.0.0: paper land or an own picture); `dark` is how much of the night lies on it. */
+export interface Still { src: string; dark: number }
+export interface Scene { still?: Still; land: Land; under: DayTime; over: DayTime; /** How much of `over` is seen, 0 to 1. */ u: number }
 
 export function sceneAt(tone: number, land: Land): Scene {
   const next = Math.max(1, HOURS.findIndex(([h]) => h > tone));
@@ -52,8 +54,9 @@ export function Landscape({ scene, cover, wet, fog }: { scene: Scene; cover: num
   const picture = (time: DayTime, opacity: number) => <Shot key={`${land}-${time}`} src={PICTURES[land][time].src} opacity={opacity} />;
   return (
     <div className="osone-land" data-land={land} data-time={u > 0.5 ? over : under} aria-hidden="true" style={{ filter: grey > 0.02 ? `saturate(${(1 - 0.5 * grey).toFixed(2)}) brightness(${(1 - 0.1 * grey - 0.14 * Math.min(1, wet * 1.6)).toFixed(2)})` : undefined }}>
-      {picture(under, 1)}
-      {under !== over && picture(over, u)}
+      {scene.still ? <Shot key={scene.still.src} src={scene.still.src} opacity={1} /> : picture(under, 1)}
+      {!scene.still && under !== over && picture(over, u)}
+      {scene.still && <b style={{ opacity: scene.still.dark }} />}
       {fog > 0 && <i />}
     </div>
   );
