@@ -21,7 +21,7 @@ from .brain import BROKEN_OFF, Brain, wrap_outside
 from .bus import Bus, Phase
 from .cues import strip_cues_stream
 from .onboarding import load_script
-from .knowledge import knowledge_question
+from .knowledge import NOTHING_FOUND, knowledge_question
 from .local_apps import LocalApps, read_along_note, weather_note
 from .local_speech import interrupt_now
 from .lessons import format_lessons, parse_lesson
@@ -526,7 +526,7 @@ class OneAgent(Agent):
             query = str(args.get("query") or "").strip()
             data = await self._orch.local("GET", "search", params={"q": query}) if query else None
             if not data or not data.get("ok"):
-                return f'The search for "{query}" returned nothing. {(data or {}).get("message", "")}'
+                return f'{NOTHING_FOUND}"{query}" returned nothing. {(data or {}).get("message", "")}'
             lines = [f"{i}. {r.get('title')}\n   {r.get('snippet')}\n   {r.get('url')}" for i, r in enumerate(data.get("items") or [], 1)]
             return f'Results for "{query}" (via {data.get("source")}):\n' + "\n".join(lines)
         if name == "read_page":
