@@ -29,12 +29,11 @@ from livekit import api
 from pydantic import BaseModel, Field
 
 from .bus import StateHub
-from .cards import CanvasPayload, validate_cards
 from . import backup, briefing, caldav, diary, find, keys, linecheck, local_apps, mail1, mmp1, notes, office, press, reminders, voice_quality, weather, web, weekly
-from .director import MEMORY_THRESHOLD, Director
+from .director import Director
 from .pills import match_pill
 from .safe import TextSafe
-from .store import CONNECTOR_POLICIES, DEFAULT_PROFILE, MEMORY_CATEGORIES, OsoneStore
+from .store import DEFAULT_PROFILE, MEMORY_CATEGORIES, OsoneStore
 from .system_status import collect_status
 from .vault import Vault, VaultLocked
 
@@ -43,7 +42,6 @@ if os.environ.get("OSONE_SKIP_DOTENV") != "1":
 log = logging.getLogger("osone.orchestrator")
 
 STATE_DIR = Path(os.environ.get("OSONE_STATE_DIR", Path.home() / ".osone"))
-PROFILE = STATE_DIR / "profile.json"
 AGENT_NAME = os.environ.get("OSONE_AGENT_NAME", "osone-one")
 CLIENT_TOKEN = os.environ.get("OSONE_CLIENT_TOKEN", "")
 DEV_NO_AUTH = os.environ.get("OSONE_DEV_NO_AUTH", "0") == "1"
@@ -2061,35 +2059,6 @@ class ActionRequest(BaseModel):
     source: str = "tap"  # "voice" | "tap"
 
 
-async def _apply_voice_tweak(action: str) -> dict[str, Any]:
-    prof = read_profile()
-    prev = {
-        "voice_key": prof["voice_key"],
-        "voice_speed": prof["voice_speed"],
-        "voice_temperature": prof["voice_temperature"],
-        "voice_style_note": prof["voice_style_note"],
-    }
-    updates: dict[str, Any] = {}
-    label = "Voice updated"
-    if action == "warmer":
-        updates = {"voice_temperature": min(0.95, round(prof["voice_temperature"] + 0.08, 2)), "voice_style_note": "Speak a little warmer and softer."}
-        label = "Voice made warmer"
-    elif action == "slower":
-        updates = {"voice_speed": max(0.82, round(prof["voice_speed"] - 0.06, 2)), "voice_style_note": "Speak unhurriedly."}
-        label = "Voice slowed down"
-    elif action == "faster":
-        updates = {"voice_speed": min(1.18, round(prof["voice_speed"] + 0.06, 2)), "voice_style_note": "Keep a brisk pace."}
-        label = "Voice sped up"
-    elif action in ("voice_1_warm", "voice_2_bright", "voice_male"):
-        updates = {"voice_key": action}
-        label = f"Switched to {action.replace('_', ' ')}"
-    if updates:
-        store.patch_profile(updates)
-        store.push_undo(label=label, action_type="voice_tweak", payload=prev)
-        await hub.broadcast()
-    return {"ok": True, "label": label, "voice": read_profile()}
-
-
 async def _execute_inbox_action(action: str, payload: dict[str, Any]) -> dict[str, Any]:
     if action in ("open_inbox", "refresh"):
         # The mailbox set up under Apps (IMAP, read-only) fills the Post screen.
@@ -2102,67 +2071,14 @@ async def _execute_inbox_action(action: str, payload: dict[str, Any]) -> dict[st
         await hub.set_surface("inbox_cascade")
         return {"ok": True, "reply": "Ich öffne deinen Posteingang."}
 
-    if action == "trash_newsletters":
-        newsletters = [m for m in store.list_inbox() if m["keeper_score"] < 0.35 or m["category"] == "newsletter"]
-        if not newsletters:
-            return {"ok": True, "reply": "In deinem Posteingang sind keine Newsletter mehr."}
-        nums = [m["number"] for m in newsletters]
-        gmail_ids = [m["id"] for m in newsletters if not str(m["id"]).startswith("msg_")]
-        pa = await hub.create_pending_action(
-            source="inbox",
-            title=f"{len(nums)} Newsletter in den Papierkorb?",
-            summary_lines=[f"#{m['number']} · {m['sender']} — {m['subject']}" for m in newsletters[:4]],
-            stakes="shared",
-            options=[
-                {"phrase": "Ja, in den Papierkorb", "choice": "confirm_trash"},
-                {"phrase": "Behalten", "choice": "cancel"},
-            ],
-            meta={"numbers": nums, "gmail_ids": gmail_ids},
-        )
-        return {"ok": True, "pending_action": pa.to_dict(), "reply": f"Ich habe {len(nums)} Newsletter gefunden. Sag »Ja, in den Papierkorb«, dann verschiebe ich sie."}
-
     num = payload.get("number")
     if isinstance(num, int):
-        if action in ("archive", "trash", "delete") and any(
-            m["number"] == num and str(m["id"]).startswith(local_apps.IMAP_ID_PREFIX) for m in store.list_inbox()
-        ):
+        if action in ("archive", "trash", "keep"):
             return {"ok": False, "reply": "Dein Postfach ist nur zum Lesen eingerichtet. Ich ändere dort nichts."}
-        if action in ("archive", "trash", "delete"):
-            status = "trashed" if action in ("trash", "delete") else "archived"
-            rows = store.update_inbox_status([num], status)
-            if rows:
-                gmail_ids = [r["id"] for r in rows if not str(r["id"]).startswith("msg_")]
-                store.push_undo(
-                    label=f"Nr. {num} ({rows[0]['sender']}) {'gelöscht' if status == 'trashed' else 'archiviert'}",
-                    action_type="inbox_restore",
-                    payload={"numbers": [num], "gmail_ids": gmail_ids if status == "trashed" else []},
-                )
-                await hub.broadcast()
-                return {"ok": True, "reply": f"Nummer {num} {'gelöscht' if status == 'trashed' else 'archiviert'}."}
-        elif action in ("open", "read"):
-            items = [m for m in store.list_inbox() if m["number"] == num]
-            if items:
-                m = items[0]
-                await hub.set_canvas(
-                    f"Message #{num}",
-                    f"From {m['sender']}",
-                    validate_cards(
-                        [
-                            {
-                                "kind": "DraftPreviewCard",
-                                "id": f"inbox_{num}",
-                                "recipient": m["sender"],
-                                "subject": m["subject"],
-                                "body": m["snippet"] or "(No preview text)",
-                                "actions": [
-                                    {"label": "Archivieren", "speakablePhrase": f"Archiviere Nummer {num}", "actionId": f"archive:{num}"},
-                                    {"label": "Zurück zum Posteingang", "speakablePhrase": "Zeig mir meinen Posteingang", "actionId": "surface:inbox_cascade"},
-                                ],
-                            }
-                        ]
-                    ),
-                )
-                return {"ok": True, "reply": f"Ich öffne Nummer {num} von {m['sender']}."}
+        for m in store.list_inbox():
+            if m["number"] == num:
+                return {"ok": True, "reply": f"Nummer {num} ist von {m['sender']}: {m['subject'] or 'ohne Betreff'}."}
+        return {"ok": False, "reply": f"Eine Nummer {num} gibt es im Posteingang nicht."}
     return {"ok": True}
 
 
@@ -2196,10 +2112,6 @@ async def _dispatch_matched(target: str, action: str, payload: dict[str, Any], p
         res = await run_undo(UndoRequest(undo_id=None if action == "latest" else action))
         return {"matched": True, "target": target, "action": action, "result": res, "reply": res.get("reply", "Rückgängig gemacht.")}
 
-    if target == "voice_tweak":
-        res = await _apply_voice_tweak(action)
-        return {"matched": True, "target": target, "action": action, "result": res, "reply": res["label"] + "."}
-
     if target == "approval":
         action_id = payload.get("action_id") or (hub.current_pending_action().id if hub.current_pending_action() else "")
         choice = payload.get("choice") or action
@@ -2210,11 +2122,6 @@ async def _dispatch_matched(target: str, action: str, payload: dict[str, Any], p
     if target == "inbox":
         res = await _execute_inbox_action(action, payload)
         return {"matched": True, "target": target, "action": action, "result": res, "reply": res.get("reply", "")}
-
-    if target == "canvas":
-        hub.record_action(f"canvas_choice:{phrase or action}")
-        await hub.broadcast()
-        return {"matched": True, "target": target, "action": action, "phrase": phrase, "reply": ""}
 
     return {"matched": True, "target": target, "action": action, "phrase": phrase, "reply": ""}
 
@@ -2236,113 +2143,23 @@ async def handle_action(req: ActionRequest) -> dict[str, Any]:
     return await _dispatch_matched(hit.target, hit.action, {**hit.payload, **req.payload}, hit.phrase)
 
 
-# ------------------------------------------------------------------ UI Director & Run Sync
+# ------------------------------------------------------------------ UI director
 
 
 class DirectorTickRequest(BaseModel):
     latest: str
-    rolling_transcript: list[str] = Field(default_factory=list)
 
 
 @app.post("/osone/director/tick", dependencies=authed)
 async def director_tick(req: DirectorTickRequest) -> dict[str, Any]:
-    dec = await director.evaluate_tick(
-        latest=req.latest,
-        rolling_transcript=req.rolling_transcript,
-        active_surface=hub.active_surface,
-        recent_actions=hub.recent_actions,
-        memories=store.memory_shortlist(),
-        has_pending_canvas=hub.canvas is not None,
-    )
-    hub.mood = {
-        "warmth": round(dec.warmth, 2),
-        "pace": round(dec.pace, 2),
-        "overwhelm": round(dec.overwhelm, 2),
-        "compactMode": dec.compact_mode,
-    }
-    if dec.surface:
-        hub.active_surface = dec.surface
-    elif dec.dismiss_surface:
-        hub.active_surface = "conversation"
-
-    await hub.broadcast()
-    return {
-        "activeSurface": hub.active_surface,
-        "surfaceChanged": bool(dec.surface or dec.dismiss_surface),
-        "mood": hub.mood,
-        "worthRemembering": dec.worth_remembering >= MEMORY_THRESHOLD,
-        "memoryKind": dec.memory_kind,
-        "requestsIrreversible": dec.requests_irreversible >= 0.75,
-        "latencyMs": dec.latency_ms,
-        "source": dec.source,
-    }
+    surface = director.follow(req.latest, hub.active_surface)
+    if surface != hub.active_surface:
+        hub.active_surface = surface
+        await hub.broadcast()
+    return {"activeSurface": surface}
 
 
-class RunsSyncRequest(BaseModel):
-    runs: list[dict[str, Any]]
-
-
-@app.post("/osone/runs/sync", dependencies=authed)
-async def sync_runs(req: RunsSyncRequest) -> dict[str, Any]:
-    await hub.set_runs(req.runs)
-    return {"ok": True, "count": len(req.runs)}
-
-
-# ------------------------------------------------------------------ Generative UI ("Made just now")
-
-
-class PresentCanvasRequest(CanvasPayload):
-    showNow: bool = True
-
-
-@app.post("/osone/canvas", dependencies=authed)
-async def present_canvas(req: PresentCanvasRequest) -> dict[str, Any]:
-    cards = validate_cards([c.model_dump() for c in req.cards])
-    await hub.set_canvas(req.title, req.subtitle, cards, show_now=req.showNow)
-    return {"ok": True, "count": len(cards), "activeSurface": hub.active_surface}
-
-
-# ------------------------------------------------------------------ Approvals Bus & 60s Undo Queue
-
-
-class CreateApprovalRequest(BaseModel):
-    source: str = "cua"
-    title: str
-    summaryLines: list[str] = Field(default_factory=list)
-    stakes: str = "shared"
-    options: list[dict[str, str]] = Field(
-        default_factory=lambda: [
-            {"phrase": "Mach das", "choice": "once"},
-            {"phrase": "Lass es", "choice": "deny"},
-        ]
-    )
-    runId: str | None = None
-    requestId: str | None = None
-    executionGeneration: Any = None
-    allowRememberRule: bool = False
-    meta: dict[str, Any] = Field(default_factory=dict)
-
-
-@app.get("/osone/approvals", dependencies=authed)
-def list_approvals() -> dict[str, Any]:
-    return {"items": [p.to_dict() for p in hub.pending_actions.values()]}
-
-
-@app.post("/osone/approvals", dependencies=authed)
-async def create_approval(req: CreateApprovalRequest) -> dict[str, Any]:
-    pa = await hub.create_pending_action(
-        source=req.source,
-        title=req.title,
-        summary_lines=req.summaryLines,
-        stakes=req.stakes,
-        options=req.options,
-        run_id=req.runId,
-        request_id=req.requestId,
-        execution_generation=req.executionGeneration,
-        allow_remember_rule=req.allowRememberRule,
-        meta=req.meta,
-    )
-    return pa.to_dict()
+# ------------------------------------------------------------------ Confirmations & 60s undo
 
 
 class ApprovalRespondRequest(BaseModel):
@@ -2360,36 +2177,7 @@ async def respond_approval(action_id: str, req: ApprovalRespondRequest) -> dict[
         deleted = store.forget_memory(memory_id=pa.meta.get("memory_id"), query=pa.meta.get("query"))
         await hub.broadcast()
         reply = "Es ist weg, wirklich weg." if deleted else "Dazu habe ich nichts gefunden."
-    elif pa.source == "inbox" and req.choice == "confirm_trash":
-        nums = pa.meta.get("numbers") or []
-        gmail_ids = pa.meta.get("gmail_ids") or []
-        store.update_inbox_status(nums, "trashed")
-        store.push_undo(
-            label=f"{len(nums)} Newsletter in den Papierkorb verschoben",
-            action_type="inbox_restore",
-            payload={"numbers": nums, "gmail_ids": gmail_ids},
-        )
-        await hub.broadcast()
-        reply = f"{len(nums)} Newsletter sind im Papierkorb. Sag in der nächsten Minute »Mach das rückgängig«, wenn du sie zurückwillst."
-    elif pa.source == "triage" and req.choice == "later":
-        hub.next_greeting_queue.append({"title": pa.title, "summary": " · ".join(pa.summaryLines)})
-        await hub.broadcast()
-        reply = "Ich erinnere dich in zehn Minuten."
-
     return {"ok": True, "id": action_id, "choice": req.choice, "reply": reply}
-
-
-class VerifyApprovalRequest(BaseModel):
-    expected_source: str | None = None
-
-
-@app.post("/osone/approvals/{action_id}/verify", dependencies=authed)
-def verify_approval(action_id: str, req: VerifyApprovalRequest) -> dict[str, Any]:
-    """Consume a one-time server-verified human approval token (used by tools that act for the person)."""
-    rec = hub.consume_approval_token(action_id, expected_source=req.expected_source)
-    if rec is None:
-        raise HTTPException(403, "approval_id is missing, expired, denied, or already consumed")
-    return {"ok": True, "approved": True, "stakes": rec.get("stakes"), "meta": rec.get("meta") or {}}
 
 
 class UndoRequest(BaseModel):
