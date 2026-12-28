@@ -233,6 +233,9 @@ def test_rule_3_the_source_is_named_also_when_the_model_forgets_it():
     assert K.source_sentence("Er ist 157 Meter hoch. Quelle: Wikipedia.", FOUND) == ""
     nothing = 'The search for "x" returned nothing. '
     assert K.source_sentence("Ich glaube, 157 Meter.", nothing) == K.NOT_CHECKED
+    # 7.0.0: Wikipedia's refusal names an address; that is no place where anything was looked up.
+    refused = f'{K.NOTHING_FOUND}"Kölner Dom" returned nothing. Wikipedia: HTTP Error 429: see our policy (https://w.wiki/4wJS)'
+    assert K.source_sentence("Ich glaube, 157 Meter.", refused) == K.NOT_CHECKED
     # The model's prompt has little room: three results, short excerpts, the addresses kept.
     short = K.short_results(FOUND)
     assert "3. BBC" in short and "4. Noch eine" not in short and max(len(line) for line in short.splitlines()) <= 170

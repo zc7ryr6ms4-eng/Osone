@@ -56,6 +56,7 @@ CHECK_RULE = (
     "what the results support; where they differ from what you believed, the results count. If they do not "
     'answer the question, say so. End with one short sentence that names the site you took it from: "Quelle: …".'
 )
+NOTHING_FOUND = "The search for "  # how the text of a search without results begins (one.py)
 NOT_CHECKED = "Im Internet konnte ich das gerade nicht prüfen."
 
 
@@ -105,6 +106,8 @@ def short_results(found: str, limit: int = 3, width: int = 170) -> str:
 
 def sources(found: str, limit: int = 2) -> list[str]:
     """The sites a web search led to, as names to say, in the order of the results."""
+    if found.startswith(NOTHING_FOUND):
+        return []  # an address in the reason why a search failed is no source (7.0.0)
     names: list[str] = []
     for url in re.findall(r"https?://[^\s<>\"')\]]+", found):
         name = source_name(url)
