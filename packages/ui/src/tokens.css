@@ -1173,8 +1173,8 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 .osone-words[data-light="false"] { text-shadow: 0 0 12px rgba(255, 255, 255, 0.85), 0 0 34px rgba(255, 255, 255, 0.75); }
 .osone-words[data-light="false"] button { text-shadow: none; }
 /* A soft veil behind the words (6.1.0): light under dark letters, dark under light ones. It has no edge. */
-.osone-words::before { content: ""; position: absolute; inset: -34px -64px; z-index: -1; border-radius: 80px; filter: blur(34px); pointer-events: none; background: rgba(240, 246, 252, 0.62); }
-.osone-words[data-light="true"]::before { background: rgba(8, 18, 34, 0.34); }
+.osone-words::before { content: ""; position: absolute; inset: -34px -64px; z-index: -1; border-radius: 80px; filter: blur(34px); pointer-events: none; background: var(--words-shade, rgba(240, 246, 252, 0.62)); }
+.osone-words[data-light="true"]::before { background: var(--words-shade, rgba(8, 18, 34, 0.34)); }
 .osone-sky-events span { text-shadow: 0 0 10px rgba(255, 255, 255, 0.9), 0 0 22px rgba(255, 255, 255, 0.8); }
 .osone-sky-events span:not(.osone-unseen)[data-low="true"] { text-shadow: 0 1px 3px rgba(8, 16, 28, 0.85), 0 0 18px rgba(8, 16, 28, 0.8); }
 .osone-sky-events[data-light="true"] span { text-shadow: 0 1px 3px rgba(8, 16, 28, 0.7), 0 0 16px rgba(8, 16, 28, 0.6); }
@@ -2303,3 +2303,16 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 .osone-keys .osone-set-row button { min-width: 6.4em; }
 .osone-sheet.osone-settings .osone-keys form input { flex: 1; width: auto; max-width: none; }
 .osone-keys form { margin: 0; }
+
+/* Einstellungen › Display (7.0.0) */
+.osone-land b { position: absolute; inset: 0; background: #0d1428; transition: opacity 2s linear; }
+.osone-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8em; padding: 0.7em 0 0.2em; }
+.osone-tiles[data-n="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.osone-sheet .osone-set button.osone-tile { display: block; width: 100%; height: auto; padding: 0; border: 0; border-radius: 12px; background: none !important; color: inherit; font: 400 1em/1.35 var(--font-sans); text-align: left; }
+.osone-tile img, .osone-tile > i { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; box-shadow: 0 0 0 1px rgba(56, 40, 30, 0.14); }
+.osone-tile > i { display: grid; place-items: center; box-shadow: none; border: 1.5px dashed rgba(168, 72, 50, 0.6); color: var(--coral-deep); font: 300 2em/1 var(--font-sans); box-sizing: border-box; }
+.osone-tile[aria-pressed="true"] img { box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px var(--coral-deep); }
+.osone-tile span { display: block; padding: 0.55em 0.1em 0; overflow: hidden; text-overflow: ellipsis; }
+.osone-tile[aria-pressed="true"] span { color: var(--coral-deep); font-weight: 500; }
+.osone-tile small { display: block; color: var(--ink, #38281e); font-weight: 400; }
+.osone-bg-page { padding-right: 8px; }
