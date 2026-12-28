@@ -2,7 +2,7 @@
 
 Every interactive control on screen carries a speakable phrase. Before any language model
 call is spent, the orchestrator matches the utterance against visible phrases, active
-modal options, the 60 s undo toast, and built-in OSone surface/safety phrases.
+options of an open question, and built-in OSone page and safety phrases.
 """
 
 from __future__ import annotations
@@ -20,7 +20,6 @@ FILLER_PREFIX = re.compile(
 # Always-available OSone safety & navigation phrases (spoken voice-native navigation).
 GLOBAL_PHRASES: list[dict[str, Any]] = [
     {"phrase": "let me drive", "aliases": ["take over", "stop computer use", "give me back my mouse", "hands off", "ich übernehme", "ich übernehme wieder", "finger weg", "stopp computer", "gib mir die maus zurück"], "target": "cua", "action": "revoke"},
-    {"phrase": "undo that", "aliases": ["undo", "take that back", "reverse that", "mach das rückgängig", "rückgängig", "nimm das zurück"], "target": "undo", "action": "latest"},
     {"phrase": "show me your computer", "aliases": ["show me her computer", "open your computer", "let me watch your screen", "zeig mir deinen bildschirm", "öffne deinen computer", "zeig mir meine bilder", "zeig mir meine fotos", "zeig die bilder", "zeig die fotos", "öffne die bilder", "öffne die fotos", "zeig mir die bilder"], "target": "surface", "action": "her_computer"},
     # On this computer, "your computer" is this Ubuntu machine: open its file manager.
     {"phrase": "open the file manager", "aliases": ["zeig mir deinen computer", "zeige mir deinen computer", "öffne den dateimanager", "öffne die dateien", "zeig mir meine dateien", "open files"], "target": "local", "action": "files"},
@@ -31,30 +30,15 @@ GLOBAL_PHRASES: list[dict[str, Any]] = [
     {"phrase": "show everything running", "aliases": ["show swarm", "what are you working on", "show background tasks", "zeig alles, was läuft", "zeig alles was läuft", "woran arbeitest du", "zeig den schwarm"], "target": "surface", "action": "swarm"},
     {"phrase": "go home", "aliases": ["back to home", "clear the screen", "just talk", "zurück zum gespräch", "einfach reden", "bildschirm leeren"], "target": "surface", "action": "conversation"},
     {"phrase": "show desktop", "aliases": ["open home", "show home", "zeig den start", "zeig die startseite"], "target": "surface", "action": "home"},
-    {"phrase": "a little warmer", "aliases": ["sound warmer", "warmer voice", "etwas wärmer", "ein bisschen wärmer", "wärmere stimme"], "target": "voice_tweak", "action": "warmer"},
-    {"phrase": "slow down", "aliases": ["speak slower", "a little slower", "langsamer", "sprich langsamer", "etwas langsamer"], "target": "voice_tweak", "action": "slower"},
-    {"phrase": "a little faster", "aliases": ["speed up", "speak faster", "etwas schneller", "schneller", "sprich schneller"], "target": "voice_tweak", "action": "faster"},
-    {"phrase": "switch to voice two", "aliases": ["use bright voice", "try the brighter voice", "nimm stimme zwei", "wechsle zu stimme zwei", "die hellere stimme"], "target": "voice_tweak", "action": "voice_2_bright"},
-    {"phrase": "switch to voice one", "aliases": ["use warm voice", "back to the warm voice", "nimm stimme eins", "wechsle zu stimme eins", "die warme stimme"], "target": "voice_tweak", "action": "voice_1_warm"},
 ]
 
 # What the user sees and says in German -> other ways to say the same thing (English originals included).
 PHRASE_ALIASES: dict[str, list[str]] = {
     "Mach das": ["go ahead", "ja", "ja mach das", "ja bitte", "okay", "ok", "in ordnung", "einverstanden", "mach"],
     "Lass es": ["don't do it", "nein", "nein lass es", "nicht machen", "lass das", "stopp"],
-    "Ja, bestätigen": ["confirm it", "bestätigen", "ja bestätige das"],
-    "Ja, in den Papierkorb": ["yes, trash them", "ja lösch sie", "ja in den papierkorb damit"],
-    "Behalten": ["keep them", "behalt sie", "nein behalten"],
     "Ja, vergiss es": ["yes, forget it", "ja vergiss das", "ja vergessen"],
     "Behalt es": ["keep it", "nein behalt es", "behalten"],
-    "In zehn Minuten": ["in ten", "später", "in zehn"],
     "Ich übernehme": ["let me drive", "ich übernehme wieder", "finger weg"],
-    "Mach das rückgängig": ["undo that", "undo", "rückgängig"],
-    "Übernehmen": ["take control", "ich will steuern"],
-    "Nur zusehen": ["watch only", "nur zuschauen"],
-    "Zurück zum Gespräch": ["back to talking", "zurück", "einfach reden"],
-    "Lösch die Newsletter": ["trash the newsletters", "newsletter löschen", "lösch die werbung"],
-    "Behalt die VIPs": ["keep the vips", "vips behalten"],
 }
 
 NUMBER_WORDS = {
@@ -113,7 +97,6 @@ def match_pill(
     visible_pills: list[dict[str, Any]],
     *,
     active_surface: str = "conversation",
-    has_undo: bool = False,
 ) -> PillMatch | None:
     """Resolve an utterance against visible pills + global phrases without an LLM call."""
     raw = norm(utterance)
@@ -169,10 +152,8 @@ def match_pill(
     if best is not None:
         return best
 
-    # 4. Global navigation / safety / voice-tweak phrases.
+    # 4. Global navigation / safety phrases.
     for entry in GLOBAL_PHRASES:
-        if entry["target"] == "undo" and not has_undo:
-            continue
         for cand in [entry["phrase"], *entry.get("aliases", [])]:
             nc = norm(cand)
             if raw == nc or stripped == nc or _token_score(stripped, nc) >= 0.84:

@@ -30,46 +30,13 @@ MEMORY_CATEGORIES = (
     "promises",
 )
 
-CONNECTOR_POLICIES = (
-    "full_access",
-    "ask_before_write",
-    "read_only",
-    "ask_every_time",
-)
-
 DEFAULT_PROFILE: dict[str, Any] = {
     "name": "",
     "onboarded": False,
     "voice_key": "voice_1_warm",
-    "voice_speed": 0.96,
-    "voice_temperature": 0.72,
-    "voice_style_note": "",
     "dossier": {},
     "first_meeting_pending": False,
 }
-
-DEFAULT_CONNECTORS: list[dict[str, Any]] = [
-    {"slug": "gmail", "label": "Mail", "policy": "ask_before_write", "connected": False, "account_label": ""},
-    {"slug": "googlecalendar", "label": "Kalender", "policy": "full_access", "connected": False, "account_label": ""},
-    {"slug": "googledrive", "label": "Dateien", "policy": "read_only", "connected": False, "account_label": ""},
-    {"slug": "spotify", "label": "Musik", "policy": "full_access", "connected": False, "account_label": ""},
-    {"slug": "slack", "label": "Nachrichten", "policy": "ask_before_write", "connected": False, "account_label": ""},
-    {"slug": "stripe", "label": "Zahlungen", "policy": "ask_every_time", "connected": False, "account_label": ""},
-]
-
-SPOKEN_POLICY = {
-    "full_access": "voller Zugriff",
-    "ask_before_write": "fragt vor dem Senden",
-    "read_only": "nur lesen",
-    "ask_every_time": "fragt jedes Mal",
-}
-
-
-def spoken_connector_status(label: str, policy: str, connected: bool) -> str:
-    if not connected:
-        return f"{label} · nicht verbunden"
-    return f"{label} · {SPOKEN_POLICY.get(policy, policy)}"
-
 
 class OsoneStore:
     def __init__(self, state_dir: Path, safe: TextSafe | None = None) -> None:
@@ -103,14 +70,6 @@ class OsoneStore:
                     source TEXT NOT NULL DEFAULT 'voice',
                     created_at REAL NOT NULL
                 );
-                CREATE TABLE IF NOT EXISTS connectors (
-                    slug TEXT PRIMARY KEY,
-                    label TEXT NOT NULL,
-                    policy TEXT NOT NULL,
-                    connected INTEGER NOT NULL DEFAULT 0,
-                    account_label TEXT NOT NULL DEFAULT '',
-                    updated_at REAL NOT NULL
-                );
                 CREATE TABLE IF NOT EXISTS activity_log (
                     id TEXT PRIMARY KEY,
                     source TEXT NOT NULL,
@@ -118,15 +77,6 @@ class OsoneStore:
                     detail TEXT NOT NULL DEFAULT '',
                     status TEXT NOT NULL DEFAULT 'done',
                     created_at REAL NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS undo_queue (
-                    id TEXT PRIMARY KEY,
-                    label TEXT NOT NULL,
-                    action_type TEXT NOT NULL,
-                    payload_json TEXT NOT NULL,
-                    created_at REAL NOT NULL,
-                    expires_at REAL NOT NULL,
-                    undone INTEGER NOT NULL DEFAULT 0
                 );
                 CREATE TABLE IF NOT EXISTS inbox_items (
                     id TEXT PRIMARY KEY,
@@ -142,22 +92,9 @@ class OsoneStore:
                 );
                 """
             )
-            now = time.time()
-            for item in DEFAULT_CONNECTORS:
-                conn.execute(
-                    """
-                    INSERT OR IGNORE INTO connectors (slug, label, policy, connected, account_label, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        item["slug"],
-                        item["label"],
-                        item["policy"],
-                        1 if item["connected"] else 0,
-                        item["account_label"],
-                        now,
-                    ),
-                )
+            # Tables of the original project that nothing reads any more (7.0.0).
+            conn.execute("DROP TABLE IF EXISTS connectors")
+            conn.execute("DROP TABLE IF EXISTS undo_queue")
 
     # ----------------------------------------------------------------- profile
 
@@ -283,58 +220,6 @@ class OsoneStore:
                 return rows
         return []
 
-    # -------------------------------------------------------------- connectors
-
-    def list_connectors(self) -> list[dict[str, Any]]:
-        with self._conn() as conn:
-            rows = [dict(r) for r in conn.execute("SELECT * FROM connectors ORDER BY rowid ASC").fetchall()]
-        for r in rows:
-            r["connected"] = bool(r["connected"])
-            r["spoken_status"] = spoken_connector_status(r["label"], r["policy"], r["connected"])
-        return rows
-
-    def get_connector(self, slug: str) -> dict[str, Any] | None:
-        with self._conn() as conn:
-            row = conn.execute("SELECT * FROM connectors WHERE slug = ?", (slug.lower(),)).fetchone()
-        if not row:
-            return None
-        d = dict(row)
-        d["connected"] = bool(d["connected"])
-        d["spoken_status"] = spoken_connector_status(d["label"], d["policy"], d["connected"])
-        return d
-
-    def upsert_connector(
-        self,
-        slug: str,
-        *,
-        policy: str | None = None,
-        connected: bool | None = None,
-        account_label: str | None = None,
-        label: str | None = None,
-    ) -> dict[str, Any]:
-        slug_norm = slug.lower().strip()
-        existing = self.get_connector(slug_norm)
-        now = time.time()
-        new_label = label or (existing["label"] if existing else slug_norm.title())
-        new_policy = policy if policy in CONNECTOR_POLICIES else (existing["policy"] if existing else "ask_before_write")
-        new_connected = connected if connected is not None else (existing["connected"] if existing else False)
-        new_account = account_label if account_label is not None else (existing["account_label"] if existing else "")
-        with self._conn() as conn:
-            conn.execute(
-                """
-                INSERT INTO connectors (slug, label, policy, connected, account_label, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?)
-                ON CONFLICT(slug) DO UPDATE SET
-                    label = excluded.label,
-                    policy = excluded.policy,
-                    connected = excluded.connected,
-                    account_label = excluded.account_label,
-                    updated_at = excluded.updated_at
-                """,
-                (slug_norm, new_label, new_policy, 1 if new_connected else 0, new_account, now),
-            )
-        return self.get_connector(slug_norm) or {}
-
     # ------------------------------------------------------------ activity log
 
     def add_activity(self, *, source: str, title: str, detail: str = "", status: str = "done") -> dict[str, Any]:
@@ -367,65 +252,7 @@ class OsoneStore:
         with self._conn() as conn:
             return [dict(r) for r in conn.execute(sql, params).fetchall()]
 
-    # -------------------------------------------------------------- undo queue
-
-    def push_undo(self, *, label: str, action_type: str, payload: dict[str, Any], ttl_s: float = 60.0) -> dict[str, Any]:
-        now = time.time()
-        entry = {
-            "id": f"undo_{uuid.uuid4().hex[:10]}",
-            "label": label,
-            "action_type": action_type,
-            "payload": payload,
-            "created_at": now,
-            "expires_at": now + ttl_s,
-            "undone": False,
-        }
-        with self._conn() as conn:
-            conn.execute(
-                """
-                INSERT INTO undo_queue (id, label, action_type, payload_json, created_at, expires_at, undone)
-                VALUES (?, ?, ?, ?, ?, ?, 0)
-                """,
-                (entry["id"], label, action_type, json.dumps(payload), now, entry["expires_at"]),
-            )
-        return entry
-
-    def latest_undo(self) -> dict[str, Any] | None:
-        now = time.time()
-        with self._conn() as conn:
-            row = conn.execute(
-                "SELECT * FROM undo_queue WHERE undone = 0 AND expires_at > ? ORDER BY created_at DESC LIMIT 1",
-                (now,),
-            ).fetchone()
-        if not row:
-            return None
-        d = dict(row)
-        d["payload"] = json.loads(d.pop("payload_json"))
-        d["undone"] = bool(d["undone"])
-        return d
-
-    def consume_undo(self, undo_id: str | None = None) -> dict[str, Any] | None:
-        now = time.time()
-        with self._conn() as conn:
-            if undo_id:
-                row = conn.execute(
-                    "SELECT * FROM undo_queue WHERE id = ? AND undone = 0 AND expires_at > ?",
-                    (undo_id, now),
-                ).fetchone()
-            else:
-                row = conn.execute(
-                    "SELECT * FROM undo_queue WHERE undone = 0 AND expires_at > ? ORDER BY created_at DESC LIMIT 1",
-                    (now,),
-                ).fetchone()
-            if not row:
-                return None
-            conn.execute("UPDATE undo_queue SET undone = 1 WHERE id = ?", (row["id"],))
-        d = dict(row)
-        d["payload"] = json.loads(d.pop("payload_json"))
-        d["undone"] = True
-        return d
-
-    # ----------------------------------------------------------- spatial inbox
+    # ----------------------------------------------------------- inbox
 
     def set_inbox_items(self, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         with self._conn() as conn:
@@ -460,18 +287,4 @@ class OsoneStore:
             rows = [dict(r) for r in conn.execute(sql).fetchall()]
         for r in rows:
             r["is_vip"] = bool(r["is_vip"])
-        return rows
-
-    def update_inbox_status(self, numbers: list[int], status: str) -> list[dict[str, Any]]:
-        if not numbers:
-            return []
-        placeholders = ",".join("?" for _ in numbers)
-        with self._conn() as conn:
-            rows = [
-                dict(r)
-                for r in conn.execute(
-                    f"SELECT * FROM inbox_items WHERE number IN ({placeholders})", numbers
-                ).fetchall()
-            ]
-            conn.execute(f"UPDATE inbox_items SET status = ? WHERE number IN ({placeholders})", [status, *numbers])
         return rows

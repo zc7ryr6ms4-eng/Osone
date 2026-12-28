@@ -42,7 +42,6 @@ class OneAgent(Agent):
         brain: Brain,
         bus: Bus,
         tts: Any,
-        voice_key: str,
         orch: OrchestratorClient | None = None,
         user_name: str = "",
         aloud: bool = True,
@@ -52,7 +51,6 @@ class OneAgent(Agent):
         self._engine = engine
         self._brain = brain
         self._bus = bus
-        self._voice_key = voice_key
         self._script = load_script()
         self._spoke_since_hello = False
         self._next_note: str | None = None
@@ -84,7 +82,6 @@ class OneAgent(Agent):
             brain.lookup = self._lookup  # One may search the web, read pages and save to her memory on her own
 
     async def on_enter(self) -> None:
-        await self._bus.set_voice(self._voice_key)
         if self._engine.first_meeting:
             await self._bus.set_phase(Phase.ONE_FIRST_MEETING)
             await self._bus.set_chips([])
@@ -132,7 +129,6 @@ class OneAgent(Agent):
                     await self._orch.local("POST", "reminders/unclaim", params={"id": str(item["id"])})
                 return
             self._rung = (due, time.time())
-            self._engine.recent.append(f"one: {words}")
 
     async def _nudge_if_silent(self) -> None:
         await asyncio.sleep(float(self._script["one"].get("nudge_after_s", 3.5)) + 1.5)
@@ -162,7 +158,6 @@ class OneAgent(Agent):
             if diary_note == "":
                 return None  # still telling: One says nothing
             if diary_note is not None:
-                self._engine.recent.append("user: (Tagebuch)")
                 self._next_note = diary_note
                 self._next_outside = False
                 return diary_note
@@ -170,7 +165,6 @@ class OneAgent(Agent):
         if spoken and self._orch is not None:
             reminder_note = await self._reminder_command(text)
             if reminder_note is not None:
-                self._engine.recent.append(f"user: {text}")
                 self._next_note = reminder_note
                 self._next_outside = False
                 return reminder_note
@@ -178,7 +172,6 @@ class OneAgent(Agent):
         if spoken and self._orch is not None:
             notes_note = await self._notes_command(text)
             if notes_note is not None:
-                self._engine.recent.append(f"user: {text}")
                 self._next_note = notes_note
                 self._next_outside = False
                 return notes_note
@@ -186,7 +179,6 @@ class OneAgent(Agent):
         if spoken and self._orch is not None:
             find_note = await self._find_command(text)
             if find_note is not None:
-                self._engine.recent.append(f"user: {text}")
                 self._next_note = find_note
                 self._next_outside = False
                 return find_note
@@ -197,14 +189,12 @@ class OneAgent(Agent):
             if memory_note is None:
                 memory_note = await self._memory_command(text)
             if memory_note is not None:
-                self._engine.recent.append(f"user: {text}")
                 self._next_note = memory_note
                 return memory_note
         # Der Tagesüberblick ("Was liegt an?"): the orchestrator's finished sentences, said word for word.
         if spoken and self._orch is not None:
             overview_note = await self._briefing_command(text)
             if overview_note is not None:
-                self._engine.recent.append(f"user: {text}")
                 self._next_note = overview_note
                 self._next_outside = "press sources" in overview_note
                 return overview_note
@@ -212,7 +202,6 @@ class OneAgent(Agent):
         if self._apps is not None and spoken:
             app_note = await self._apps.handle(text)
             if app_note is not None:
-                self._engine.recent.append(f"user: {text}")
                 self._next_note = app_note
                 self._next_outside = True
                 return app_note
@@ -664,7 +653,6 @@ class OneAgent(Agent):
             yield chunk
         await self._doing("One hört zu")
         if said:
-            self._engine.heard_her(said)
             if self._engine.first_meeting and names_herself(said) and self._bus.phase is Phase.ONE_FIRST_MEETING:
                 # She just named herself (Paper 05).
                 await self._bus.set_chips(self._script["chips"]["naming"])

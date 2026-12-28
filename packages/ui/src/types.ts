@@ -1,4 +1,4 @@
-/** Shared types for OSone surfaces, orchestrator state bus, cards, approvals, memory, and computers. */
+/** Shared types of the window: its pages, the state bus, questions, memory and computers. */
 
 export type Phase =
   | "preflight"
@@ -27,107 +27,14 @@ export type ActiveSurface =
 
 export type Surface = "startup" | "preflight" | "boot" | "setup" | "waking" | "naming" | ActiveSurface;
 
-export interface WorkItem {
-  id: string;
-  label: string;
-  status: string;
-}
-
-export interface MoodState {
-  warmth: number;
-  pace: number;
-  overwhelm: number;
-  compactMode: boolean;
-}
-
-export interface SpeakableAction {
-  label: string;
-  speakablePhrase: string;
-  actionId?: string;
-  tone?: "primary" | "secondary" | "danger";
-}
-
-export type OsoneCard =
-  | {
-      kind: "ComparisonCard";
-      id: string;
-      title: string;
-      subtitle?: string;
-      options: { title: string; subtitle?: string; highlights?: string[]; meta?: string; speakablePhrase: string }[];
-    }
-  | {
-      kind: "ChoicePairCard";
-      id: string;
-      prompt: string;
-      left: { title: string; detail?: string; speakablePhrase: string };
-      right: { title: string; detail?: string; speakablePhrase: string };
-    }
-  | {
-      kind: "QuickDecisionCard";
-      id: string;
-      eyebrow?: string;
-      title: string;
-      body?: string;
-      actions: SpeakableAction[];
-    }
-  | {
-      kind: "ReadbackConfirmCard";
-      id: string;
-      stakes: "shared" | "money" | "forget" | "computer";
-      title: string;
-      summaryLines: string[];
-      confirmAction: SpeakableAction;
-      cancelAction: SpeakableAction;
-    }
-  | {
-      kind: "DraftPreviewCard";
-      id: string;
-      recipient: string;
-      subject?: string;
-      body: string;
-      actions: SpeakableAction[];
-    }
-  | {
-      kind: "TimelineCard";
-      id: string;
-      title: string;
-      steps: { time: string; title: string; detail?: string; status?: "done" | "now" | "next" }[];
-      actions?: SpeakableAction[];
-    }
-  | {
-      kind: "AudioSketchCard";
-      id: string;
-      title: string;
-      mood?: string;
-      duration?: string;
-      bars?: number[];
-      actions: SpeakableAction[];
-    };
-
-export interface CanvasState {
-  title: string;
-  subtitle?: string;
-  cards: OsoneCard[];
-  createdAt?: number;
-}
-
 export interface PendingAction {
   id: string;
-  source: "cua" | "triage" | "memory" | "inbox" | string;
+  source: string;
   title: string;
   summaryLines: string[];
-  stakes: "low" | "shared" | "money" | "forget" | "computer";
+  stakes: "forget" | "computer";
   options: { phrase: string; choice: string }[];
-  runId?: string | null;
-  requestId?: string | null;
-  allowRememberRule?: boolean;
   createdAt?: number;
-}
-
-export interface UndoToast {
-  id: string;
-  label: string;
-  expiresAt: number;
 }
 
 export interface RememberedShimmer {
@@ -146,18 +53,6 @@ export interface MemoryItem {
   detail: string;
   source: string;
   created_at: number;
-}
-
-export type ConnectorPolicy = "full_access" | "ask_before_write" | "read_only" | "ask_every_time";
-
-export interface ConnectorItem {
-  slug: string;
-  label: string;
-  policy: ConnectorPolicy;
-  connected: boolean;
-  account_label: string;
-  spoken_status: string;
-  updated_at?: number;
 }
 
 export interface InboxItem {
@@ -182,13 +77,6 @@ export interface ActivityItem {
   created_at: number;
 }
 
-export interface VoiceSettings {
-  voiceKey: string;
-  speed: number;
-  temperature: number;
-  styleNote: string;
-}
-
 export interface CuaManifest {
   version: string;
   mode: string;
@@ -205,30 +93,16 @@ export interface CuaState {
   recentActivity: ActivityItem[];
 }
 
-export interface HerComputerState {
-  online: boolean;
-  resolution: string;
-  recentActivity: ActivityItem[];
-}
-
 export interface OsoneBusState {
   connected: boolean;
   activeSurface: ActiveSurface;
-  mood: MoodState;
-  runs: WorkItem[];
-  canvas: CanvasState | null;
   pendingAction: PendingAction | null;
-  undoToast: UndoToast | null;
   rememberedShimmer: RememberedShimmer | null;
   /** Why the memory cannot be read now (the keyring is locked); empty when it can. */
   memoryLocked?: string;
   memories: MemoryItem[];
-  connectors: ConnectorItem[];
   inbox: InboxItem[];
-  voice: VoiceSettings;
   cua: CuaState;
-  herComputer: HerComputerState;
-  visiblePhrases: string[];
 }
 
 export interface OsoneState {
@@ -237,8 +111,6 @@ export interface OsoneState {
   phase: Phase;
   agentState: AgentState;
   chips: string[];
-  work: WorkItem[];
-  voice: string;
   agentLine: string;
   userLine: string;
 }

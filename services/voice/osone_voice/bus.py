@@ -53,16 +53,6 @@ class Bus:
     async def set_chips(self, chips: list[str]) -> None:
         await self._publish(**{"osone.chips": json.dumps(chips)})
 
-    async def set_work(self, items: list[dict]) -> None:
-        await self._publish(**{"osone.work": json.dumps(items)})
-
-    async def set_handoff(self, engine: str) -> None:
-        """Tell the app to switch voice engines (e.g. to a Fish Live 3 session after onboarding)."""
-        await self._publish(**{"osone.handoff": engine})
-
-    async def set_voice(self, voice_key: str) -> None:
-        await self._publish(**{"osone.voice": voice_key})
-
     @property
     def chips(self) -> list[str]:
         return json.loads(self._attrs.get("osone.chips", "[]"))

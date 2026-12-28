@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 
 /** Presence states from the component kit (Paper S1 · 01). */
-export type PresenceState = "asleep" | "listening" | "thinking" | "speaking" | "working";
+export type PresenceState = "asleep" | "listening" | "thinking" | "speaking";
 
 interface Props {
   state: PresenceState;
@@ -65,12 +65,7 @@ export function Presence({ state, getLevel, size = 440 }: Props) {
         ctx.shadowColor = "rgba(255,253,249,0.8)";
         ctx.shadowBlur = s === "listening" ? 18 + smooth * 30 : 6;
         ctx.beginPath();
-        if (s === "working") {
-          const start = time * 2.2;
-          ctx.arc(cx, cy, r, start, start + Math.PI * 1.55);
-        } else {
-          ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        }
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }

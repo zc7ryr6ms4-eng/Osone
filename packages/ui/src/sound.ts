@@ -6,7 +6,6 @@
  *   boot()       ~9.5 s  startup: pad breath → harmonic bloom → glass shimmer → resolve
  *   wake()       ~7 s    initiation (Paper 03): bell strikes rising into a full chord
  *   listen()             session connected / she's listening
- *   workStart()  workDone()   background task started / finished
  *   tap()  sleep()  wakeUp()  disconnect()
  *
  * Works with a live AudioContext or an OfflineAudioContext (for rendering previews).
@@ -229,18 +228,6 @@ export class OsoneSound {
     const t = this.ctx!.currentTime + 0.02;
     this.bell(hz(3 / 2, 3), t, 0.9, 0.03, -0.1);
     this.bell(hz(1, 4), t + 0.14, 1.2, 0.03, 0.1);
-  }
-
-  workStart(): void {
-    if (!this.live()) return;
-    this.bell(hz(1, 4), this.ctx!.currentTime + 0.02, 0.8, 0.022, 0.3);
-  }
-
-  workDone(): void {
-    if (!this.live()) return;
-    const t = this.ctx!.currentTime + 0.02;
-    this.bell(hz(3 / 2, 4), t, 1.4, 0.028, 0.2);
-    this.bell(hz(1, 5), t + 0.16, 1.8, 0.028, 0.3);
   }
 
   // ------------------------------------------------------------------ clicks (3.1.0)
