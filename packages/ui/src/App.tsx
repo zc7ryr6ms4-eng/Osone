@@ -11,6 +11,7 @@ import { PageHead } from "./components/PageHead";
 import { DiaryView } from "./components/Diary";
 import { NotesView } from "./components/Notes";
 import { AccountsSettings } from "./components/SettingsTabs";
+import { DisplaySettings } from "./components/Display";
 import { KeysSettings } from "./components/Keys";
 import { FindView } from "./components/Find";
 import { HorizonSky, OneSun, type SkyEvent, type WaveTab, useHorizon } from "./components/Horizon";
@@ -1163,7 +1164,7 @@ export function App({ config }: { config: OsoneConfig }) {
       data-surface={surface}
       data-phase={state.phase}
       data-sky={surface !== "startup"}
-      style={{ "--sky-ink": horizon.ink, "--sky-ink-above": horizon.inkAbove, "--sky-pill": horizon.ink === "#fffdf9" ? "rgba(96, 34, 20, 0.62)" : "rgba(255, 253, 249, 0.55)", "--sky-size": `${Math.max(15, 21 * horizon.k)}px` } as CSSProperties}
+      style={{ "--sky-ink": horizon.ink, "--words-shade": horizon.scene.still ? `radial-gradient(closest-side, ${horizon.ink === "#fffdf9" ? "rgba(26, 14, 14, 0.36), rgba(26, 14, 14, 0.24) 55%, rgba(26, 14, 14, 0)" : "rgba(255, 253, 249, 0.62), rgba(255, 253, 249, 0.4) 55%, rgba(255, 253, 249, 0)"})` : undefined, "--sky-ink-above": horizon.inkAbove, "--sky-pill": horizon.ink === "#fffdf9" ? "rgba(96, 34, 20, 0.62)" : "rgba(255, 253, 249, 0.55)", "--sky-size": `${Math.max(15, 21 * horizon.k)}px` } as CSSProperties}
     >
       {surface !== "startup" && (
         <HorizonSky horizon={horizon} events={skyEvents ?? []} plain={covered || !isPostOnboarding}>
@@ -1569,6 +1570,7 @@ export function App({ config }: { config: OsoneConfig }) {
             setSettingsTab("allgemein");
           }}
           tabs={{
+            display: <DisplaySettings day={fixedDay} />,
             schluessel: <KeysSettings api={live.localApi} preview={Boolean(preview)} />,
             musik: <MusicSettings api={live.localApi} preview={Boolean(preview)} onPrefs={setMusicPrefs} />,
             mail1: <MailSettings api={live.localApi} preview={Boolean(preview)} onPrefs={setMailPrefs} />,
