@@ -19,7 +19,7 @@ class OrchestratorClient:
         self._http = httpx.AsyncClient(base_url=self.base_url, headers=headers, timeout=2.5)
 
     async def try_action(self, phrase: str) -> dict[str, Any] | None:
-        """Zero-LLM deterministic pill/navigation/undo/safety match on the orchestrator."""
+        """Zero-LLM deterministic pill/navigation/safety match on the orchestrator."""
         try:
             r = await self._http.post("/osone/actions", json={"phrase": phrase, "source": "voice"})
             if r.is_success:
@@ -35,17 +35,11 @@ class OrchestratorClient:
         except Exception as exc:  # noqa: BLE001
             log.debug("show_surface skipped: %s", exc)
 
-    async def director_tick(self, latest: str, recent: list[str]) -> dict[str, Any] | None:
+    async def director_tick(self, latest: str) -> None:
         try:
-            r = await self._http.post(
-                "/osone/director/tick",
-                json={"latest": latest, "rolling_transcript": recent[-10:]},
-            )
-            if r.is_success:
-                return r.json()
+            await self._http.post("/osone/director/tick", json={"latest": latest})
         except Exception as exc:  # noqa: BLE001
             log.debug("director_tick skipped: %s", exc)
-        return None
 
     async def memories(self) -> list[dict[str, Any]] | None:
         """The memory ledger (what the Gedächtnis screen shows). None when it cannot be read."""

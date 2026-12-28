@@ -196,7 +196,9 @@ export function useHorizon(fixedHour?: number, open = false, place?: { latitude:
     const grey = night ? 0.22 * weather.cover : 0.5 * weather.cover;
     const scene = sceneAt(tone, landOf(month, dayOfMonth, south));
     const { set: wish, own } = background;
-    const still = wish.kind === "papier" ? PAPER_LANDS[wish.season === "auto" ? seasonOf(month, south) : wish.season] : wish.kind === "eigen" ? own.find((o) => o.id === wish.own) : undefined;
+    const paper = PAPER_LANDS[wish.season === "auto" ? seasonOf(month, south) : wish.season];
+    const mine = wish.kind === "eigen" ? own.find((o) => o.id === wish.own && o.src) : undefined;
+    const still = wish.kind === "natur" ? undefined : (mine ?? paper);
     const DARK = { morning: 0.08, day: 0, evening: 0.3, night: 0.62 };
     const dark = wish.light ? DARK[scene.under] + (DARK[scene.over] - DARK[scene.under]) * scene.u : 0;
     if (still) scene.still = { src: still.src, dark };
@@ -227,7 +229,6 @@ const STATE_WORD: Record<PresenceState, string> = {
   listening: "hört zu",
   thinking: "denkt nach",
   speaking: "spricht",
-  working: "arbeitet",
 };
 
 /**
@@ -305,14 +306,6 @@ export function OneSun({
           else ctx.lineTo(x, y);
         }
         ctx.closePath();
-        ctx.stroke();
-      }
-      if (s === "working") {
-        // Working in the background: one brighter piece runs around her.
-        ctx.globalAlpha = 0.95;
-        ctx.lineWidth = 4 * Math.max(0.7, unit);
-        ctx.beginPath();
-        ctx.arc(size / 2, size / 2, 100 * unit, time * 1.6, time * 1.6 + 1.3);
         ctx.stroke();
       }
     };

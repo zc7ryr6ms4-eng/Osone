@@ -1,4 +1,4 @@
-"""OSone Orchestrator — canonical state bus, UI director, approvals/undo, memory ledger, the apps on this
+"""OSone Orchestrator — canonical state bus, UI director, confirmations, memory ledger, the apps on this
 computer (mail, calendar, press, weather, office, photos), and the Cua tunnel behind the page "Mein Ubuntu".
 
     uv run uvicorn osone_orchestrator.app:app --port 8787
@@ -12,7 +12,7 @@ import json
 import logging
 import os
 import re
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 import secrets
 import time
 import uuid
@@ -29,7 +29,7 @@ from livekit import api
 from pydantic import BaseModel, Field
 
 from .bus import StateHub
-from . import backup, briefing, caldav, diary, find, keys, linecheck, local_apps, mail1, mmp1, notes, office, press, reminders, voice_quality, weather, web, weekly
+from . import backgrounds, backup, briefing, caldav, diary, find, keys, linecheck, local_apps, mail1, mmp1, notes, office, press, reminders, voice_quality, weather, web, weekly
 from .director import Director
 from .pills import match_pill
 from .safe import TextSafe
@@ -58,6 +58,7 @@ voice_store = voice_quality.VoiceStore(STATE_DIR)
 output_store = voice_quality.OutputStore(STATE_DIR)
 place_store = weather.PlaceStore(STATE_DIR)
 photo_store = local_apps.PhotoStore(STATE_DIR)
+background_store = backgrounds.BackgroundStore(STATE_DIR)
 THUMB_DIR = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "osone" / "thumbs"
 _thumb_slots = asyncio.Semaphore(3)
 hub = StateHub(store)
@@ -263,6 +264,36 @@ async def local_mail_inbox(limit: int = 8, show: bool = False) -> dict[str, Any]
     """Read-only: newest messages (sender, subject, date). Goes online to the user's mail server.
     `show=1` also puts them on the Post screen."""
     return await _fetch_local_inbox(limit, show=show)
+
+
+@app.get("/osone/local/backgrounds", dependencies=authed)
+def local_backgrounds() -> dict[str, Any]:
+    return {"items": background_store.items()}
+
+
+@app.post("/osone/local/backgrounds", dependencies=authed)
+async def local_background_add(request: Request) -> dict[str, Any]:
+    """One picture as the body; its name and the colours of its sky stand in the headers."""
+    data = bytearray()
+    async for part in request.stream():
+        data += part
+        if len(data) > backgrounds.MAX_BYTES:
+            return {"ok": False, "message": "Das Bild ist größer als 40 MB. Nimm bitte eine kleinere Fassung."}
+    name, sky = unquote(request.headers.get("x-name", "")), request.headers.get("x-sky", "").split(",")
+    return await asyncio.to_thread(background_store.add, bytes(data), name, sky)
+
+
+@app.get("/osone/local/backgrounds/{picture}", dependencies=authed)
+def local_background_file(picture: str) -> FileResponse:
+    found = background_store.find(picture)
+    if found is None:
+        raise HTTPException(404, "Dieses Bild gibt es nicht.")
+    return FileResponse(found[0], media_type=found[1])
+
+
+@app.delete("/osone/local/backgrounds/{picture}", dependencies=authed)
+def local_background_remove(picture: str) -> dict[str, Any]:
+    return {"ok": background_store.remove(picture)}
 
 
 @app.get("/osone/local/calendar", dependencies=authed)
@@ -2073,7 +2104,7 @@ async def _execute_inbox_action(action: str, payload: dict[str, Any]) -> dict[st
 
     num = payload.get("number")
     if isinstance(num, int):
-        if action in ("archive", "trash", "keep"):
+        if action in ("archive", "trash", "delete", "keep"):
             return {"ok": False, "reply": "Dein Postfach ist nur zum Lesen eingerichtet. Ich ändere dort nichts."}
         for m in store.list_inbox():
             if m["number"] == num:
@@ -2108,10 +2139,6 @@ async def _dispatch_matched(target: str, action: str, payload: dict[str, Any], p
         res = await hub.revoke_cua()
         return {"matched": True, "target": target, "action": action, "result": res, "reply": "Ich lasse los. Du hast die volle Kontrolle."}
 
-    if target == "undo":
-        res = await run_undo(UndoRequest(undo_id=None if action == "latest" else action))
-        return {"matched": True, "target": target, "action": action, "result": res, "reply": res.get("reply", "Rückgängig gemacht.")}
-
     if target == "approval":
         action_id = payload.get("action_id") or (hub.current_pending_action().id if hub.current_pending_action() else "")
         choice = payload.get("choice") or action
@@ -2136,7 +2163,6 @@ async def handle_action(req: ActionRequest) -> dict[str, Any]:
         req.phrase,
         hub.visible_pills(),
         active_surface=hub.active_surface,
-        has_undo=store.latest_undo() is not None,
     )
     if hit is None:
         return {"matched": False}
@@ -2159,7 +2185,7 @@ async def director_tick(req: DirectorTickRequest) -> dict[str, Any]:
     return {"activeSurface": surface}
 
 
-# ------------------------------------------------------------------ Confirmations & 60s undo
+# ------------------------------------------------------------------ Confirmations
 
 
 class ApprovalRespondRequest(BaseModel):
@@ -2178,26 +2204,6 @@ async def respond_approval(action_id: str, req: ApprovalRespondRequest) -> dict[
         await hub.broadcast()
         reply = "Es ist weg, wirklich weg." if deleted else "Dazu habe ich nichts gefunden."
     return {"ok": True, "id": action_id, "choice": req.choice, "reply": reply}
-
-
-class UndoRequest(BaseModel):
-    undo_id: str | None = None
-
-
-@app.post("/osone/undo", dependencies=authed)
-async def run_undo(req: UndoRequest) -> dict[str, Any]:
-    entry = store.consume_undo(req.undo_id)
-    if entry is None:
-        return {"ok": False, "reply": "Es gibt gerade nichts rückgängig zu machen."}
-
-    atype = entry["action_type"]
-    payload = entry["payload"]
-    if atype == "inbox_restore":
-        store.update_inbox_status(payload.get("numbers", []), "active")
-    elif atype == "voice_tweak":
-        store.patch_profile(payload)
-    await hub.broadcast()
-    return {"ok": True, "undone": entry["label"], "reply": f"Rückgängig gemacht: {entry['label']}."}
 
 
 # ------------------------------------------------------------------ Memory Ledger (Paper 15)
@@ -2296,69 +2302,6 @@ async def forget_memory(req: ForgetRequest) -> dict[str, Any]:
     deleted = store.forget_memory(memory_id=req.memory_id, query=req.query)
     await hub.broadcast()
     return {"ok": True, "deleted": deleted}
-
-
-# ------------------------------------------------------------------ Connectors (the table on this computer)
-
-
-@app.get("/osone/connectors", dependencies=authed)
-def list_connectors() -> dict[str, Any]:
-    return {"items": store.list_connectors()}
-
-
-class ConnectorPatchRequest(BaseModel):
-    policy: str | None = None
-    connected: bool | None = None
-    account_label: str | None = None
-    label: str | None = None
-
-
-@app.patch("/osone/connectors/{slug}", dependencies=authed)
-async def patch_connector(slug: str, req: ConnectorPatchRequest) -> dict[str, Any]:
-    if req.policy and req.policy not in CONNECTOR_POLICIES:
-        raise HTTPException(400, f"policy must be one of {CONNECTOR_POLICIES}")
-    updated = store.upsert_connector(
-        slug, policy=req.policy, connected=req.connected, account_label=req.account_label, label=req.label
-    )
-    await hub.broadcast()
-    return updated
-
-
-# ------------------------------------------------------------------ Spatial Inbox (Paper 07/08)
-
-
-class InboxSyncRequest(BaseModel):
-    items: list[dict[str, Any]]
-
-
-@app.get("/osone/inbox", dependencies=authed)
-def get_inbox() -> dict[str, Any]:
-    return {"items": store.list_inbox()}
-
-
-@app.post("/osone/inbox/sync", dependencies=authed)
-async def sync_inbox(req: InboxSyncRequest) -> dict[str, Any]:
-    scored = await director.score_inbox_items(req.items)
-    saved = store.set_inbox_items(scored)
-    await hub.broadcast()
-    return {"ok": True, "count": len(saved), "items": saved}
-
-
-# ------------------------------------------------------------------ Activity log
-
-
-class ActivityCreateRequest(BaseModel):
-    source: str = "her_computer"
-    title: str
-    detail: str = ""
-    status: str = "done"
-
-
-@app.post("/osone/her-computer/activity", dependencies=authed)
-async def post_activity(req: ActivityCreateRequest) -> dict[str, Any]:
-    item = store.add_activity(source=req.source, title=req.title, detail=req.detail, status=req.status)
-    await hub.broadcast()
-    return item
 
 
 # ------------------------------------------------------------------ Your Computer — Cua Outbound Tunnel (Paper 09)

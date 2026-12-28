@@ -276,11 +276,11 @@ try {
     await page.locator(".osone-settings-row .osone-settings-dot.ok").first().waitFor({ timeout: 10_000 });
     await page.locator(".osone-settings").getByRole("button", { name: "Schließen" }).click();
   });
-  await check("Einstellungen: twelve tabs, and what stood there before is in one of them", async () => {
+  await check("Einstellungen: thirteen tabs, and what stood there before is in one of them", async () => {
     await page.getByRole("button", { name: "Einstellungen" }).click();
     const panel = page.locator(".osone-settings");
     const names = await panel.locator(".osone-settings-tabs button b").allTextContents();
-    if (names.join("|") !== "Allgemein|Meine Angaben|Schlüssel|KI|Stimme|Wetter|Presse|Musik|MAIL-1|Lieferungen|Gedächtnis|Mein Ubuntu") throw new Error(`tabs are ${names.join("|")}`);
+    if (names.join("|") !== "Allgemein|Meine Angaben|Schlüssel|Display|KI|Stimme|Wetter|Presse|Musik|MAIL-1|Lieferungen|Gedächtnis|Mein Ubuntu") throw new Error(`tabs are ${names.join("|")}`);
     await panel.getByLabel("Name der KI").waitFor({ timeout: 5000 });
     await panel.getByText("Ursprung").first().waitFor({ timeout: 5000 });
     await panel.getByRole("button", { name: "OSone beenden" }).waitFor({ timeout: 5000 });
@@ -330,6 +330,43 @@ try {
     if ((await rows.first().getByLabel("Adresse der Quelle 1").inputValue()) !== "n-tv.de") throw new Error("the first source is not n-tv.de");
     if (await page.locator(".osone-settings").count()) throw new Error("Einstellungen did not close");
     await go("Reden");
+  });
+  await check("Display: the paper land, the season, nature, and an own picture that stays until it is taken away", async () => {
+    await go("Reden");
+    const land = (part) => page.waitForFunction((p) => { const i = document.querySelector(".osone-land img"); return i && i.complete && i.naturalWidth > 0 && i.src.includes(p); }, part, { timeout: 8000 });
+    // Every paper land is there in its full size.
+    const open = async () => {
+      await page.getByRole("button", { name: "Einstellungen" }).click();
+      await settingsTab("Display");
+    };
+    await open();
+    const panel = page.locator(".osone-bg-page");
+    for (const [name, file] of [["Frühling", "spring"], ["Sommer", "summer"], ["Herbst", "autumn"], ["Winter", "winter"]]) {
+      await panel.getByRole("button", { name, exact: true }).click();
+      await land(file);
+      const size = await page.evaluate(() => { const i = document.querySelector(".osone-land img"); return `${i.naturalWidth}x${i.naturalHeight}`; });
+      if (size !== "2560x1440") throw new Error(`${name} is ${size}`);
+    }
+    await panel.getByRole("button", { name: /^Naturbilder/ }).click();
+    await page.waitForFunction(() => !document.querySelector(".osone-land b"), null, { timeout: 8000 });
+    // An own picture: made here, taken in, kept by the service, then taken away.
+    const made = await page.evaluate(() => { const c = document.createElement("canvas"); c.width = 1600; c.height = 900; const g = c.getContext("2d"); g.fillStyle = "#2f6f9f"; g.fillRect(0, 0, 1600, 900); return c.toDataURL("image/png").split(",")[1]; });
+    const input = panel.locator('input[type="file"]');
+    await input.setInputFiles({ name: "kein Bild.png", mimeType: "image/png", buffer: Buffer.from("das ist Text") });
+    await panel.getByText(/kann OSone nicht lesen/).waitFor({ timeout: 8000 });
+    await input.setInputFiles({ name: "Mein Müllersee.png", mimeType: "image/png", buffer: Buffer.from(made, "base64") });
+    await panel.getByRole("button", { name: "Mein Müllersee.png", exact: true }).waitFor({ timeout: 8000 });
+    await land("blob:");
+    const listed = await (await api("GET", "/osone/local/backgrounds")).json();
+    if (listed.items.length !== 1 || listed.items[0].sky[1] !== "#2f6f9f") throw new Error(`the service holds ${JSON.stringify(listed)}`);
+    await page.locator(".osone-settings").getByRole("button", { name: "Schließen" }).click();
+    await page.evaluate(() => localStorage.getItem("osone.background")).then((s) => { if (JSON.parse(s ?? "{}").kind !== "eigen") throw new Error("the choice is not kept"); });
+    await open();
+    await panel.getByRole("button", { name: "Mein Müllersee.png entfernen" }).click();
+    await land("winter");
+    if ((await (await api("GET", "/osone/local/backgrounds")).json()).items.length) throw new Error("the picture is still there");
+    await panel.getByRole("switch", { name: "Jahreszeit von selbst wechseln" }).click();
+    await page.locator(".osone-settings").getByRole("button", { name: "Schließen" }).click();
   });
   await check("Horizont: One is in the sky, and settings make room when a tab is chosen", async () => {
     await go("Reden");

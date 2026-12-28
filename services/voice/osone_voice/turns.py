@@ -22,7 +22,6 @@ log = logging.getLogger("osone.turns")
 
 ACTIVE_CHIPS = ["Zeig mal", "Warte kurz", "Gute Nacht, One"]
 
-ASSISTANT_NAME = "One"
 # "One" is also an ordinary word ("One second."), so only count it when she is plainly naming herself.
 _NAMES_HERSELF = re.compile(
     r"(?:\b(?i:I'm|I am|call me|name is|name's|name could be|go with|how about|about)\s+One\b(?!\s+(?:of|more|thing|second|sec|moment)\b))"
@@ -74,7 +73,6 @@ class TurnEngine:
         self._ui = ui
         self._orch = orch
         self._script = load_script()
-        self.recent: list[str] = []
         self.first_meeting = first_meeting
         self._overlay = first_meeting_overlay(user_name) if first_meeting else ""
         self._asleep, self._active = asleep_phase, active_phase
@@ -82,20 +80,16 @@ class TurnEngine:
     def chips(self) -> list[str]:
         return list(ACTIVE_CHIPS)
 
-    def heard_her(self, said: str) -> None:
-        self.recent.append(f"one: {said}")
-
     async def decide(self, text: str) -> TurnResult:
         if not text:
             return TurnResult(None)
         if self._asleep is not None and self._ui.phase == self._asleep:
             await self._ui.set_phase(self._active)
 
-        # Tier 0: deterministic zero-LLM pill/safety/undo/surface match on the orchestrator.
+        # Tier 0: deterministic zero-LLM pill/safety/page match on the orchestrator.
         if self._orch is not None:
             hit = await self._orch.try_action(text)
             if hit is not None:
-                self.recent.append(f"user: {text}")
                 reply = str(hit.get("reply") or "")
                 if reply:
                     return TurnResult(
@@ -103,18 +97,13 @@ class TurnEngine:
                             f'An on-screen action just happened: "{reply}". Acknowledge it naturally in one short sentence.'
                         )
                     )
-                if hit.get("target") == "canvas":
-                    return TurnResult(
-                        self._with_overlay(f'They chose "{hit.get("phrase")}" from the card on screen. React naturally.')
-                    )
 
         route = route_turn(text, self._ui.chips)
         log.info("route %s %r", route.kind, text[:80])
-        self.recent.append(f"user: {text}")
 
-        # The orchestrator's director lets surfaces and mood follow the conversation; never waited for.
+        # The orchestrator's director lets the pages follow the conversation; never waited for.
         if self._orch is not None:
-            in_background(self._orch.director_tick(text, self.recent))
+            in_background(self._orch.director_tick(text))
 
         if route.kind == "chip":
             result = await self._chip(route.chip or "")

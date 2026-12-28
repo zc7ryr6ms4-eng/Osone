@@ -144,7 +144,6 @@ async def entrypoint(ctx: JobContext) -> None:
             bus=bus,
             tts=make_tts(voice),
             aloud=aloud,
-            voice_key=voice.key,
             orch=orch,
             user_name=profile.get("name", ""),
         )

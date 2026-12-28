@@ -1,11 +1,10 @@
-import { Component, type ReactNode, useEffect, useState } from "react";
+import { Component, type ReactNode } from "react";
 import { DialMenu } from "./DialMenu";
 import type { Horizon, WaveTab } from "./Horizon";
-import type { ActiveSurface, PendingAction, RememberedShimmer, UndoToast } from "../types";
+import type { ActiveSurface, PendingAction, RememberedShimmer } from "../types";
 
 /**
- * Paper S2 Modals — unified overlay for asking (`shared`), interrupting (`triage`),
- * computer confirmation (`computer`), and high-stakes read-back (`money` / `forget`).
+ * The question that lies over everything: before something is forgotten (`forget`) or done on this computer (`computer`).
  */
 export function PendingActionModal({
   action,
@@ -14,19 +13,8 @@ export function PendingActionModal({
   action: PendingAction;
   onRespond: (actionId: string, choice: string) => void;
 }) {
-  const highStakes = action.stakes === "money" || action.stakes === "forget";
-  const eyebrow =
-    action.stakes === "forget"
-      ? "Wirklich weg · Bestätigung mit Vorlesen"
-      : action.stakes === "money"
-        ? "Geld · Bestätigung mit Vorlesen"
-        : action.source === "web"
-            ? "Internet · braucht dein OK"
-            : action.stakes === "computer"
-              ? "Dein Ubuntu · begrenzte Aktion"
-          : action.source === "triage"
-            ? "Dringende Unterbrechung"
-            : "Ich frage dich zuerst";
+  const highStakes = action.stakes === "forget";
+  const eyebrow = highStakes ? "Wirklich weg · Bestätigung mit Vorlesen" : "Dein Ubuntu · begrenzte Aktion";
 
   return (
     <div
@@ -92,52 +80,6 @@ export function PendingActionModal({
           })}
         </div>
       </div>
-    </div>
-  );
-}
-
-/** 60-second Undo Toast ("4 Newsletter im Papierkorb · Sag »Mach das rückgängig«"). */
-export function UndoToastBar({ toast, onUndo }: { toast: UndoToast; onUndo: (id: string) => void }) {
-  const [remaining, setRemaining] = useState(() => Math.max(0, Math.ceil(toast.expiresAt - Date.now() / 1000)));
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setRemaining(Math.max(0, Math.ceil(toast.expiresAt - Date.now() / 1000)));
-    }, 500);
-    return () => window.clearInterval(id);
-  }, [toast.expiresAt]);
-  if (remaining <= 0) return null;
-
-  return (
-    <div
-      className="osone-fade"
-      style={{
-        position: "fixed",
-        bottom: 146, // above the waves
-        left: "50%",
-        transform: "translateX(-50%)",
-        display: "flex",
-        alignItems: "center",
-        gap: 14,
-        padding: "10px 16px 10px 20px",
-        borderRadius: 999,
-        background: "var(--paper)",
-        color: "var(--ink)",
-        boxShadow: "0 14px 40px rgba(32, 12, 6, 0.3)",
-        zIndex: 45,
-      }}
-    >
-      <span style={{ font: "400 14px var(--font-sans)" }}>{toast.label}</span>
-      <span className="osone-mono" style={{ fontSize: 11, color: "var(--ink-dim)" }}>
-        {remaining}s
-      </span>
-      <button
-        type="button"
-        className="osone-pill-ink primary"
-        style={{ padding: "5px 12px", fontSize: 12 }}
-        onClick={() => onUndo(toast.id)}
-      >
-        “Mach das rückgängig”
-      </button>
     </div>
   );
 }

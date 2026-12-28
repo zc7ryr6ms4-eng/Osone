@@ -40,38 +40,10 @@ def test_memory_ledger_and_two_step_forget(client):
     assert client.get("/osone/memories").json()["items"] == []
 
 
-def test_generative_ui_canvas_validation_and_pill_match(client):
-    resp = client.post(
-        "/osone/canvas",
-        json={
-            "title": "Two ferries to Sausalito",
-            "cards": [
-                {
-                    "kind": "ChoicePairCard",
-                    "id": "ferry",
-                    "prompt": "Which boat works better?",
-                    "left": {"title": "10:30 AM", "detail": "Sunny deck", "speakablePhrase": "The 10:30"},
-                    "right": {"title": "1:45 PM", "detail": "After lunch", "speakablePhrase": "The 1:45"},
-                }
-            ],
-        },
-    )
-    assert resp.status_code == 200
-    state = client.get("/osone/state").json()
-    assert state["activeSurface"] == "made_just_now"
-    assert "The 1:45" in state["visiblePhrases"]
-
-    hit = client.post("/osone/actions", json={"phrase": "yeah, the 1:45", "source": "voice"}).json()
-    assert hit["matched"] is True
-    assert hit["target"] == "canvas"
-    assert hit["phrase"] == "The 1:45"
-
-
-def test_director_hysteresis_and_mood(client):
+def test_pages_open_and_close_with_the_words(client):
     # High-need turn opens surface immediately
     t1 = client.post("/osone/director/tick", json={"latest": "Can you show me my inbox?"}).json()
     assert t1["activeSurface"] == "inbox_cascade"
-    assert t1["surfaceChanged"] is True
 
     # First low-need turn holds surface (anti-flicker hysteresis needs 2 consecutive low ticks)
     t2 = client.post("/osone/director/tick", json={"latest": "Hmm yeah I like rainy days"}).json()
@@ -82,52 +54,35 @@ def test_director_hysteresis_and_mood(client):
     assert t3["activeSurface"] == "conversation"
 
 
-def test_inbox_scoring_trash_and_60s_undo(client):
-    synced = client.post(
-        "/osone/inbox/sync",
-        json={
-            "items": [
-                {"sender": "Mom", "subject": "Dinner this Sunday?", "snippet": "Love to see you"},
-                {"sender": "Deals Newsletter", "subject": "50% off sale — unsubscribe", "snippet": "Promo"},
-            ]
-        },
-    ).json()
-    assert synced["count"] == 2
-    items = synced["items"]
-    assert items[0]["keeper_score"] > items[1]["keeper_score"]
-
-    # Switch to inbox and voice-archive #2
-    client.post("/osone/actions", json={"target": "surface", "action": "inbox_cascade"})
-    r = client.post("/osone/actions", json={"phrase": "archive number two", "source": "voice"}).json()
-    assert r["matched"] is True
-    assert len(client.get("/osone/inbox").json()["items"]) == 1
-
-    # Say "undo that" within 60 seconds → restores #2
-    u = client.post("/osone/actions", json={"phrase": "undo that", "source": "voice"}).json()
-    assert u["matched"] is True
-    assert len(client.get("/osone/inbox").json()["items"]) == 2
-
-
-def test_connector_policies_and_no_way_in_from_outside(client):
-    updated = client.patch("/osone/connectors/gmail", json={"connected": True, "policy": "read_only"}).json()
-    assert updated["connected"] is True
-    assert updated["spoken_status"] == "Mail · nur lesen"
-
-    # 2.0.1: the sign-in through Composio, its webhook, the remote view of a cloud computer and the page
-    # "Stimme" of the original project are gone.
+def test_no_way_in_from_outside(client):
+    # 2.0.1: the sign-in through Composio, its webhook, the remote view of a cloud computer and the page "Stimme" of the
+    # original project are gone; 7.0.0: also what was left of them, the table of connections, cards, undo and voice tweaks.
     assert client.post("/osone/webhooks/composio", content=b"{}", headers={"Content-Type": "application/json"}).status_code == 404
-    assert client.post("/osone/connectors/gmail/connect").status_code in (404, 405)
-    assert client.post("/osone/her-computer/vnc-session").status_code == 404
-    assert client.get("/osone/voices").status_code == 404
-    said = client.post("/osone/actions", json={"phrase": "connect to gmail", "source": "voice"}).json()
-    assert said.get("target") != "connect"
+    for path in ("her-computer/vnc-session", "her-computer/activity", "canvas", "runs/sync", "inbox/sync", "undo", "approvals"):
+        assert client.post(f"/osone/{path}", json={}).status_code == 404, path
+    for path in ("voices", "connectors", "inbox"):
+        assert client.get(f"/osone/{path}").status_code == 404, path
+    for said in ("connect to gmail", "sprich langsamer", "mach das rückgängig"):
+        assert client.post("/osone/actions", json={"phrase": said, "source": "voice"}).json() == {"matched": False}, said
+
+
+def test_a_number_in_the_inbox_is_only_told(client):
+    import osone_orchestrator.app as app_module
+
+    app_module.store.set_inbox_items([{"sender": "Anna", "subject": "Hallo"}])
+    client.post("/osone/actions", json={"target": "surface", "action": "inbox_cascade"})
+    say = lambda phrase: client.post("/osone/actions", json={"phrase": phrase, "source": "voice"}).json()["reply"]  # noqa: E731
+    assert say("öffne Nummer eins") == "Nummer 1 ist von Anna: Hallo."
+    assert "gibt es im Posteingang nicht" in say("öffne Nummer drei")
+    assert "nur zum Lesen" in say("lösche Nummer eins") and len(client.get("/osone/state").json()["inbox"]) == 1
+    assert client.post("/osone/actions", json={"phrase": "zurück"}).json()["action"] == "conversation"
 
 
 def test_ws_events_and_cua_tunnel_revoke(client):
     with client.websocket_connect("/osone/events?token=test-token") as ws:
         snap = json.loads(ws.receive_text())
         assert snap["type"] == "snapshot"
-        assert "connectors" in snap
+        assert "cua" in snap and "inbox" in snap
 
     with client.websocket_connect("/osone/your-computer/tunnel?token=test-token") as cua_ws:
         assert client.get("/osone/your-computer/status").json()["connected"] is True

@@ -1,6 +1,6 @@
 # OSone
 
-Stand: Version 6.2.1 · 27. Dezember 2026
+Stand: Version 7.0.0 · 28. Dezember 2026
 
 OSone ist ein sprachgesteuertes persönliches System für Ubuntu/GNOME im Stil des Films „Her".
 Die KI heißt **One**. Sie spricht Deutsch und läuft vollständig mit lokaler KI auf deinem Rechner:
@@ -22,7 +22,7 @@ liegt im GitHub-Repo `zc7ryr6ms4-eng/Osone` (seit 8. Dezember 2026 öffentlich).
 ## 2. Installieren, aktualisieren, entfernen
 
 ```bash
-sudo apt install ./osone_6.2.1_amd64.deb     # installieren oder aktualisieren
+sudo apt install ./osone_7.0.0_amd64.deb     # installieren oder aktualisieren
 bash osone-uninstall.sh                      # alles wieder entfernen
 ```
 
@@ -237,7 +237,14 @@ ungelesene Post (mit einem kleinen Licht davor) und ob das Mikrofon an ist.
   fällt auf den Hügel, Schnee bleibt darauf liegen; Nebel; bei Gewitter leuchtet es ab und zu weich hinter den
   Wolken. Sterne sind nur zu sehen, wo keine Wolken sind. Grundlage ist das Wetter, das OSone ohnehin alle 30 Minuten
   holt. Sind in Ubuntu die Animationen abgeschaltet, steht das Bild still.
-- **Naturbilder aus acht Ländern** (seit 6.1.0), je mit Morgen, Tag, Abend und Nacht, zusammen 32. Sie folgen dem Stand
+- **Papierlandschaft in vier Jahreszeiten** (seit 7.0.0): Der Hintergrund ist eine Landschaft aus Papier, je ein Bild für Frühling, Sommer,
+  Herbst und Winter. Sie wechselt mit der Jahreszeit und wird abends und nachts dunkler. Unter **Einstellungen › Display** wählst du sie, eine
+  feste Jahreszeit, die Naturbilder oder ein eigenes Bild. Die vier Bilder sind wie die Naturbilder mit einer Bild-KI gemacht (Nano Banana von
+  Google) und 2560 × 1440 Pixel groß, verkleinert aus 2688 × 1512.
+- **Eigene Bilder** (seit 7.0.0): „Bild laden" nimmt JPG, PNG, WebP und AVIF bis 40 MB, höchstens 60 Stück. OSone legt eine Kopie in seinen
+  Ordner (`~/.osone/hintergruende`); sie bleibt nach einem Neustart. „Entfernen" löscht nur diese Kopie, nie dein Original. Ein kleines Bild
+  wird auf einem großen Bildschirm unscharf; am schärfsten ist es ab 2560 × 1440.
+- **Naturbilder aus acht Ländern** (seit 6.1.0, wählbar unter Display), je mit Morgen, Tag, Abend und Nacht, zusammen 32. Sie folgen dem Stand
   der Sonne und gehen weich ineinander über. In der Mitte des Monats wechselt das Land:
 
   | Jahreszeit | 1. bis 15. | ab dem 16. |
@@ -626,6 +633,7 @@ bisherigen Ort (Reiter Gedächtnis, Apps, Deine Photos). Oben rechts stehen in j
 | MAIL-1 | Seit 4.0.0: Konten, Server, Signatur und wie oft abgerufen wird (Abschnitt 5e). |
 | Meine Angaben | Seit 4.1.0 (vorher „Konten und Apps"): Name, Ort, Bildordner, E-Mail, Kalender, Schutz (Abschnitt 5f). |
 | Schlüssel | Seit 6.2.1: alle Schlüssel zeigen und kopieren, Wochensicherung, gesicherten Schlüssel einsetzen (Abschnitt 5f). |
+| Display | Seit 7.0.0: Hintergrund wählen, eigene Bilder laden und entfernen, Jahreszeit, Licht am Abend (Abschnitt „Der Himmel"). |
 | Mein Ubuntu | „Seite Mein Ubuntu öffnen" führt zur bisherigen Seite. |
 
 ## 9. Wo was liegt
@@ -635,7 +643,7 @@ bisherigen Ort (Reiter Gedächtnis, Apps, Deine Photos). Oben rechts stehen in j
 | `/opt/OSone` | das Programm |
 | `~/.local/share/osone` | Dienste, Sprachmodelle, Protokolle |
 | `~/.config/osone` | Verbindungsdaten der App |
-| `~/.osone` | Profil, Gedächtnis, Tresor mit E-Mail- und Kalender-Zugang (`tresor.bin`, verschlüsselt), Termine vom Kalender-Server (`kalender.bin`, verschlüsselt), Bildordner (`photos.json`), bekannte Programme (`programs.json`), Stimmwahl (`voice.json`), Wetter-Ort (`place.json`), Gelerntes (`lessons.tresor`, verschlüsselt), Kennung des Schlüssels für die Texte (`texttresor.json`), Erinnerungen (`erinnerungen.json`), Einstellungen der Sicherung (`backup.json`) und der Wochensicherung (`weekly.json`) |
+| `~/.osone` | Profil, Gedächtnis, Tresor mit E-Mail- und Kalender-Zugang (`tresor.bin`, verschlüsselt), Termine vom Kalender-Server (`kalender.bin`, verschlüsselt), Bildordner (`photos.json`), eigene Hintergrundbilder (`hintergruende`), bekannte Programme (`programs.json`), Stimmwahl (`voice.json`), Wetter-Ort (`place.json`), Gelerntes (`lessons.tresor`, verschlüsselt), Kennung des Schlüssels für die Texte (`texttresor.json`), Erinnerungen (`erinnerungen.json`), Einstellungen der Sicherung (`backup.json`) und der Wochensicherung (`weekly.json`) |
 | `~/.config/thisismade-mail-1`, `~/.config/mmp-1`, `~/.config/mmp-1r` | Konten von MAIL-1 (ohne Passwörter) und Einstellungen des MMP-1. Sie gehören diesen Programmen; OSone liest sie und schreibt nur, wenn du in den Einstellungen speicherst. |
 | `Dokumente/OSone/Mail-1` | gespeicherte Anhänge und Kopien der aus OSone gesendeten Mails. Bleibt beim Deinstallieren erhalten. |
 | `~/OSone-Sicherung` | Sicherungen des Gedächtnisses (`gedaechtnis-<Datum>_<Uhrzeit>.json`), sofern kein anderer Ordner gewählt ist. Bleibt beim Deinstallieren erhalten. |
@@ -726,9 +734,9 @@ journalctl --user -u osone-voice -n 60 --no-pager
 - Aus dem Ursprungsprojekt ist noch die Steuerung deines Rechners durch einen Helfer im Code (der
   Cua-Treiber hinter der Seite „Mein Ubuntu"); sie bleibt auf deinen Wunsch. Entfernt sind seit
   2.0.1 die Anbindung an Composio (fremde Konten), die Fernsicht auf einen Cloud-Rechner und die
-  Seite „Stimme" mit ihren drei Voreinstellungen. Geblieben sind davon die lokale Tabelle der
-  Verbindungen und die Sprachbefehle „etwas wärmer", „langsamer", „schneller", die auf Jürgen
-  nicht wirken.
+  Seite „Stimme" mit ihren drei Voreinstellungen, seit 7.0.0 auch der Rest davon: die Tabelle der
+  Verbindungen, die Karten, „Mach das rückgängig" für das Postfach und die Sprachbefehle „etwas
+  wärmer", „langsamer", „schneller", die auf Jürgen nie gewirkt haben.
 - Die integrierte Grafik wird für das Sprachmodell nicht genutzt; es rechnet auf der CPU.
 
 - **Vorwärmen:** In den ersten Sekunden nach dem Betreten des Gesprächs rechnet der Rechner dafür.
@@ -743,6 +751,7 @@ journalctl --user -u osone-voice -n 60 --no-pager
 
 | Version | Inhalt |
 |---|---|
+| 7.0.0 | **Papierlandschaft, Display, aufgeräumter Code.** Neuer Hintergrund aus Papier, ein Bild je Jahreszeit, in 2560 × 1440. Neuer Bereich „Display" in den Einstellungen: Hintergrund wählen, eigene Bilder laden und wieder entfernen, Jahreszeit festhalten, abends dunkler oder nicht. Die Naturbilder bleiben wählbar. Aus dem Code sind die Reste des Ursprungsprojekts entfernt, die nichts mehr bewirkt haben. |
 | 6.1.0 | **Naturbilder aus acht Ländern, neue Metallschalter.** 32 realistische Bilder statt der orangen Landschaft: je Jahreszeit zwei Länder mit Wechsel am 16. des Monats, dazu Morgen, Tag, Abend und Nacht, nachts mit Sternen und in Norwegen und Island mit Polarlicht. Drehschalter und Lautstärkeregler aus gedrehtem Stahl mit poliertem Rand, in hoher Auflösung; die Namen im Menü sind nach Themen neu verteilt. Regen und Schnee sind deutlicher, nahe Tropfen und Flocken größer als ferne. Hinter Ones Worten liegt ein weicher Schleier, damit sie vor jedem Bild lesbar sind. |
 | 6.2.1 | **Schlüssel und Wochensicherung.** Neuer Bereich „Schlüssel" in den Einstellungen: alle Schlüssel zeigen, kopieren und einen gesicherten wieder einsetzen. Einmal die Woche sichert OSone Tagebuch, Notizen und Gedächtnis verschlüsselt auf einen Stick oder eine andere Platte; von dort lassen sie sich zurückholen, auch auf einem neuen Rechner. |
 | 6.2.0 | **Die Naturbilder in echter Auflösung.** Alle 32 Bilder sind durch die Originale ersetzt: 2560 × 1440, verkleinert aus 2688 × 1512, und weniger stark gepackt. In 6.1.0 waren es kleine Vorschaubilder (1344 × 756), die hochgerechnet und deshalb pixelig waren. Sonst ist nichts geändert. |
@@ -829,6 +838,10 @@ von OSone dauert 40 bis 60 Minuten.
 24 Bit sind in der Tonstrecke von OSone nicht möglich.
 
 ## 14. Was geprüft ist und was nicht
+
+**Stand der Prüfung von 7.0.0:** Ein Release auf GitHub entsteht nur, wenn der vollständige Prüflauf bestanden ist. Neu darin: alle vier
+Papierlandschaften in voller Größe, die Auswahl unter Display, ein eigenes Bild laden, behalten und entfernen, und eine Datei, die kein Bild ist.
+**Nicht geprüft** ohne deinen Rechner: wie flüssig es dort läuft.
 
 **Stand der Prüfung von 6.2.1:** Ein Release auf GitHub entsteht nur, wenn der vollständige Prüflauf bestanden ist. Neu darin: Schlüssel zeigen,
 einsetzen und verbergen im Fenster. Einzeltests spielen den Weg von einem alten auf einen neuen Rechner durch, dazu einen verlorenen

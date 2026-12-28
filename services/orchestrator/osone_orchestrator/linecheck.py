@@ -17,7 +17,6 @@ import struct
 from typing import Any
 
 X25519MLKEM768 = 0x11EC
-RETRY = bytes.fromhex("cf21ad74e59a6111be1d8c021e65b891c2a211167abb8c5e079e09e2c8a8339c")
 
 
 def tls_context(cafile: str | None = None) -> ssl.SSLContext:

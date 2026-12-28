@@ -11,6 +11,7 @@ import { PageHead } from "./components/PageHead";
 import { DiaryView } from "./components/Diary";
 import { NotesView } from "./components/Notes";
 import { AccountsSettings } from "./components/SettingsTabs";
+import { type Shelf, readOwn } from "./background";
 import { DisplaySettings } from "./components/Display";
 import { KeysSettings } from "./components/Keys";
 import { FindView } from "./components/Find";
@@ -21,7 +22,7 @@ import { Mail1View, MiniMail } from "./components/Mail1";
 import { MiniPlayer, MusicView } from "./components/Music";
 import { ReminderCards, sampleReminders } from "./components/Reminders";
 import { CLEAR, skyKind } from "./components/SkyWeather";
-import { AmbientDock, type DockHints, PendingActionModal, RememberedShimmerBadge, SurfaceBoundary, UndoToastBar } from "./components/Modals";
+import { AmbientDock, type DockHints, PendingActionModal, RememberedShimmerBadge, SurfaceBoundary } from "./components/Modals";
 import { Boot, Conversation, Naming, Preflight, Setup, Waking, levelGetter, presenceFor } from "./screens/Screens";
 import { StartupSequence } from "./screens/StartupSequence";
 import { sound } from "./sound";
@@ -110,14 +111,6 @@ function previewFixtures(): { state: OsoneState; bus: OsoneBusState } | null {
       : phase === "operator_q2"
         ? ["Weiblich", "Männlich", "Überrasch mich"]
         : ["Zeig mal", "Warte kurz", "Gute Nacht, One"],
-    work: window.location.hash.includes("calm")
-      ? []
-      : [
-          { id: "run_101", label: "Newsletter im Posteingang aufräumen", status: "running" },
-          { id: "run_102", label: "Züge nach Hamburg vergleichen", status: "running" },
-          { id: "run_103", label: "Wetter in Köln prüfen", status: "done" },
-        ],
-    voice: "voice_1_warm",
     agentLine: window.location.hash.includes("calm")
       ? ""
       : naming
@@ -136,7 +129,6 @@ function previewFixtures(): { state: OsoneState; bus: OsoneBusState } | null {
     ...INITIAL_BUS,
     connected: true,
     activeSurface: isSurface ? (key as ActiveSurface) : "conversation",
-    runs: state.work,
     inbox: [
       {
         id: "m1",
@@ -213,45 +205,6 @@ function previewFixtures(): { state: OsoneState; bus: OsoneBusState } | null {
         created_at: Date.now() / 1000 - 3600 * 4,
       },
     ],
-    connectors: [
-      { slug: "gmail", label: "Mail", policy: "ask_before_write", connected: true, account_label: "ich@beispiel.de", spoken_status: "Mail · fragt vor dem Senden" },
-      { slug: "googlecalendar", label: "Kalender", policy: "full_access", connected: true, account_label: "Privat", spoken_status: "Kalender · voller Zugriff" },
-      { slug: "googledrive", label: "Dateien", policy: "read_only", connected: true, account_label: "Drive", spoken_status: "Dateien · nur lesen" },
-      { slug: "spotify", label: "Musik", policy: "full_access", connected: false, account_label: "", spoken_status: "Musik · nicht verbunden" },
-      { slug: "stripe", label: "Zahlungen", policy: "ask_every_time", connected: false, account_label: "", spoken_status: "Zahlungen · fragt jedes Mal" },
-    ],
-    canvas: {
-      title: "Zwei Züge nach Hamburg",
-      subtitle: "Sonnig · leichte Brise",
-      cards: [
-        {
-          kind: "ChoicePairCard",
-          id: "ferry",
-          prompt: "Welcher Zug passt besser für Samstag?",
-          left: { title: "10:30 Uhr", detail: "Früh da · ein Umstieg", speakablePhrase: "Die um 10:30" },
-          right: { title: "13:45 Uhr", detail: "Entspannter Vormittag · ohne Umstieg", speakablePhrase: "Die um 13:45" },
-        },
-        {
-          kind: "AudioSketchCard",
-          id: "sketch",
-          title: "Später Nachmittag am Rhein",
-          mood: "Warmes Klavier · 76 bpm",
-          duration: "0:48",
-          actions: [
-            { label: "Spiel es", speakablePhrase: "Spiel es", tone: "primary" },
-            { label: "Sanfter", speakablePhrase: "Etwas sanfter" },
-          ],
-        },
-      ],
-    },
-    herComputer: {
-      online: true,
-      resolution: "1920x1080",
-      recentActivity: [
-        { id: "a1", source: "her_computer", title: "34 Newsletter sortiert", detail: "3 Essays behalten, die du sonst liest", status: "done", created_at: Date.now() / 1000 - 900 },
-        { id: "a2", source: "her_computer", title: "Zugzeiten nach Hamburg geprüft", detail: "Freie Plätze um 10:30 und 13:45 gefunden", status: "done", created_at: Date.now() / 1000 - 300 },
-      ],
-    },
     cua: {
       ...INITIAL_BUS.cua,
       connected: true,
@@ -288,11 +241,6 @@ function useSoundCues(state: OsoneState) {
     if (p.connection === "connected" && state.connection !== "connected") sound.disconnect();
     if (p.phase !== "asleep" && state.phase === "asleep") sound.sleep();
     if (p.phase === "asleep" && state.phase === "active") sound.wakeUp();
-    const running = (w: OsoneState["work"]) => new Set(w.filter((x) => x.status === "running").map((x) => x.id));
-    const before = running(p.work);
-    const now = running(state.work);
-    if ([...now].some((id) => !before.has(id))) sound.workStart();
-    if (state.work.some((w) => w.status === "done" && before.has(w.id))) sound.workDone();
   }, [state]);
 }
 
@@ -1038,8 +986,12 @@ export function App({ config }: { config: OsoneConfig }) {
     void say(phrase);
   };
 
-  const mergedRuns = bus.runs.length > 0 ? bus.runs : state.work;
-  const presence = presenceFor(state.agentState, state.phase, mergedRuns);
+  const presence = presenceFor(state.agentState, state.phase);
+  // Own pictures for the background (7.0.0) lie with the service: they are read as soon as it answers.
+  const shelf = useMemo<Shelf>(() => ({ api: live.localApi, load: live.localBlob, upload: live.localUpload }), [live.localApi, live.localBlob, live.localUpload]);
+  useEffect(() => {
+    if (live.bus.connected && !preview) void readOwn(shelf);
+  }, [live.bus.connected, preview, shelf]);
   const isPostOnboarding = ACTIVE_SURFACES.includes(surface as ActiveSurface);
 
   // 3.0.0 "Horizont": the sky is there while One is talked to; an open page lies over it.
@@ -1187,15 +1139,12 @@ export function App({ config }: { config: OsoneConfig }) {
           {surface === "naming" && <Naming state={state} onSay={onSay} />}
 
           {skyOpen && !settingsOpen && (
-            <Conversation state={{ ...state, work: mergedRuns }} horizon={horizon} today={skyEvents ? skyEvents.length : null} onSay={onSay} assistantName={live.assistantName} />
+            <Conversation state={state} horizon={horizon} today={skyEvents ? skyEvents.length : null} onSay={onSay} assistantName={live.assistantName} />
           )}
           {surface === "home" && (
             <HomeSurface
-              runs={mergedRuns}
-              mood={bus.mood}
               presence={presence}
               levels={levels}
-              onOpenSurface={onSelectSurface}
               onSay={onSay}
               assistantName={live.assistantName}
             />
@@ -1212,8 +1161,7 @@ export function App({ config }: { config: OsoneConfig }) {
           {surface === "inbox_cascade" && (
             <InboxSurface
               items={bus.inbox}
-              compact={bus.mood.compactMode}
-              onAction={(action, payload) => void live.dispatchAction({ target: "inbox", action, payload })}
+              onAction={(action) => void live.dispatchAction({ target: "inbox", action })}
               onBack={() => onSelectSurface("conversation")}
             />
           )}
@@ -1423,17 +1371,6 @@ export function App({ config }: { config: OsoneConfig }) {
         />
       )}
 
-      {bus.undoToast && (
-        <UndoToastBar
-          toast={bus.undoToast}
-          onUndo={(id) => {
-            sound.tap();
-            void live.undo(id);
-            showToast("Rückgängig gemacht");
-          }}
-        />
-      )}
-
       {weatherOpen && surface !== "startup" && <WeatherView preview={Boolean(preview)} onBack={() => setWeatherOpen(false)} />}
 
       {pressOpen !== null && surface !== "startup" && (
@@ -1570,7 +1507,7 @@ export function App({ config }: { config: OsoneConfig }) {
             setSettingsTab("allgemein");
           }}
           tabs={{
-            display: <DisplaySettings day={fixedDay} />,
+            display: <DisplaySettings day={fixedDay} shelf={shelf} />,
             schluessel: <KeysSettings api={live.localApi} preview={Boolean(preview)} />,
             musik: <MusicSettings api={live.localApi} preview={Boolean(preview)} onPrefs={setMusicPrefs} />,
             mail1: <MailSettings api={live.localApi} preview={Boolean(preview)} onPrefs={setMailPrefs} />,

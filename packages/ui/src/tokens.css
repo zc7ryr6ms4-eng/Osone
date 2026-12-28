@@ -54,7 +54,6 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; background: var(-
 .osone-heard { font-weight: 300; font-style: italic; font-size: 18px; color: var(--on-coral-dim); }
 .osone-fade { animation: osone-fade 600ms var(--ease-soft) both; }
 @keyframes osone-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-@keyframes osone-float { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-9px); } }
 @keyframes osone-pulse-ring { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 253, 249, 0.32); } 50% { box-shadow: 0 0 0 10px rgba(255, 253, 249, 0); } }
 input::placeholder { color: var(--on-coral-faint); }
 
@@ -1180,8 +1179,6 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 .osone-sky-events[data-light="true"] span { text-shadow: 0 1px 3px rgba(8, 16, 28, 0.7), 0 0 16px rgba(8, 16, 28, 0.6); }
 .osone-words[data-light="false"] button:not(:nth-of-type(1)) { background: rgba(255, 253, 249, 0.82) !important; }
 .osone-words[data-light="true"] button:not(:nth-of-type(1)) { background: rgba(110, 36, 20, 0.62) !important; }
-.osone-background-work { position: fixed; display: flex; align-items: center; gap: 10px; padding: 0.3em 0.8em; border-radius: 99px; background: rgba(60, 24, 14, 0.62); font: 400 var(--sky-size) var(--font-sans); }
-.osone-background-work i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; animation: osone-online-turn 1.4s linear infinite; }
 
 /* The line at the top */
 .osone-info {
@@ -1254,7 +1251,7 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 .osone-waves button:not([data-active="true"]):hover { background: rgba(255, 253, 249, 0.16); }
 .osone-waves button:focus-visible { outline: 2px solid var(--paper); outline-offset: -1px; }
 @media (prefers-reduced-motion: reduce) {
-  .osone-hill, .osone-sky, .osone-background-work i { animation: none; }
+  .osone-hill, .osone-sky { animation: none; }
 }
 
 /* 3.0.0, the pages: each one is a white sheet that rises behind the waves. Dark letters on paper, thin lines
@@ -1614,7 +1611,6 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 .osone-inbox-open { border-left: 1px solid var(--rule); padding-left: clamp(24px, 2.4vw, 60px); }
 .osone-inbox-open h3 { margin: 0 0 0.3em; font: 300 clamp(26px, 1.8vw, 44px)/1.2 var(--font-sans); letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .osone-inbox-text { font: 300 1.3em/1.6 var(--font-sans); }
-.osone-inbox-actions { display: flex; gap: 12px; margin-top: 2em; }
 
 /* Apps */
 .osone-sheet .osone-apps-grid { grid-template-columns: repeat(auto-fit, minmax(clamp(270px, 12.5vw, 420px), 1fr)); gap: clamp(16px, 1.2vw, 28px); }
@@ -2217,7 +2213,6 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
   .osone-deck > .osone-lcd { max-width: 400px; }
   .osone-deck .osone-keys + .osone-keys { margin-top: 0.5em; }
 }
-.osone-coral:has(.osone-mini) .osone-background-work { left: clamp(290px, 24vw, 620px) !important; }
 
 /* ---- 4.1.0: the version under day and time, "Meine Angaben", the search over everything */
 .osone-info-date { position: relative; }
@@ -2316,3 +2311,5 @@ button.osone-note { border: 0; text-align: left; cursor: pointer; font: 400 14px
 .osone-tile[aria-pressed="true"] span { color: var(--coral-deep); font-weight: 500; }
 .osone-tile small { display: block; color: var(--ink, #38281e); font-weight: 400; }
 .osone-bg-page { padding-right: 8px; }
+.osone-bg-page p[role="alert"] { margin: 0.4em 0; color: var(--crimson); }
+.osone-sheet .osone-set button.osone-tile-away { width: auto; height: auto; margin-top: 0.35em; padding: 0.15em 0.7em; font-size: 0.85em; }
