@@ -16,25 +16,21 @@ import { gainOf, keepVolume, readVolume } from "./volume";
 import type {
   ActiveSurface,
   AgentState,
-  ConnectorPolicy,
   MemoryCategory,
   OsoneBusState,
   OsoneConfig,
   OsoneState,
   Phase,
-  WorkItem,
 } from "./types";
 import type { SystemStatus } from "./components/SettingsPanel";
 
-export type { AgentState, OsoneBusState, OsoneConfig, OsoneState, Phase, WorkItem };
+export type { AgentState, OsoneBusState, OsoneConfig, OsoneState, Phase };
 
 const INITIAL: OsoneState = {
   connection: "idle",
   phase: "preflight",
   agentState: "initializing",
   chips: [],
-  work: [],
-  voice: "",
   agentLine: "",
   userLine: "",
 };
@@ -42,16 +38,10 @@ const INITIAL: OsoneState = {
 export const INITIAL_BUS: OsoneBusState = {
   connected: false,
   activeSurface: "conversation",
-  mood: { warmth: 0.45, pace: 0.45, overwhelm: 0.15, compactMode: false },
-  runs: [],
-  canvas: null,
   pendingAction: null,
-  undoToast: null,
   rememberedShimmer: null,
   memories: [],
-  connectors: [],
   inbox: [],
-  voice: { voiceKey: "voice_1_warm", speed: 0.96, temperature: 0.72, styleNote: "" },
   cua: {
     connected: false,
     status: "disconnected",
@@ -65,8 +55,6 @@ export const INITIAL_BUS: OsoneBusState = {
     },
     recentActivity: [],
   },
-  herComputer: { online: true, resolution: "1920x1080", recentActivity: [] },
-  visiblePhrases: [],
 };
 
 function parseJson<T>(raw: string | undefined, fallback: T): T {
@@ -270,8 +258,6 @@ export function useOsone(config: OsoneConfig) {
       agentState: (a["lk.agent.state"] as AgentState) ?? s.agentState,
       phase: (a["osone.phase"] as Phase) ?? s.phase,
       chips: parseJson(a["osone.chips"], s.chips),
-      work: parseJson(a["osone.work"], s.work),
-      voice: a["osone.voice"] ?? s.voice,
     }));
   }, []);
 
@@ -453,14 +439,6 @@ export function useOsone(config: OsoneConfig) {
     [apiFetch],
   );
 
-  const undo = useCallback(
-    async (undoId?: string) => {
-      setBus((b) => ({ ...b, undoToast: null }));
-      await apiFetch("/osone/undo", { method: "POST", body: JSON.stringify({ undo_id: undoId }) }).catch(() => undefined);
-    },
-    [apiFetch],
-  );
-
   const addMemory = useCallback(
     async (category: MemoryCategory, summary: string, detail = "") => {
       await apiFetch("/osone/memories", {
@@ -488,13 +466,6 @@ export function useOsone(config: OsoneConfig) {
         method: "POST",
         body: JSON.stringify({ memory_id: memoryId, confirmed: false }),
       }).catch(() => undefined);
-    },
-    [apiFetch],
-  );
-
-  const updateConnector = useCallback(
-    async (slug: string, patch: { policy?: ConnectorPolicy; connected?: boolean }) => {
-      await apiFetch(`/osone/connectors/${slug}`, { method: "PATCH", body: JSON.stringify(patch) }).catch(() => undefined);
     },
     [apiFetch],
   );
@@ -569,6 +540,19 @@ export function useOsone(config: OsoneConfig) {
       try {
         const r = await apiFetch(`/osone/local/${path}`);
         return r.ok ? URL.createObjectURL(await r.blob()) : null;
+      } catch {
+        return null;
+      }
+    },
+    [apiFetch],
+  );
+
+  /** Sends one file as it is to /osone/local/<path>; `about` goes along in the headers. */
+  const localUpload = useCallback(
+    async (path: string, file: Blob, about: Record<string, string>): Promise<Record<string, unknown> | null> => {
+      try {
+        const r = await apiFetch(`/osone/local/${path}`, { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream", ...about } });
+        return r.ok ? ((await r.json()) as Record<string, unknown>) : null;
       } catch {
         return null;
       }
@@ -676,6 +660,7 @@ export function useOsone(config: OsoneConfig) {
     fetchSystemStatus,
     localApi,
     localBlob,
+    localUpload,
     chat,
     clearChat,
     notice,
@@ -695,11 +680,9 @@ export function useOsone(config: OsoneConfig) {
     dispatchAction,
     setSurface,
     respondApproval,
-    undo,
     addMemory,
     changeMemory,
     requestForgetMemory,
-    updateConnector,
     revokeCua,
   };
 }

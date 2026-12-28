@@ -12,7 +12,6 @@ from typing import Any
 
 from fastapi import WebSocket
 
-from .cards import extract_card_phrases
 from .store import OsoneStore
 from .vault import VaultLocked
 
@@ -32,15 +31,11 @@ BOUNDED_CUA_MANIFEST: dict[str, Any] = {
 @dataclass
 class PendingAction:
     id: str
-    source: str  # "cua" | "triage" | "memory" | "inbox"
+    source: str  # "cua" | "memory"
     title: str
     summaryLines: list[str]
-    stakes: str  # "low" | "shared" | "money" | "forget" | "computer"
+    stakes: str  # "forget" | "computer"
     options: list[dict[str, str]]  # [{"phrase": "...", "choice": "..."}]
-    runId: str | None = None
-    requestId: str | None = None
-    executionGeneration: Any = None
-    allowRememberRule: bool = False
     meta: dict[str, Any] = field(default_factory=dict)
     createdAt: float = field(default_factory=time.time)
 
@@ -52,9 +47,6 @@ class PendingAction:
             "summaryLines": self.summaryLines,
             "stakes": self.stakes,
             "options": self.options,
-            "runId": self.runId,
-            "requestId": self.requestId,
-            "allowRememberRule": self.allowRememberRule,
             "createdAt": self.createdAt,
         }
 
@@ -66,16 +58,9 @@ class StateHub:
         self.store = store
         self.clients: set[WebSocket] = set()
         self.active_surface: str = "conversation"
-        self.mood: dict[str, Any] = {"warmth": 0.45, "pace": 0.45, "overwhelm": 0.15, "compactMode": False}
-        self.runs: list[dict[str, Any]] = []
-        self.canvas: dict[str, Any] | None = None
         self.pending_actions: dict[str, PendingAction] = {}
         self.action_waiters: dict[str, asyncio.Future[str]] = {}
-        # One-time server-verified approval tokens minted ONLY when a human approves a PendingAction.
-        self.approved_tokens: dict[str, dict[str, Any]] = {}
         self.remembered_shimmer: dict[str, Any] | None = None
-        self.next_greeting_queue: list[dict[str, Any]] = []
-        self.recent_actions: list[str] = []
 
         # Cua Driver outbound tunnel state (user's Ubuntu computer)
         self.cua_ws: WebSocket | None = None
@@ -87,8 +72,7 @@ class StateHub:
         if not self.pending_actions:
             return None
         # Highest stakes first, else oldest pending.
-        rank = {"forget": 0, "money": 1, "computer": 2, "shared": 3, "low": 4}
-        return min(self.pending_actions.values(), key=lambda p: (rank.get(p.stakes, 5), p.createdAt))
+        return min(self.pending_actions.values(), key=lambda p: (p.stakes != "forget", p.createdAt))
 
     def visible_pills(self) -> list[dict[str, Any]]:
         pills: list[dict[str, Any]] = []
@@ -103,29 +87,10 @@ class StateHub:
                         "payload": {"action_id": pending.id, "choice": opt["choice"]},
                     }
                 )
-        if self.active_surface == "made_just_now" and self.canvas:
-            pills.extend(extract_card_phrases(self.canvas.get("cards", [])))
+        if self.active_surface in ("her_computer", "inbox_cascade"):
+            pills.append({"phrase": "Zurück zum Gespräch", "aliases": ["zurück"], "target": "surface", "action": "conversation"})
         if self.active_surface == "your_computer":
             pills.append({"phrase": "Ich übernehme", "target": "cua", "action": "revoke"})
-        if self.active_surface == "her_computer":
-            pills.extend(
-                [
-                    {"phrase": "Übernehmen", "target": "her_computer", "action": "interactive"},
-                    {"phrase": "Nur zusehen", "target": "her_computer", "action": "readonly"},
-                    {"phrase": "Zurück zum Gespräch", "target": "surface", "action": "conversation"},
-                ]
-            )
-        if self.active_surface == "inbox_cascade":
-            pills.extend(
-                [
-                    {"phrase": "Lösch die Newsletter", "target": "inbox", "action": "trash_newsletters"},
-                    {"phrase": "Behalt die VIPs", "target": "inbox", "action": "keep_vips"},
-                    {"phrase": "Zurück zum Gespräch", "target": "surface", "action": "conversation"},
-                ]
-            )
-        undo = self.store.latest_undo()
-        if undo:
-            pills.append({"phrase": "Mach das rückgängig", "target": "undo", "action": undo["id"]})
         return pills
 
     def _memories(self) -> dict[str, Any]:
@@ -137,8 +102,6 @@ class StateHub:
 
     def snapshot(self) -> dict[str, Any]:
         pending = self.current_pending_action()
-        undo = self.store.latest_undo()
-        profile = self.store.read_profile()
         shimmer = self.remembered_shimmer
         if shimmer and time.time() - shimmer.get("at", 0) > 6.0:
             self.remembered_shimmer = None
@@ -146,36 +109,16 @@ class StateHub:
         return {
             "type": "snapshot",
             "activeSurface": self.active_surface,
-            "mood": self.mood,
-            "runs": self.runs,
-            "canvas": self.canvas,
             "pendingAction": pending.to_dict() if pending else None,
-            "undoToast": (
-                {"id": undo["id"], "label": undo["label"], "expiresAt": undo["expires_at"]} if undo else None
-            ),
             "rememberedShimmer": shimmer,
             **self._memories(),
-            "connectors": self.store.list_connectors(),
             "inbox": self.store.list_inbox(),
-            "voice": {
-                "voiceKey": profile.get("voice_key", "voice_1_warm"),
-                "speed": profile.get("voice_speed", 0.96),
-                "temperature": profile.get("voice_temperature", 0.72),
-                "styleNote": profile.get("voice_style_note", ""),
-            },
             "cua": {
                 "connected": self.cua_ws is not None,
                 "status": self.cua_status,
                 "manifest": self.cua_manifest,
                 "recentActivity": self.store.list_activity(source="your_computer", limit=15),
             },
-            "herComputer": {
-                "online": True,
-                "resolution": "1920x1080",
-                "recentActivity": self.store.list_activity(source="her_computer", limit=20),
-            },
-            "nextGreeting": self.next_greeting_queue[-5:],
-            "visiblePhrases": [p["phrase"] for p in self.visible_pills()],
         }
 
     async def broadcast(self, event: dict[str, Any] | None = None) -> None:
@@ -189,24 +132,8 @@ class StateHub:
         for ws in dead:
             self.clients.discard(ws)
 
-    def record_action(self, label: str) -> None:
-        self.recent_actions.append(label)
-        self.recent_actions = self.recent_actions[-12:]
-
     async def set_surface(self, surface: str) -> None:
         self.active_surface = surface
-        self.record_action(f"surface:{surface}")
-        await self.broadcast()
-
-    async def set_runs(self, runs: list[dict[str, Any]]) -> None:
-        self.runs = runs
-        await self.broadcast()
-
-    async def set_canvas(self, title: str, subtitle: str, cards: list[dict[str, Any]], *, show_now: bool = True) -> None:
-        self.canvas = {"title": title, "subtitle": subtitle, "cards": cards, "createdAt": time.time()}
-        if show_now:
-            self.active_surface = "made_just_now"
-        self.record_action(f"canvas:{title}")
         await self.broadcast()
 
     async def create_pending_action(
@@ -217,10 +144,6 @@ class StateHub:
         summary_lines: list[str],
         stakes: str,
         options: list[dict[str, str]],
-        run_id: str | None = None,
-        request_id: str | None = None,
-        execution_generation: Any = None,
-        allow_remember_rule: bool = False,
         meta: dict[str, Any] | None = None,
     ) -> PendingAction:
         action = PendingAction(
@@ -230,14 +153,9 @@ class StateHub:
             summaryLines=summary_lines,
             stakes=stakes,
             options=options,
-            runId=run_id,
-            requestId=request_id,
-            executionGeneration=execution_generation,
-            allowRememberRule=allow_remember_rule,
             meta=meta or {},
         )
         self.pending_actions[action.id] = action
-        self.record_action(f"pending:{title}")
         await self.broadcast()
         return action
 
@@ -245,28 +163,11 @@ class StateHub:
         action = self.pending_actions.pop(action_id, None)
         if action is None:
             return None
-        if choice in ("allow", "once", "confirm", "confirm_trash", "forget"):
-            self.approved_tokens[action.id] = {
-                "source": action.source,
-                "stakes": action.stakes,
-                "meta": action.meta,
-                "expiresAt": time.time() + 120.0,
-            }
         waiter = self.action_waiters.pop(action_id, None)
         if waiter and not waiter.done():
             waiter.set_result(choice)
-        self.record_action(f"resolved:{action.title}:{choice}")
         await self.broadcast()
         return action
-
-    def consume_approval_token(self, approval_id: str, *, expected_source: str | None = None) -> dict[str, Any] | None:
-        """Verify and consume a one-time human-confirmed approval token (prevents model self-approval)."""
-        rec = self.approved_tokens.pop(approval_id, None)
-        if rec is None or time.time() > float(rec.get("expiresAt", 0)):
-            return None
-        if expected_source and rec.get("source") != expected_source:
-            return None
-        return rec
 
     async def notify_remembered(self, memory: dict[str, Any]) -> None:
         self.remembered_shimmer = {

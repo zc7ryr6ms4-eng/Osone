@@ -37,7 +37,6 @@ class Orch:
 
 class Engine:
     def __init__(self) -> None:
-        self.recent: list[str] = []
         self.decided: list[str] = []
 
     async def decide(self, text):

@@ -13,7 +13,6 @@ on:
     paths:
       - .github/workflows/local-ai-probe.yml
       - scripts/probe_local_ai.py
-      - scripts/make_voice_samples.py
       - services/voice/osone_voice/local_speech.py
 
 permissions:
@@ -24,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
-      contents: write   # pushes the voice samples to the "voice-samples" branch
+      contents: read
     env:
       SPEACHES_BASE_URL: http://127.0.0.1:8000
     steps:
@@ -103,24 +102,6 @@ jobs:
         working-directory: services/voice
         # The session part needs Jürgen's service, which this bare server does not have (see voice-sample.yml).
         run: PROBE_SKIP=brain,session uv run python ../../scripts/probe_local_ai.py
-
-      - name: Voice samples to compare by ear
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python3 scripts/make_voice_samples.py /tmp/samples \
-            speaches-ai/piper-de_DE-kerstin-low speaches-ai/piper-de_DE-eva_k-x_low \
-            speaches-ai/piper-de_DE-mls-medium ufozone/piper-de_DE-miro-medium ufozone/piper-de_DE-dii-medium \
-            speaches-ai/piper-de_DE-thorsten-high
-          cd /tmp/samples
-          ls -la
-          git init -q -b voice-samples
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- *.mp3
-          git commit -q -m "Voice samples for ${GITHUB_SHA}"
-          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" voice-samples
 
       - name: Server log
         if: always()

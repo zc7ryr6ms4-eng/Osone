@@ -4,15 +4,14 @@ import { type Horizon, OneSun, WAVES_HEIGHT } from "../components/Horizon";
 import type { PresenceState } from "../components/Presence";
 import { SayChips } from "../components/SayChips";
 import { sound } from "../sound";
-import type { AgentState, OsoneState, WorkItem } from "../useOsone";
+import type { AgentState, OsoneState } from "../useOsone";
 
 type Levels = { current: { agent: number; user: number } };
 
-export function presenceFor(agent: AgentState, phase: OsoneState["phase"], work: WorkItem[]): PresenceState {
+export function presenceFor(agent: AgentState, phase: OsoneState["phase"]): PresenceState {
   if (phase === "asleep") return "asleep";
   if (agent === "speaking") return "speaking";
   if (agent === "thinking") return "thinking";
-  if (work.some((w) => w.status === "running")) return "working";
   return "listening";
 }
 
@@ -286,9 +285,8 @@ export function Conversation({
   onSay: (p: string) => void;
   assistantName?: string;
 }) {
-  const presence = presenceFor(state.agentState, state.phase, state.work);
-  const running = state.work.filter((w) => w.status === "running" || w.status === "waiting").length;
-  const statusWord = { asleep: "Schläft", listening: "Hört zu", thinking: "Denkt nach", speaking: "Spricht", working: "Arbeitet" }[
+  const presence = presenceFor(state.agentState, state.phase);
+  const statusWord = { asleep: "Schläft", listening: "Hört zu", thinking: "Denkt nach", speaking: "Spricht" }[
     presence
   ];
   const { H, k, sun } = horizon;
@@ -329,12 +327,6 @@ export function Conversation({
         {!said && hello.note && <div style={{ fontWeight: 400, fontSize: Math.max(17, 28 * k) }}>{hello.note}</div>}
         <SayChips chips={state.chips} onSay={onSay} />
       </div>
-      {running > 0 && (
-        <div className="osone-background-work" style={{ left: Math.max(16, 44 * k), bottom: WAVES_HEIGHT + 10, color: horizon.inkBelow }}>
-          <i />
-          {running === 1 ? "Eine Aufgabe" : `${running} Aufgaben`} im Hintergrund
-        </div>
-      )}
     </>
   );
 }

@@ -129,7 +129,7 @@ def agent(orch):
 
     one = OneAgent.__new__(OneAgent)
     one._orch, one._next_say, one._aloud = orch, None, True
-    one._engine = SimpleNamespace(recent=[], first_meeting=False)
+    one._engine = SimpleNamespace(first_meeting=False)
     one._diary_told = one._diary_capture = one._rung = one._reminder_asked = None
     return one
 
