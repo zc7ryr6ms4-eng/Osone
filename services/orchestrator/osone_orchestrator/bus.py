@@ -122,6 +122,8 @@ class StateHub:
         }
 
     async def broadcast(self, event: dict[str, Any] | None = None) -> None:
+        if not self.clients:
+            return  # no window is open: nothing to put together
         payload = json.dumps(event or self.snapshot())
         dead: list[WebSocket] = []
         for ws in list(self.clients):

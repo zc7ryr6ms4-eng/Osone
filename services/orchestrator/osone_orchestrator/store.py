@@ -196,10 +196,6 @@ class OsoneStore:
             rows = [r for r in rows if q in str(r["summary"]).casefold() or q in str(r.get("detail") or "").casefold()]
         return rows[:limit]
 
-    def memory_shortlist(self, limit: int = 12) -> list[str]:
-        rows = self.list_memories(limit=limit)
-        return [f"[{r['category'].replace('_', ' ')}] {r['summary']}" for r in rows]
-
     def forget_memory(self, memory_id: str | None = None, query: str | None = None) -> list[dict[str, Any]]:
         """Hard-delete by exact id or substring match; returns the deleted rows."""
         with self._conn() as conn:
